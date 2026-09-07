@@ -1,0 +1,14 @@
+{
+  "profile": "component",
+  "category": "backside",
+  "axes": {
+    "output": "md",
+    "architecture_renderer": "archify",
+    "frontend_target": null,
+    "rigor": "producao"
+  },
+  "stack": {
+    "backend": ".NET 10 / C#"
+  },
+  "architecture_template": null
+}
