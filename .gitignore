@@ -7,3 +7,4 @@ node_modules/
 *.docx
 Thumbs.db
 .DS_Store
+.logs/
