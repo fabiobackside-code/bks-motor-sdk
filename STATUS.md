@@ -76,11 +76,9 @@ voltar à raiz antes de editar evita o bloqueio.
 
 ## Próximo passo
 
-1. **Commit** do trabalho desde o `fbf7f5f`: o ADR-052, a FEAT de esquema concluída e as TASKs 043 a 058,
-   com `app/sql/` e os testes de `Sql/`.
-2. **`/bks:canonize`**, para levar o ADR-052 e o esquema concluído ao CONTEXT. Convém rodar antes de
+1. **`/bks:canonize`**, para levar o ADR-052 e o esquema concluído ao CONTEXT. Convém rodar antes de
    especificar a transação, que lê o CONTEXT.
-3. **Especificar a FEAT de transação**: o registro tipado, os executores, a autorização, a cifra e as
+2. **Especificar a FEAT de transação**: o registro tipado, os executores, a autorização, a cifra e as
    nove transações dos três domínios da API de exemplo. O motor chama as `spt` com a assinatura do
    template e a `p_action` com a máscara inteira, e trata o `p_rows = 0` do desfazer como estorno que não
    era daquela original. Entram como meta as lições do parecer NQ de 08/11: contexto da transação sem
@@ -91,8 +89,7 @@ voltar à raiz antes de editar evita o bloqueio.
 **Fora do motor:** a skill `nqsdk` descreve a 2.x do NQ; o aprendizado do 3.0.0 está em
 `docs/canonical/CONTEXT.md` § Divergências com skills, para quem mantém a skill.
 
-**Git:** o último commit é o `fbf7f5f`, de 2026-11-17, com o trabalho até o ADR-051. Tudo desta FEAT está
-fora de commit.
+**Git:** o commit `47f51cf`, de 2026-11-17, levou a FEAT de esquema inteira; a árvore está limpa.
 
 ---
 
