@@ -33,7 +33,9 @@ Renderer de arquitetura: `archify` — diagrama sai como HTML autocontido, nao c
 O contrato vem antes da implementacao. Mudanca de contrato publico depois de publicado quebra
 quem consome: sobe a major, sem excecao.
 
-Nao ha aplicacao aqui — sem host, sem interface, sem `Program.cs` de producao.
+Não há aplicação aqui — sem host, sem interface, sem `Program.cs` de produção. A exceção nomeada é
+`app/dotnet/samples/Bks.Engine.Sample.Api`: API de exemplo só para teste manual da superfície pública,
+fora do pacote (ADR-037).
 
 `README.md` e `ARCHITECTURE.md` sao item de DoD, junto com o build e os testes.
 

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Bks.Engine.Sample.Api</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <UserSecretsId>bks-engine-sample-api</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Bks.Engine\Bks.Engine.csproj" />
+  </ItemGroup>
+
+</Project>

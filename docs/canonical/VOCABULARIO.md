@@ -1,0 +1,46 @@
+# VOCABULÁRIO — bks-motor-sdk
+
+Documento normativo dos tipos públicos do `Bks.Engine`. A guarda de vocabulário lê a tabela abaixo e
+a confronta com os tipos exportados; o teste não guarda cópia dela.
+
+- **Estado** é `planejado` até a FEAT que entrega o tipo, que o vira para `entregue` na mesma entrega.
+- **Tipo** genérico é escrito como em C# (`BksResult<T>`).
+- Membro de tipo não entra no dicionário.
+- A tabela tem forma fixa: o leitor da guarda depende das colunas.
+
+## Tipos públicos
+
+| Papel | Tipo | Namespace | Estado |
+|---|---|---|---|
+| configuração estática do motor | `BksEngineOptions` | `Bks.Engine.Hosting` | entregue |
+| chave que escolhe o banco do motor | `BksDatabase` | `Bks.Engine.Hosting` | entregue |
+| registro tipado de uma transação | `BksTransactionBuilder<TIn, TEnvelope, TOut>` | `Bks.Engine.Hosting` | planejado |
+| composição recusada na subida | `BksCompositionException` | `Bks.Engine.Hosting` | entregue |
+| composição do motor e troca das portas | `BksEngineServiceCollectionExtensions` | `Bks.Engine.Hosting` | entregue |
+| nomes da fonte, do medidor, dos spans e dos atributos | `BksDiagnostics` | `Bks.Engine.Diagnostics` | entregue |
+| sessão aberta pelo consumidor | `IBksSession` | `Bks.Engine.Sessions` | entregue |
+| fábrica que abre a sessão | `IBksSessionFactory` | `Bks.Engine.Sessions` | entregue |
+| o que o host entrega para abrir a sessão | `BksRequestHeader` | `Bks.Engine.Sessions` | entregue |
+| identificação da transação pendente a decidir | `BksPendingKey` | `Bks.Engine.Sessions` | planejado |
+| identidade resolvida na abertura da sessão | `BksIdentity` | `Bks.Engine.Sessions` | entregue |
+| resultado com a coleção de erros | `BksResult<T>` | `Bks.Engine.Sessions.Results` | entregue |
+| erro com natureza, origem, código, mensagem e fonte | `BksError` | `Bks.Engine.Sessions.Results` | entregue |
+| natureza do erro | `BksErrorType` | `Bks.Engine.Sessions.Results` | entregue |
+| origem do erro | `BksErrorOrigin` | `Bks.Engine.Sessions.Results` | entregue |
+| actions por bitmask | `BksAction` | `Bks.Engine.Sessions.Transactions` | planejado |
+| estado da transação | `BksStatus` | `Bks.Engine.Sessions.Transactions` | planejado |
+| base da etapa de validação da entrada | `BksValidationStep<TIn>` | `Bks.Engine.Sessions.Transactions` | planejado |
+| base da etapa de pós-processamento | `BksPostProcessingStep<TEnvelope, TOut>` | `Bks.Engine.Sessions.Transactions` | planejado |
+| base comum dos executores | `BksExecutor<TEnvelope, TOut>` | `Bks.Engine.Sessions.Transactions` | planejado |
+| executor de transação que grava | `BksTransactionalExecutor<TEnvelope, TValidation, TOut>` | `Bks.Engine.Sessions.Transactions` | planejado |
+| executor de consulta, sem gravar | `BksDirectExecutor<TEnvelope, TOut>` | `Bks.Engine.Sessions.Transactions` | planejado |
+| chamada à `spt` amarrada à action | `BksSptCall<T>` | `Bks.Engine.Sessions.Transactions` | planejado |
+| mensagem da action | `BksActionMessage` | `Bks.Engine.Sessions.Transactions` | planejado |
+| modo de execução: completo, pendente, avaliação e as decisões | `BksExecutionMode` | `Bks.Engine.Sessions.Transactions` | planejado |
+| porta de identidade | `IBksIdentityResolver` | `Bks.Engine.Extensibility` | entregue |
+| porta de segredo | `IBksSecretProvider` | `Bks.Engine.Extensibility` | entregue |
+| segredo que não se revela no texto | `BksSecret` | `Bks.Engine.Extensibility` | entregue |
+| porta de autorização | `IBksAuthorizer` | `Bks.Engine.Extensibility` | planejado |
+| porta de cifra | `IBksCipher` | `Bks.Engine.Extensibility` | planejado |
+| porta de data de referência | `IBksReferenceDateProvider` | `Bks.Engine.Extensibility` | entregue |
+| cache de idempotência na frente do banco | `IBksIdempotencyCache` | `Bks.Engine.Extensibility` | planejado |

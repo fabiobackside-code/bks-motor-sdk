@@ -217,3 +217,65 @@ motor é** e **como cada plataforma o expressa**, em vez de duas seções parale
 | `specs/features/FEAT-transacao-execute.md` | critérios reescritos em comportamento, ou marcados como específicos de plataforma |
 | layout do repositório | `app/dotnet/`, `app/go/`, `app/sql/` |
 | `brain/engineering/` | documento incremental de conhecimento de Go, nascido da implementação |
+
+---
+
+## Estado em 2026-09-10 (segunda rodada) — referência de idioma de Go
+
+### A skill `samber/cc-skills-golang` [PESQUISA]
+
+`https://github.com/samber/cc-skills-golang` — cerca de 50 skills de Go para assistente de código.
+Entra na hierarquia de fontes como **referência de idioma de plataforma: consultável, nunca lei**, no
+mesmo nível do `nq-sdk`.
+
+Confirma, com regra explícita, pontos que esta nota e o `PRD-bks-motor-sdk-go.md` registravam como
+proposta:
+
+| A skill prescreve | Onde já estava como proposta |
+|---|---|
+| "interfaces **devem** ser definidas onde são consumidas, não onde são implementadas — aceite interfaces, devolva structs" | `RG12` |
+| "dependências **devem** ser injetadas por construtores — **nunca** variáveis globais ou `init()`" | `RG18` |
+| "mantenha o domínio puro — sem dependências de framework na camada de domínio" | `NF2` |
+| "torne estados ilegais não-representáveis — use tipos para impor invariantes" | é o argumento do ADR-007 |
+| "**deve** usar `errors.Join` para combinar erros independentes"; "**deve** usar `errors.Is` / `errors.As`" | `RG7` — o mecanismo de coleção de erros da biblioteca padrão existe e é sobre `error` |
+| "nunca exponha erros técnicos ao usuário — traduza para mensagem amigável, registre os detalhes separadamente" | é o par técnico + reportável do ADR-009, por outro caminho |
+
+Acrescenta duas coisas que o PRD-GO não tinha:
+
+- **construtores por functional options**, com a option devolvendo erro quando a validação pode falhar
+  — é como a plataforma cobra o obrigatório, já que Go não tem `required`. Aplicado em `RG4`
+- **"erros devem ser ou logados ou retornados, nunca os dois"** — não conflita com o ADR-009, porque
+  lá o motor retorna e o cliente loga; mas um step que logue e devolva estaria fora da regra
+
+Não prescreve layout rígido: *"dimensione a estrutura ao problema"* e *"pergunte ao desenvolvedor qual
+arquitetura ele prefere — clean, hexagonal, DDD, plana"*. Não há conflito com o hexagonal BKS.
+
+### OpenTelemetry no núcleo — a lacuna que não existia [PESQUISA]
+
+A tensão registrada como QG3 **não existe**. OpenTelemetry Go são dois módulos:
+
+| Módulo | Papel | Quem depende |
+|---|---|---|
+| `go.opentelemetry.io/otel/trace` | **API** — abstração leve, de dependências mínimas | a **biblioteca** |
+| `go.opentelemetry.io/otel/sdk` | **SDK** — processamento e export | a **aplicação**, no host |
+
+A API funciona sem SDK: sem `TracerProvider` configurado, há no-op oficial em `otel/trace/noop`, com
+overhead mínimo. **É a mesma arquitetura do .NET** — `System.Diagnostics.ActivitySource` é a API e o
+SDK fica no host; a diferença é só que a Microsoft pôs a API na biblioteca base.
+
+Logo a regra `NF2` era neutra. A fronteira, nas duas plataformas, é **API × SDK**.
+
+> A lição de método virou regra: `PRD-bks-motor-sdk-go.md` §8, e `NF21`/`NF22` no PRD comum. O erro
+> foi julgar o detalhe pela **embalagem** — nome e origem do pacote — em vez do papel que ele cumpre.
+
+### Versão de Go [AUTOR]
+
+**`go 1.26` no `go.mod`.** Em setembro de 2026 a mais recente é a 1.27 e a anterior a 1.26; a política
+de Go é "cada release maior é suportada até haver duas mais novas", então as duas estão na janela.
+
+Fica a 1.26 e não a 1.27 porque **isto é biblioteca, não aplicação**: fixar a mais nova obriga todo
+consumidor a subir junto, e esse custo é do consumidor. Nada que o motor precisa chegou na 1.27.
+
+> Diverge deliberadamente do default do perfil do autor para projeto novo ("a versão mais atual"),
+> que vale para aplicação. Em componente publicado, a versão mínima é parte do contrato.
+

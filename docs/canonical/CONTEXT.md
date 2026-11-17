@@ -1,9 +1,12 @@
 ---
 projeto: bks-motor-sdk
-version: 3
+version: 17
 status: rascunho
-atualizado: 2026-09-10
+atualizado: 2026-11-16
 fontes:
+  - docs/input/notas/ADOCAO-NQUANTIC.md
+  - docs/input/notas/ADOCAO-NQUANTIC-V3.md
+  - docs/input/notas/ADOCAO-NQUANTIC-V3-2.md
   - docs/input/notas/ARQUITETURA.md
   - docs/input/notas/LEIA-ME.md
   - docs/input/notas/ENTREGAVEL-SCRIPTS-SQL.md
@@ -12,7 +15,7 @@ fontes:
   - docs/input/notas/COLECAO-DE-ERROS.md
   - docs/input/notas/STEPS-E-ACTIONS.md
   - docs/input/notas/VOCABULARIO-E-GUARDAS.md
-  - docs/input/notas/MOTOR-EM-DUAS-PLATAFORMAS.md
+  - docs/input/notas/MOTOR-EM-DUAS-PLATAFORMAS.md   # revogada pelo ADR-034; citada só no histórico
   - docs/input/research/SPA2.md
   - docs/input/research/spa_lancccor.sql
   - docs/input/research/spa_bloqueiosaldo.sql
@@ -23,6 +26,57 @@ fontes:
   - decisions/ADR-005.md
   - decisions/ADR-006.md
   - decisions/ADR-007.md
+  - decisions/ADR-008.md
+  - decisions/ADR-009.md
+  - decisions/ADR-010.md
+  - decisions/ADR-011.md
+  - decisions/ADR-012.md
+  - decisions/ADR-013.md
+  - decisions/ADR-014.md
+  - decisions/ADR-015.md
+  - decisions/ADR-016.md
+  - decisions/ADR-017.md
+  - decisions/ADR-018.md
+  - decisions/ADR-019.md
+  - decisions/ADR-020.md
+  - decisions/ADR-021.md
+  - decisions/ADR-022.md
+  - decisions/ADR-023.md
+  - decisions/ADR-024.md
+  - decisions/ADR-025.md
+  - decisions/ADR-026.md
+  - decisions/ADR-027.md
+  - decisions/ADR-028.md
+  - decisions/ADR-029.md
+  - decisions/ADR-030.md
+  - decisions/ADR-031.md
+  - decisions/ADR-032.md
+  - decisions/ADR-033.md
+  - decisions/ADR-034.md
+  - decisions/ADR-035.md
+  - decisions/ADR-036.md
+  - decisions/ADR-037.md
+  - decisions/ADR-038.md
+  - decisions/ADR-039.md
+  - decisions/ADR-040.md
+  - decisions/ADR-041.md
+  - decisions/ADR-042.md
+  - decisions/ADR-043.md
+  - decisions/ADR-044.md
+  - decisions/ADR-045.md
+  - decisions/ADR-046.md
+  - decisions/ADR-047.md
+  - decisions/ADR-048.md
+  - decisions/ADR-049.md
+  - decisions/ADR-050.md
+  - decisions/ADR-051.md
+  - specs/features/FEAT-guardas-de-arquitetura.md
+  - specs/features/FEAT-composicao-e-sessao.md
+  - specs/tests/TEST-guardas-de-arquitetura.md
+  - specs/tests/TEST-composicao-e-sessao.md
+  - specs/features/FEAT-esquema-sql.md
+  - specs/tests/TEST-esquema-sql.md
+  - specs/tasks/TASK-001 a TASK-042
 ---
 
 # CONTEXT — bks-motor-sdk
@@ -30,44 +84,38 @@ fontes:
 Contexto canônico consolidado. Fonte para o `/prd` e, depois, o `/spec`.
 
 Este documento não introduz decisão: consolida o que já está fechado nas notas de
-`docs/input/notas/` e nos ADRs 001 a 007. Onde a fonte é omissa, o ponto aparece em **Lacunas**,
-nunca preenchido por inferência.
+`docs/input/notas/`, nos ADRs 001 a 051, nas duas FEATs concluídas, `FEAT-guardas-de-arquitetura` e
+`FEAT-composicao-e-sessao`, e na `FEAT-esquema-sql`, aprovada. Onde a fonte é omissa, o ponto aparece em **Perguntas em aberto**, nunca preenchido por inferência.
 
-## O que mudou desde v2
+As mudanças de cada versão anterior estão no arquivo dela em `docs/history/`: a da v15 para a v16 — a
+entrega do ADR-048 —, em `docs/history/CONTEXT-v16-2026-11-16.md`; as anteriores, de `CONTEXT-v3` a
+`CONTEXT-v15`.
 
-**O motor passa a ser especificado em duas plataformas — .NET e Go.** É a mudança estrutural desta
-versão. O documento deixa de escrever a essência em C# e passa a separar **o que o motor é** de
-**como cada plataforma o expressa**. [MOTOR-EM-DUAS-PLATAFORMAS.md]
+## O que mudou desde v16
 
-**`Register` sai da API pública.** O `[Flags]` fica com quatro valores; o motor liga o bit `16` ao
-montar `@pAction`. O contrato SQL não muda. [ADR-007, supersede parcialmente ADR-003]
+A v17 absorve o esquema SQL e a quarta colheita do NQuantic, a do motor 3.2.0. Três decisões entram:
+o ADR-049, que alinha o esquema ao NQ 3.x; o ADR-050, que tira o bit `Register` da consulta; e o
+ADR-051, que tira da trilha da chave os passos da recuperação.
 
-**O papel de cada step ganhou o detalhamento do autor.** `[10]` é também ponto de mapeamento e
-transformação de contrato, não só validação de formato; `[50]` tem dois usos nomeados. E "transação"
-passa a designar o **handler de um tipo de transação**. [STEPS-E-ACTIONS.md]
+| O que mudou | v16 | v17 | Fonte |
+|---|---|---|---|
+| journal | três tabelas: `bks_transaction`, `bks_transaction_step`, `bks_idempotency` | não existe; o estado durável fica no log, na chave e na trilha | ADR-049, FEAT-esquema-sql |
+| schema e nomes | tabelas `bks_*` no schema do consumidor | schema `bks`, tabelas sem prefixo: `bks.business_log`, `bks.idempotency`, `bks.idempotency_attempt`, `bks.transaction_catalog`, `bks.schema_version` | ADR-049 |
+| estado da chave | aguardando · concluída · erro, sem valores | `smallint` de 1 a 4; a consulta devolve o desfecho de 0 a 4 | ADR-049 |
+| catálogo | lido por rotina, como toda leitura | lido por `SELECT` inline no adaptador, a única leitura fora de rotina | ADR-049 |
+| marca de estorno | no `Confirm` do estorno; cancelar o estorno pendente não toca a original | no `Execute` do estorno, desfeita no `Cancel` dele | ADR-049, ajusta ADR-026 |
+| estorno por transação | reusa o `Cancel` da própria `spt` | `spt` própria do estorno, que roda `Execute` com `reversal_of`; o `Cancel` com `Confirmed` fica para o estorno automático | ADR-049, FEAT-esquema-sql regras 16 e 23 |
+| recusas de estorno | um código por motivo, números da F1 | `60600` a `60604`, `Business`, pela `spx_reverse_transaction` | ADR-049 |
+| bit `Register` | em toda transicionadora | só na chamada do executor transacional; a `spt` que persiste declara `c_persists` e recusa a chamada sem o bit com `50600` | ADR-050, ajusta ADR-007 |
+| passos da recuperação | da `bks_transaction_step` | da trilha da chave, por `bks.fcn_idempotency_attempt` | ADR-051 |
+| instalação | versão em `bks_schema_version` | scripts por tipo; o último grava `1.0.0`; `migrations/` nasce vazia | ADR-049, ajusta ADR-045 |
 
-**A cadeia de actions é encadeada pelo cliente, não pelo motor.** `[40] Processing` chama **uma
-action por vez** — a descrição anterior ("chama a `spt` com `Execute` e `Confirm`") sugeria o motor
-orquestrando e foi corrigida. [COLECAO-DE-ERROS.md §5]
+Da comparação com o NQ 3.1.0, 3.1.1 e 3.2.0, só a 3.2.0 trouxe mudança: o tempo limite por transação e a
+confirmada que não se desfaz já estavam aqui, e o domínio de erros do SPA não entra.
+[ADOCAO-NQUANTIC-V3-2.md]
 
-**O tratamento de erro fechou em três pontos que eram lacuna:** exceção sem envelope é sempre
-infraestrutura; `IsExposable` não existe — política de exposição é do cliente; e o motor **não
-reescreve** a classificação de quem ele chama. [COLECAO-DE-ERROS.md §7-12]
-
-**`BksError` ganha um segundo eixo** — `Origin`, o diagnóstico de por onde o erro entrou — e o
-resultado passa a carregar **coleção** de erros, não um só. [COLECAO-DE-ERROS.md §9]
-
-**A tabela de log de negócio tem dois campos, não um.** Status ∈ `P` | `C`, mais um campo de estorno
-`null` por padrão. O `E` como terceiro valor de status **não existe**. [STEPS-E-ACTIONS.md §4]
-
-**São duas `spx`, por responsabilidade única** — log e idempotência, com a de log encapsulando a de
-idempotência. [STEPS-E-ACTIONS.md §5]
-
-**Vocabulário normativo com guardas executáveis** entra como prática do projeto, com o mecanismo
-herdado do NQuantic e o léxico próprio. [VOCABULARIO-E-GUARDAS.md]
-
-**Contagem de lacunas:** 4 na v2, 9 na v3. Nenhuma das novas bloqueia o `/prd`: são de forma
-(nome de arquivo, layout, granularidade de spec), não de conceito. As 4 antigas seguem abertas.
+**Contagem:** nenhuma pergunta em aberto; a única que surgiu, a dos passos, o autor fechou no ADR-051.
+Divergências com skills: 2 — 1 aprendizado, 1 exceção.
 
 ---
 
@@ -93,120 +141,291 @@ o acoplamento a um schema legado. [ARQUITETURA.md, ADR-001 a ADR-004]
 > Estado do `nq-sdk` em 2026-09-07: só `Core/Domain` e `Core/Enums` implementados. O que se herdou
 > foi desenho, não implementação. [`[INFERIDO]` em ARQUITETURA.md]
 
+`[AUTOR]` Em 2026-09-29 o autor fez uma **segunda colheita** do NQuantic, já validado e com o motor
+e a segurança maduros. O NQuantic é específico de transacionamento financeiro e bancário, apoiado em
+conceitos do BANPARÁ. O `bks-motor-sdk` é **amplo e genérico**: são as ideias do autor para
+transformar qualquer solução de software num sistema apoiado em transações.
+
+O critério da colheita:
+- a **essência** do NQuantic entra: estruturação de código, pipeline de execução, integração com
+  banco, sistema apoiado em stored procedures transacionais e auxiliares;
+- o que é **bancário** sai;
+- a segurança fica **concentrada no motor**, não num segundo componente.
+
+[ADR-014]
+
 ### O que o motor dá, e o que ele não decide
 
-`[AUTOR]` O motor **dá autonomia ao consumidor e estabelece um padrão de estruturação através dos
-steps — não orquestra a cadeia de actions.** É a frase que separa este motor de um framework de
-orquestração, e ela governa várias decisões abaixo: quem encadeia `Validate → Execute →
-Confirm/Cancel` é o cliente; quem compensa é a aplicação, no `catch` dela; quem decide o que fazer
-com uma transação recuperada é o consumidor. [COLECAO-DE-ERROS.md §5, ADR-005]
+`[AUTOR]` **O motor conduz a transação; a aplicação decide o negócio; a `spt` faz o ACID.** O
+executor que o consumidor escreve deriva de uma base do motor, e a base encadeia `Validate → regra →
+Execute → Confirm`, com o `Cancel` de compensação no desvio. O consumidor escreve a regra
+(`ApplyRuleAsync`) e, quando precisa, a chamada a sistema externo antes ou depois da `spt` em cada
+ação. Quem decide o que fazer com uma transação recuperada continua sendo o consumidor. [ADR-039]
+
+> Até a v12 valia o contrário: "o motor não orquestra a cadeia de actions; quem encadeia é o
+> cliente" (ADR-011). O autor trocou a autonomia do encadeamento pela dedutibilidade que o NQuantic
+> 3.0.0 mostrou: uma forma só de escrever transação, e o `try`/`catch` de compensação fora do código do
+> consumidor. [ADR-039, ADOCAO-NQUANTIC-V3.md]
+
+`[AUTOR]` A régua da construção é a do NQuantic 3.0.0: **um desenvolvedor pleno deduz onde cada coisa
+está e o que acontece em cada etapa.** [ADR-039, ADR-041]
 
 ---
 
-## As duas plataformas
+## A plataforma
 
-`[AUTOR]` O componente será gerado em **.NET e em Go**. O consumidor poderá ser uma API ou serviço
-em qualquer das duas; o alvo real ainda não está definido, e o autor quer o motor nas duas.
-[MOTOR-EM-DUAS-PLATAFORMAS.md §1]
-
-A consequência de método é o que estrutura este documento: **a essência do motor é especificada
-separada da linguagem em que é construído.** Sem isso, a segunda plataforma vira tradução de código
-em vez de implementação de contrato.
+`[AUTOR]` O componente é **só .NET 10**. A decisão de 2026-09-10 de construí-lo também em Go foi
+revogada em 2026-10-12: não há implementação Go, nem agora nem como fatia posterior. [ADR-034]
 
 | | |
 |---|---|
-| Fonte de verdade | a especificação neutra — este documento e o que dele deriva |
-| Igualdade cobrada por | **comportamento observável**, não por forma de tipo |
-| Nomes | paridade sempre que não quebrar idioma; divergência registrada, nunca silenciosa |
-| Ordem de construção | **.NET primeiro, Go depois** |
-| Repositório | um só, pastas por plataforma |
+| Plataforma | .NET 10, `net10.0`, sem multi-targeting; solution `.slnx` |
+| Entregável | **um projeto, um assembly, um pacote NuGet: `Bks.Engine`**, mais os scripts SQL [ADR-033] |
+| Adaptador de banco | dentro do mesmo assembly, em `Internal/`, fora da superfície pública [ADR-035] |
+| Isolamento do driver | por **guarda de arquitetura**, não por pacote separado [ADR-033] |
+| Especificação | um documento por artefato; sem material comum e derivados por plataforma [ADR-034] |
+| Repositório | um só; código em `app/dotnet/`, scripts em `app/sql/` |
 
-### A regra de paridade
+**O componente único tem um custo declarado.** `Npgsql` e `Dapper` entram no grafo de todo consumidor,
+e quando o SQL Server entrar, `Microsoft.Data.SqlClient` também. Se isso pesar, a saída é voltar a
+separar pacote, o que muda a superfície de instalação e sobe a major. [ADR-033]
 
-`[AUTOR]` **Entender a essência do motor e implementar em Go com o padrão da linguagem. Não precisa
-trazê-la para o .NET.**
+**Como fica a direção núcleo → adaptador.** Antes, a referência de projeto garantia que o núcleo não
+dependesse do driver. Com um assembly só, quem garante é a guarda: cada pasta tem um papel, e o papel
+diz o que ela pode referenciar (§ Vocabulário normativo e guardas). [ADR-033, ADR-035]
 
-A paridade nunca é motivo para distorcer nenhum dos dois lados — nos dois sentidos: Go não recebe
-forma de .NET só para parecer com ele, **e o .NET não recebe forma de Go** porque o Go precisou
-divergir. A divergência de uma plataforma fica contida nela; o que atravessa as duas é o
-comportamento. [MOTOR-EM-DUAS-PLATAFORMAS.md §2]
+### Quando um detalhe de linguagem parece bater numa regra
 
-Em caso de dúvida sobre onde a paridade custa idioma, a decisão volta ao autor com opções,
-explicação e recomendação — não se resolve por conta.
+`[AUTOR]` **Toda revisão valida se um detalhe de implementação da linguagem quebra uma regra já
+definida — e, antes de mudar a regra, verifica se o que quebrou foi a regra ou a leitura dela.** Se só
+a forma está em risco, a forma cede. Se o comportamento está em risco, a regra vence e o código muda,
+ainda que fique menos idiomático. Mudança de regra exige decisão do autor e, se contradiz ADR fechado,
+atualização do ADR. [ADR-013]
 
-### O que é essência, o que é plataforma
+O caso que originou isto: a regra "o núcleo não depende de framework, driver ou transporte" pareceu
+quebrada pelo OpenTelemetry. **A regra estava certa** — o OpenTelemetry se divide em API e SDK, e a
+fronteira real é essa. O erro foi julgar o detalhe pela embalagem (nome e origem do pacote) em vez do
+papel que ele cumpre. [ADR-013, ADR-022]
 
-**Essência — não muda por plataforma:** o contrato da `spt`, o envelope de saída, as actions e a
-regra de combinação, as cinco etapas e sua ordem, a máquina de estados e a guarda atômica, o log de
-negócio, as `spx`, os eixos e faixas de erro, a chave de idempotência, o ciclo do NSU, a compensação
-por ação inversa. Tudo isso está nas seções seguintes e vale para as duas.
+### O transporte do resultado
 
-**Os scripts SQL são o mesmo artefato para as duas plataformas.** É a prova mais concreta de que a
-essência já era neutra: metade do produto nunca foi .NET. [MOTOR-EM-DUAS-PLATAFORMAS.md §3]
-
-**Plataforma — expressão idiomática de cada uma:** [`[INFERIDO]` em MOTOR-EM-DUAS-PLATAFORMAS.md §4]
-
-| Assunto | .NET | Go |
-|---|---|---|
-| injeção de dependência | `IServiceCollection`, escopo `Scoped`/`Singleton` | construtor explícito; escopo por valor no contexto |
-| configuração | `IConfiguration` | o que o host usar |
-| imutabilidade | `record` | struct com campos não exportados e construtor |
-| bitmask de action | `[Flags] enum` | tipo nomeado sobre inteiro, constantes com shift |
-| coleção somente leitura | `IReadOnlyList<T>` | slice devolvido por cópia |
-| telemetria | `ActivitySource` / `Activity` | `otel.Tracer` / `Span` |
-| acesso a dados | Dapper | `database/sql`, `pgx` |
-| ciclo de vida do host | `IHostedService` | goroutine mais `context.Context` |
-| cancelamento e prazo | `CancellationToken` | `context.Context` |
-
-### O transporte do resultado — onde as duas divergem
-
-`[AUTOR]` É o único ponto em que a paridade encostou no idioma, e foi decidido pela divergência.
-
-O .NET usa `BksResult<T>` carregando a coleção de erros. Em Go, o equivalente idiomático de "falha
-que não é exceção" é `(T, error)` — e o motor **devolve `(T, error)`, com um erro concreto agregador
-que expõe a coleção**, alcançável por `errors.As`.
-
-| | .NET | Go |
-|---|---|---|
-| transporte do resultado | `BksResult<T>` com `Errors` | `(T, error)` |
-| tipo de erro | `BksError` | `BksError` |
-| coleção de erros | `IReadOnlyList<BksError>` na própria `BksResult` | no erro agregador, por `errors.As` |
-| como o chamador testa | `if (!result.IsSuccess)` | `if err != nil` |
-
-O que o Result Pattern existe para garantir — erro de negócio não vira exceção/panic, e a coleção
-chega inteira ao chamador — `(T, error)` com agregador entrega igual. `BksError` continua idêntico
-nas duas **como dado**; o que difere é só o transporte. E, pela regra de paridade, **o .NET não muda
-por causa disso**. [MOTOR-EM-DUAS-PLATAFORMAS.md §5]
+O motor devolve `BksResult<T>`, carregando a coleção de erros em `IReadOnlyList<BksError>`. O chamador
+testa `result.IsSuccess`. Erro de negócio não vira exceção, e a coleção chega inteira ao chamador.
+[ADR-008, mantido pelo ADR-034]
 
 ### Layout do repositório
 
 ```
 bks-motor-sdk/
-  docs/canonical/     especificação neutra — a lei
+  docs/canonical/     o canônico — a lei
   specs/              FEAT/TEST/TASK
   app/
-    dotnet/           implementação .NET
-    go/               implementação Go
-    sql/              scripts de banco — compartilhados
+    dotnet/           o componente e a API de exemplo
+    sql/              scripts de banco
 ```
 
-> [!uncertain] `app/sql/` é proposta da nota, não decisão registrada. Os scripts hoje são descritos
-> como parte do entregável sem lugar fixo. [MOTOR-EM-DUAS-PLATAFORMAS.md §8]
+**O componente** [FEAT-guardas-de-arquitetura, ADR-033, ADR-035]:
+
+```
+app/dotnet/
+  Bks.Engine.slnx
+  Directory.Build.props
+  src/
+    Bks.Engine/       Hosting/ Diagnostics/ Sessions/ Sessions/Results/
+                      Sessions/Transactions/ Extensibility/
+                      Internal/Session/  Internal/Pipeline/  Internal/Contract/
+                      Internal/Ports/    Internal/Domain/
+                      Internal/Database/PostgreSql/
+  tests/
+    Bks.Engine.Tests/
+      Architecture/   PublicApi/   Contracts/   e o espelho de src/
+  samples/
+    Bks.Engine.Sample.Api/   teste manual; fora do pacote; três domínios e sql/ próprio [ADR-037, ADR-046]
+  README.md · ARCHITECTURE.md · DEBUG.md · CHANGELOG.md
+```
+
+**`Internal/` responde uma pergunta por pasta** [ADR-039]: como a sessão abre (`Session`), o que roda
+em cada etapa (`Pipeline`), o que o catálogo confere (`Contract`), todo SQL e todo driver
+(`Database/{Banco}`), o que a suíte dubla (`Ports`), o que é puro (`Domain`). A árvore de
+`tests/` espelha a de `src/`, e `PublicApi/` guarda a lista aprovada da superfície. `Contracts/` traz
+a suíte de conformidade do cache, publicada como código-fonte [ADR-040, ADR-041].
+
+**Scripts SQL: `app/sql/{dialeto}/{tipo}/`, com prefixo numérico que dá a ordem de execução**, como
+no NQuantic. [ADR-015, ADR-049, FEAT-esquema-sql]
+
+```
+app/sql/
+  postgresql/
+    tables/       000-schema.sql · 010-schema_version.sql · 020-transaction_catalog.sql
+                  030-business_log.sql · 040-idempotency.sql · 050-idempotency_attempt.sql
+    functions/    100-fcn_idempotency.sql · 110-fcn_idempotency_attempt.sql
+    procedures/   200-spx_idempotency.sql · 210-spx_log_transaction.sql
+                  220-spx_recover_transaction.sql · 230-spx_reverse_transaction.sql
+    version/      990-schema_version_1_0_0.sql
+    templates/    spt_template.sql      normativo, não executa
+    samples/      900-sample_schema.sql · 910-spt_sample_note.sql
+                  920-spt_sample_note_reversal.sql · 930-spt_sample_note_read.sql
+    verify/       verify.sql
+    migrations/   vazia no 1.0.0
+  sqlserver/      não existe até a fase do SQL Server
+```
+
+A instalação nova roda `tables/`, `functions/`, `procedures/` e `version/`, nessa ordem, e o último
+script grava `1.0.0` em `bks.schema_version`; rodar duas vezes não falha. Os objetos do motor vivem
+no schema `bks`; as `spt` do consumidor ficam no schema dele. [ADR-049]
+
+### O banco
+
+`[AUTOR]` O motor é preparado para integrar com qualquer banco SQL, **preferencialmente
+PostgreSQL**. O foco é **PostgreSQL ou Supabase**. O dialeto primário e padrão é o **PostgreSQL**.
+[ADR-015, ADR-035]
+
+| | Decisão |
+|---|---|
+| `spt` | `PROCEDURE` chamada por `CALL`, em **conexão direta** (`Npgsql`) |
+| Supabase | alvo de hospedagem do PostgreSQL; o RPC via PostgREST **não** é caminho do motor, porque só expõe `FUNCTION` |
+| saída | parâmetros `INOUT` |
+| payload e envelope | `jsonb`, **sem teto** — o `VARCHAR(8000)` do NQuantic era limite de SQL Server |
+| SQL Server | fase própria depois da F1, pela chave de banco; o que foi escrito para ele na v3 fica como forma a portar [ADR-035] |
+
+`[INFERIDO]` Por que `PROCEDURE`: no PostgreSQL só a `PROCEDURE` chamada por `CALL`, fora de bloco
+transacional aberto, pode fazer `COMMIT` e `ROLLBACK`. A `FUNCTION` roda inteira na transação de
+quem chama. Como a `spt` controla o próprio escopo (ADR-005), ela precisa ser `PROCEDURE`.
+[ADR-015]
+
+### A escolha do banco
+
+`[AUTOR]` O banco é escolhido por configuração, e a escolha não aparece no resto da superfície.
+[ADR-035]
+
+| | Decisão |
+|---|---|
+| Onde se escolhe | chave nas options do `AddBksEngine`: enum público `BksDatabase`, em `Bks.Engine.Hosting` |
+| Padrão | `PostgreSql`, valor zero do enum |
+| Alcance | **um banco por motor**; log, chave, trilha e catálogo ficam num banco só [ADR-049] |
+| Quem responde pela escolha | **a composição**: `Hosting` lê a chave e registra a implementação interna daquele banco — o runner da `spt`, a leitura do catálogo e do log, o armazenamento da chave de idempotência e a política da string de conexão |
+| Onde vivem os adaptadores | `Internal/Database/{Banco}/`, `internal`, um por banco |
+| O que não muda com o banco | sessão, transação, envelope e resultado: o código do consumidor é o mesmo |
+| Runner | **interno**; não há runner do consumidor. Meio que não seja `spt` é versão menor do motor [ADR-039] |
+| F1 | **só PostgreSQL**, implementado e testado; o enum nasce com um valor |
+| SQL Server | fase própria: o valor `SqlServer` no enum, o adaptador em `Internal/Database/SqlServer/`, DDL, `spx`, template de `spt` e teste de integração. Acrescentar valor ao enum sobe a minor |
+
+A propriedade das options que leva a chave é `Database`. [ADR-047]
+
+### A idempotência
+
+`[AUTOR]` **A idempotência é do motor, no banco, e vem do tipo do executor.** Um cache opcional fica
+na frente do banco, e o motor só o lê. Adotado do NQuantic 3.0.0. [ADR-040]
+
+| | Decisão |
+|---|---|
+| Quem recebe a `[20]` | todo executor transacional, sempre; o executor direto (consulta), nunca. Não há opção que a desligue |
+| Armazenamento da chave | **interno**, no banco do motor; não é porta pública |
+| Quem conclui a chave | a `spx` de log, no `Confirm` e no `Cancel`, atômica com o negócio, sem reconciliação |
+| O que o motor conduz | as outras três mudanças: pendente depois do `Execute`, erro antes da compensação, aguardando decisão |
+| Ponto de extensão | `IBksIdempotencyCache`, em `Bks.Engine.Extensibility`, com uma operação: `FindAsync` |
+| Registro | `AddBksIdempotencyCache<TCache>(critical)`; padrão não crítico |
+| O motor e o cache | consulta o cache antes do banco; **nunca grava nele**. Quem aquece é um mecanismo do consumidor, fora do motor |
+| O que o cache responde | só desfecho final: concluída com sucesso, concluída com erro. Pendente, aguardando e ausência vão ao banco |
+| Regra do contrato | o cache pode esquecer uma chave, nunca responder diferente do banco |
+| Cache não crítico que falha | segue pelo banco; a falha vai à telemetria |
+| Cache crítico que falha | recusa antes de executar, com erro tipado próprio |
+| Conformidade | suíte em código-fonte, classe base abstrata, em `tests/.../Contracts/`; quem escreve o adapter copia e roda |
+
+O sucesso gravado muda uma vez: o estorno automático da `[50]` crítica leva a chave a erro. Acompanhar
+essa mudança é de quem aquece o cache. [ADR-030, ADR-040]
+
+`BksIdempotencyMode`, o modo `Disabled` e o `IDistributedCache` saem com o ADR-036. [ADR-040]
+
+### A API de exemplo
+
+`[AUTOR]` Um projeto de exemplo exercita à mão o que o motor expõe. [ADR-037]
+
+| | Decisão |
+|---|---|
+| Projeto | `app/dotnet/samples/Bks.Engine.Sample.Api`, Minimal API, na solution `Bks.Engine.slnx` |
+| Uso | **só teste manual**: chamadas num `.http` versionado ao lado do projeto; sem teste automatizado, sem contêiner |
+| Superfície | **só a pública**: referência por projeto ao `Bks.Engine`, sem `InternalsVisibleTo`. O que o exemplo não consegue fazer com o público é lacuna na superfície |
+| Pacote | `IsPackable` falso; não é entregável, e o `pack` segue gerando um pacote só |
+| Dependências | o ASP.NET Core vem pelo SDK Web; nenhum `PackageReference`. Linha própria, vazia, em `PACOTES.md` |
+| Quando | nasce na FEAT de composição e sessão; toda FEAT que acrescenta superfície pública acrescenta o uso dela ao exemplo e ao `.http` |
+| Banco | a conexão com o PostgreSQL local é configuração do desenvolvedor, fora do repositório |
+| Forma | **mostra o uso ideal**, sem comentário, nome ou rota que diga que algo mudou; é item de DoD de toda FEAT que toca a superfície de uso [ADR-041] |
+| O mínimo | uma transação que grava só com os corpos padrão e `ApplyRuleAsync`; uma com efeito depois da `spt` no `Confirm`; uma com `rehydrate`; uma consulta por executor direto; o reenvio da mesma chave; a avaliação recusando entrada inválida; um cache em memória, desligado por padrão [ADR-041] |
+| Domínios | **três**, cada um num grupo de rota com o seu canal: `/wallet` — validar senha, consultar saldo, transferir entre contas; `/gym` — cadastrar aluno, consultar o treino do dia, anotar feedback; `/clinic` — agendar consulta, consultar a agenda de um médico ou de todos, cadastrar médico. As nove transações cobrem os sete usos mínimos [ADR-046] |
+| SQL de domínio | tabelas, `spt` e o mais que cada domínio precisar, em `sql/` dentro da pasta da API de exemplo, **fora** do artefato de scripts do motor [ADR-046] |
+| Senha | validar senha é consulta, pelo executor direto: a senha não vai ao log, porque o executor direto nunca liga o `Register` [ADR-050], a `spt` compara contra hash e devolve só válido ou inválido, e nada dela entra em span [ADR-046] |
+| Roteiro | o README da API de exemplo traz o ambiente: PostgreSQL local, string de conexão por user-secrets ou variável `Bks__Secrets__ConnectionString`, como subir a API e o que cada chamada do `.http` exercita; o README de `app/dotnet/` separa motor e exemplo [ADR-046] |
+| Recorte | a FEAT de composição e sessão cria os três grupos com uma rota que só abre a sessão; as transações, as `spt` e as tabelas de domínio entram na FEAT de transação [ADR-046] |
+| Exposição | toda recusa sai `422`, com a coleção de erros — código, natureza e mensagem, na ordem do motor —; a fonte vai só ao log, como no `DebugNqSdkAPI` [ADR-048] |
+
+Não substitui o critério do release, em que a solução consumidora usa o **pacote publicado**.
+
+### A entrega 1.0.0
+
+`[AUTOR]` **A 1.0.0 entrega de uma vez o que estava em F1 a F5**, só com PostgreSQL. O SQL Server segue
+em fase própria, como minor. O recorte em FEATs continua; nenhuma parte é publicada sozinha.
+[ADR-041]
+
+**O pacote documental é item de DoD do release** [ADR-041]:
+
+| Artefato | O que traz |
+|---|---|
+| `app/dotnet/README.md` | o guia de uso, cada tópico no roteiro situação → o que fazer → o que o motor faz → exemplo → limite; sem ADR, spec nem código SDD |
+| `app/dotnet/ARCHITECTURE.md` | inventário de todos os tipos por namespace, o caminho de execução salto a salto, a máquina de estados, o banco e a razão de cada decisão |
+| `app/dotnet/DEBUG.md` | ler o trace de uma transação; código de erro → causa → onde olhar; consultas ao log, à chave e à trilha; chave travada, compensação que falhou, procedure ausente |
+| `app/dotnet/CHANGELOG.md` | o que entra, sai e quebra por versão |
+| README da API de exemplo | o que cada rota e cada chamada do `.http` exercita |
+| `outputs/treinamento/` | formato do NQ, enxuto: roteiro por dia em `.md` e um índice HTML, sem domínio bancário, exercícios sobre a API de exemplo |
+| diagrama de arquitetura | HTML autocontido pelo `archify` |
+
+A documentação é conferida contra o código antes de fechar: no NQ, a que se estimava boa tinha cerca de
+110 afirmações divergentes. [ADR-041]
+
+**Critérios de construção**, tirados dos achados do parecer NQ de 26/10 [ADR-041]:
+
+| Critério | Achado NQ |
+|---|---|
+| caminho da sessão ao driver com no máximo sete saltos, nenhum só repassando | G01 |
+| método do motor com no máximo 30 linhas; acima, justificativa no `ARCHITECTURE.md` | G02, G08, G10 |
+| nenhum `bool` de modo atravessando assinaturas: valor nomeado | G11 |
+| o runner devolve o estado da `spt` com o resultado; o TXC é somente leitura e não carrega retorno | G07, G11 |
+| conversão por `object` só num método nomeado, com guarda de tipo | G05 |
+| nenhum ramo de produção só para teste | G03 |
+| o batimento de contrato é testado contra o serializador do motor | G13 |
+| integração com PostgreSQL real por Testcontainers para todo adaptador e toda `spx` | P14, G14 |
+| lista aprovada da superfície pública, conferida por teste; documentação XML em todo membro público | CHANGELOG NQ |
+
+**O recorte em FEATs** [PRD v10 § 9, ADR-047]: guardas → composição e sessão → esquema SQL → transação
+→ telemetria → publicação e documentação. O registro tipado, a autorização e a cifra ficam na FEAT de
+transação, junto do executor, sem tipo-casca antes.
+
+**A publicação** [ADR-045]: o pacote vai ao GitLab Package Registry; os scripts de
+`app/sql/postgresql/` saem num arquivo compactado anexado à mesma release, com a mesma versão, e
+trazem `migrations/`, só acrescentadas, registradas em `bks.schema_version` e aplicadas pelo consumidor.
+A pipeline de publicação — tag, `pack`, registro e anexo — é artefato do release.
+
+**O release fecha com o `/bks:maintainability`**, mesma rubrica do parecer NQ. Meta: 85 ou mais.
+[ADR-041]
 
 ---
 
 ## Usuários
 
 O consumidor do motor é **o próprio time de desenvolvimento**, não um usuário final. Duas formas de
-uso, ambas de primeira classe: [ADR-001]
+uso, ambas de primeira classe: [ADR-001, ADR-039]
 
-| Consumidor | Escopo de sessão | Origem da identidade |
+| Consumidor | Sessão | Origem da identidade |
 |---|---|---|
-| **API HTTP** | `Scoped` — uma sessão por requisição | header da requisição |
-| **Worker / daemon** | `Singleton` — uma sessão na subida | configuração; o `UserId` é o próprio serviço |
+| **API HTTP** | uma por requisição, `await using` | header da requisição |
+| **Worker / daemon** | uma por unidade de trabalho, `await using` | o cabeçalho que o Worker monta; o `UserId` é o próprio serviço |
 
-O motor não presume qual dos dois está ativo: o acessor de sessão atende os dois com a mesma
-assinatura. [ADR-001]
+A sessão abre um escopo do contêiner, e o executor e as etapas vivem nele. O escopo da sessão não é o
+da requisição HTTP: o dado da requisição entra pelo cabeçalho ou pela entrada, o que vale igual para API
+e Worker. [ADR-039]
+
+> Pela persona do NQ 3.0.0, o leitor do código e da documentação é o **desenvolvedor pleno** (3 a 5
+> anos). É a régua do README, do treinamento e do parecer de fechamento. [ADR-041]
 
 `[AUTOR]` Com a regra de negócio na aplicação e os steps no motor, o consumidor pode implementar
 API, serviço ou qualquer aplicação — síncrona ou assíncrona, **inclusive baseada em SEDA**. O motor
@@ -218,36 +437,57 @@ não presume o modelo de hospedagem. [STEPS-E-ACTIONS.md §2]
 
 ### Dentro
 
-- **Componente em .NET e em Go**, com a essência especificada de forma neutra
-  [MOTOR-EM-DUAS-PLATAFORMAS.md]
-- **Pacotes .NET**: `Bks.Engine` (Core), `Bks.Engine.SqlServer`, `Bks.Engine.PostgreSql` [ADR-004]
-- **Scripts de banco**: schema do journal, tabela de log de negócio, `spx` auxiliares e o
-  **template de `spt` normativo** — o motor é um combo de biblioteca **mais** scripts [ADR-002]
-- Pipeline de cinco etapas com obrigatoriedade declarada [ADR-003]
+- **Componente .NET 10: um assembly e um pacote, `Bks.Engine`** [ADR-033, ADR-034]
+- **Banco escolhido por chave nas options**, PostgreSQL padrão e único da F1, com o adaptador interno
+  ao assembly; o adaptador da API-ACL, quando existir, também entra no mesmo assembly [ADR-033,
+  ADR-035]
+- **Scripts de banco**, em **PostgreSQL**, no schema `bks`: log de negócio, chave de idempotência e
+  trilha, catálogo de transações, `spx` e `fcn` auxiliares e o **template de `spt` normativo** — o motor
+  é um combo de biblioteca **mais** scripts [ADR-002, ADR-015, ADR-016, ADR-049]
+- Pipeline de quatro etapas de ordem fixa, precedido da autorização [ADR-003, ADR-017, ADR-043]
 - Contrato fixo de `spt`: assinatura única para toda transação do sistema [ADR-002]
+- Registro tipado por código, catálogo de transações e contrato permanente conferido por JSON Schema
+  [ADR-014, ADR-039]
+- **Executor obrigatório**, transacional ou direto, que conduz a cadeia de actions [ADR-039]
+- Modos de execução: completo em duas fases e **Evaluate** [ADR-014, ADR-039]
+- Portas de identidade, autorização, segredo e cifra; o adaptador padrão é "host confiável"
+  [ADR-017, ADR-038]
 - Máquina de estados da transação, com recuperação e estorno [ADR-003]
-- Idempotência com guarda de replay [ADR-003, ADR-004]
-- Journal transacional em duas camadas [ADR-003]
-- Observabilidade por OpenTelemetry, com `TraceId` e `SpanId` no contrato [ARQUITETURA.md]
+- Idempotência imposta pelo tipo do executor, no banco, com um cache opcional só lido pelo motor
+  [ADR-003, ADR-004, ADR-040]
+- **Pacote documental** — README de uso, ARCHITECTURE, DEBUG, CHANGELOG e treinamento [ADR-041]
+- Registro durável em três tabelas — log de negócio, chave de idempotência e trilha —, sem journal separado [ADR-003, ADR-049]
+- Observabilidade por OpenTelemetry, com `TraceId` e `SpanId` no contrato; spans e quatro métricas
+  emitidos pelo motor, e telemetria composta a pedido do cliente (§ Telemetria) [ARQUITETURA.md;
+  ADR-020]
 - **Vocabulário normativo com guardas executáveis** [VOCABULARIO-E-GUARDAS.md]
 
 ### Fora
 
 | O que | Por que |
 |---|---|
-| Host, interface, ponto de entrada de produção | é componente, não aplicação [CLAUDE.md] |
-| **Qualquer coisa de HTTP** | componente não faz HTTP; quem expõe decide o status pelo `Type` do erro [COLECAO-DE-ERROS.md, 2ª rodada] |
-| ORM, SQL ad-hoc | procedure-only é premissa do processo transacional [ADR-002] |
-| Cofre de credencial | configuração vem do host [ADR-001] |
-| Publicação de evento (broker) | não é decisão do motor; o consumidor tem o journal e publica no próprio host [ADR-002] |
+| Host, interface, ponto de entrada de produção | é componente, não aplicação [CLAUDE.md]. A API de exemplo é exceção nomeada: teste manual, fora do pacote (§ A API de exemplo) [ADR-037] |
+| **HTTP no núcleo** | o núcleo não faz HTTP de negócio; quem expõe decide o status pelo `Type` do erro. O único HTTP de negócio do projeto é o adaptador da API-ACL, numa área própria do assembly, confinada pela guarda [ADR-033]. O exportador OTLP da telemetria é **exceção nomeada**: transporte do SDK de telemetria, nunca chamado pelo código do motor (§ Telemetria) [COLECAO-DE-ERROS.md, 2ª rodada; ADR-017; ADR-020] |
+| ORM, SQL ad-hoc | procedure-only é premissa do processo transacional, e com o runner interno vale por construção: nenhuma porta pública leva a conexão [ADR-002, ADR-039] |
+| Runner do consumidor | o runner é interno [ADR-039] |
+| Gravação no cache de idempotência e aquecimento dele | o motor só lê o cache; aquecer é do consumidor [ADR-040] |
+| Desligar a idempotência de transação que grava | imposta pelo tipo do executor [ADR-040] |
+| Adaptador de cofre de credencial | a porta de segredo existe; a fonte entregue é a configuração do host. Conjur e similares ficam fora [ADR-001, ADR-017] |
+| Identity provider específico (Keycloak, CyberArk) e validação JWT própria | a identidade chega pela porta; quem valida token é o host ou a futura API-ACL [ADR-017] |
+| Licença, HSM, SQLCLR | do NQuantic, sem papel aqui [ADR-014, ADR-017] |
+| Objetos `spi` (integração) e `spc` (carga) | só `spt`, `spx` e `fcn` [ADR-015] |
+| Publicação de evento (broker) | não é decisão do motor; o consumidor tem o log de negócio e publica no próprio host [ADR-002, ADR-049] |
 | Scheduler / varredura de transação órfã | o motor entrega a operação de recuperação; a varredura é do host [ADR-003] |
-| Regra de negócio | roda na aplicação, nos steps [ADR-004, PAPEL-DA-SPT-E-ERROS.md §1] |
-| **Orquestração da cadeia de actions** | quem encadeia é o cliente [COLECAO-DE-ERROS.md §5] |
+| Regra de negócio **do motor** | o motor não traz regra; a do consumidor roda na aplicação **e/ou** na `spt` (§ O papel da `spt`) [ADR-004, PAPEL-DA-SPT-E-ERROS.md §1, ADR-014] |
+| **Regra de negócio dentro da base do executor** | a base conduz a cadeia; a regra é o `ApplyRuleAsync` do consumidor [ADR-039] |
 | **Política de exposição de erro** | liberdade total do cliente [COLECAO-DE-ERROS.md §9] |
 | Montagem do response | acontece no adapter, fora do pipeline [ADR-004] |
 | Modelos de domínio prontos | não há estrutura bancária aqui [ADR-004] |
 | Vocabulário e hierarquia de agência bancária | sai inteiro; quem tiver põe no payload [ADR-004] |
 | Implementação do provedor de data de referência | a porta é declarada, a implementação é do consumidor [ADR-001] |
+| **Go** | revogado; o motor é só .NET 10 [ADR-034] |
+| **SQL Server na F1** | entra em fase própria, pela chave de banco [ADR-035] |
+| Banco por transação | um banco por motor [ADR-035] |
 
 ---
 
@@ -258,29 +498,63 @@ transacional**, e são o lugar onde a regra de negócio do consumidor roda. O mo
 esqueleto — pré-processamento, processamento e pós-processamento — e acrescenta dois steps
 específicos. [STEPS-E-ACTIONS.md §2]
 
-Cinco etapas de ordem fixa; o consumidor não reordena, só decide se registra as opcionais. [ADR-003]
+**Quatro etapas de ordem fixa: `[10]` → `[20]` → `[40]` → `[50]`.** O consumidor não reordena, só
+decide se registra as opcionais. A `[30] PreProcessing` saiu: o enriquecimento por leitura vai no
+`ValidateAsync` do executor, e os números não mudam porque nomeiam o span `step.{Order}`. [ADR-003,
+ADR-043]
 
 | # | Etapa | Obrigatória | Papel |
 |---|---|---|---|
-| `[10]` | Validation | não | regras **mínimas de acionamento** da transação; e **mapeamento ou transformação de contrato**, da porta de consumo do cliente para a porta de entrada da transação atendida pelo motor. Não toca no banco |
-| `[20]` | Idempotency | **sim** | guarda de replay: diminuir o custo de processar mensagem repetida. Achou a chave, encerra o pipeline |
-| `[30]` | PreProcessing | não | enriquece; etapa sobrescrita onde parte da regra de negócio pode rodar. É onde a aplicação chama a `spt` com `Validate` |
-| `[40]` | Processing | **sim** | **dar sentido à transação na camada de negócio**. Único ponto de escrita; chama **uma action por vez** |
+| `[10]` | Validation | não | **validação pura da entrada**: regras mínimas de acionamento. Não lê o banco nem chama sistema externo, porque roda também na avaliação. A transformação do DTO de consumo para a entrada da transação é da fábrica do envelope [ADR-039] |
+| `[20]` | Idempotency | **sim** no executor transacional; não existe no direto | guarda de replay: diminuir o custo de processar mensagem repetida. Achou a chave, encerra o pipeline [ADR-040] |
+| `[40]` | Processing | **sim** | **dar sentido à transação na camada de negócio**: é o executor. Único ponto de escrita; a base conduz `Validate → regra → Execute → Confirm`, com o `Cancel` no desvio [ADR-039] |
 | `[50]` | PostProcessing | não | (a) conclusão de alguma perna, quando se deseja two-phase commit em arquitetura baseada em eventos; (b) difundir algo que deva ser informado a partir do processamento. **Roda também em falha** |
 
 `[AUTOR]` **A regra de negócio não mora num step só.** Pode ser feita em etapas sobrescritas de
 validação e pré-processamento, ou durante o próprio processamento. Os steps ordenam; não prescrevem
 em qual deles a regra cabe. [STEPS-E-ACTIONS.md §2]
 
-`[50]` **não monta resposta** — a montagem acontece no adapter, fora do pipeline. Fire-and-forget é
-suportado: a aplicação pode responder e deixar `[50]` correr fora do request. [ADR-004]
+`[50]` **não monta resposta** — a montagem acontece no adapter, fora do pipeline. [ADR-004]
+
+**A `[50]` é crítica ou não crítica.** `[AUTOR]` O consumidor declara no registro da transação; o
+padrão é não crítica. Vale no `Execute` e na decisão da pendente. Adotado como no NQuantic.
+[ADR-024]
+
+| `[50]` | Execução | Quando falha |
+|---|---|---|
+| não crítica | **assíncrona, fire-and-forget**: a resposta sai no fim do `[40]` | o cliente já recebeu o desfecho do `[40]`; a falha fica no span |
+| crítica | **síncrona**: a resposta só sai depois dela | depois de o `[40]` confirmar, o motor **estorna automaticamente** e devolve o erro da `[50]` mais um erro `Infrastructure` do motor: "o pós-processamento crítico falhou e a transação não foi reportada como concluída" |
+
+- **O estorno automático não abre transação de estorno.** `[AUTOR]` O motor chama a ação `Cancel` da
+  própria `spt` com `@pExpectedStatus` igual a `Confirmed`, sobre a mesma transação, que termina em
+  `Reversed` sem referência (§ Recuperação e estorno). Se o estorno falha, vale a regra de toda
+  compensação: `CompensationFailed`. [ADR-030]
+- **Sucesso da `[50]` não apaga falha do `[40]`**, e falha do `[40]` não tem o que estornar.
+- Registrar a `[50]` crítica como fire-and-forget é falha de composição. [ADR-024, ADR-030]
 
 `[AUTOR]` **A telemetria e as funções comuns são do próprio step, não do consumidor.** O step base
 abre o span, mede, captura erro e fecha — quem escreve um step de negócio não escreve instrumentação
 de tracing. [REGISTRO-IMPLICITO-NA-ACTION.md §2]
 
-> [!uncertain] O nome e a superfície do tipo base de step não estão fixados, nem que funções além de
-> telemetria ele oferece. [REGISTRO-IMPLICITO-NA-ACTION.md §2]
+**As bases de etapa.** `[AUTOR]` Uma base pública por etapa do consumidor; a ordem e as actions
+permitidas são fixas nela, não declaradas. [ADR-044]
+
+| Base pública | Etapa | Registro | Actions |
+|---|---|---|---|
+| `BksValidationStep<TIn>` | `[10]` | `.Validation<T>()` | nenhuma — validação pura [ADR-039] |
+| `BksPostProcessingStep<TEnvelope, TOut>` | `[50]` | `.PostProcessing<T>(critical)` | `Confirm`, `Cancel` |
+
+A `[20]` é do motor, sem base pública, e consulta a chave como `Validate`. A `[40]` é o executor, a
+única irrestrita (§ O executor). A base interna `BksStep<TSubject>` abre o span `step.{Order}`, mede,
+captura o erro e o marca no span, e as duas bases públicas derivam dela. O tipo impede registrar a
+etapa no lugar errado. [ADR-014, ADR-044]
+
+### A autorização precede o pipeline
+
+`[AUTOR]` Antes do `[10]`, o motor consulta o `IBksAuthorizer`: a identidade da sessão pode executar o
+código X, no canal Y, com a action Z? É **pré-condição fixa**, não step do consumidor — o consumidor
+não a reordena nem a desliga. Com o adaptador padrão "host confiável", a resposta é sempre sim.
+[ADR-017]
 
 ### O que "transação" quer dizer neste projeto
 
@@ -288,8 +562,8 @@ de tracing. [REGISTRO-IMPLICITO-NA-ACTION.md §2]
 de transação** — não a uma instância de execução nem à transação de banco. É a unidade que o
 consumidor escreve ao implementar um tipo transacional sobre o motor. [STEPS-E-ACTIONS.md §2]
 
-O termo é sobrecarregado e os três sentidos convivem: `bks_transaction` é a linha de journal,
-`BEGIN TRAN` é a transação ACID, e o handler é a terceira coisa.
+O termo é sobrecarregado e os três sentidos convivem: a linha de `bks.business_log` é o registro da
+transação, `BEGIN TRAN` é a transação ACID, e o handler é a terceira coisa. [ADR-049]
 
 ### Por que `[20]` não é redundante com a guarda da `spt`
 
@@ -321,30 +595,37 @@ ao efetivado, e a chamada de cancelamento de um estado.
 `Validate = 1 · Execute = 2 · Confirm = 4 · Cancel = 8` — tipo bitmask. [ADR-003, ADR-007]
 
 - `Execute`, `Confirm` e `Cancel` são **transicionadoras**
-- **`Register` não está na API pública.** O motor liga o bit `16` ao montar `@pAction` sempre que a
-  action for transicionadora; **o contrato SQL não muda** — o template segue testando
-  `@pAction & @cRegister` e o bit chega ligado [ADR-007]
+- **`Register` não está na API pública.** O motor liga o bit `16` ao montar `p_action` no `Execute`, no
+  `Confirm` e no `Cancel` **do executor transacional**, sempre; na chamada do executor direto, nunca. O
+  tipo do executor decide, e não há coluna no catálogo nem opção que o consumidor ligue. O template
+  segue testando `p_action & c_register` [ADR-007, ADR-050]
+- **A `spt` que persiste recusa a chamada sem o bit.** Ela declara `c_persists := true`; com o bit
+  desligado numa transicionadora, devolve `Infrastructure` `50600` e não grava nada. A `spt` de
+  consulta declara `false`. `Validate` sozinho não persiste e passa [ADR-050, FEAT-esquema-sql regra 21]
 - `Validate` combina com uma transicionadora, ou vai sozinho. `Validate` sozinho não registra;
-  `Validate | Execute` registra porque `Execute` registra [ADR-007]
+  `Validate | Execute` registra porque `Execute` registra. O NQ 3.2.0 não liga o bit quando o `Validar`
+  vem junto; aqui a regra do ADR-007 fica [ADR-007, ADOCAO-NQUANTIC-V3-2.md]
 - **nunca duas transicionadoras** na mesma chamada
 - o motor é **sempre two-phase**: `Execute` deixa em `Executed`; `Confirm` leva a `Confirmed`
 - **action não implementada é no-op**, não erro
 
 ### Quem encadeia as actions
 
-`[AUTOR]` **O cliente, não o motor.** [COLECAO-DE-ERROS.md §5]
+`[AUTOR]` **A base do executor, não o cliente.** [ADR-039]
 
 ```
-cliente (API ou serviço)
-  ├── Validate      → motor → spt traz dados; a aplicação aplica a regra
-  └── Execute       → motor → resultado
-        sucesso → o cliente aciona Confirm
-        erro    → o cliente cai no catch e aciona Cancel
+IBksSession.ExecuteAsync(code, input)
+  └── [40] executor transacional (base do motor)
+        ValidateAsync(envelope, query)   → spt Validate; traz os dados
+        ApplyRuleAsync(...)              → a regra da aplicação; abstract
+        ExecuteAsync(envelope, persist)  → spt Execute
+        sucesso → ConfirmAsync(envelope, persist) → spt Confirm
+        falha depois do Execute → a base chama CancelAsync(envelope, persist) → spt Cancel
 ```
 
-É por isso que `[40] Processing` chama **uma action por vez**. A descrição anterior do material —
-`[40]` chamando `Execute` **e** `Confirm` — sugeria o motor encadeando as duas e foi corrigida nesta
-versão.
+Cada ação chama **a `spt` da própria action, uma vez**: a segunda chamada é recusada. O cliente vê
+uma chamada só. Até a v12 o cliente encadeava, e `[40]` chamava uma action por vez (ADR-011,
+superseded).
 
 ### Compensação é nova alteração, não desfazimento
 
@@ -355,11 +636,163 @@ conhecendo a informação anterior, chama-se de novo para alterar **como se desf
 Exemplo canônico: transação de débito de 100. No cancelamento, sabendo que o valor é 100 e que a
 transação é de débito, o desfazimento **credita** 100.
 
-Isso pode ficar na própria `spt` ou na camada de aplicação — o motor não obriga um dos dois.
+Quem dispara é a base do executor, que chama o `CancelAsync`. Como compensar continua livre: no bloco
+`Cancel` da `spt`, ou no `CancelAsync` do executor, antes ou depois da chamada à `spt`. [ADR-039]
 
 **O mesmo mecanismo serve estorno.** Estornando um débito concluído: sabe-se que saiu valor; sendo
 estorno, retorna-se o mesmo valor, **grava-se esta nova transação de estorno** e marca-se a concluída
 como estornada, **com a chave da transação de estorno** — referência cruzada, para haver rastro.
+
+---
+
+## Registro, catálogo e contrato
+
+Adotado do NQuantic (ADR-019, 021, 027, 029 e 031 NQ) [ADR-014], na forma do 3.0.0 (ADR-079 a 082
+NQ) [ADR-039].
+
+### Registro por código
+
+O consumidor registra cada tipo de transação **por código**, num builder tipado. Quem chama só vê
+`ExecuteAsync(code, input)`; o envelope fica escondido. [ADR-039]
+
+```csharp
+builder.Services
+    .AddBksEngine(builder.Configuration.GetSection("Bks").Get<BksEngineOptions>()!)
+    .AddBksTransaction<CreateOrderInput, CreateOrderEnvelope, CreateOrderOutput>(
+        "ORDER.CREATE", order => order
+            .Envelope((seed, input) => new CreateOrderEnvelope(seed, input))
+            .Executor<CreateOrderExecutor>()
+            .Validation<CreateOrderValidationStep>()
+            .PostProcessing<OrderCreatedNotificationStep>(critical: false));
+```
+
+| | Decisão |
+|---|---|
+| Builder | `BksTransactionBuilder<TIn, TEnvelope, TOut>`, em `Bks.Engine.Hosting` |
+| Envelope | `.Envelope(create)` obrigatório: `(seed, input) => envelope`, pura. `.Envelope(create, rehydrate)` quando o gravado difere do request; `rehydrate` que devolve nulo recusa a decisão sem chamar a `spt`. Depois de qualquer das duas, o motor repõe a saída e o estado. **Não há mapeador** |
+| Executor | `.Executor<T>()` obrigatório; o tipo decide se há `[20]` [ADR-040] |
+| Etapas | `.Validation<T>()` e `.PostProcessing<T>(critical)`, opcionais |
+| Dependências | o executor e as etapas são resolvidos por tipo, do escopo da sessão; as portas da aplicação — antifraude, registro de incidente — entram pelo construtor, com o tempo de vida que o host registrou, `Scoped` e `HttpClient` tipado inclusive |
+| Composição errada | falta envelope, falta executor ou código repetido: `BksCompositionException` na subida, com o código. É erro de programação; não fere o Result Pattern |
+
+O consumidor escreve tipos, não fábricas `Func<IServiceProvider, T>`; o ADR-028 está superseded.
+
+### O executor
+
+`[AUTOR]` **Hierarquia selada.** [ADR-039]
+
+| Tipo | Para | `[20]` |
+|---|---|---|
+| `BksExecutor<TEnvelope, TOut>` | base comum, construtor `private protected`; o consumidor não a estende direto | — |
+| `BksTransactionalExecutor<TEnvelope, TValidation, TOut>` | transação que grava | sempre |
+| `BksDirectExecutor<TEnvelope, TOut>` | consulta: `ExecuteAsync(envelope, query)` chama a `spt` com `Execute`, sem o bit `Register`, e não grava [ADR-050] | nunca |
+
+**No transacional, cada ação recebe a chamada à `spt`.** `ValidateAsync`, `ExecuteAsync`,
+`ConfirmAsync` e `CancelAsync` são `virtual` e recebem um `BksSptCall<T>` amarrado à action delas; o
+corpo padrão é chamá-lo. **Só `ApplyRuleAsync` é `abstract`.** A base guarda em tempo de execução:
+
+- o `BksSptCall<T>` só chama a `spt` da própria action; a segunda chamada é recusada;
+- ação transicionadora que devolve sucesso sem chamar a `spt` vira erro tipado;
+- ordem, `try` e compensação ficam privados na base;
+- `RecoverAsync` é do motor;
+- o dado externo que a `spt` precisa gravar entra pelo envelope.
+
+**O tipo do executor separa consulta de gravação no banco.** `[AUTOR]` Uma `spt` que grava, ligada por
+engano a um executor direto, recusa com `50600` antes de gravar. Uma consulta ligada a um executor
+transacional grava log e conclui a chave: é uso errado, visível no log, sem dano ao desfecho.
+O NQ 3.2.0 resolve o mesmo problema pela coluna `GravaLog` do catálogo, recusada aqui: a consulta que
+esquecesse o `false` deixaria uma linha `P` órfã, e o executor transacional com `false` não concluiria
+a chave. [ADR-050]
+
+**O efeito depois da `spt` não muda o resultado.** `[AUTOR]` O que a ação faz depois de a `spt` do
+`Confirm` confirmar vai ao span se falhar, e a resposta é sucesso — só um estorno desfaz a confirmada.
+Depois da `spt` do `Cancel`, a resposta é a falha que motivou a compensação. Exceção e cancelamento da
+chamada incluídos. É a regra do ADR-029, aplicada ao corpo da ação no lugar dos ganchos `OnConfirmed`
+e `OnCancelled`, que saem. O NQ 3.0.0 deixa esse caso só em contrato de comentário, e o aviso que lança
+no Confirmar desfaz a confirmada (G12 do parecer NQ). [ADR-029, ADR-039]
+
+### Catálogo de transações
+
+Tabela do motor, `bks.transaction_catalog`, com **código, versão, `spt`, contrato de entrada,
+contrato de resposta, ativo e tempo limite**. Chave `(transaction_code, version)` e uma linha ativa por
+código, por índice único parcial. O consumidor a preenche. É lida **por transação, sem cache** — o
+motor não guarda estado entre requisições (ADR-012 NQ) —, por `SELECT` inline no adaptador: a única
+leitura fora de rotina; toda escrita do motor continua por procedure. [ADR-049, FEAT-esquema-sql
+regra 8]
+
+O catálogo não tem coluna de log: quem decide o registro é o tipo do executor. [ADR-050]
+
+**O tempo limite da `spt` é por transação.** `[AUTOR]` Coluna `timeout_seconds`, `integer not null
+default 30`; `0` é sem limite, para processamento em lote. O motor aplica o valor ao comando da `spt`
+em toda action da transação; o valor não aparece na superfície pública. O `ExecutionTimeout` das
+options é outra coisa: o prazo para apurar `ExecutionUnknown`. (ADR-085 NQ) [ADR-039]
+
+### Contrato permanente
+
+- **O contrato é fixo por código.** Contrato novo exige código novo. A versão só memoiza a
+  conferência; não decide a reidratação de transação antiga.
+- **O JSON Schema confere a mensagem, não o envelope:** a entrada da transação e o payload que vai à
+  `spt`.
+- A conferência roda na composição e é memoizada por (código, versão, tipo).
+- O batimento usa o nome que o serializador do motor escreve, `[JsonPropertyName]` incluído, e é
+  testado contra o próprio serializador (G13 NQ). [ADR-039, ADR-041]
+- Pacote: `JsonSchema.Net`, no draft 2020-12.
+
+### Ações no envelope e runner interno
+
+O envelope expõe `Validate`, `Execute`, `Confirm` e `Cancel`, e diz a mensagem de cada uma:
+`ToInputMessage`, `ToConfirmMessage` e `ToCancelMessage` devolvem **`BksActionMessage`**, selado,
+criado por `BksActionMessage.From(body)`. O motor serializa uma vez, com as opções dele, e o mesmo JSON
+vai à `spt` e ao log. `From` recusa `string` e o próprio envelope. [ADR-039]
+
+```csharp
+public override BksActionMessage ToInputMessage() =>
+    BksActionMessage.From(new { CustomerId, Items, Total });
+```
+
+Quem executa as actions é o **runner, interno**. NSU, gravação do log e leitura do estado são sempre
+do motor. O procedure-only do ADR-002 vale por construção: nenhuma porta pública leva a conexão.
+Supersede a porta de runner trocável do ADR-014 e do ADR-035. [ADR-039]
+
+### Modos de execução
+
+`[AUTOR]` **Três modos, como no NQ 3.0.0.** [ADR-039, ADR-042]
+
+| Rota em `IBksSession` | Modo | Etapas | Persiste |
+|---|---|---|---|
+| `ExecuteAsync` | `Complete` | contrato → `[10]` → `[20]` → executor (`Validate → regra → Execute → Confirm`) → `[50]` | sim |
+| `ExecutePendingAsync` | `Pending` | contrato → `[10]` → `[20]` → executor, que para depois do `Execute` → `[50]` | sim, e a chave aguarda a decisão |
+| `EvaluateAsync` | `Evaluate` | contrato → `[10]` → `Validate` e regra | **nada**, nem consome a chave; sem `[50]` |
+| `ConfirmPendingAsync` | `ConfirmPending` | recuperação → cabeçalho → aceitação → `ConfirmAsync` → `[50]` | sim |
+| `CancelPendingAsync` | `CancelPending` | recuperação → cabeçalho → aceitação → `CancelAsync` → `[50]` | sim |
+
+- O modo viaja no TXC, em `BksExecutionMode`; `Complete` é o zero. O resultado não distingue
+  "executou e aguarda" de "confirmou": quem distingue é a rota. [ADR-042]
+- Os modos devolvem a **coleção de erros inteira**, por um núcleo único de execução; `Error` é o
+  primeiro da coleção. [ADR-039]
+- A avaliação responde o que a execução responderia até a regra. [ADR-039]
+- O pendente vale só para o executor transacional. [ADR-042]
+
+**A pendente é achada por `BksPendingKey(TransactionId, TransactionCode)`**, no tenant da sessão — não
+pela chave de idempotência: só há o que decidir depois de a execução gerar o `TransactionId`. A chave
+fica em **aguardando decisão**, com a saída gravada; o reenvio devolve a saída e o `TransactionId` sem
+executar de novo, e "aguardando" não vence por tempo. A decisão segue § Quem decide, e a decisão
+repetida, e reidrata o envelope pela fábrica do registro. [ADR-019, ADR-042]
+
+**O motor garante protocolo, não governança:** quem decide e quando, prazo de pendência, pendência
+abandonada, alçada e consulta de pendentes em aberto ficam fora. [ADR-042]
+
+### TXC e composição
+
+- **O TXC viaja por parâmetro**, sem `AsyncLocal`, e as portas o recebem inteiro (ADR-020 NQ).
+- **O TXC é somente leitura para o consumidor e não carrega retorno da `spt`**: o runner devolve o
+  estado com o resultado (G07, G11 NQ). [ADR-041]
+- **A composição não faz I/O:** o processo sobe com o banco fora do ar (ADR-016 NQ). Isso estende à
+  composição a regra que já valia para a abertura de sessão.
+- **Critério configuração × execução:** o que não muda entre requisições é configuração; o resto
+  viaja no TXC.
+
+[ADR-014]
 
 ---
 
@@ -371,7 +804,7 @@ central para o SPA de origem, onde a procedure implementava validação e regra 
 
 A regra de negócio é implementada na camada de aplicação — e é para isso que existem os steps. O
 motor não traz regra; ele dá o lugar onde a regra do consumidor roda com telemetria, idempotência e
-journal em volta.
+log em volta.
 
 O que se herda do SPA é a **mecânica**: bitmask de action, blocos `IF @pAction & @cXxx`, um único
 `BEGIN TRAN`, `COMMIT` no fim, `ROLLBACK` em cada guarda. O que não se herda é a **decisão dentro da
@@ -381,6 +814,17 @@ procedure**.
 > regra ali e reportá-la como erro de negócio — o motor aceita e repassa sem questionar. O que se
 > abandonou é a `spt` como lugar natural da regra, não a liberdade de quem a implementa.
 > [COLECAO-DE-ERROS.md §7, §10]
+
+`[AUTOR]` **Regra na `spt` é prevista, não só tolerada.** A regra de negócio pode ficar em parte na
+camada de stored procedures e conviver com validações e regras na aplicação. **Não há a restrição do
+NQuantic**, onde a regra é proibida na procedure (Q-ACT-01 NQ). [ADR-014]
+
+| Onde | Quando |
+|---|---|
+| aplicação — o `ApplyRuleAsync` do executor; a `[10]` só valida a entrada | o caso geral |
+| `spt` | quando a guarda precisa do dado sob lock. O precedente é o ADR-045 NQ: o estorno repete a regra sob lock como guarda de integridade |
+
+O erro de negócio da `spt` volta pelo JSON de erro com tipo `Business`, e o motor repassa sem julgar.
 
 ### Estrutura dos blocos
 
@@ -401,21 +845,51 @@ A estrutura verificada em `docs/input/research/spa_lancccor.sql`, que é a base 
 
 Cada bloco termina com a mesma guarda: erro dispara `ROLLBACK` e retorno imediato.
 
-> [!uncertain] **A guarda de `@@TRANCOUNT` fica ou sai?** O motor chama a `spt` diretamente, sem
-> transação aberta por fora, então na prática seria sempre `0`. Manter é barato e protege quem
-> aninhar; se a decisão for que `spt` nunca aninha, o template fica mais simples sem ela.
-> [`[INFERIDO]` em REGISTRO-IMPLICITO-NA-ACTION.md §4]
+A tabela acima é a referência SPA, em T-SQL. O template normativo é escrito em **PL/pgSQL**; a
+estrutura de blocos se mantém. [ADR-015]
 
-### As duas `spx`
+**A guarda de `@@TRANCOUNT` — fechada para PostgreSQL.** `[INFERIDO]` Uma `PROCEDURE` com `COMMIT`
+ou `ROLLBACK` só roda chamada por `CALL` **fora** de bloco transacional aberto; dentro de um, o
+próprio PostgreSQL recusa a chamada. O aninhamento que a guarda protegia não é possível nesse
+dialeto, então o template PostgreSQL não tem guarda. [ADR-015]
 
-`[AUTOR]` **Uma para log, uma para idempotência** — princípio da responsabilidade única. A de **log
-encapsula** a de idempotência: no caminho normal a `spt` chama a de log e a de idempotência é
-acionada por dentro. A de **idempotência continua chamável por fora**, o que permite à etapa `[20]`
-consultar sem passar pelo log. [STEPS-E-ACTIONS.md §5]
+**No dialeto SQL Server**, a guarda volta a ser decidida quando esse dialeto entrar. Não conta como
+pergunta em aberto enquanto isso.
 
-Os blocos de persistência chamam a `spx` de auditoria, que é **transparente**: a `spt` não sabe se
-ela insere ou atualiza — para a transação tanto faz. A `spt` só precisa saber **se foi feita**, a
-**chave** do que foi alterado e o **retorno** que deve devolver.
+**Os blocos do template PostgreSQL**, na ordem: as constantes `1 · 2 · 4 · 8 · 16` e `c_persists`;
+`Validate`, só consulta, com saída antecipada; a guarda do registro; o registro, etapa 1, com o bit
+`16`; `Execute`, `Confirm` e `Cancel`, cada um no seu `IF`; o registro, etapa 2; o `COMMIT`. O negócio
+roda num bloco com `EXCEPTION`, e o `COMMIT` fica fora dele, porque o PostgreSQL não aceita `COMMIT`
+dentro de bloco com `EXCEPTION`. [ADR-050, FEAT-esquema-sql regras 18 a 22]
+
+### As `spx` e a `fcn` — uma por responsabilidade
+
+`[AUTOR]` O princípio é a **responsabilidade única** [STEPS-E-ACTIONS.md §5]. A v3 o expressava como
+"duas `spx`", uma para log e outra para idempotência. A v5 o aplica às rotinas que o QuanticCore
+mostrou serem necessárias em volta dessas duas. [ADR-016]
+
+| Rotina | Responsabilidade | Quem chama |
+|---|---|---|
+| `bks.spx_log_transaction` | escrita do log de negócio em cada action, em duas etapas — antes e depois do negócio —, e o envelope `info_*` **no mesmo `BEGIN TRAN`**; no `Confirm` e no `Cancel`, conclui a chave | a `spt` |
+| `bks.spx_recover_transaction` | leitura do log e do estado da chave, por id ou pela chave, para apurar o estado e remontar `Confirm` ou `Cancel` | o motor, na recuperação |
+| `bks.spx_reverse_transaction` | marca de estorno na original no `Execute` do estorno, desfeita no `Cancel` dele, com as recusas `60600` a `60604` (§ Recuperação e estorno) | a `spt` de estorno |
+| `bks.spx_idempotency` | estado corrente da chave e a linha da trilha | a `spx` de log, por dentro, e o motor |
+| `bks.fcn_idempotency` | consulta da chave | a etapa `[20]` |
+| `bks.fcn_idempotency_attempt` | a trilha da chave, em ordem: os passos da recuperação | o motor, na recuperação [ADR-051] |
+
+- **A de log continua encapsulando a de idempotência:** no caminho normal, a `spt` chama a de log.
+- **A idempotência continua consultável por fora**, agora pela `fcn`.
+- **Parâmetro fora do domínio é erro de programação:** a rotina lança `22023` com o nome dela e o do
+  parâmetro. Recusa de regra, como a do estorno, nunca é exceção. [FEAT-esquema-sql regra 17]
+- **Não existe equivalente ao `spxRegistrarInfoExecutar` do NQ.** Lá o motor grava o envelope depois
+  do `Execute`; aqui ele entra na mesma transação da action, o que é mais atômico.
+
+A `spx` de log é **transparente**: a `spt` não sabe se ela insere ou atualiza — para a transação
+tanto faz. A `spt` só precisa saber **se foi feita**, a **chave** do que foi alterado e o
+**retorno** que deve devolver.
+
+Quando a guarda de uma etapa 1 não acha a linha, a `spx` de log devolve `p_rows = 0` e não muda nada:
+quem decide o erro é a `spt`. [FEAT-esquema-sql regra 14]
 
 ---
 
@@ -425,23 +899,71 @@ ela insere ou atualiza — para a transação tanto faz. A `spt` só precisa sab
 |---|---|
 | Procedure-only; sem ORM, sem SQL ad-hoc | ADR-002 |
 | O núcleo declara a porta de execução de procedure e não referencia driver | ADR-002 |
-| Assinatura única para toda `spt`: **15 entrada + `@pPayload` + 4 saída** | ADR-002, ADR-004 |
-| Saída por `OUTPUT` (SQL Server) e `INOUT` (PostgreSQL); entrada idêntica nos dois | ADR-002 |
-| Payload como JSON único — sem parâmetros próprios por negócio | ADR-002 |
-| Nomenclatura sem underscore: `sptCreateUser`, `spxLogTransaction` | ADR-002 |
+| Assinatura única para toda `spt`: **núcleo de parâmetros explícitos + `@pContext` + `@pPayload`**, e a saída. Substitui o "15 entrada + `@pPayload` + 4 saída" | ADR-002, ADR-004, **ajustado** por ADR-015 |
+| **Parâmetros ligados por nome** no adapter, nunca por posição | ADR-015 |
+| Saída por `INOUT` (PostgreSQL, primário); `OUTPUT` quando vier o SQL Server | ADR-002, ADR-015 |
+| Payload como JSON único — sem parâmetros próprios por negócio; `jsonb`, sem teto | ADR-002, ADR-015 |
+| Prefixos: `spt` (transação acionada pelo motor), `spx` (auxiliar), `fcn` (function). Sem `spi` nem `spc` | ADR-015 |
+| Nomenclatura `snake_case`, sem aspas, com o prefixo: `spt_create_user`, `spx_log_transaction`, `fcn_idempotency`. Substitui o "sem underscore" da v3 | ADR-002, **ajustado** por ADR-015 |
 | Objetos de banco em inglês — o schema é novo, não há legado a respeitar | ADR-002 |
 
+### O layout da `spt`
+
+`[AUTOR]` O layout de parâmetros fixos do NQuantic precisa ser adaptado. A passagem do contexto para
+a `spt` fica **semelhante ao NQuantic**: cada campo do TXC vira **parâmetro explícito** da `spt`. A
+diferença para o NQ é a ligação **por nome** no adapter, e não por posição — no NQ, trocar a ordem
+de dois parâmetros manda valor para o campo errado sem erro (invariante A-07 NQ).
+[ADR-015]
+
+| Grupo | Parâmetros | Direção |
+|---|---|---|
+| identidade e origem | `TenantId`, `UserId`, `ApproverId?`, `Channel?`, `DeviceId` | entrada |
+| transação | `TransactionCode`, `IdempotencyKey`, `Action` (bitmask), `ExpectedStatus`, `TargetStatus`, `ReferenceDate?` | entrada |
+| identidade da transação | `TransactionId` — o antigo NSU, gerado pela `spt` no `Execute` | entrada e saída |
+| rastreio | `CorrelationId`, `TraceId`, `SpanId` | entrada |
+| domínio | `Context` (`jsonb`) — atributos do consumidor; é onde um banco poria agência e posto | entrada |
+| mensagem | `Payload` (`jsonb`) | entrada |
+| retorno | `PayloadOut` (`jsonb`), `Status`, `Error` (`jsonb`: tipo, código, mensagem, origem) | saída |
+
+**Por que o `Context`:** sem ele, cada domínio pressiona para mudar a assinatura fixa. O motor
+transporta o `Context` e não o abre, como já faz com o payload.
+
+**O que sai do layout do NQuantic:** agência, posto, data contábil, NSU de grupo e instituição como
+`SMALLINT` — são bancários.
+
+**Grafia: `snake_case`, sem aspas** — `p_tenant_id`, `p_action`, `p_payload`. O PostgreSQL passa
+para minúsculo o identificador sem aspas; com camelCase, a ligação por nome dependeria de aspas em
+toda referência. [ADR-015]
+
+Os tipos PostgreSQL exatos (`text`, `uuid`, `bigint`) são artefato do template da `spt`, na F1.
+`TransactionId` substitui o NSU no nome, e o ciclo do NSU (§ NSU) vale igual.
+
+### Objetos auxiliares vindos do QuanticCore
+
+`[AUTOR]` Os bancos core e cross do NQuantic são focados na autorização bancária, mas o **core tem
+tabelas e rotinas do fluxo transacional** que o bks-motor espera — adotar o que for necessário.
+[ADR-014, ADR-016]
+
+| Objeto NQ | Papel | No bks |
+|---|---|---|
+| `LogTransacao` com `spxLogTransacao`, `spxRecuperarLogTransacao` e `spxEstornarLogTransacao` | log de negócio e fonte do desfecho | `bks.business_log` (§ Registro: log, chave e trilha) |
+| `spxRegistrarInfoExecutar` | o motor grava `{input, output}` depois do `Execute` | envelope por action no log |
+| `Idempotencia`, `ControleIdempotencia`, `spxPersistirIdempotencia`, `spxControleIdempotencia`, `fcnIdempotencia` | idempotência em três pernas, replay com o retorno original, trilha por tentativa | `bks.idempotency`, `bks.idempotency_attempt`, a `spx` e as duas `fcn` de idempotência [ADR-049, ADR-051] |
+| catálogo `Transacao` | código, `spt`, contratos, versão, ativo, tempo limite | `bks.transaction_catalog`, lido por `SELECT` como no `NqTransactionCatalogAdapter`; sem a `GravaLog` da 3.2.0 [ADR-049, ADR-050] |
+| `spt` 900/901/902 | anatomia da `spt` | só a anatomia, reescrita em PL/pgSQL |
+
+**Fora:** funções de saldo e total, `spx` de lançamento, titularidade, bloqueio de carga, domínios,
+preparação de dia contábil e a coluna `CorrelationId` das tabelas de lançamento.
+
+`ConfiguracaoSnapshot` do QuanticCore não entra: nenhum papel dela foi identificado fora do bancário. `[INFERIDO]`
+
 **O entregável inclui os scripts SQL, não só a biblioteca.** Sem eles o pacote compila e falha em
-execução. Os scripts cobrem o schema do journal, a tabela de log de negócio, as `spx` auxiliares e o
-template de `spt` normativo. Há um conjunto **por dialeto**, e o template de `spt` também varia com
+execução. Os scripts cobrem as tabelas do log, da chave, da trilha e do catálogo, as `spx` e `fcn`
+auxiliares e o template de `spt` normativo. [ADR-049] Há um conjunto **por dialeto**, e o template de `spt` também varia com
 o dialeto. [ADR-002, ENTREGAVEL-SCRIPTS-SQL.md]
 
-> [!uncertain] **Como os scripts chegam ao consumidor** — embutidos no pacote como recurso,
-> publicados em artefato separado, ou versionados só no repositório? Nenhuma fonte decide.
-> [ENTREGAVEL-SCRIPTS-SQL.md]
-
-> [!uncertain] **Versionamento dos scripts em relação ao pacote.** Se o schema do journal mudar numa
-> versão do motor, como o consumidor migra o banco dele? [ENTREGAVEL-SCRIPTS-SQL.md]
+Os scripts chegam ao consumidor num artefato separado da mesma release, e migram por `migrations/` só
+acrescentadas, registradas em `bks.schema_version` e aplicadas pelo consumidor. [ADR-045]
 
 ---
 
@@ -463,8 +985,8 @@ qualquer compensação que falhe -> CompensationFailed
 | `Executing` | nada — travado até o timeout de execução |
 | `ExecutionUnknown` | `Cancel` ou `Confirm`, sob decisão explícita |
 | `Executed` | `Confirm`, `Cancel` |
-| `Confirmed` | estornar, levando a `Reversed` |
-| `Cancelled` / `Reversed` | nada — terminal |
+| `Confirmed` | estornar, levando a `Reversed`. O motor também leva a `Reversed`, sem referência, quando a `[50]` crítica falha [ADR-030] |
+| `Cancelled` / `Reversed` | nada que mude o estado — terminal; a decisão repetida devolve o desfecho (§ Quem decide, e a decisão repetida) |
 | `CompensationFailed` | nada — intervenção humana |
 
 A transição é validada de forma **atômica no `UPDATE`** com guarda de status, nunca num `IF`
@@ -475,20 +997,69 @@ encontra o estado esperado. `@pExpectedStatus` permite forçar a guarda em retom
 `Executing` não trava para sempre: passado o timeout de execução, o estado apurado vira
 `ExecutionUnknown` — o motor não sabe se o `Execute` commitou e diz que não sabe. [ADR-003]
 
+### Quem decide, e a decisão repetida
+
+**O cabeçalho da decisão é o da execução.** `[AUTOR]` `Confirm` e `Cancel` de uma transação já
+executada trazem o mesmo cabeçalho do `Execute` — `UserId`, `DeviceId`, `Channel` e chave de
+idempotência —, mais o `TransactionId` da transação a decidir. O `ApproverId` só é conferido quando a
+execução gravou um. (ADR-050 NQ, adotado como no NQuantic)
+
+- A divergência recusa com erro `Business`, nomeando o primeiro campo diferente, na ordem do
+  cabeçalho.
+- A conferência vem **antes** da tabela abaixo: nem a transação já decidida devolve o desfecho a outro
+  cabeçalho.
+
+O NQuantic chegou a essa regra por um defeito: com outra chave na decisão, a chave da execução nunca
+era concluída e ficava "aguardando" para sempre.
+
+**A varredura de órfã não ganha exceção.** `[AUTOR]` A varredura do host (ADR-003) abre a sessão
+com o cabeçalho gravado, que a recuperação devolve, e aciona o `Cancel` passando o `TransactionId`.
+Consequência: o log registra como autor da decisão o cabeçalho original, e não a identidade de quem
+disparou a varredura.
+
+**A decisão repetida é replay.** `[AUTOR]` Pedir de novo uma decisão já tomada devolve o desfecho da
+primeira vez, **sem chamar a `spt`**. Diferente do NQuantic, o bks distingue `Cancelled` de
+`Reversed`, e a resposta distingue também. (ADR-053 NQ)
+
+| Pedido | Estado | Resposta |
+|---|---|---|
+| `Cancel` | `Cancelled` | a saída do primeiro cancelamento; sem saída gravada, o erro "a transação não foi executada" |
+| `Confirm` | `Confirmed` | o desfecho da confirmação |
+| `Confirm` | `Cancelled` | recusa |
+| `Cancel` | `Reversed` | recusa, informando o `reversal_transaction_id` |
+
+`Cancelled` e `Reversed` continuam terminais: a decisão repetida responde, mas não muda o estado.
+
+[ADR-019]
+
+**A recusa sem pendente cita a transação.** `[AUTOR]` Quando `Confirm` ou `Cancel` não acha a
+transação a decidir, a mensagem nomeia o `transaction_id` pedido ("não há transação {transaction_id}
+pendente a decidir"). Muda só o texto; código e tipo não mudam. [ADR-023]
+
 ---
 
-## Registro em duas camadas
+## Registro: log, chave e trilha
 
-| Camada | Onde | O que guarda | Quem escreve |
-|---|---|---|---|
-| Journal do motor | `bks_transaction`, `bks_transaction_step`, `bks_idempotency` | máquina de estados, payload e result por chamada | `spx` do motor |
-| Log de negócio | tabela de log da solução | NSU sequencial, status e marca de estorno | a `spx` de log, na action de registro |
+`[AUTOR]` **Sem journal separado.** O estado durável fica em três tabelas do schema `bks`, como no motor
+NQuantic 3.x, que não tem journal: o estado vive na `LogTransacao`, na `Idempotencia` e na
+`ControleIdempotencia`. [ADR-049]
+
+| Tabela | O que guarda | Quem escreve |
+|---|---|---|
+| `bks.business_log` | o fato de negócio: id da transação, cabeçalho, status, marca de estorno, envelope por action, `context` | a `spx` de log, de dentro da `spt` |
+| `bks.idempotency` | o estado corrente da chave e os dados brutos do desfecho | a `spx` de idempotência, chamada pela de log e pelo motor |
+| `bks.idempotency_attempt` | a trilha da chave: uma linha por chamada que mudou o estado | a `spx` de idempotência |
+
+Até a v16, um journal de três tabelas — `bks_transaction`, `bks_transaction_step` e `bks_idempotency` —
+ficava ao lado do log. O ADR-049 o tirou: duplicava o que o log e a chave já guardam. O payload do
+`Execute` bem-sucedido é o `info_execute` do log; o vínculo do estorno com a original é a coluna
+`reversal_of` do log. [ADR-049]
 
 **A auditoria entra no mesmo `BEGIN TRAN` do negócio.** Não há transação autônoma: se a `spt` sai
 por `ROLLBACK`, a auditoria vai junto, e isso está correto — nada commitou, o banco está como
 estava, e o `Execute` devolveu erro. [ADR-005, supersede ADR-003]
 
-### A tabela de log de negócio — dois campos
+### O log de negócio — dois campos
 
 `[AUTOR]` **Dois campos, e é o segundo que carrega o significado.** [STEPS-E-ACTIONS.md §4]
 
@@ -508,73 +1079,133 @@ estava, e o `Execute` devolveu erro. [ADR-005, supersede ADR-003]
 primeiro. Um status único com três valores perderia justamente a distinção entre cancelar o que
 estava pendente e estornar o que já estava confirmado.
 
-O que cada action faz no log:
+A `spx_log_transaction` escreve em duas etapas por action: a 1 antes do negócio, a 2 depois.
+[ADR-049, FEAT-esquema-sql regra 14]
 
-| Action | No log |
-|---|---|
-| `Execute` | cria log **pendente**: chave, data e hora de início, e o que foi passado para se fazer |
-| `Confirm` | busca pela chave e marca **confirmado** |
-| `Cancel` | busca pela chave e **marca o campo de estorno**, sem tocar no status |
+| Action | Etapa 1 | Etapa 2 |
+|---|---|---|
+| `Execute` | gera `transaction_id` da sequência e insere a linha `P` com o `input` e o `reversal_of` | grava o `output` em `info_execute` |
+| `Confirm` | passa de `P` a `C`, com guarda no `UPDATE`, e grava o `input` | grava o `output`, preenche `completed_at` e conclui a chave com 2 |
+| `Cancel` | marca `reversed_at`, com guarda de não marcada, sem tocar no status, e grava o `input` | grava o `output`, preenche `completed_at` e conclui a chave com 3 e o erro |
 
-> [!uncertain] **Como o log de negócio e a máquina de estados do motor se correspondem.** A leitura
-> provável: `Pending`/`Executing`/`Executed` → (`P`, `null`); `Confirmed` → (`C`, `null`);
-> `Cancelled` → (`P`, marcado); `Reversed` → (`C`, marcado); `ExecutionUnknown` e
-> `CompensationFailed` sem correspondência, por serem estados de operação do motor e não fatos de
-> negócio. Falta confirmar se `Cancelled`/`Reversed` continuam existindo como nomes no motor.
-> [`[INFERIDO]` em STEPS-E-ACTIONS.md §4]
+No `Cancel` sem erro informado, o erro gravado na chave é `Business` `60999`, "A transação não foi
+executada". `Validate` sozinho não chama a rotina, e a chamada sem o bit `Register` também não.
+[FEAT-esquema-sql regra 14, ADR-050]
 
-### DDL do journal
+### Estados do motor × log e chave
 
-Forma SQL Server; o adapter PostgreSQL usa os tipos equivalentes. [fechado em 2026-09-08]
+`[AUTOR]` A correspondência fechada no ADR-016 continua, agora sem journal. [ADR-016, ADR-049]
 
-```sql
-CREATE TABLE bks_transaction (
-    CorrelationId    uniqueidentifier NOT NULL PRIMARY KEY,
-    TenantId         varchar(50)      NOT NULL,
-    IdempotencyKey   varchar(100)     NOT NULL,
-    TransactionCode  varchar(30)      NOT NULL,
-    Status           varchar(20)      NOT NULL,
-    Nsu              bigint           NULL,
-    ExecutePayload   nvarchar(max)    NULL,
-    ReversalOf       uniqueidentifier NULL,
-    CreatedAt        datetime2        NOT NULL,
-    UpdatedAt        datetime2        NOT NULL
-);
-CREATE UNIQUE INDEX UX_bks_transaction_idem     ON bks_transaction (TenantId, IdempotencyKey);
-CREATE INDEX        IX_bks_transaction_recovery ON bks_transaction (Status, UpdatedAt);
+1. **O log guarda o fato de negócio.** `Pending`, `Executing`, `ExecutionUnknown` e
+   `CompensationFailed` são estados operacionais: não aparecem no log e **não viram coluna**; o motor
+   os apura pela chave, pela trilha e pelo log. [ADR-049]
+2. **`Cancelled` e `Reversed` continuam como nomes no motor.** São a projeção do par do log para quem
+   consome a API; o par fica só no log.
+3. **O par (`P`/`C`, estorno) do ADR-010 fica.** O `Waiting` do NQuantic não entra no log. A espera
+   pela decisão do modo pendente é estado da **chave de idempotência**, "aguardando decisão", não um
+   terceiro valor do log: no log, a pendente é (`P`, null) como qualquer executada. [ADR-039, ADR-042]
+4. **O log é a fonte de verdade do desfecho de negócio.** Ele é escrito no mesmo `BEGIN TRAN` da
+   `spt` (ADR-005): commita ou some junto com o negócio. É a lição do ADR-028 NQ.
+5. **`ExecutionUnknown` se resolve lendo o log.** Se existe a linha (`P`, null), o `Execute`
+   commitou e o estado apurado é `Executed`. Se não existe, nada commitou e a transação pode ir a
+   `Cancelled` sem compensação. O motor **apura**; quem decide o passo seguinte continua sendo o
+   consumidor.
 
-CREATE TABLE bks_transaction_step (
-    StepId           bigint IDENTITY  NOT NULL PRIMARY KEY,
-    CorrelationId    uniqueidentifier NOT NULL,
-    Action           smallint         NOT NULL,
-    Payload          nvarchar(max)    NULL,
-    Result           nvarchar(max)    NULL,
-    ErrorCode        int              NULL,
-    ErrorMessage     nvarchar(max)    NULL,
-    StartedAt        datetime2        NOT NULL,
-    EndedAt          datetime2        NULL
-);
-CREATE INDEX IX_bks_step_correlation ON bks_transaction_step (CorrelationId, StepId);
+| Estado do motor | Log (status, estorno) | Observação |
+|---|---|---|
+| `Pending` | sem linha | a chave está em 1, pendente; o log nasce no `Execute` |
+| `Executing` | sem linha commitada | a `spt` está dentro do `BEGIN TRAN` |
+| `Executed` | (`P`, null) | |
+| `ExecutionUnknown` | (`P`, null) **ou** sem linha | a presença da linha resolve |
+| `Confirmed` | (`C`, null) | |
+| `Cancelled` | (`P`, marcado) | cancelamento da própria transação, sem transação de estorno |
+| `Reversed` | (`C`, marcado) | com a referência à transação de estorno; sem referência quando o motor estornou por falha da `[50]` crítica [ADR-030] |
+| `CompensationFailed` | o último par commitado | a trilha guarda o `Cancel` que falhou; com ela e com o log, o motor apura o estado sem tabela própria; intervenção humana [ADR-049] |
+| modo Evaluate | sem linha | não persiste |
 
-CREATE TABLE bks_idempotency (
-    TenantId         varchar(50)      NOT NULL,
-    IdempotencyKey   varchar(100)     NOT NULL,
-    CorrelationId    uniqueidentifier NOT NULL,
-    Success          bit              NOT NULL,
-    RawData          nvarchar(max)    NULL,
-    Nsu              bigint           NULL,
-    CreatedAt        datetime2        NOT NULL,
-    PRIMARY KEY (TenantId, IdempotencyKey)
-);
-```
+**A marca de estorno vira duas colunas:** `reversed_at` (`timestamptz`, nula por padrão; preenchida,
+é a marca) e `reversal_transaction_id` (nulo em `Cancelled` e no estorno automático, preenchido em
+`Reversed` por transação). Ajusta a forma do campo "estorno" do ADR-010, sem mudar o significado.
 
-Três pontos do desenho merecem nome:
+### Colunas do log de negócio
 
-- **`TenantId` compõe a chave de idempotência.** Dois tenants podem usar a mesma chave sem colidir.
-- **`ExecutePayload` guarda o payload do `Execute` bem-sucedido, e só ele.** É o que a compensação
-  consome: `Cancel` recebe o payload do `Execute`, não o do `Confirm`. Sem essa coluna, recuperar o
-  payload exigiria varrer `bks_transaction_step` no caminho quente da compensação.
-- **`ReversalOf`** liga o estorno à transação original.
+Adaptadas da `LogTransacao` do QuanticCore. [ADR-016, ADR-049, FEAT-esquema-sql regra 9]
+
+| Coluna | Origem no NQ | Observação |
+|---|---|---|
+| `tenant_id` | `InstituicaoId` | parte da chave |
+| `transaction_id` | `Nsu` | parte da chave; da sequência `bks.transaction_id_seq`, gerado dentro da `spt` |
+| `channel` | `Canal` | padrão `''` |
+| `idempotency_key` | `ChaveIdempotencia` | |
+| `user_id`, `device_id`, `approver_id` | `Operador`, `Terminal`, `Supervisor` | **o cabeçalho da execução**, com `channel` e `idempotency_key`; a decisão o confere (§ Quem decide, e a decisão repetida). `approver_id` é nulo quando não houve aprovador |
+| `transaction_code` | `CodigoTransacao` | |
+| `status` | `Status` | `P` · `C` |
+| `reversed_at`, `reversal_transaction_id` | `SituacaoEstorno`, `NsuEstorno` | a marca de estorno |
+| `reversal_of` | — | na linha de estorno, a transação original; nulo fora do estorno [ADR-049] |
+| `reference_date` | `DataContabil` | **opcional e fora da chave** — vem da porta de data de referência (ADR-001) |
+| `info_execute`, `info_confirm`, `info_cancel` | `Info*` | envelope `{input, output}` por action, em `jsonb`; é daqui que a recuperação remonta `Confirm` e `Cancel`. `Validate` não grava, e não há `info_validate` |
+| `details` | `Detalhes` | |
+| `context` | colunas de domínio do NQ (produto, conta, valor) | `jsonb` com atributos do consumidor; o motor não abre |
+| `created_at`, `completed_at` | `DataCriacao`, `DataConclusao` | `completed_at` nulo até concluir |
+
+**Chave e índices:** chave primária `(tenant_id, transaction_id)`. Índice único `(tenant_id, channel,
+idempotency_key)`: uma chave, uma transação. Índice único parcial `(tenant_id, reversal_of)` onde
+`reversal_of` não é nulo e `reversed_at` é nulo: **um estorno ativo por original**. Índice
+`(tenant_id, created_at)` onde `status = 'P'` e `reversed_at` é nulo, para a varredura de pendentes.
+**Saem** agência, lote, sincronização com o legado e os campos de conta e valor. [ADR-049]
+
+**O motor entrega a tabela.** `[AUTOR]` A tabela é `bks.business_log`, de posse do motor e criada pelo
+script dele. O consumidor **não altera colunas**; pode criar índices, inclusive por expressão sobre o
+`context`. [ADR-016, ADR-049]
+
+No NQuantic a posse é a mesma: o consumidor nunca toca na `LogTransacao`. Ela é escrita pela `spx`
+interna à `spt` e lida pelo motor. As diferenças no bks:
+- o motor **cria** a tabela, porque não há legado;
+- as colunas bancárias fixas do NQ (produto, conta, valor) dão lugar a um **`context jsonb`**, porque
+  o domínio é genérico.
+
+Exemplo: um sistema de pedidos que quer buscar por `order_id` grava o id no `context` e cria
+`CREATE INDEX ... ON bks.business_log ((context->>'order_id'))`.
+
+### A chave de idempotência e a trilha
+
+`[AUTOR]` **O estado da chave é `smallint` de 1 a 4, como no NQ.** [ADR-049, FEAT-esquema-sql regras
+10 a 13]
+
+| `status` da chave | Significado | Desfecho na consulta (`fcn_idempotency`) |
+|---|---|---|
+| — (chave ausente) | — | `0`, segue |
+| `1` | pendente | `3`, em andamento |
+| `2` | concluída | `1`, sucesso |
+| `3` | erro | `2`, erro |
+| `4` | aguardando decisão | `4`, aguardando |
+
+- **`bks.idempotency`**: chave primária `(tenant_id, channel, idempotency_key)`, `channel` padrão `''`;
+  `transaction_code`, `status`, `transaction_id` (nulo até o `Execute`), `raw_data` (os dados brutos do
+  sucesso, nunca a resposta pronta), `error`, `created_at` e `completed_at`.
+- **`bks.idempotency_attempt`**: a trilha, uma linha por chamada que mudou o estado, com `sequence`
+  1, 2, 3… por chave, `action`, `status`, `transaction_id`, `code`, `message` e `created_at`. É também
+  a fonte dos passos da recuperação [ADR-051].
+- **`spx_idempotency`**: chave ausente insere com 1 ou 4; chave em 1 ou 4 atualiza para o estado
+  recebido; 2 grava `raw_data`, 3 grava `error`, e os dois preenchem `completed_at`; chave já
+  concluída recusa. Roda na transação de quem chama.
+
+**Concluir é concluir, confirmando ou cancelando.** `[AUTOR]` O `Confirm` conclui a chave com 2. O
+`Cancel`, quando cancela de fato, grava o erro — o que a aplicação informou, ou o padrão "a transação
+não foi executada" — e conclui a chave com 3, na mesma transação SQL da `spt`. (ADR-052 NQ, só a parte
+genérica) [ADR-019, ADR-049]
+
+**`TenantId` e `Channel` compõem a chave.** Dois tenants podem usar a mesma chave sem colidir, e a
+chave tem **retenção** no lugar da purga por virada de dia contábil do NQuantic. [ADR-016]
+
+**Retenção: fora do motor.** `[AUTOR]` A limpeza da chave e da trilha é feita por um **serviço à
+parte, ainda a projetar, conforme o contexto do negócio**. O motor não purga e não entrega procedure
+de purga. [ADR-016]
+
+O README de `app/sql/` registra a única regra que esse serviço precisa respeitar: **não apagar a chave
+de uma transação que não chegou a estado terminal** — com o estado na chave, não apagar chave em 1 ou
+em 4. Apagar essa chave permitiria executar a mesma transação duas vezes. O log de negócio é histórico
+permanente. [ADR-016, FEAT-esquema-sql CA-23]
 
 **Ordem interna do template e geração do NSU:** [fechado em 2026-09-08]
 
@@ -583,10 +1214,6 @@ Três pontos do desenho merecem nome:
   `Confirm` e `Cancel` não geram, apenas atualizam o registro daquele NSU
 - cada action é testada por bitmask em bloco independente, de modo que a ausência de um bloco não
   produz erro
-
-> [!uncertain] **Retenção de `bks_transaction_step`.** A tabela retém payload e result
-> indefinidamente: cresce rápido e guarda dado potencialmente sensível. Adiado deliberadamente em
-> 2026-09-08. A forma provável é o motor entregar uma `spx` de purga por idade e o host agendar.
 
 ---
 
@@ -598,11 +1225,11 @@ Três pontos do desenho merecem nome:
 | `data` dentro de `@pResult` | **negociado** | aplicação e procedure — o motor não abre |
 | `success`, `nsu`, `error` | **padrão do motor** | o motor lê e roteia |
 
-Envelope de saída — **o mesmo nas duas plataformas**: [ADR-004]
+Envelope de saída: [ADR-004]
 
 ```json
 { "success": true,  "nsu": 1048576, "data": { "..." } }
-{ "success": false, "error": { "type": "business", "code": 60012, "message": "...", "source": "sptCreateUser" } }
+{ "success": false, "error": { "type": "business", "code": 60012, "message": "...", "source": "spt_create_user" } }
 ```
 
 **O envelope permanece com `error` singular.** A `spt` não acumula: reporta no primeiro erro e sai.
@@ -615,21 +1242,28 @@ de-para**: sem mapeador, sem DTO de infraestrutura, sem entidade intermediária.
 
 **Herança de resultado entre actions.** O envelope tem um `data` único. Uma action que retorna
 sucesso com `data` vazio herda o `data` do `Execute` da transação corrente. A fonte é o contexto em
-memória da requisição — nem `bks_transaction_step` nem `bks_idempotency` são consultadas para isso.
+memória da requisição — nem a chave nem a trilha são consultadas para isso.
 [ADR-006]
 
 ### Replay
 
-`bks_idempotency` guarda **dados brutos** e o status de sucesso, não a resposta pronta — só a
+`bks.idempotency` guarda **dados brutos** e o estado da chave, não a resposta pronta — só a
 aplicação conhece o contrato do serviço que expõe. Encontrar a chave **não é erro**: a etapa `[20]`
-devolve os mesmos dados brutos com a marca de replay e encerra. Não há handler de replay: o adapter
-recebe o mesmo resultado de uma execução normal. [ADR-004]
+devolve o resultado da primeira execução, intacto, e encerra. **O resultado não leva marca de
+replay**: `BksResult<T>` não tem `IsReplay`, e o replay aparece na telemetria da idempotência. Não há
+handler de replay: o adapter recebe o mesmo resultado de uma execução normal. [ADR-004, ADR-048]
+
+**Reenviar a chave de uma transação cancelada devolve o erro gravado no cancelamento**, e não o
+`TransactionId` pendente. [ADR-019]
+
+A decisão repetida (§ Quem decide, e a decisão repetida) **não consulta a idempotência**: a fonte
+dela é o log. (ADR-053 NQ)
 
 ### NSU
 
 `@pNsu` vai `0` na entrada do `Execute` e volta preenchido pela `spx` de log; em `Confirm` e `Cancel`
 vai o valor obtido e ecoa igual. Só o motor o escreve, e só no retorno do `Execute`. Vive no contexto
-da transação e no journal, **não na sessão**. [ADR-004]
+da transação e no log, **não na sessão**. [ADR-004, ADR-049]
 
 `[AUTOR]` **NSU não é vocabulário bancário** — é regra de **identidade de transação**. Sequencial
 gerado dentro da transação é o que garante ordem e unicidade em qualquer domínio. O mesmo vale para
@@ -666,7 +1300,7 @@ converter. [COLECAO-DE-ERROS.md §1, §2]
 
 | Eixo | Campo | Valores |
 |---|---|---|
-| externo — natureza do erro | `Type` | `Contract` · `Infrastructure` · `Business` |
+| externo — natureza do erro | `Type` | `Contract` · `Infrastructure` · `Business` · `Security` |
 | interno — de onde veio | `Origin` | `Engine` · `SqlRuntime` · `SqlTransaction` · `SqlBusiness` · `Network` |
 
 O erro do motor carrega, além dos dois eixos, código, mensagem e fonte. **Não há campo de
@@ -681,7 +1315,17 @@ o banco. O primeiro da lista continua acessível para quem só quer um. [COLECAO
 |---|---|---|
 | 40000-49999 | `Contract` | motor, antes de tocar o banco |
 | 50000-59999 | `Infrastructure` | motor e as `spx` |
-| 60000-69999 | `Business` | a `spt` |
+| 60000-69999 | `Business` | a `spt`; e o motor, nas recusas de decisão (§ Quem decide, e a decisão repetida) |
+| 70000-79999 | `Security` | motor — identidade e autorização |
+
+**Códigos já fixados pelo esquema** [ADR-049, ADR-050, FEAT-esquema-sql]:
+
+| Código | `Type` | Quem gera | O quê |
+|---|---|---|---|
+| `50600` | `Infrastructure` | a `spt` que persiste | a chamada transicionadora chegou sem o bit `Register` |
+| `60100` | `Business` | a `spt` de demonstração | texto vazio no `Validate` |
+| `60600` a `60604` | `Business` | `spx_reverse_transaction` | as recusas de estorno (§ Recuperação e estorno) |
+| `60999` | `Business` | `spx_log_transaction` | o erro padrão do `Cancel` sem erro informado, "A transação não foi executada" |
 
 `[AUTOR]` **A faixa numérica é convenção de organização, não árbitro.** O `type` declarado pela
 `spt` manda; o motor não reescreve a classificação de quem ele chama. [COLECAO-DE-ERROS.md §10]
@@ -704,6 +1348,15 @@ destino já existe: `Executing` acima do timeout vira `ExecutionUnknown`, e daí
 recuperação, sob decisão explícita do consumidor. Cancelar o que talvez não tenha executado é pior
 do que assumir o estado desconhecido.
 
+**Exceção nunca chega crua ao cliente.** `[AUTOR]` Se a fábrica do envelope, o executor ou um step — a `[50]`
+inclusive — lança exceção, o motor a captura e devolve falha tipada `Infrastructure`, com o par
+técnico + reportável (§ abaixo). Vale no pipeline e na decisão da pendente. O cancelamento da chamada
+(`OperationCanceledException`) continua propagando. [ADR-023]
+
+**A exceção declarada é o efeito posterior à `spt`.** O que a ação do executor faz depois de a `spt`
+do `Confirm` ou do `Cancel` ter respondido não muda o resultado: a exceção vai ao span
+(§ O executor). [ADR-029, ADR-039]
+
 ### O par técnico + reportável
 
 `[AUTOR]` Para o que **o motor produz**, ele mapeia o retorno da `spt` ao padrão dele. Erro de
@@ -717,6 +1370,11 @@ sabendo o que gerou o quê. **A mensagem padrão é do motor, fixa, sobrescreví
 Isso não contradiz o princípio: o motor não está classificando negócio alheio — está dizendo "a
 transação não concluiu", que é fato do funcionamento dele.
 
+**O par vale em toda saída pública.** `[AUTOR]` Toda falha que sai do motor leva o reportável: a
+abertura da sessão, o `Execute`, o modo Evaluate, o `Confirm` e o `Cancel` da pendente e a decisão
+repetida. **A exceção:** a falha que já traz erro `Business` não ganha o padrão, porque o cliente já
+tem o que mostrar. Adotado como no NQuantic, onde é o `60999`. [ADR-023]
+
 ### Formato de saída
 
 `[AUTOR]` **O motor devolve sempre a coleção neutra.** Não há modo de erro configurável, e não há
@@ -726,37 +1384,106 @@ nada de HTTP no componente: quem expõe por HTTP decide o status a partir do `Ty
 > Uma versão anterior desta consolidação previa dois modos — neutro e HTTP, com `400`/`500`. Foi
 > revogado: componente não faz HTTP.
 
+### Origem no código e resultado único
+
+Adotado do NQuantic. [ADR-014]
+
+- **A fonte do erro produzido pelo motor é preenchida pelo compilador ou pelo runtime**:
+  `CallerMemberName`/`CallerFilePath`. Ninguém a escreve à mão. Vai
+  como evento no span e **nunca ao cliente** (ADR-036 NQ).
+- **Há um só tipo de resultado.** No NQuantic o `nq-sec-sdk` tem um `NqResult` próprio e o motor
+  traduz um no outro. Aqui a segurança está no motor, e os erros dela entram na mesma coleção.
+
+**Erro de segurança.** `[AUTOR]` [ADR-017]
+
+| O que falhou | `Type` | Faixa |
+|---|---|---|
+| identidade recusada | `Security` | 70000–79999 |
+| autorização negada | `Security` | 70000–79999 |
+| segredo indisponível | `Infrastructure` | 52xxx, como no NQ |
+| falha de cifra | `Infrastructure` | 52xxx, como no NQ |
+
+- **Por que `Security`:** quem expõe decide o status pelo `Type`, então com ele a API mapeia para
+  401/403 sem olhar o código. Se a negação saísse como `Infrastructure`, viraria 500 e dispararia a
+  métrica de erro técnico.
+- **Um código por capacidade:** o motivo real da recusa vai só para a auditoria. O cliente recebe o
+  mesmo código qualquer que seja o motivo, para que a resposta não vire oráculo.
+
 ---
 
 ## Sessão e configuração
 
 | Decisão | Fonte |
 |---|---|
-| Sessão partida: options (estático, singleton) + sessão (por requisição) | ADR-001 |
-| Escopo da sessão configurável: `Scoped` (default) ou `Singleton` | ADR-001 |
-| `Singleton` só aceito se o `UserId` vier da configuração — recusado no startup, não em runtime | ADR-001 |
+| Sessão partida: options (estático, singleton) + sessão (por unidade de trabalho) | ADR-001, ADR-039 |
+| `IBksSessionFactory.OpenAsync` devolve `BksResult<IBksSession>`; `IBksSession` é `IAsyncDisposable` e o descarte fecha a conexão e o escopo | ADR-039 |
+| a sessão abre um escopo do contêiner; executor e etapas vivem nele | ADR-039 |
+| ~~escopo `Scoped` ou `Singleton`~~ — sai `BksSessionScope`; API e Worker abrem uma sessão por unidade de trabalho | ADR-039 supersede ADR-001 |
 | Vocabulário genérico: `UserId`, `DeviceId`, `ApproverId?`, `Channel?` | ADR-001 |
-| Configuração pelo host, sem cofre | ADR-001 |
+| `UserId`, `Channel` e `ApproverId` preenchidos pelo `IBksIdentityResolver` na abertura da sessão | ADR-017, ADR-038 |
+| Configuração pelo host; a connection string e demais segredos vêm da porta de segredo, cuja fonte padrão é o que foi setado nas options | ADR-001, ajustado por ADR-017 |
 | Abertura de sessão sem I/O próprio | ADR-001 |
-| Data de referência resolvida por porta opcional; sem provedor, fica nula | ADR-001 |
+| Data de referência resolvida por porta opcional, **uma vez, na abertura da sessão**; sem provedor, fica nula | ADR-001, ADR-047 |
+| `OpenAsync(BksRequestHeader header, CancellationToken ct)`: o host entrega o cabeçalho, e a cascata de abertura o confere | ADR-047 |
 | Chave de idempotência vive **na transação**, não na sessão; obrigatória, com fallback gerado | ADR-003 |
 
-As options têm **cinco campos**, e só eles — `ConnectionString`, `TenantId`, `SessionScope`,
-`ExecutionTimeout`, `UserId?` — **mais um sexto** acrescentado nesta versão: a mensagem/código
-padrão de falha (§ O par técnico + reportável). [A8 confirmado em 2026-09-08; COLECAO-DE-ERROS.md]
+**A connection string saiu das options.** `[AUTOR]` Ela vem **só da porta de segredo**, pedida por
+sessão, como no passo 4 da cascata do NQuantic. **O que for setado nas options como dado sensível é
+registrado num secret:** o adaptador padrão da porta é um repositório em memória, preenchido na
+composição, sem I/O. O tipo do segredo não revela o valor no `ToString`. [ADR-017]
 
-Forma em .NET: [ADR-001]
+Exemplo: numa rotação de senha, com cofre o valor novo vale na próxima sessão; com a fonte padrão, vale
+na próxima subida. O contrato do motor é o mesmo nos dois casos.
+
+**A composição recebe as options prontas.** `[AUTOR]` `AddBksEngine(BksEngineOptions options)`; o
+consumidor as liga com `GetSection("Bks").Get<BksEngineOptions>()`, que é do host. Um `Action<T>` não
+atribui propriedade `init`, e as options são `record`: a forma cede, a imutabilidade fica (§ Quando um
+detalhe de linguagem parece bater numa regra). `AddBksEngine` valida na hora e recusa com
+`BksCompositionException`, nomeando a propriedade; a segunda chamada também recusa. [ADR-047]
+
+| Propriedade | Padrão | Regra |
+|---|---|---|
+| `TenantId` | — | `required`, não vazio |
+| `Database` | `BksDatabase.PostgreSql` | valor do enum |
+| `ExecutionTimeout` | 5 minutos | maior que zero |
+| `ConnectionSecretName` | `"ConnectionString"` | não vazio |
+| `Secrets` | vazio | dicionário nome → valor, ligado do `IConfiguration` |
+| `DefaultFailureMessage` | `"Transação não concluída"` | não vazio |
+| `DefaultFailureCode` | `60999` | entre 60000 e 69999 |
+
+**Saem** `ConnectionString`, `SessionScope` e **`UserId?`**: o Worker põe o próprio usuário no
+cabeçalho. [ADR-039, ADR-047]
+
+**O cabeçalho.** `[AUTOR]` A sessão abre a partir de `BksRequestHeader`, `readonly record struct` em
+`Bks.Engine.Sessions`, que não valida no construtor: [ADR-047, ADR-048]
 
 ```csharp
-public sealed record BksEngineOptions
-{
-    public required string ConnectionString { get; init; }
-    public required string TenantId { get; init; }
-    public BksSessionScope SessionScope { get; init; } = BksSessionScope.Scoped;
-    public TimeSpan ExecutionTimeout { get; init; } = TimeSpan.FromMinutes(5);
-    public string? UserId { get; init; }   // obrigatório quando SessionScope = Singleton
-}
+var header = new BksRequestHeader(deviceId, channel, userId, approverId, credential, headers);
 ```
+
+O construtor é explícito, e as seis propriedades são `init`, cada uma documentada. O record posicional
+do NQ não cabe: a guarda exige documentação XML em todo membro público, e a dos seis parâmetros passaria
+do teto de cinco linhas de comentário. Para quem chama, a superfície é a mesma, `with` incluído.
+[ADR-048]
+
+A credencial e o dicionário ficam para um resolver do consumidor ou para a API-ACL; o host confiável
+usa os valores já resolvidos. A chave de idempotência não está no cabeçalho, porque é da transação.
+
+**A abertura é uma cascata; o primeiro passo que recusa encerra**, e o escopo é descartado antes de
+responder. Toda recusa leva o par técnico + reportável. [FEAT-composicao-e-sessao, ADR-047]
+
+| # | Passo | Recusa |
+|---|---|---|
+| 1 | `DeviceId` não vazio | `Contract` `40001` |
+| 2 | abre o escopo do contêiner | — |
+| 3 | identidade pela porta | `Security` `70001` |
+| 4 | tenant da identidade igual ao das options | `Security` `70001` |
+| 5 | string de conexão pela porta de segredo | `Infrastructure` `52001` |
+| 6 | política de conexão do banco da chave | `Infrastructure` `52002` |
+| 7 | data de referência, se houver provedor | `Infrastructure` `52003` |
+| 8 | gera o `CorrelationId` da sessão | — |
+
+Exceção lançada por uma porta vira `Infrastructure` `50001`; `OperationCanceledException` propaga.
 
 Três candidatos foram descartados: `Environment`, rotas e credencial, e `ProductCode`. [ADR-001]
 
@@ -764,14 +1491,70 @@ Três candidatos foram descartados: `Environment`, rotas e credencial, e `Produc
 
 ## Portas outbound
 
-| Porta | Papel | Obrigatória |
-|---|---|---|
-| execução de procedure | executar a `spt` | sim — é o eixo do motor |
-| provedor de data de referência | resolver a data de referência | não |
-| leitura de journal | consultar o journal | **interna ao adapter**, não pública |
+| Porta | Papel | Obrigatória | Adaptador entregue |
+|---|---|---|---|
+| `IBksReferenceDateProvider` | resolver a data de referência, na abertura da sessão, a partir da identidade | não | nenhum; é do consumidor |
+| `IBksIdentityResolver` | o `BksRequestHeader` — credencial opaca e cabeçalhos inclusive — vira `BksIdentity` | sim | "host confiável" |
+| `IBksAuthorizer` | código × canal × action para a identidade | sim | "host confiável", que sempre autoriza |
+| `IBksSecretProvider` | `GetSecretAsync(name)`, `GetConnectionStringAsync()`, devolvendo `BksResult<BksSecret>` | sim | repositório em memória com `Secrets` das options; a conexão é o segredo `ConnectionSecretName` [ADR-047] |
+| `IBksCipher` | cifrar, decifrar e verificar | não | **nenhum na primeira versão**; AES-SIV em fase posterior |
+| `IBksIdempotencyCache` | `FindAsync`: o desfecho final de uma chave, antes do banco | não | nenhum no pacote; a API de exemplo traz um em memória [ADR-040] |
 
-Não há porta de idempotência (vive em `bks_idempotency`, orquestrada pela `spt`) nem de publicação
-de evento. [ADR-002]
+**Portas internas**, em `Internal/Ports/`, que a suíte dubla e o consumidor não vê [ADR-039, ADR-040]:
+o runner da `spt`, a leitura do catálogo e do log, e o armazenamento da chave de
+idempotência. Saem do público, na colheita do 3.0.0, a porta de runner e a conexão. A abertura da
+sessão não tem porta interna de escopo: usa `IServiceScopeFactory` direto, como o `NqSessionFactory`.
+[ADR-048]
+
+Não há porta de publicação de evento. [ADR-002]
+
+**Portas de sessão e portas de transação.** `[AUTOR]` A identidade, o segredo e a data de referência
+rodam na abertura da sessão, quando o contexto da transação ainda não existe: recebem o cabeçalho ou a
+identidade. A autorização e a cifra recebem o contexto da transação e entram na FEAT de transação. O
+consumidor troca uma porta com `AddBksIdentityResolver<T>()`, `AddBksSecretProvider<T>()` e
+`AddBksReferenceDateProvider<T>()`, encadeados no `AddBksEngine`, com o tempo de vida que declarar.
+[ADR-047]
+
+**`BksSecret` não revela o valor:** `ToString()` devolve `***`, e o valor sai só por `Reveal()`. Nenhum
+erro, span ou atributo carrega o valor. [ADR-017, ADR-047]
+
+---
+
+## Segurança
+
+`[AUTOR]` Sem integração com Conjur e sem identity provider específico (Keycloak, CyberArk). No
+futuro haverá uma **API nativa**, construída à parte, que fará o papel de **ACL**, para que o motor
+seja agnóstico. O motor precisa **permitir a injeção de auth** como o `nq-sec-sdk` faz — mas tudo
+**concentrado no `bks-motor-sdk`**, não em dois componentes. [ADR-017]
+
+**Isto diverge do NQuantic de propósito.** Lá o motor não tem porta de auth: a API valida o bearer e
+passa ao motor só valores já resolvidos (ADR-013 NQ).
+
+| Momento | O que acontece |
+|---|---|
+| abertura da sessão | o `IBksIdentityResolver` devolve a `BksIdentity` (subject, tenant, roles, scopes, claims) e preenche `UserId`, `Channel` e `ApproverId` |
+| antes do `[10]`, por transação | o `IBksAuthorizer` decide; a recusa encerra antes de qualquer step |
+| até a ACL existir | adaptador "host confiável": aceita a identidade já resolvida pelo host — `Subject` é o `UserId` do cabeçalho, sem ele recusa — e autoriza tudo [ADR-047] |
+| quando a ACL existir | adaptador HTTP numa área própria do `Bks.Engine`, confinada pela guarda de fronteira [ADR-033] |
+
+Duas regras vêm das falhas do `nq-sec-sdk`:
+- **`BksIdentity` tem construtor público.** No NQ o `NqValidatedToken.Create` é `internal`, e um
+  adaptador externo não consegue construí-lo.
+- **Nenhum registro faz I/O.** O `EnsureProviderIsReachable` do NQ faz I/O síncrono no registro.
+
+**O que mais vem do `nq-sec-sdk`:**
+- guarda de composição, com exceção própria, para erro de montagem — nunca vira resultado;
+- política de connection string, por banco, registrada pela composição conforme a chave [ADR-035]. A do
+  PostgreSQL recusa string que não se lê ou sem `Host` e `Database`, e recusa `SSL Mode` `Disable`,
+  `Allow` e `Prefer` salvo com `Host` `localhost` ou `127.0.0.1` [ADR-047];
+- portas de auditoria cujas assinaturas não aceitam valor sensível;
+- porta de cifra no contrato desde a primeira versão, com o AES-SIV (RFC 5297, sobre a biblioteca
+  base) numa fase posterior; o parâmetro de instituição vira tenant.
+
+**O que não vem:** Conjur e fallback de cofre, mapeamento de claims por provider, validador JWT
+próprio, HSM, licença, SQLCLR.
+
+[ADR-017]
 
 ---
 
@@ -787,6 +1570,16 @@ já é dono da máquina, e devolver o que ela permite evita que cada consumidor 
 transições. Os passos trazem **só metadados** (ação, tempos, erro), não payload nem result: podem ser
 grandes e conter dado sensível. [fechado em 2026-09-08]
 
+**Os passos vêm da trilha da chave.** `[AUTOR]` A `bks.fcn_idempotency_attempt` devolve a trilha em
+ordem de `sequence` — `action`, `status`, `transaction_id`, `code`, `message` e `created_at` —, e o
+motor monta os passos dela. A `spx_recover_transaction` devolve o resto, numa linha só, por parâmetros
+de saída. Chamada que não mudou o estado não deixa linha na trilha e não aparece nos passos. Até a v16
+os passos vinham da `bks_transaction_step`, que o ADR-049 tirou. [ADR-051, ADR-049]
+
+O estado devolvido traz também **o cabeçalho da execução** — `UserId`, `DeviceId`, `ApproverId`,
+`Channel` e chave —, que a decisão precisa repetir. É com ele que a varredura do host decide uma
+órfã (§ Quem decide, e a decisão repetida). [ADR-019]
+
 **`CorrelationId` e `IdempotencyKey` respondem a perguntas diferentes:**
 
 | | `CorrelationId` | `IdempotencyKey` |
@@ -796,11 +1589,47 @@ grandes e conter dado sensível. [fechado em 2026-09-08]
 | Único por | execução — cada tentativa tem o seu | intenção do cliente — tentativas da mesma intenção compartilham |
 
 Num replay o `CorrelationId` é outro e a `IdempotencyKey` é a mesma. No estorno os dois são novos, e
-o vínculo com a original é o `ReversalOf`.
+o vínculo com a original é a coluna `reversal_of` do log. [ADR-049]
 
 Estorno de transação confirmada é **transação nova**, com identidade própria, referenciando a
-original e marcando-a `Reversed`. Reusa a action `Cancel` da própria `spt` com `@pExpectedStatus`
-igual a `Confirmed` — não há procedure separada de estorno. [ADR-003]
+original e marcando-a `Reversed`. Tem `spt` própria, que roda o `Execute` com o `reversal_of` da
+original; a `spt_sample_note_reversal` é o exemplo. O ADR-003 o fazia reusar o `Cancel` da `spt`
+original; isso ficou só para o estorno automático, abaixo. [ADR-003, ADR-049, FEAT-esquema-sql regra 23]
+
+**A marca na original entra no `Execute` do estorno.** `[AUTOR]` A `spx_reverse_transaction` grava
+`reversed_at` e `reversal_transaction_id` na original no `Execute` do estorno, e o `Cancel` do estorno
+desfaz a marca. A marca só pega original confirmada e não estornada; o desfazer só pega a original
+marcada por aquele estorno. Enquanto o estorno está pendente, a original aparece como em estorno, como
+no NQ. Até a v16 a marca entrava no `Confirm` do estorno (ADR-026), e cancelar o estorno pendente não
+tocava a original. `Reversed` segue terminal. [ADR-049, ajusta ADR-026] A regra de quando estornar é de quem
+escreve a `spt` de estorno; o motor fixa o contrato da rotina dele, porque a projeção de `Reversed`, a
+recuperação e a recusa de "cancelar a estornada" leem essa marca. [ADR-026]
+
+**O estorno automático é a outra forma de chegar a `Reversed`.** `[AUTOR]` Quando a `[50]` crítica
+falha depois do `Confirm`, o motor desfaz a própria transação pela ação `Cancel` da `spt` com
+`@pExpectedStatus` igual a `Confirmed`, sem transação nova. A marca fica com `reversed_at` preenchido e
+`reversal_transaction_id` nulo: a referência nula distingue o estorno automático do estorno por
+transação, e o índice único parcial do estorno ativo não o enxerga. [ADR-030]
+
+**Estorno cancelado não é apagado.** `[AUTOR]` Nenhuma linha de estorno sai do log. A
+unicidade "um estorno por original" vale só para o estorno **ativo**: índice único parcial no
+PostgreSQL sobre o vínculo com a original, que exclui o estorno cancelado. A original pode ser
+estornada de novo depois de um estorno cancelado, e o cancelado fica como histórico. (ADR-067 NQ)
+[ADR-026]
+
+**As recusas de estorno têm família própria, um código por motivo.** `[AUTOR]` São da
+`spx_reverse_transaction`, com o tipo `Business`, como no ADR-066 NQ. [ADR-026, ADR-049]
+
+| Motivo | Código |
+|---|---|
+| a transação original não existe | `60600` |
+| a original já é um estorno | `60601` |
+| a original não está confirmada | `60602` |
+| a original já foi estornada | `60603` |
+| estorno confirmado não se cancela | `60604` |
+
+A recusa sai em `p_error`, `jsonb` com `type`, `code`, `message` e `source`, e nada muda. A recusa de
+cabeçalho divergente é do motor e fica fora desta família.
 
 ---
 
@@ -811,53 +1640,62 @@ igual a `Confirmed` — não há procedure separada de estorno. [ADR-003]
 com o controle de estado, a orquestração do pipeline e a interface para os consumidores, não com o
 controle transacional do banco. [ADR-005]
 
-**O motor não orquestra compensação.** [ADR-005, supersede ADR-003]
+**A base do executor dispara a compensação; como compensar é da `spt` e do executor.** [ADR-005,
+supersede ADR-003; ADR-039 supersede parcial do ADR-005]
 
 | Onde falhou | Estado do banco | Quem desfaz |
 |---|---|---|
 | dentro do `Execute`, com envelope de erro | o `ROLLBACK` da `spt` já desfez; nada commitou | não há o que compensar |
-| depois do `Execute` bem-sucedido | commitado | a aplicação cai no `catch` e chama `Cancel` |
+| depois do `Execute` bem-sucedido | commitado | a base do executor chama o `CancelAsync` |
 
 O segundo caso é o que justifica o two-phase: o `Execute` commitou, a transação ficou `Executed`, e
-a aplicação encontrou problema próprio que a impede de chamar `Confirm`.
+a ação do executor encontrou problema que impede o `Confirm` — a chamada a sistema externo depois do
+`Execute`, ou a `spt` do `Confirm` que falhou.
 
-**A aplicação informa o erro no `Cancel`**, dentro do `@pPayload`, em formato conhecido, sem
-parâmetro novo. A `spt` grava esse erro com a compensação, para que um replay devolva ao cliente o
-mesmo erro caso a primeira resposta não tenha chegado.
+**O erro vai no `Cancel`**, dentro do `@pPayload`, em formato conhecido, sem parâmetro novo, com a
+marca de que é compensação. A `spt` grava esse erro com a compensação, para que um replay devolva ao
+cliente o mesmo erro caso a primeira resposta não tenha chegado. [ADR-005, ADR-039]
 
-**Fluxo de referência completo:**
+**Fluxo de referência completo** [ADR-039]:
 
 ```
-[10] Validation      contrato do request e mapeamento para a porta de entrada
-[20] Idempotency     guarda de replay
-[30] PreProcessing   spt Validate -> traz os objetos; a aplicação aplica a regra de negócio
-                     até aqui NADA foi persistido: sem estado, sem auditoria
-[40] Processing      aplicação monta o payload alterado -> spt Execute
+[10] Validation      validação pura da entrada (o envelope já foi montado pela fábrica)
+[20] Idempotency     guarda de replay — só no executor transacional
+[40] Processing      a base do executor conduz:
+       ValidateAsync   spt Validate -> traz os objetos
+       ApplyRuleAsync  a regra da aplicação
+                       até aqui NADA foi persistido: sem estado, sem auditoria
+       ExecuteAsync    spt Execute
                           BEGIN TRAN
                             persiste + log + auditoria
                           COMMIT   (ou ROLLBACK, e devolve erro)
 
               sucesso? --- não --> devolve erro. Banco intacto.
                   |
-                 sim --> a aplicação segue seu fluxo
+                 sim --> a ação pode chamar sistema externo depois da spt
                              |
               +--------------+--------------+
-           tudo ok                    erro na aplicação
+           tudo ok                    falha depois do Execute
               |                             |
-        spt Confirm                  catch -> spt Cancel
+       ConfirmAsync                  a base chama CancelAsync
+        spt Confirm                   spt Cancel
         BEGIN TRAN                   BEGIN TRAN
           log + auditoria              compensa + log + registra o erro
         COMMIT                       COMMIT
               |                             |
-        responde sucesso            responde erro ao cliente
+        efeito depois da spt         efeito depois da spt
+        (falha vai ao span)          (falha vai ao span)
+              |                             |
+        responde sucesso            responde o erro que motivou
+[50] PostProcessing  crítica ou não crítica (§ Steps)
 ```
 
 Nos dois desfechos o banco fica consistente e a idempotência tem o que devolver num replay —
 inclusive o erro.
 
-> **Contrato de uso:** a aplicação envolve a chamada em `try`/`catch` e chama `Cancel` quando falha
-> após um `Execute` bem-sucedido. É obrigação do consumidor e precisa constar do `README.md` e do
-> template de `spt`. [ADR-005]
+> **O `try`/`catch` de compensação deixou de ser contrato de uso.** Até a v12, a aplicação envolvia a
+> chamada e chamava `Cancel` (ADR-005). Agora a base do executor faz isso; o `README.md` e o template de
+> `spt` explicam o bloco `Cancel` e a marca de compensação. [ADR-039]
 
 ---
 
@@ -877,6 +1715,112 @@ Registrado como decisão, não como limitação a corrigir: [ADR-003]
 
 ---
 
+## Telemetria
+
+`[AUTOR]` **O cliente compõe a telemetria pelo motor, e o motor mede.** Isso enriquece a capacidade do
+motor e é transparente para o cliente, mas é configurável: sem a chamada, nada é coletado. Revisa a
+"telemetria emitida, não exportada" (ADR-032 NQ) que o ADR-014 tinha adotado. (ADR-051 NQ)
+[ADR-020, ADR-022]
+
+| Chamada | O que faz |
+|---|---|
+| `AddBksEngine` | declara a fonte de spans e o medidor do motor, **sem criar provider**. Sem telemetria composta, nada é coletado e nada custa |
+| `AddBksEngineTelemetry` | encadeada no `AddBksEngine`: liga o OpenTelemetry, a fonte e o medidor do motor, o que o cliente acrescenta em `Tracing`/`Metrics`, o log e a exportação OTLP |
+
+Forma em .NET:
+
+```csharp
+builder.Services
+    .AddBksEngine(builder.Configuration.GetSection("Bks").Get<BksEngineOptions>()!)
+    .AddBksEngineTelemetry(telemetry =>
+    {
+        telemetry.ServiceName = "orders-api";
+        telemetry.Tracing = t => t.AddAspNetCoreInstrumentation();
+        telemetry.Metrics = m => m.AddAspNetCoreInstrumentation();
+    });
+```
+
+- **Um provider por processo:** os spans do cliente e os do motor saem no mesmo trace.
+- **É o cliente quem pede.** Sem a chamada, o motor não liga provider nem exportador.
+- Endereço do coletor, amostragem e fila vêm das variáveis padrão `OTEL_*`, definidas pelo deployment.
+- **Os nomes seguem as OpenTelemetry Semantic Conventions**, um nome por conceito: `bks.transaction.code`,
+  `bks.transaction.action`, `bks.procedure` (um só para `spt` e `spx`), `bks.idempotency.key`,
+  `bks.idempotency.outcome`, `bks.error.code` e `error.type`; os demais seguem a mesma regra. A lista
+  completa é artefato da FEAT de telemetria. [ADR-039]
+- **`bks.tenant.id` é atributo de recurso** dos providers de traces e de métricas, com o `TenantId` das
+  options, registrado pela composição: um processo serve um tenant. [ADR-039]
+
+### As métricas
+
+`System.Diagnostics.Metrics`. **Os atributos são de
+conjunto fechado:** identificador da transação, chave e usuário ficam no span, nunca na métrica.
+
+| Instrumento | Tipo | Atributos |
+|---|---|---|
+| `bks.transaction.duration` | histograma, segundos | código, canal, modo, desfecho, tipo do erro |
+| `bks.session.open.duration` | histograma, segundos | canal, desfecho, tipo do erro |
+| `bks.spt.duration` | histograma, segundos | procedure, action, status |
+| `bks.idempotency.outcomes` | contador | desfecho |
+| `bks.idempotency.cache.failures` | contador | — (o tenant vem do recurso) [ADR-040] |
+
+A métrica mede a operação pública da sessão, recusa incluída. Os atributos da sessão propostos pela
+FEAT de composição e sessão são `bks.channel`, `bks.outcome` e `error.type`; a FEAT de telemetria os
+consolida na lista completa. [FEAT-composicao-e-sessao]
+
+### Os spans
+
+`[AUTOR]` Além do `step.{Order}`, o motor abre span nas operações internas, cada um marcado em falha.
+Adotado do NQuantic, sem o span de resolução de conta, que é bancário. [ADR-025]
+
+| Span | Onde |
+|---|---|
+| `bks.session.open` | a abertura da sessão inteira, com `bks.channel` como atributo [ADR-047] |
+| `bks.session.secret` | a ida à fonte do segredo de conexão |
+| `bks.catalog.resolve` | a leitura do catálogo de transação |
+| `bks.idempotency.check` | a consulta da chave; leva `bks.idempotency.cache.outcome` quando há cache [ADR-040] |
+| `bks.spt.exec` | cada chamada de `spt`, com procedure e action |
+| `bks.execution.record` | a gravação no log |
+| `bks.pending.recover` | a recuperação de pendente |
+
+Os erros da falha que sai do motor são registrados no span da operação pública, um evento `bks.error`
+por erro, com `error.type`, `bks.error.code` e `bks.error.source`; a mensagem não entra. Sem
+`AddBksEngineTelemetry`, nenhum provider escuta, e o span não é criado. [ADR-048]
+
+**Os nomes são constantes públicas de `BksDiagnostics`**: spans, instrumentos e atributos, como o
+`NqActivitySource` e o `NqMetrics` do NQ. O desfecho das métricas é `Success` ou `Failure`. A recusa
+de identidade leva ao span o motivo, sem valor sensível; a falha inesperada, só o tipo da exceção.
+[ADR-048, FEAT-composicao-e-sessao]
+
+### Pacotes
+
+`OpenTelemetry.Api.ProviderBuilderExtensions`, `OpenTelemetry.Extensions.Hosting` e
+`OpenTelemetry.Exporter.OpenTelemetryProtocol`, `1.19.1`, **no próprio pacote do motor** — não num
+pacote separado. As instrumentações de HTTP e SQL são pacotes do cliente.
+
+As versões já fixadas fora do OpenTelemetry: `Microsoft.Extensions.DependencyInjection.Abstractions`
+10.0.14 e `Npgsql` 10.0.3 no motor; `Microsoft.Extensions.DependencyInjection` 10.0.14 nos testes,
+aprovadas pelo autor em 2026-10-28. [PACOTES.md, TASK-029]
+
+**A guarda de fronteira de transporte ganha exceção nomeada.** `[AUTOR]` A guarda continua barrando
+HTTP e driver escritos no núcleo e chamados pelo código do motor. O exportador OTLP entra declarado na
+baseline de pacotes: o transporte é do SDK de telemetria, e o motor nunca o chama direto.
+
+**A fronteira API × SDK é por papel, não por pacote.** `[AUTOR]` O código que executa transação usa só
+a API do OpenTelemetry. O SDK e o exportador só são tocados pela composição da telemetria:
+`Bks.Engine.Hosting` (`AddBksEngineTelemetry`). A guarda de pureza confere isso por pasta e
+namespace. Ajusta o ADR-013, que traçava
+a fronteira pelo pacote. [ADR-022]
+
+### Consequências
+
+- O `Program.cs` do cliente não escreve `AddOpenTelemetry`, `AddSource` nem `UseOtlpExporter`.
+- **A versão do SDK do OpenTelemetry é a do motor.** Atualizá-la é release do motor, e as
+  instrumentações do cliente precisam ser compatíveis.
+- **A telemetria se compõe num lugar só.** Compor também por fora, com `UseOtlpExporter`, conflita.
+- A Worker que não exporta carrega os pacotes sem usá-los.
+
+---
+
 ## Vocabulário normativo e guardas
 
 `[AUTOR]` O projeto adota **um léxico fixo mais guardas executáveis que barram violação** — mecanismo
@@ -891,81 +1835,144 @@ Dois traços do desenho valem tal qual:
 2. **A fonte da verdade é o documento, não o teste.** A guarda lê o documento normativo e compara
    com o que o código expõe.
 
-**O vocabulário é um dicionário de duas colunas**, uma por plataforma, e é nele que a paridade se
-cobra: onde os dois nomes divergem, a linha mostra os dois e o motivo. Cada plataforma tem a sua
-suíte de guardas, lendo **o mesmo documento**. [MOTOR-EM-DUAS-PLATAFORMAS.md §6]
+**Os documentos normativos são dois**, em `docs/canonical/`, e nascem com a FEAT das guardas
+[FEAT-guardas-de-arquitetura, ADR-034]:
 
-**Onde ele mora:** nasce em `docs/input/notas/`, migra para o canônico no `/canonize`, e dali em
-diante toda mudança de vocabulário atualiza o documento canônico junto. Enquanto é rascunho, nenhuma
-guarda o cobra — quando a guarda existir, o documento já será canônico.
-
-> [!uncertain] **Quando o léxico se fixa, quais guardas entram na primeira fase, e se elas vivem no
-> projeto de teste único ou em projeto separado de arquitetura.**
-> [VOCABULARIO-E-GUARDAS.md §6]
-
----
-
-## Conhecimento de Go
-
-`[AUTOR]` Criar, **ao longo do projeto**, um documento que oriente no conhecimento de Go. Implementar
-este motor é boa oportunidade de aprender na prática como se constrói em Go — de componente a serviço
-e API. O motor é um caso completo: tipos de domínio, tratamento de erro, acesso a banco, telemetria,
-ciclo de vida, teste. [MOTOR-EM-DUAS-PLATAFORMAS.md §7]
-
-| | |
+| Documento | O que lista |
 |---|---|
-| Onde mora | `brain/engineering/` — os padrões técnicos deste projeto |
-| Como nasce | **incremental**, junto da implementação. Não é tutorial escrito antes |
-| O que registra | a decisão idiomática **e o porquê** |
-| O que não é | referência de sintaxe de Go |
+| `VOCABULARIO.md` | uma linha por tipo público, com as colunas `Papel`, `Tipo`, `Namespace` e `Estado` (`planejado` ou `entregue`) |
+| `PACOTES.md` | os pacotes aprovados por projeto, as referências permitidas por papel de pasta e a exceção nomeada do OTLP |
 
-A diferença para material genérico é que cada entrada nasce de uma decisão real tomada aqui, com o
-.NET ao lado para comparar.
+Toda FEAT que cria tipo público ou pacote atualiza o documento na mesma entrega; a guarda reprova se
+não atualizar. Pacote novo entra no documento antes de entrar no projeto, com aprovação do autor.
 
-> [!uncertain] Nome do arquivo e se é um documento único ou uma pasta por assunto.
+**Onde as guardas vivem e quando entram.** `[AUTOR]` Ficam numa **pasta `Architecture/` no projeto
+de teste**, `Bks.Engine.Tests`, como no NQuantic. **As dez guardas estão entregues**, inclusive a de
+vocabulário, cada uma com os três testes e conferidas por um inventário provado por mutação.
+[ADR-018, FEAT-guardas-de-arquitetura]
+
+As três guardas que a colheita do 3.0.0 acrescenta — superfície aprovada, tipo interno no lugar e
+espelho da suíte — entraram na FEAT das guardas. [ADR-041, FEAT-guardas-de-arquitetura]
+
+**A lista aprovada e o compilador batem.** A linha é o ID de documentação do C#, confrontado com o XML
+do compilador na primeira entrega com tipo público. Campo de nome especial, como o `value__` do enum,
+fica fora da superfície; tipo público declara e documenta o construtor sem parâmetros. A documentação
+XML do motor é escrita em português. [TASK-031]
+
+### Superfície pública e guardas herdadas do NQuantic
+
+Adotado. [ADR-014, ADR-018]
+
+- **Namespaces pelo papel do consumidor.** Tudo o que não é público fica em `Internal/`, com
+  visibilidade `internal`. (ADR-046 NQ)
+- **A raiz do projeto fica vazia:** nenhum arquivo de código na raiz. É verificado por guarda.
+  (ADR-047 NQ)
+- **A sessão é o guarda-chuva** da superfície pública. (ADR-048 NQ)
+- **Telemetria composta pelo motor, a pedido do cliente** — § Telemetria. Os atributos não levam
+  PII, e o motor não escreve log. (ADR-051 NQ, que revisa o ADR-032 NQ adotado no ADR-014) [ADR-020]
+
+**Guardas de arquitetura a adotar**, vindas do `nq-sdk` e do `nq-sec-sdk`:
+
+| Guarda | O que barra |
+|---|---|
+| pureza de domínio | `using` fora da lista do papel da pasta; SDK ou exportador do OpenTelemetry fora de `Bks.Engine.Hosting` [ADR-022] |
+| fronteira de transporte | HTTP em qualquer pasta; driver de banco fora da pasta do adaptador daquele banco; `Bks.Engine.Internal.Database.*` referenciado fora de `Internal/Database/**` e de `Hosting/**`; o exportador OTLP é exceção nomeada (§ Telemetria) [ADR-033, ADR-035] |
+| pureza de porta | porta com caminho síncrono ou tipo de implementação exposto |
+| superfície pública | tipo de implementação ou material de chave na API pública |
+| baseline de pacotes | pacote fora da lista aprovada, por projeto; a lista do núcleo inclui os três pacotes do OpenTelemetry |
+| orçamento de comentário | bloco acima de 5 linhas, marca de severidade, ponteiro para documento ("Ver ARCHITECTURE.md", "Ver README") e código de spec (`[ADR-xxx]`, `CA-xx`, `TASK-xxx`, nome de fase) (ADR-049 NQ) |
+| vocabulário | nome fora do léxico normativo |
+| superfície aprovada | membro público fora da lista aprovada em `tests/Bks.Engine.Tests/PublicApi/`, ou membro público sem documentação XML [ADR-041] |
+| tipo interno no lugar | tipo `internal` de topo fora de `Internal/` (G16 NQ) [ADR-041] |
+| espelho da suíte | pasta de `tests/.../Internal/` sem par em `src/.../Internal/` (G15 NQ) [ADR-041] |
+
+**O alcance das guardas.** As guardas de código — pureza, fronteira, superfície, vocabulário e
+comentário — inspecionam só `src/Bks.Engine/`. A baseline de pacotes inspeciona todo `.csproj`, a API
+de exemplo incluída. [ADR-037]
+
+**Os papéis de pasta.** Com um assembly só, o que cada pasta pode referenciar vem do papel dela, e a
+lista de cada papel vive em `PACOTES.md`. [ADR-022, ADR-031, ADR-033, ADR-035, FEAT-guardas-de-arquitetura]
+
+| Papel | Pastas | Referencia |
+|---|---|---|
+| código que executa transação | todas, exceto `Hosting/**`, `Internal/Session/**` e `Internal/Database/**` | `System.*`, `JsonSchema.Net` e `Bks.Engine.*`, menos `Bks.Engine.Internal.Database.*` |
+| composição | `Hosting/**` | o do papel acima, mais `OpenTelemetry.*`, `Microsoft.Extensions.*` e `Bks.Engine.Internal.Database.*` |
+| abertura da sessão | `Internal/Session/**` | o do primeiro papel, mais `Microsoft.Extensions.DependencyInjection` [ADR-048] |
+| adaptador PostgreSQL | `Internal/Database/PostgreSql/**` | o do primeiro papel, mais `Npgsql`, `Dapper` e `System.Data.*` |
+
+Banco novo ganha papel próprio, com o driver dele, confinado à sua pasta. **O `dotnet pack` gera um
+único pacote com um único assembly**, e isso é critério de aceite da F1.
+
+**Nomes.** `[AUTOR]` [ADR-018]
+
+| Namespace | O que vive ali |
+|---|---|
+| `Bks.Engine.Hosting` | `BksEngineServiceCollectionExtensions` — `AddBksEngine`, `AddBksEngineTelemetry`, `AddBksTransaction`, `AddBksIdempotencyCache` e as trocas de porta —, options, `BksDatabase`, `BksTransactionBuilder<TIn, TEnvelope, TOut>`, `BksCompositionException` |
+| `Bks.Engine.Diagnostics` | `BksDiagnostics`: o nome da fonte de tracing, do medidor e dos instrumentos, e os atributos |
+| `Bks.Engine.Sessions` | `IBksSession`, `IBksSessionFactory`, `BksRequestHeader`, `BksIdentity`, `BksPendingKey` |
+| `Bks.Engine.Sessions.Results` | `BksResult<T>`, `BksError`, `BksErrorType`, `BksErrorOrigin` |
+| `Bks.Engine.Sessions.Transactions` | envelope, a semente do envelope, `BksActionMessage`, `BksAction`, `BksStatus`, `BksExecutionMode`, as bases de etapa, a hierarquia de executores, `BksSptCall<T>` |
+| `Bks.Engine.Extensibility` | as portas que o consumidor implementa ou troca: identidade, autorização, cifra, data de referência, segredo (`IBksSecretProvider`, com `BksSecret`) e o cache de idempotência |
+| `Internal/` | o que não é público, uma pergunta por pasta: `Session/`, `Pipeline/`, `Contract/`, `Ports/`, `Domain/` e os adaptadores de banco em `Database/` [ADR-035, ADR-039] |
+
+Os tipos da FEAT de composição e sessão estão entregues: 17 tipos `entregue` no `VOCABULARIO.md`.
+`IBksAuthorizer` e `IBksCipher` seguem `planejado`, para a FEAT de transação. [FEAT-composicao-e-sessao]
+
+As áreas públicas são essas seis. **Nenhum banco tem área pública**: o único ponto em que o banco
+aparece é a chave `BksDatabase`. [ADR-035]
+
+**O `README.md` do componente não cita ADR, spec nem código SDD.** Descreve a estrutura e o papel de
+cada namespace, o uso em Minimal API, Controllers e Worker, e fecha com os conceitos do desenho. O
+`ARCHITECTURE.md` segue citando ADR. (ADR-049 NQ) [ADR-021]
 
 ---
 
-## Lacunas e perguntas em aberto
+## Perguntas em aberto
 
-Nove, agrupadas por natureza. **Nenhuma bloqueia o `/prd`.**
+**Nenhuma.** A que surgiu nesta consolidação — se o estado recuperado ainda traz os passos, sem o
+journal — o autor fechou no ADR-051: sim, lidos da trilha. As três de empacotamento, que bloqueavam o
+release, foram fechadas pelo autor em 2026-10-27 [ADR-045]:
 
-### Empacotamento e operação — bloqueiam só a fase final
+| Pergunta | Decisão |
+|---|---|
+| registro de publicação | NuGet no GitLab Package Registry, publicado pela pipeline na tag |
+| distribuição dos scripts SQL | arquivo compactado anexado à mesma release do GitLab, com a mesma versão do pacote |
+| migração de schema | `migrations/` no artefato, só acrescentadas; `bks.schema_version`; o consumidor aplica as pendentes no deploy; o motor não migra nem confere o schema |
 
-> [!uncertain] **1. Registro interno de publicação.** Nexus, GitLab Package Registry ou outro?
-> Nenhuma fonte decide. [STATUS.md]
+### Artefatos pendentes do release
 
-> [!uncertain] **2. Distribuição dos scripts SQL.** Embutidos no pacote, artefato separado, ou só no
-> repositório? [ENTREGAVEL-SCRIPTS-SQL.md]
+Não são perguntas: as decisões que os governam estão fechadas, e eles fecham quando forem escritos.
+Saíram da lista os valores do estado da chave, os códigos das recusas de estorno e o índice do estorno
+ativo, fixados pelo ADR-049 e pela FEAT de esquema.
 
-> [!uncertain] **3. Migração de schema entre versões do motor.** Como o consumidor atualiza o banco
-> quando o journal mudar? [ENTREGAVEL-SCRIPTS-SQL.md]
+| Artefato | Governado por |
+|---|---|
+| template da `spt` em PL/pgSQL, com os tipos exatos dos parâmetros | `FEAT-esquema-sql` regras 18 a 22, aprovada; o `TEST` espera aprovação |
+| DDL do log, da chave, da trilha e do catálogo em PostgreSQL | `FEAT-esquema-sql` regras 7 a 11; § Registro: log, chave e trilha |
+| código do erro de cache de idempotência crítico que falhou | § A idempotência, § Faixas de código |
+| código do erro de procedure declarada que não existe no banco (SQLSTATE `42883`) | § Erros, § Catálogo de transações |
+| código da recusa de `rehydrate` nulo, de ação que grava sem chamar a `spt` e da segunda chamada à `spt` na mesma ação | § O executor, § Registro por código |
+| suíte de conformidade do cache e o cache em memória da API de exemplo | § A idempotência |
+| atributos de telemetria do acerto no cache | § A idempotência, § Telemetria |
+| nomes públicos do envelope, da semente do envelope e do contexto da transação, que ainda não estão no `VOCABULARIO.md` | § Ações no envelope, § TXC e composição |
+| códigos das recusas de decisão: cabeçalho divergente, `Confirm` sobre `Cancelled`, `Cancel` sobre `Reversed` | § Quem decide, e a decisão repetida; § Faixas de código |
+| código do erro de `[50]` crítica que falhou | § Steps, § Faixas de código |
 
-> [!uncertain] **4. Retenção de `bks_transaction_step`.** A tabela retém payload e result
-> indefinidamente. Adiado deliberadamente em 2026-09-08.
+---
 
-### Contrato e modelo — precisam fechar antes da implementação
+## Divergências com skills
 
-> [!uncertain] **5. Correspondência entre o log de negócio e a máquina de estados.** `Cancelled` e
-> `Reversed` continuam existindo como nomes no motor, ou o motor também passa a expressar o desfecho
-> como par (estado, marca)? [STEPS-E-ACTIONS.md §4]
+Confronto desta versão: o que as colheitas do 3.0.0 e do 3.2.0 mudaram contra a `bks-dotnet-solutions`
+e a `nqsdk`.
 
-> [!uncertain] **6. A guarda de `@@TRANCOUNT` no template de `spt` fica ou sai?**
-> [REGISTRO-IMPLICITO-NA-ACTION.md §4]
+| Skill | O que diz | O que o projeto concretizou | Classe |
+|---|---|---|---|
+| `nqsdk` | `Extensibility` traz `INqIdempotencyStore` e `INqActionRunner`; 46 tipos; métricas com `nq.modo` e `nq.desfecho`; o executor e o mapeador como bases a herdar | o NQ 3.0.0 tirou o runner e o store do público, tirou o mapeador, chegou a 40 tipos e trocou os nomes de telemetria pelas Semantic Conventions; o BKS segue o 3.0.0 | **aprendizado** — o frontmatter da skill diz `version: 3.2.0`, mas o corpo ainda descreve a 2.x: 46 tipos, o mapeador, `INqIdempotencyStore` e `INqActionRunner` públicos, a `[30]` de conta, as pastas antigas de `Internal/` e as métricas com `nq.modo`. Faltam também o tempo limite da 3.1.0, os códigos da 3.1.1 e o bit Registrar pela `GravaLog` da 3.2.0. Fonte para quem mantém a skill: `app/dotnet/nq-sdk/CHANGELOG.md` e `ARCHITECTURE.md` do NQ, e `docs/input/notas/ADOCAO-NQUANTIC-V3-2.md` deste projeto |
 
-> [!uncertain] **7. Nome e superfície do tipo base de step**, e que funções além de telemetria ele
-> oferece. [REGISTRO-IMPLICITO-NA-ACTION.md §2]
+| `bks-dotnet-solutions` | `references/worker-patterns.md`: configuração por `IOptions<T>`, com `AddOptions<T>()` e `ValidateOnStart()` | o motor recebe `BksEngineOptions` pronta, `record` imutável, validada na hora pelo `AddBksEngine`, sem `IOptions<T>` | **exceção** — vale para biblioteca que recebe options imutáveis; a skill segue valendo para API e Worker. Registrada no ADR-047 |
 
-> [!uncertain] **8. Contrato do template de `spt`.** Decidido que é normativo. O arquivo em si ainda
-> não existe.
-
-### Forma e organização
-
-> [!uncertain] **9. Granularidade das specs entre plataformas.** FEAT e TEST **neutras**, com
-> critérios de aceite em comportamento, ou **por plataforma**? A `FEAT-transacao-execute` já está
-> escrita em C# e precisaria ser reescrita em comportamento. Junto disso: `app/sql/` como lugar dos
-> scripts, o nome do documento de Go, e onde as guardas vivem.
-> [MOTOR-EM-DUAS-PLATAFORMAS.md §8, VOCABULARIO-E-GUARDAS.md §6]
+No resto a `bks-dotnet-solutions` não diverge: pipeline explícito, sem MediatR, Result Pattern e TXC
+por parâmetro continuam como ela prescreve. O executor obrigatório é a forma do `ProcessingStep` dela.
 
 ---
 
@@ -973,22 +1980,52 @@ Nove, agrupadas por natureza. **Nenhuma bloqueia o `/prd`.**
 
 | Termo | Significado neste projeto |
 |---|---|
-| **Transação** | conforme o contexto: o **handler de um tipo de transação** (o que o consumidor escreve), a linha de journal, ou a transação ACID do banco. O primeiro sentido é o que o autor usa por padrão |
-| **`spt`** | stored procedure transacional de negócio. Prefixo colado ao nome, sem underscore: `sptCreateUser` |
-| **`spx`** | stored procedure auxiliar do motor. São **duas**: log e idempotência, com a de log encapsulando a de idempotência |
-| **TXC** | Transaction Context — identidade e rastreio que atravessam o fluxo e são serializados nos 15 parâmetros fixos |
-| **Step** | etapa do pipeline. Padroniza a construção do fluxo e é onde a regra de negócio do consumidor roda |
-| **Action** | o que a chamada faz no banco: `Validate`, `Execute`, `Confirm`, `Cancel`. Bitmask, com regra de combinação. `Register` é interno ao motor [ADR-007] |
+| **Transação** | conforme o contexto: o **handler de um tipo de transação** (o que o consumidor escreve), a linha do log de negócio, ou a transação ACID do banco. O primeiro sentido é o que o autor usa por padrão |
+| **`spt`** | stored procedure transacional de negócio, chamada por `CALL`. Grafia `snake_case` no PostgreSQL: `spt_create_user` |
+| **`spx`** | stored procedure auxiliar do motor, uma por responsabilidade: log, recuperação, estorno e idempotência. A de log encapsula a de idempotência |
+| **TXC** | Transaction Context — identidade e rastreio que atravessam o fluxo por parâmetro, e que viram os parâmetros explícitos do núcleo da `spt` |
+| **`fcn`** | function auxiliar de banco. Com `spt` e `spx`, é um dos três prefixos admitidos |
+| **`Context`** | parâmetro `jsonb` da `spt` com atributos de domínio do consumidor; o motor transporta e não abre |
+| **Catálogo** | `bks.transaction_catalog`: código, versão, `spt`, contratos, ativo e tempo limite de cada tipo de transação; lido por `SELECT` |
+| **Contrato permanente** | o schema de entrada e resposta é fixo por código; contrato novo, código novo |
+| **Runner** | o mecanismo interno que executa as actions pela `spt`; não é porta pública |
+| **Executor** | o handler de um tipo de transação: deriva de `BksTransactionalExecutor` (grava, com `[20]`) ou de `BksDirectExecutor` (consulta, sem `[20]`). A base conduz `Validate → regra → Execute → Confirm`, com `Cancel` no desvio; o consumidor escreve `ApplyRuleAsync` |
+| **`BksSptCall<T>`** | a chamada à `spt` que cada ação do executor recebe, amarrada à action dela; uma chamada por ação |
+| **Fábrica do envelope** | `create(seed, input)` e, opcional, `rehydrate(seed, payload)`; funções puras que montam o envelope no registro |
+| **Evaluate** | modo que percorre contrato, `[10]`, `Validate` e regra sem persistir e sem consumir a chave de idempotência |
+| **Modo pendente** | executa e para depois do `Execute`; a chave aguarda decisão, e `ConfirmPendingAsync` ou `CancelPendingAsync` decidem depois, pela `BksPendingKey` [ADR-042] |
+| **`BksIdentity`** | a identidade resolvida na abertura da sessão: subject, tenant, roles, scopes, claims |
+| **Host confiável** | adaptador padrão de identidade e autorização: aceita o que o host resolveu — o `UserId` do cabeçalho vira o `Subject` — e autoriza tudo |
+| **`BksRequestHeader`** | o que o host entrega para abrir a sessão: dispositivo, canal, usuário, aprovador, credencial opaca e cabeçalhos |
+| **`IBksSecretProvider`** | porta de segredo; o padrão é o repositório em memória com `Secrets` das options. Devolve `BksSecret`, que não revela o valor no texto |
+| **API-ACL** | API nativa futura, construída à parte, que fará a camada anticorrupção de identidade e autorização |
+| **Step** | etapa do pipeline: `[10]`, `[20]`, `[40]`, `[50]`; o consumidor escreve as suas sobre `BksValidationStep<TIn>` e `BksPostProcessingStep<TEnvelope, TOut>` [ADR-044]. Padroniza a construção do fluxo e é onde a regra de negócio do consumidor roda |
+| **Action** | o que a chamada faz no banco: `Validate`, `Execute`, `Confirm`, `Cancel`. Bitmask, com regra de combinação. `Register` é interno ao motor, ligado só na chamada do executor transacional [ADR-007, ADR-050] |
+| **`c_persists`** | constante do template da `spt`: `true` na que grava, `false` na consulta. A que grava recusa com `50600` a transicionadora sem o bit `Register` [ADR-050] |
 | **Transicionadora** | action que muda o estado da transação: `Execute`, `Confirm`, `Cancel` |
 | **Two-phase** | `Execute` deixa em `Executed`; `Confirm` fecha em `Confirmed`. A janela entre os dois é o que permite recuperar e compensar |
-| **Journal** | `bks_transaction` + `bks_transaction_step` + `bks_idempotency` — o registro do motor |
-| **Log de negócio** | a tabela da solução, com o NSU, o status (`P`/`C`) e a marca de estorno |
-| **NSU** | identificador sequencial da transação no log de negócio, gerado no `Execute`. Identidade de transação, não vocabulário bancário |
-| **Replay** | segunda chamada com a mesma chave de idempotência, respondida pela etapa `[20]` sem reprocessar |
-| **Compensação** | desfazer por **ação inversa**, não por rollback. Commit é irreversível. Quem chama `Cancel` é a aplicação, no `catch` dela |
-| **Estorno** | compensação de transação já confirmada. Nasce como transação nova e marca a original com referência cruzada |
-| **Essência** | o que o motor é, independente de linguagem. Oposto de **plataforma**, a expressão idiomática em .NET ou Go |
+| **Journal** | não existe desde o ADR-049; o estado durável fica no log, na chave e na trilha. Até a v16 eram `bks_transaction`, `bks_transaction_step` e `bks_idempotency` |
+| **Chave de idempotência** | `bks.idempotency`: o estado corrente, de 1 a 4 — pendente, concluída, erro, aguardando decisão —, e os dados brutos do desfecho |
+| **Trilha da chave** | `bks.idempotency_attempt`: uma linha por chamada que mudou o estado da chave; fonte dos passos da recuperação e de `CompensationFailed` [ADR-049, ADR-051] |
+| **Log de negócio** | `bks.business_log`, com o id da transação, o status (`P`/`C`) e a marca de estorno (`reversed_at` + `reversal_transaction_id`). **Fonte de verdade do desfecho** |
+| **NSU** | identificador sequencial da transação no log de negócio, gerado no `Execute`. Identidade de transação, não vocabulário bancário. No layout da `spt` chama-se `TransactionId` |
+| **Replay** | segunda chamada com a mesma chave de idempotência, respondida pela etapa `[20]` sem reprocessar, com o resultado original e sem marca no resultado |
+| **Cabeçalho da execução** | `UserId`, `DeviceId`, `ApproverId`, `Channel` e chave de idempotência do `Execute`, gravados no log; `Confirm` e `Cancel` precisam repeti-lo |
+| **Decisão repetida** | `Confirm` ou `Cancel` pedido de novo sobre transação já decidida; devolve o desfecho da primeira vez, sem chamar a `spt` |
+| **`[50]` crítica** | pós-processamento síncrono: a resposta só sai depois dele, e a falha dele depois do `Confirm` leva o motor a estornar automaticamente. A não crítica é fire-and-forget |
+| **Estorno automático** | o motor desfaz a transação confirmada pela ação `Cancel` da `spt`, sem transação de estorno, quando a `[50]` crítica falha; termina em `Reversed` sem referência |
+| **Efeito posterior** | o que a ação do executor faz depois de a `spt` do `Confirm` ou do `Cancel` responder; a falha dele vai ao span e não muda o resultado |
+| **Par técnico + reportável** | o erro técnico real mais o `Business` padrão "Transação não concluída", em toda falha que sai do motor sem erro de negócio |
+| **Telemetria composta** | `AddBksEngineTelemetry`: o motor liga o OpenTelemetry a pedido do cliente; sem a chamada, nada é coletado |
+| **Compensação** | desfazer por **ação inversa**, não por rollback. Commit é irreversível. Quem chama `Cancel` é a base do executor |
+| **Estorno** | compensação de transação já confirmada. Nasce como transação nova, com `spt` própria, e marca a original no `Execute` dele, com referência cruzada |
+| **`BksDatabase`** | a chave das options que escolhe o banco do motor; `PostgreSql` é o padrão e o único valor da F1 |
+| **API de exemplo** | `Bks.Engine.Sample.Api`: Minimal API só para teste manual da superfície pública, em três domínios — carteira, academia e clínica —, com SQL de domínio próprio; não entra no pacote |
+| **`IBksIdempotencyCache`** | cache opcional na frente do banco, que o motor só lê; responde só desfecho final; aquecido pelo consumidor |
+| **Papel de pasta** | o que uma pasta de `Bks.Engine` pode referenciar: código que executa transação, composição ou adaptador de banco; conferido pela guarda |
 | **`nq-sdk`** | motor do NQuantic, referência consultável e não normativa. `X:/2brains/repos/w3/nquantic` |
+| **`nq-sec-sdk`** | segurança do NQuantic, em componente próprio. Aqui a segurança é absorvida pelo motor |
+| **ADR-NNN NQ** | ADR do repositório NQuantic, citado como referência; não é ADR deste projeto |
 | **SPA2** | motor de máquina de estados de referência, em VB6 mais SQL. Dele vêm a mecânica de bitmask, a coleção de erros e os dois eixos — **não** o `RAISERROR` |
 
 ---
@@ -997,7 +2034,10 @@ Nove, agrupadas por natureza. **Nenhuma bloqueia o `/prd`.**
 
 1. **o autor** — decisão de produto e arquitetura
 2. **`decisions/ADR-NNN.md`** deste repositório
-3. **desenho do `nq-sdk`** — referência consultável, nunca lei; divergir é escolha, não erro
+3. **desenho do `nq-sdk` e do `nq-sec-sdk`** — referência consultável, nunca lei; divergir é
+   escolha, não erro. O que a v4 adotou vale pelos ADR-014 a 018; o que a v6 adotou, pelos ADR-019 a
+   021; o que a v7 adotou, pelos ADR-023 a 026; o que a v9 adotou, pelos ADR-028 a 030; o que a v13 adotou do 3.0.0, pelos ADR-039, 040 e 042 a 044; o que a v14 fixou na forma da sessão e do exemplo, pelos ADR-046 e 047; o que a v15 alinhou ao NQ 3.x, pelo ADR-048; o que a v17 alinhou ao esquema e ao NQ 3.2.0, pelos ADR-049 e 050. Nada vale
+   por vir do NQuantic
 4. **pesquisa técnica** — insumo
 
 Decisão nova que contradiz ADR fechado **atualiza ou marca o ADR como superseded** — nunca o ignora

@@ -53,6 +53,7 @@ editado e ampliado ao longo das sessoes. Agentes podem e devem edita-la.
 | `STEPS-E-ACTIONS.md` | os dois eixos do motor: steps como padronizacao do fluxo na aplicacao, actions como o fluxo entendido pelo banco; compensacao, estorno e log |
 | `VOCABULARIO-E-GUARDAS.md` | vocabulario normativo e guardas de arquitetura executaveis — o mecanismo vem do NQuantic, o lexico e proprio |
 | `MOTOR-EM-DUAS-PLATAFORMAS.md` | o motor em .NET e Go: essencia neutra separada da plataforma, paridade de nomes, dicionario e layout |
+| `ADOCAO-NQUANTIC.md` | o que se adota do `nq-sdk` e do `nq-sec-sdk` (ADR-016 a 067 do NQuantic; ADR-049 a 053 em 2026-10-01: telemetria pelo motor, cabeçalho da decisão, chave concluída no cancelamento, decisão repetida; ADR-054 a 067 em 2026-10-07: erro reportável em toda saída, spans internos, `[50]` crítica, erros e unicidade do estorno; ADR-069 e 070 em 2026-10-08: dependência da aplicação no registro e extensão do `Confirm`/`Cancel`), PostgreSQL como dialeto primário, auth injetável para a futura ACL e as contradições com os ADRs 001–004 e 011 |
 
 ## Fluxo
 

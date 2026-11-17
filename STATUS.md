@@ -3,73 +3,92 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-09-10
+> Última atualização: 2026-11-16, terceira passada do dia
 
 ---
 
 ## Em uma frase
 
-O contexto canônico foi reconsolidado na **v3**, que passa a especificar o motor **separando a
-essência da plataforma** — porque o componente será gerado em **.NET e em Go** — e as três questões
-de erro que travavam a `FEAT-transacao-execute` foram fechadas em ADR.
+**A FEAT de composição e sessão está concluída**: o consumidor compõe o motor com `AddBksEngine`, sem
+I/O, e abre uma sessão pela cascata de oito passos, com identidade, segredo, política de conexão do
+PostgreSQL, data de referência e telemetria, alinhada ao motor NQuantic 3.x pelo ADR-048. A API de
+exemplo sobe com os três domínios e devolve `422` com a coleção. A FEAT de esquema SQL está aprovada,
+alinhada ao NQuantic 3.x pelo ADR-049 e ajustada pelo ADR-050, que tira o bit `Register` da consulta:
+o executor transacional sempre registra, o direto nunca. O CONTEXT v17 e o PRD v11 absorveram o esquema
+e as decisões até o ADR-051, e o `TEST` do esquema espera aprovação.
 
 ---
 
 ## Fase atual
 
-**Contexto canônico consolidado; PRD e FEAT desatualizados em relação a ele.**
+**FEAT de composição e sessão concluída: TASKs 029 a 042.** Última verificação, em 2026-10-28:
 
-A sessão começou pelas três questões de erro em aberto e terminou reescrevendo o `CONTEXT.md`. No
-caminho fechou **quatro ADRs novos** (008 a 011), produziu **três notas novas** e rodou o
-`/canonize`.
+```
+0 Aviso(s) · 0 Erro(s)
+total: 189 · falhou: 0 · concluído com êxito: 189 · ignorados: 0
+dotnet pack Bks.Engine.slnx → Bks.Engine.1.0.0.nupkg — um pacote; a API de exemplo não gera pacote
+API de exemplo: /wallet, /gym e /clinic → 204 · 422 com 70001 sem X-User-Id · 422 com 40001 sem X-Device-Id
+writing_guard: 0 achado(s) nos dois README e no ARCHITECTURE
+```
 
-A mudança estrutural é o ADR-008: o motor será construído nas duas plataformas, a especificação
-neutra é a lei, e cada plataforma implementa de forma idiomática. O `CONTEXT.md` v3 já está escrito
-nesse registro — deixou de descrever a essência em C#.
+| Peça | Estado |
+|---|---|
+| CONTEXT | v17, rascunho, em dia com `specs/` e `decisions/`; a v16 em `docs/history/` |
+| PRD | v11, rascunho, sobre o CONTEXT v17; a v10 em `docs/history/` |
+| FEAT das guardas | **concluída**: TASKs 001 a 028 |
+| FEAT de composição e sessão | **concluída**: TASKs 029 a 039, mais 040 a 042 do ADR-048 |
+| FEAT de esquema SQL | **aprovada**, ajustada em 2026-11-16 pelos ADR-050 e 051; `TEST` em **rascunho**; TASKs a gerar |
+| FEATs de transação, telemetria, publicação e documentação | a especificar |
 
-O que **não** acompanhou: o `PRD` e a `FEAT-transacao-execute` seguem na redação anterior, agora
-divergente do canônico em vários pontos.
+A superfície pública tem 17 tipos `entregue` no `VOCABULARIO.md`, e a lista aprovada confere com o XML
+do compilador. `IBksAuthorizer` e `IBksCipher` seguem `planejado`, para a FEAT de transação.
 
 ---
 
 ## O que trava
 
-**Nada trava por decisão em aberto.** As três questões de erro que bloqueavam a aprovação da FEAT
-estão fechadas no ADR-009. O que existe agora é **trabalho de atualização acumulado**, não bloqueio.
+### O `TEST` do esquema SQL espera aprovação
 
-### O PRD está desatualizado em quatro frentes
+`specs/tests/TEST-esquema-sql.md` tem 21 cenários e 14 bordas. Com a aprovação, saem as TASKs; a
+primeira fixa a versão do `Testcontainers.PostgreSql`, com o aval do autor. O Docker desta máquina
+respondeu, versão 26.1.1.
 
-| O que | Por quê |
-|---|---|
-| R12 e R13 | ADR-007 — `Register` saiu da API pública |
-| NF1 (`net10.0`) e NF12 (xUnit) | ADR-008 — viram requisitos **de plataforma**, não de produto |
-| descrição de `[40] Processing` | ADR-011 — chama uma action por vez |
-| requisitos de erro | ADR-009 — `Origin`, coleção, exceção sem envelope, par técnico + reportável |
+### Hook de documentação do kit
 
-Falta também **uma fase de entrega para o Go** — as seis fases atuais foram derivadas supondo uma
-plataforma só.
+O `dod_docs.py` do kit bks procura README e ARCHITECTURE pelo nome no `git status --porcelain`. Pasta
+inteira fora do git aparece como uma linha só, e o hook bloqueia por engano. Aqui, `app/dotnet/` foi
+marcado com `git add -N`. A correção no kit é `git status --porcelain -uall`; fica para quem mantém o kit.
 
-### A FEAT-transacao-execute precisa de ajuste antes de aprovação
+### Artefatos do release — sem decisão pendente
 
-Continua em **Rascunho**. Além da regra 7 e dos critérios que citam `Execute | Register`, agora
-depende de uma decisão de forma: **FEAT e TEST são neutras, com critérios de aceite em
-comportamento, ou por plataforma?** A FEAT está escrita em C#.
-
-### Nove lacunas no canônico, nenhuma bloqueando o `/prd`
-
-| Grupo | Quais |
-|---|---|
-| **Empacotamento** — bloqueiam só a fase final | registro interno de publicação · distribuição dos scripts SQL · migração de schema entre versões · retenção de `bks_transaction_step` |
-| **Contrato** — fechar antes da implementação | correspondência log × máquina de estados · guarda de `@@TRANCOUNT` no template · nome e superfície do tipo base de step · o arquivo do template de `spt` |
-| **Forma** | granularidade das specs entre plataformas, e com ela `app/sql/`, o nome do documento de Go e onde as guardas vivem |
+- template da `spt` em PL/pgSQL; DDL do journal, do log, da idempotência e do catálogo, com
+  `timeout_seconds`, os valores do `status` da chave (aguardando incluído) e o índice único parcial do
+  estorno ativo;
+- códigos de erro: recusas de decisão e de estorno, `[50]` crítica, cache crítico, procedure ausente,
+  `rehydrate` nulo, ação que grava sem chamar a `spt`, segunda chamada à `spt`;
+- nomes dos tipos do envelope, da semente e do contexto da transação, fora do `VOCABULARIO.md`;
+- lista completa dos nomes de telemetria nas Semantic Conventions, com os da sessão, hoje internos;
+- suíte de conformidade do cache e o cache em memória da API de exemplo;
+- pipeline de publicação: tag, `pack`, registro e anexo dos scripts;
+- versão de `JsonSchema.Net`.
 
 ---
 
 ## Próximo passo
 
-Rodar o `/prd` para reconciliar o PRD com o `CONTEXT.md` v3. Depois, decidir a lacuna de
-granularidade de spec e ajustar a `FEAT-transacao-execute` — só então ela é aprovada e o `/spec`
-gera o `TEST-transacao-execute.md`.
+1. **Aprovar o `TEST-esquema-sql.md`** e gerar as TASKs dele; depois `/bks:loop` delas.
+2. Depois, a FEAT de transação: o registro tipado, os executores, a autorização, a cifra e as nove
+   transações dos três domínios da API de exemplo, sem `IsReplay` e sem journal de três tabelas. Entram
+   como meta as lições do parecer NQ de 08/11: contexto da transação sem estado mutável, teto de saltos
+   da sessão ao driver e teto de tamanho do runner e do matcher.
+
+**Depois do 1.0.0:** SQL Server, como minor [ADR-035, ADR-041].
+
+**Fora do motor:** a skill `nqsdk` descreve a 2.x do NQ; o aprendizado do 3.0.0 está em
+`docs/canonical/CONTEXT.md` § Divergências com skills, para quem mantém a skill.
+
+**Git:** o último commit é `75da0cf`; todo o trabalho desde 2026-09-10, inclusive `app/dotnet/` e os
+ADR-012 a 051, está fora de commit. `app/dotnet/` está marcado com `git add -N`, sem conteúdo no índice.
 
 ---
 
@@ -77,48 +96,38 @@ gera o `TEST-transacao-execute.md`.
 
 | Decisão | Onde ficou |
 |---|---|
-| O motor será gerado em **.NET e Go**; spec neutra é a lei, cada plataforma idiomática, .NET primeiro, um repositório | **ADR-008** |
-| Regra de paridade nos dois sentidos: Go não recebe forma de .NET, **e o .NET não recebe forma de Go** | **ADR-008** |
-| Go devolve `(T, error)` com erro agregador; `BksResult<T>` fica no .NET | **ADR-008** |
-| O motor não classifica o negócio de quem o usa; a `spt` classifica e o motor repassa sem questionar | **ADR-009** |
-| Exceção sem envelope é sempre `Infrastructure`; timeout no `Execute` não chama `Cancel` às cegas | **ADR-009** |
-| `IsExposable` **não existe**; `Origin` é o segundo eixo, preenchido pelo motor | **ADR-009** |
-| A faixa numérica não arbitra — o `type` da `spt` manda | **ADR-009** |
-| Coleção neutra sempre; **nada de HTTP no componente** | **ADR-009** |
-| Log de negócio com **dois campos**: status `P`/`C` mais estorno `null`. O `E` não existe | **ADR-010** |
-| **Duas `spx`** por SRP: log encapsulando idempotência, idempotência chamável por fora | **ADR-010** |
-| `[40] Processing` chama **uma action por vez**; quem encadeia é o cliente | **ADR-011** |
-| `[10] Validation` é também ponto de mapeamento e transformação de contrato | `STEPS-E-ACTIONS.md` §2 — sem ADR, é detalhamento |
-| "Transação" designa o **handler de um tipo de transação** | `STEPS-E-ACTIONS.md` §2 |
-| Compensação é **nova alteração**, não desfazimento; o mesmo mecanismo serve estorno | `STEPS-E-ACTIONS.md` §3 |
-| Vocabulário normativo com guardas de **caso positivo e negativo**; mecanismo do NQuantic, léxico próprio | `VOCABULARIO-E-GUARDAS.md` |
-| Documento incremental de conhecimento de Go em `brain/engineering/` | `MOTOR-EM-DUAS-PLATAFORMAS.md` §7 |
+| Do NQ 3.1.0, o tempo limite por transação e a confirmada que não se desfaz já estavam no BKS | `decisions/ADR-039.md` |
+| Do NQ 3.1.1, o domínio de erros do SPA não entra: é de um banco, não de um motor genérico | `docs/input/notas/ADOCAO-NQUANTIC-V3-2.md` |
+| Do NQ 3.2.0, o log pelo catálogo entra adaptado: o tipo do executor decide o bit `Register`, sem coluna nova; a `spt` que persiste declara `c_persists` e recusa a chamada sem o bit com `50600` | `decisions/ADR-050.md` |
+| A FEAT de esquema ganha a regra 21, a `spt_sample_note_read` e o `CA-25`; o `TEST`, o cenário 21 e as bordas `E13` e `E14` | `specs/features/FEAT-esquema-sql.md`, `specs/tests/TEST-esquema-sql.md` |
+| O estado recuperado continua trazendo os passos, lidos da trilha da chave pela `bks.fcn_idempotency_attempt` | `decisions/ADR-051.md`; FEAT regra 12, `CA-03`, `CA-16`; `TEST` cenários 2 e 13 |
+| O CONTEXT v17 tira o journal de todas as seções; o estorno por transação tem `spt` própria, com a marca no `Execute` | `docs/canonical/CONTEXT.md`, `docs/prompts/prompt-canonize-2026-11-16.md` |
+| O PRD v11 absorve os ADR-046 a 051: R50 revogado; R122 e R123 novos; RN47 novo; sem marca de replay; `422` no exemplo; nenhuma questão em aberto | `docs/canonical/PRD-bks-motor-sdk.md` |
 
 ---
 
 ## O que o motor é, em resumo
 
-Componente reusável que padroniza fluxo transacional em APIs e serviços, sobre banco relacional,
-falando com o banco **só por stored procedure**. Dá autonomia ao consumidor e estabelece um padrão
-de estruturação através dos steps — **não orquestra** a cadeia de actions.
+Componente reusável que padroniza fluxo transacional em APIs e serviços sobre banco relacional —
+**PostgreSQL primeiro** —, falando com o banco **só por stored procedure**. **O motor conduz a
+transação, a aplicação decide o negócio, a `spt` faz o ACID.** A régua da construção é a do NQuantic
+3.0.0: um desenvolvedor pleno deduz onde cada coisa está.
 
 | Peça | Como ficou |
 |---|---|
-| Plataformas | **.NET e Go**, especificação neutra como lei. .NET primeiro [ADR-008] |
-| Pacotes .NET | `Bks.Engine` (Core, sem driver), `Bks.Engine.SqlServer`, `Bks.Engine.PostgreSql` |
-| Entregável | componente **mais** scripts SQL — journal, duas `spx` e template de `spt` normativo. Os scripts são **os mesmos** para as duas plataformas |
-| Options | seis campos: `ConnectionString`, `TenantId`, `SessionScope`, `ExecutionTimeout`, `UserId?` e a mensagem padrão de falha |
-| Pipeline | `[10]` Validation · `[20]` Idempotency · `[30]` PreProcessing · `[40]` Processing · `[50]` PostProcessing — `[20]` e `[40]` obrigatórias |
-| Steps | padronizam a construção do fluxo; é onde a regra de negócio do consumidor roda, e ela não mora num step só |
-| Contrato da `spt` | assinatura única: 15 entrada + `@pPayload` + 4 saída |
-| Actions | `Validate` · `Execute` · `Confirm` · `Cancel` — bitmask. `Register` é interno ao motor [ADR-007]. Action ausente é no-op |
-| Quem encadeia | **o cliente**, não o motor [ADR-011] |
-| Papel da `spt` | ACID de persistência. Pode manter regra e reportá-la — o motor aceita e repassa [ADR-009] |
-| Estados | `Pending` → `Executing` → `Executed` → `Confirmed` → `Reversed`, mais `Cancelled`, `ExecutionUnknown`, `CompensationFailed` |
-| Log de negócio | status `P`/`C` mais campo de estorno [ADR-010] |
-| Escopo transacional | **dentro do SQL** — a `spt` controla `BEGIN TRAN`/`COMMIT`/`ROLLBACK`; auditoria vai dentro |
-| Compensação | **da aplicação**, no `catch` dela. É ação inversa, não rollback |
-| Erro | dois eixos (`Type`, `Origin`), coleção, sem campo de exposição, coleção neutra sempre [ADR-009] |
+| Plataforma | **.NET 10 só**; um assembly e um pacote, `Bks.Engine` [ADR-033, ADR-034] |
+| Banco | **PostgreSQL / Supabase** por padrão, conexão direta, escolhido por chave nas options [ADR-015, ADR-035] |
+| Entregável | pacote no GitLab Package Registry **mais** scripts SQL em artefato da mesma release [ADR-045] |
+| Antes do pipeline | identidade na sessão e autorização por transação [ADR-017, ADR-038] |
+| Pipeline | `[10]` validação pura · `[20]` idempotência (executor transacional) · `[40]` executor · `[50]` crítica ou não [ADR-039, 040, 043, 030] |
+| Executor | transacional ou direto; cada ação envolve a `spt`; o efeito depois da `spt` não muda o resultado [ADR-039, ADR-029] |
+| Modos | completo, avaliação, pendente com decisão posterior [ADR-039, ADR-042] |
+| Actions | `Validate` · `Execute` · `Confirm` · `Cancel` — bitmask; `Register` interno, só no executor transacional [ADR-007, ADR-050] |
+| Quem decide | quem executou, com o mesmo cabeçalho; a decisão repetida devolve o desfecho [ADR-019] |
+| Registro | `bks.business_log`, fonte de verdade do desfecho, mais a chave e a trilha; sem journal [ADR-016, ADR-049] |
+| Compensação | disparada pela base do executor; como compensar é da `spt` e do executor [ADR-039] |
+| Erro | dois eixos, coleção, reportável em toda saída pública [ADR-009, ADR-023] |
+| Telemetria | Semantic Conventions, `bks.tenant.id` no recurso, composta pelo motor a pedido do cliente [ADR-020, ADR-039] |
 
 ---
 
@@ -126,17 +135,57 @@ de estruturação através dos steps — **não orquestra** a cadeia de actions.
 
 | ADR | O que fecha |
 |---|---|
-| ADR-001 | vocabulário de sessão genérico, options vs sessão com escopo configurável, configuração sem cofre, data de referência por porta, prefixo `Bks` |
-| ADR-002 | procedure-only, contrato fixo de `spt`, payload JSON, nomenclatura `spt`/`spx`, portas outbound, entregável como componente mais scripts |
-| ADR-003 | cinco etapas de pipeline, idempotência como guarda de replay, actions e combinação, two-phase, máquina de estados, journal em duas camadas, recuperação e estorno |
-| ADR-004 | modelos sem camada de de-para, envelope de saída, replay com dados brutos, papel de `[50]`, ciclo do NSU, domínio puro, pacotes, hierarquia de fontes |
-| ADR-005 | escopo transacional dentro do SQL, auditoria dentro do `BEGIN TRAN`, compensação como responsabilidade da aplicação — **supersede dois pontos do ADR-003** |
-| ADR-006 | envelope com `data` único, herança do `data` do `Execute` por action no-op, fonte em memória da transação corrente |
-| ADR-007 | `Register` implícito na action transicionadora — **supersede parcialmente o ADR-003** |
-| **ADR-008** | **o motor em duas plataformas**: spec neutra como lei, regra de paridade, `(T, error)` em Go, .NET primeiro, um repositório |
-| **ADR-009** | **classificação e transporte de erro** — **supersede parcialmente o ADR-004** |
-| **ADR-010** | **log de negócio em dois campos e as duas `spx`** — **supersede parcialmente o ADR-003** |
-| **ADR-011** | **o cliente encadeia as actions**; `[40]` chama uma por vez |
+| ADR-001 | sessão, options, prefixo `Bks` — **parcialmente superseded pelos ADR-017 e 039** |
+| ADR-002 | procedure-only, contrato fixo de `spt` — **parcialmente superseded pelos ADR-014, 015 e 033** |
+| ADR-003 | etapas, idempotência, actions, máquina de estados, journal — **parcialmente superseded pelos ADR-005, 007, 014, 016, 019 e 043; ajustado pelos ADR-039, 040 e 051** |
+| ADR-004 | modelos sem de-para, envelope, replay, NSU — **parcialmente superseded pelos ADR-009 e 015** |
+| ADR-005 | escopo transacional no SQL — **parcialmente superseded pelo ADR-039** (quem chama o `Cancel`) |
+| ADR-006 | envelope com `data` único |
+| ADR-007 | `Register` implícito — **ajustado pelo ADR-050** |
+| ADR-008 | duas plataformas — **substituído pelo ADR-034** |
+| ADR-009 | erro — **parcialmente superseded pelo ADR-017** |
+| ADR-010 | log em dois campos — **parcialmente superseded pelo ADR-016** |
+| ADR-011 | o cliente encadeia — **superseded pelo ADR-039** |
+| ADR-012 | três documentos — **substituído pelo ADR-034** |
+| ADR-013 | detalhe de linguagem contra regra — **ajustado pelo ADR-022** |
+| ADR-014 | segunda colheita — **parcialmente superseded pelos ADR-020, 039, 040, 042, 043 e 044** |
+| ADR-015 | PostgreSQL e o layout da `spt` |
+| ADR-016 | log como fonte de verdade — **parcialmente superseded pelo ADR-019** |
+| ADR-017 | segurança dentro do motor — **ajustado pelo ADR-038** |
+| ADR-018 | namespaces e guardas — **parcialmente superseded pelos ADR-020, 034 e 044** |
+| ADR-019 | quem decide, decisão repetida |
+| ADR-020 | telemetria composta — **ajustado pelo ADR-022** |
+| ADR-021 | comentário sem ponteiro; README sem SDD |
+| ADR-022 | fronteira API × SDK do OpenTelemetry por papel |
+| ADR-023 | reportável em toda saída; exceção tipada |
+| ADR-024 | `[50]` crítica ou não — **parcialmente superseded pelo ADR-030** |
+| ADR-025 | spans internos |
+| ADR-026 | estorno — ajustado pelo ADR-030 |
+| ADR-027 | pânico no Go — sem efeito desde o ADR-034 |
+| ADR-028 | registro por tipo ou fábrica — **superseded pelo ADR-039** |
+| ADR-029 | efeito depois da `spt` não muda o resultado — **parcialmente superseded pelo ADR-039** (saem os ganchos) |
+| ADR-030 | `[50]` crítica com estorno automático |
+| ADR-031 | abstrações de DI e options só em `Hosting` |
+| ADR-032 | Go publicado — **substituído pelo ADR-034** |
+| ADR-033 | um assembly, um pacote — ajustado pelo ADR-035 |
+| ADR-034 | só .NET 10 |
+| ADR-035 | banco por chave — **parcialmente superseded pelo ADR-039** (runner) |
+| ADR-036 | idempotência configurável — **superseded pelo ADR-040** |
+| ADR-037 | API de exemplo — **ajustado pelo ADR-041** |
+| ADR-038 | portas `IBks` |
+| **ADR-039** | **terceira colheita: executor obrigatório e composição tipada** |
+| **ADR-040** | **idempotência do motor, no banco, com cache só lido** |
+| **ADR-041** | **release 1.0.0 com F1 a F5, pacote documental e critérios de construção** |
+| **ADR-042** | **modo pendente** |
+| **ADR-043** | **a `[30]` sai** |
+| **ADR-044** | **uma base tipada por etapa** |
+| **ADR-045** | **publicação, scripts em artefato separado e migrações** |
+| **ADR-046** | **API de exemplo em três domínios** |
+| **ADR-047** | **forma da composição e da sessão** |
+| **ADR-048** | **a sessão alinhada ao NQuantic 3.x: replay, telemetria, escopo e exposição** |
+| **ADR-049** | **o esquema SQL alinhado ao NQuantic 3.x: sem journal separado, schema `bks`, estorno no `Execute`** |
+| **ADR-050** | **o bit `Register` segue o tipo do executor; a `spt` que persiste recusa a chamada sem ele** |
+| **ADR-051** | **os passos da recuperação vêm da trilha da chave** |
 
 ---
 
@@ -144,26 +193,21 @@ de estruturação através dos steps — **não orquestra** a cadeia de actions.
 
 | O que | Onde |
 |---|---|
-| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v3**, status rascunho |
-| Versões anteriores | `docs/history/CONTEXT-v1-2026-09-08.md`, `CONTEXT-v2-2026-09-10.md` |
-| **PRD** | `docs/canonical/PRD-bks-motor-sdk.md` — v1, **desatualizado em relação ao v3** |
-| **Primeira feature** | `specs/features/FEAT-transacao-execute.md` — Rascunho, precisa de ajuste |
-| Testes e tasks | `specs/tests/`, `specs/tasks/` — ainda vazias |
-| Decisões | `decisions/ADR-001.md` a `ADR-011.md` |
-| Material bruto | `docs/input/notas/` — nove notas; `LEIA-ME.md` é o índice |
-| Material comparativo | `docs/input/research/` — o desenho e as `spa` reais do SPA |
-| Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-09-08.md`, `-09.md`, `-10.md` |
-| Fluxo de comandos | `WORKFLOW.md` |
-| Marcos e sessões | `JOURNAL.md` |
-| Domínio do produto | `brain/domain/` — vazia |
-| Padrões técnicos deste projeto | `brain/engineering/` — vazia; receberá o documento de Go |
-| Motor de referência (`nq-sdk`) | `X:/2brains/repos/w3/nquantic` |
+| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v17, rascunho**, em dia |
+| PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v11, rascunho** |
+| Versões anteriores | `docs/history/` — CONTEXT v1 a v16, PRD v1 e v3 a v10, FEATs de guardas v1 |
+| Specs | `specs/features/FEAT-guardas-de-arquitetura.md` e `specs/features/FEAT-composicao-e-sessao.md` — **concluídas**; os dois `TEST` aprovados. `specs/features/FEAT-esquema-sql.md` — **aprovada**; o `TEST` em rascunho, com 21 cenários e 14 bordas |
+| Documentos normativos | `docs/canonical/PACOTES.md` (sem o cache distribuído; DI e `Npgsql` com versão) e `docs/canonical/VOCABULARIO.md` (32 tipos, 17 `entregue`) |
+| Código | `app/dotnet/` — solution, API de exemplo em `samples/Bks.Engine.Sample.Api/`, `Bks.Engine` com a composição em `Hosting/` e `Diagnostics/`, o resultado em `Sessions/Results/`, a sessão em `Sessions/`, as portas em `Extensibility/`, a abertura em `Internal/Session/`, as portas internas em `Internal/Ports/` e a política do PostgreSQL em `Internal/Database/PostgreSql/`, e `Internal/` no layout do 3.0.0; `Bks.Engine.Tests` com o leitor de documentos, as guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, baseline de pacotes, orçamento de comentário e vocabulário |
+| Tasks | `specs/tasks/TASK-001` a `TASK-042` — todas concluídas |
+| Decisões | `decisions/ADR-001.md` a `ADR-051.md` |
+| Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
+| Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-11-16.md` |
+| Motor de referência | `X:/2brains/repos/w3/nquantic` — colhido até o motor 3.2.0 (`ed6786d`, branch `docs/v3`), as ADR-078 a 114 NQ e o parecer de 2026-11-08 |
 
 ---
 
 ## Nota sobre acentuação
 
-Os arquivos anteriores a 2026-09-09 — os ADRs de 001 a 007, o `JOURNAL.md` até a entrada de
-2026-09-08 — estão escritos sem acentuação. O `CONTEXT.md` v3, os ADRs 008 a 011, este `STATUS.md`,
-o PRD e as notas de 2026-09-09 em diante seguem a grafia correta. Converter o material antigo é
-decisão do autor; não foi feito automaticamente.
+Os ADRs de 001 a 007 e o `JOURNAL.md` até 2026-09-08 estão sem acentuação. O material de 2026-09-09
+em diante segue a grafia correta. Converter o material antigo é decisão do autor.

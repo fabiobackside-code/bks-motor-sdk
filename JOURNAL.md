@@ -7,6 +7,576 @@
 
 ---
 
+## 2026-11-16 · PRD v11 sobre o CONTEXT v17
+
+O PRD saiu do CONTEXT v13 para o v17 e absorveu os ADR-046 a 051: o R50 foi revogado, entraram o R122
+(log, chave e trilha), o R123 (a `spt` que persiste recusa a chamada sem o registro) e o RN47
+(`BksRequestHeader`). Sai a marca de replay, o exemplo devolve `422`, e o § 12 ficou sem questão em
+aberto. O canônico inteiro está em dia; nada foi compilado nem testado.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 222 | 100.559 | 324.309 | 21.374.568 | 21.799.658 | US$ 16,4455 |
+| **TOTAL** | **222** | **100.559** | **324.309** | **21.374.568** | **21.799.658** | **US$ 16,4455** |
+
+Snapshot da sessão inteira: a colheita, o canonize e o PRD. Acumulado do processo pelo script:
+**424.285.247 tokens — US$ 334,7121** (estimativa pela tabela local, não fatura); ele soma os três
+checkpoints desta sessão, e os dois primeiros estão contidos no último.
+
+---
+
+## 2026-11-16 · CONTEXT v17: o esquema no canônico, sem journal
+
+O `/bks:canonize` levou o ADR-049, o ADR-050 e a FEAT de esquema ao CONTEXT v17: o journal saiu de
+todas as seções, e o estorno por transação passou a ter `spt` própria, com a marca no `Execute`. A única
+lacuna, a dos passos da recuperação, o autor fechou no ADR-051: vêm da trilha da chave, pela nova
+`bks.fcn_idempotency_attempt`, que entrou na FEAT e no `TEST`. Canônico em dia; o PRD segue defasado na
+`R50`. Nada foi compilado nem testado.
+
+---
+
+## 2026-11-16 · Quarta colheita do NQuantic: o registro segue o tipo do executor
+
+A comparação com o motor NQ 3.2.0 mostrou que a 3.1.0 já estava no BKS e que a 3.1.1 é domínio do SPA.
+O log pelo catálogo da 3.2.0 entrou adaptado no ADR-050: o executor transacional sempre liga o bit
+`Register`, o direto nunca, e a `spt` que persiste recusa a chamada sem ele com `50600`. A FEAT e o `TEST`
+do esquema foram ajustados; o `TEST` segue esperando aprovação, e o canônico fica defasado também pelo
+ADR-050. Nada foi compilado nem testado: a sessão só mexeu em especificação.
+
+---
+
+## 2026-10-28 · A FEAT de esquema SQL aprovada
+
+A entrevista do esquema confrontou o CONTEXT com o `app/sql/quanticcore` do NQ. O autor alinhou o
+esquema ao NQ no ADR-049: sem journal separado, schema `bks`, chave com estado `smallint`, catálogo por
+`SELECT`, marca de estorno no `Execute` com os códigos `60600` a `60604`, e prova por Testcontainers. FEAT
+aprovada; `TEST` em rascunho. Trava o canônico até o próximo `/bks:canonize`.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 776 | 553.565 | 1.122.523 | 135.720.093 | 137.396.957 | US$ 92,9283 |
+| **TOTAL** | **776** | **553.565** | **1.122.523** | **135.720.093** | **137.396.957** | **US$ 92,9283** |
+
+Acumulado do processo: **384.294.120 tokens — US$ 303,0006**. O ledger tinha esta sessão contada duas
+vezes, uma por fase; a linha da fase de spec ficou só com o trecho desde o ponto de controle da
+implementação. Estimativa por token contra o `pricing.json` local, não a fatura.
+
+---
+
+## 2026-10-28 · CONTEXT v15 e a sessão alinhada ao NQuantic 3.x
+
+O canônico absorveu as duas FEATs concluídas. Cinco decisões da entrega da sessão foram confrontadas com
+o `nq-sdk` 3.1.0, e o autor alinhou quatro ao NQ no ADR-048: sem `IsReplay`, nomes de telemetria
+públicos, escopo pelo contêiner e `422` no exemplo. O cabeçalho mantém o construtor explícito. FEAT e
+`TEST` emendados. A TASK-040 passou na primeira tentativa: os nomes da telemetria são constantes de
+`BksDiagnostics`, com `error.type` e `Success`/`Failure` (`total: 189 · falhou: 0`). A TASK-041 trocou a porta interna de escopo pelo `IServiceScopeFactory`, com o
+papel novo de `Internal/Session/` no `PACOTES.md`, provado por mutação. A TASK-042 pôs a API de exemplo
+em `422` com a coleção; a fonte vai só ao log. O alinhamento do ADR-048 está completo.
+
+
+---
+
+## 2026-10-28 · A FEAT de composição e sessão concluída
+
+TASK-039: o README do componente separa motor e exemplo e mostra a composição e a abertura em Minimal
+API e em Worker; o README da API de exemplo traz o roteiro de ambiente. A FEAT fecha com as TASKs 029 a
+039: `0 Aviso(s)`, `total: 188 · falhou: 0`, um `.nupkg`, `writing_guard` sem achado. Três desvios de
+forma ficaram registrados na FEAT. Libera o `/bks:canonize` e a FEAT de esquema SQL.
+
+
+---
+
+## 2026-10-28 · Composição, abertura e telemetria da sessão entregues
+
+O `TEST` de composição e sessão aprovado como estava, com as bordas E10 e E12. Saíram as TASKs 029 a
+039. A TASK-029 passou na primeira tentativa do LOOP-4, com os pacotes nas versões aprovadas pelo autor:
+`0 Aviso(s)`, `total: 112 · falhou: 0 · ignorados: 0`, um `.nupkg`. Em seguida, a TASK-030 escreveu
+os testes da composição em vermelho, por falta dos tipos (`CS0234` em `Bks.Engine.Hosting`). A TASK-031
+os fez passar na primeira tentativa: `AddBksEngine`, as options e os primeiros tipos públicos, com
+`total: 127 · falhou: 0`. O ID da superfície aprovada bate com o XML do compilador; o `value__` do enum
+saiu da superfície. A TASK-032 escreveu os testes do segredo e da porta de segredo em vermelho, por
+falta dos tipos. A TASK-033 os fez passar na primeira tentativa, com `BksResult<T>`, `BksError`, a porta
+de segredo e o repositório em memória: `total: 137 · falhou: 0`. O hook de documentação do kit não via
+o README dentro de `app/dotnet/`, fora do git; com `git add -N`, passou a ver. A TASK-034 escreveu os
+45 casos da abertura da sessão em vermelho, por falta dos tipos. A TASK-035 os fez passar na primeira
+tentativa: a cascata, o host confiável, a política do PostgreSQL e o escopo pela porta interna, com
+`total: 182 · falhou: 0`. A TASK-036 escreveu os testes da telemetria da sessão: cinco falham por falta
+de span e de medição, e o sem ouvinte já passa. A TASK-037 os fez passar na primeira tentativa, com os
+dois spans e o histograma da abertura: `total: 188 · falhou: 0`. A TASK-038 criou a API de exemplo com os três domínios: as nove chamadas do
+`.http` deram `204`, `401` e `400`, e o pack segue com um pacote só. Falta a TASK-039, a documentação.
+
+
+---
+
+## 2026-10-28 · A FEAT das guardas concluída
+
+TASK-021: o README e o ARCHITECTURE consolidados — a tabela das dez guardas, as notas de decisão, como
+cada guarda é provada e o roteiro de quem acrescenta tipo, membro ou pacote. A FEAT das guardas fecha
+com as TASKs 001 a 028: `0 Aviso(s)`, `total: 112 · falhou: 0 · ignorados: 0`, um `.nupkg`, nenhum `.cs`
+na raiz. Libera a FEAT de composição e sessão, à espera da aprovação do `TEST` dela.
+
+---
+
+## 2026-10-28 · O inventário das guardas verde
+
+TASK-020, na primeira tentativa: `0 Aviso(s)`, `total: 112 · falhou: 0`. O inventário confere dez
+detectores com os três testes cada, pelo menos 30 testes em `Architecture/`, nenhum pulado, e nenhum nome
+de `PACOTES.md` em literal nos detectores. Provado por mutação: literal plantado e teste renomeado dão
+`falhou: 2`. Falta a TASK-021, que fecha a FEAT das guardas.
+
+O consumo desta sessão está na entrada seguinte, acima.
+
+Acumulado do processo: **325.583.409 tokens — US$ 267,4932**. Estimativa por token contra o
+`pricing.json` local, não a fatura; a fase de spec desta sessão segue contada duas vezes no ledger.
+
+---
+
+## 2026-10-28 · O espelho da suíte verde: as dez guardas prontas
+
+TASK-027 (vermelho por `CS0117` e `CS0103`) e TASK-028, na primeira tentativa: `0 Aviso(s)`, `total: 108
+· falhou: 0`. A guarda recusa pasta de `tests/.../Internal/` sem par em `src/.../Internal/`. Com ela, as
+dez guardas estão verdes. Faltam a TASK-020, o inventário, e a 021, README e ARCHITECTURE.
+
+O consumo desta sessão está na entrada seguinte, acima.
+
+---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 304 | 253.983 | 572.460 | 60.040.644 | 60.867.391 | US$ 42,0960 |
+| **TOTAL** | **304** | **253.983** | **572.460** | **60.040.644** | **60.867.391** | **US$ 42,0960** |
+
+Acumulado do processo: **321.905.711 tokens — US$ 265,3703**. Estimativa por token contra o
+`pricing.json` local, não a fatura; a fase de spec desta sessão segue contada duas vezes no ledger.
+
+---
+
+## 2026-10-28 · O tipo interno no lugar verde
+
+TASK-025 (vermelho por `CS0103`) e TASK-026, na primeira tentativa: `0 Aviso(s)`, `total: 102 · falhou:
+0`. A guarda recusa tipo de topo não público fora de `Bks.Engine.Internal`; aninhado e gerado pelo
+compilador não contam, e os atributos que ele embute no assembly real passam. Libera a TASK-027, o
+espelho da suíte.
+
+O consumo desta sessão está na entrada seguinte, acima.
+
+---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 292 | 248.073 | 565.036 | 57.033.945 | 57.847.346 | US$ 40,3706 |
+| **TOTAL** | **292** | **248.073** | **565.036** | **57.033.945** | **57.847.346** | **US$ 40,3706** |
+
+Acumulado do processo: **318.885.666 tokens — US$ 263,6449**. Estimativa por token contra o
+`pricing.json` local, não a fatura; a fase de spec desta sessão segue contada duas vezes no ledger.
+
+---
+
+## 2026-10-28 · A superfície aprovada verde
+
+TASK-023 (vermelho por `CS0103`) e TASK-024, na primeira tentativa: `0 Aviso(s)`, `total: 96 · falhou:
+0`. A linha da lista aprovada é o ID de documentação do C#, gerado por `Reflection/DocumentationId`, a
+mesma chave do XML; a comparação é por conjunto. Fica em aberto confrontar o ID gerado com o do
+compilador, na primeira entrega com tipo público. Libera a TASK-025, o tipo interno no lugar.
+
+O consumo desta sessão está na entrada seguinte, acima.
+
+---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 280 | 241.029 | 555.847 | 54.070.673 | 54.867.829 | US$ 38,6209 |
+| **TOTAL** | **280** | **241.029** | **555.847** | **54.070.673** | **54.867.829** | **US$ 38,6209** |
+
+Acumulado do processo: **315.906.149 tokens — US$ 261,8952**. Estimativa por token contra o
+`pricing.json` local, não a fatura; a fase de spec desta sessão segue contada duas vezes no ledger.
+
+---
+
+## 2026-10-28 · O vocabulário verde: as sete guardas originais prontas
+
+TASK-018 (vermelho por `CS0103`) e TASK-019, na primeira tentativa: `0 Aviso(s)`, `total: 90 · falhou:
+0`. A guarda confronta os tipos exportados com o `VOCABULARIO.md` pelo nome mais a aridade genérica, nas
+quatro recusas. Com ela, as sete guardas do primeiro desenho estão verdes. Libera a TASK-023, a
+superfície aprovada.
+
+O consumo desta sessão está na entrada seguinte, acima.
+
+---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 266 | 230.651 | 542.567 | 50.588.326 | 51.361.810 | US$ 36,4874 |
+| **TOTAL** | **266** | **230.651** | **542.567** | **50.588.326** | **51.361.810** | **US$ 36,4874** |
+
+Acumulado do processo: **312.400.130 tokens — US$ 259,7617**. Estimativa por token contra o
+`pricing.json` local, não a fatura; a fase de spec desta sessão segue contada duas vezes no ledger.
+
+---
+
+## 2026-10-28 · O orçamento de comentário verde
+
+TASK-016 (vermelho por `CS0103`) e TASK-017, na primeira tentativa: `0 Aviso(s)`, `total: 82 · falhou:
+0`. A guarda agrupa `//` e `///` em blocos e recusa bloco acima de cinco linhas, marca de severidade,
+ponteiro para documento e código de spec; as seis marcas são testadas uma a uma. Libera a TASK-018, o
+vocabulário.
+
+O consumo desta sessão está na entrada seguinte, acima.
+
+---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 252 | 223.089 | 531.548 | 47.171.814 | 47.926.703 | US$ 34,4799 |
+| **TOTAL** | **252** | **223.089** | **531.548** | **47.171.814** | **47.926.703** | **US$ 34,4799** |
+
+Acumulado do processo: **308.965.023 tokens — US$ 257,7542**. Estimativa por token contra o
+`pricing.json` local, não a fatura; a fase de spec desta sessão segue contada duas vezes no ledger.
+
+---
+
+## 2026-10-28 · A baseline de pacotes verde
+
+TASK-014 (vermelho por `CS0103`) e TASK-015, na primeira tentativa: `0 Aviso(s)`, `total: 60 · falhou:
+0`. A guarda lê todo `.csproj` como XML; pacote "a fixar" no documento não entra em versão nenhuma. A
+TASK-020 ganhou a nota de que o teste de literal confere detectores e leitor, não as amostras. Libera a
+TASK-016, o orçamento de comentário.
+
+O consumo desta sessão está na entrada seguinte, acima.
+
+---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 238 | 215.039 | 520.306 | 43.821.353 | 44.556.936 | US$ 32,4909 |
+| **TOTAL** | **238** | **215.039** | **520.306** | **43.821.353** | **44.556.936** | **US$ 32,4909** |
+
+Acumulado do processo: **305.595.256 tokens — US$ 255,7652**. Estimativa por token contra o
+`pricing.json` local, não a fatura; a fase de spec desta sessão segue contada duas vezes no ledger.
+
+---
+
+## 2026-10-28 · A superfície pública verde
+
+TASK-012 (vermelho por `CS0103`) e TASK-013, na primeira tentativa: `0 Aviso(s)`, `total: 52 · falhou:
+0`. O achatamento de assinatura passou a `Architecture/Reflection/SignatureTypes`, comum à pureza de
+porta. As seis áreas públicas são constante do detector, fixada pela regra 6 da FEAT. Libera a TASK-014,
+a baseline de pacotes.
+
+O consumo desta sessão está na entrada seguinte, acima.
+
+---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 224 | 206.325 | 508.753 | 40.539.616 | 41.254.918 | US$ 30,5166 |
+| **TOTAL** | **224** | **206.325** | **508.753** | **40.539.616** | **41.254.918** | **US$ 30,5166** |
+
+Acumulado do processo: **302.293.238 tokens — US$ 253,7909**. Estimativa por token contra o
+`pricing.json` local, não a fatura; a fase de spec desta sessão segue contada duas vezes no ledger.
+
+---
+
+## 2026-10-28 · A pureza de porta verde
+
+TASK-010 (vermelho por `CS0103`) e TASK-011, na primeira tentativa: `0 Aviso(s)`, `total: 42 · falhou:
+0`. É a primeira guarda por reflexão; as amostras ficam em `Architecture/Samples/`. A borda E14 do `TEST`
+passou a usar `System.Data.Common.DbConnection`, porque o projeto de teste não referencia `Npgsql`.
+Libera a TASK-012, a superfície pública.
+
+O consumo desta sessão está na entrada seguinte, acima.
+
+---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 208 | 194.432 | 492.796 | 36.818.971 | 37.506.407 | US$ 28,1993 |
+| **TOTAL** | **208** | **194.432** | **492.796** | **36.818.971** | **37.506.407** | **US$ 28,1993** |
+
+Acumulado do processo: **298.544.727 tokens — US$ 251,4736**. Estimativa por token contra o
+`pricing.json` local, não a fatura; a fase de spec desta sessão segue contada duas vezes no ledger.
+
+---
+
+## 2026-10-28 · A fronteira de transporte verde
+
+TASK-008 (vermelho por `CS0103`) e TASK-009, na primeira tentativa: `0 Aviso(s)`, `total: 37 · falhou:
+0`. A exceção nomeada do OTLP virou mais um confinamento, e o casamento de pasta passou a
+`FolderPattern`, comum à pureza de domínio. Libera a TASK-010, a pureza de porta.
+
+O consumo desta sessão está na entrada seguinte, acima.
+
+---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 194 | 185.884 | 479.395 | 33.705.226 | 34.370.699 | US$ 26,2946 |
+| **TOTAL** | **194** | **185.884** | **479.395** | **33.705.226** | **34.370.699** | **US$ 26,2946** |
+
+Acumulado do processo: **295.409.019 tokens — US$ 249,5689**. Estimativa por token contra o
+`pricing.json` local, não a fatura. O ledger guarda um checkpoint por fase: a fase de spec desta sessão
+(US$ 13,20) entra de novo dentro do de implementação.
+
+---
+
+## 2026-10-28 · Guardas ajustadas ao 3.0.0 e a pureza de domínio verde
+
+Na mesma sessão, o CONTEXT foi à v14 (ADR-046 e 047). A FEAT das guardas, o `TEST` e as TASKs foram
+ajustados: sai o papel de cache, `Internal/` passa a uma pergunta por pasta e entram as três guardas do
+release, com as TASKs 022 a 028. O `TEST-composicao-e-sessao` saiu em rascunho. Concluídas a TASK-022
+(esqueleto), a 006 (vermelho por `CS0103`) e a 007, na primeira tentativa: `total: 20 · falhou: 0`. Um
+teste do leitor esperava quatro papéis e foi corrigido para três.
+
+O consumo desta sessão está na entrada seguinte, acima.
+
+---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 180 | 175.249 | 466.205 | 30.675.063 | 31.316.697 | US$ 24,3817 |
+| **TOTAL** | **180** | **175.249** | **466.205** | **30.675.063** | **31.316.697** | **US$ 24,3817** |
+
+Acumulado do processo: **292.355.017 tokens — US$ 247,6560**. Estimativa por token contra o
+`pricing.json` local, não a fatura. O acumulado soma o checkpoint anterior desta mesma sessão de novo.
+
+---
+
+## 2026-10-28 · PRD v10 e a FEAT de composição e sessão aprovada
+
+O PRD foi à v10 sobre o CONTEXT v13: release 1.0.0 com F1 a F5, executor obrigatório, três modos,
+idempotência pelo tipo, critérios de construção e meta de 85; a v9 foi para `docs/history/`. O autor
+aprovou a `FEAT-composicao-e-sessao` e fechou a forma da composição e da sessão (ADR-047) e a API de
+exemplo em três domínios — carteira, academia, clínica (ADR-046). Nenhum código mudou e nenhum teste
+rodou. Trava: o `TEST` da FEAT e o canônico defasado pelos dois ADRs (`/bks:canonize`).
+
+O consumo desta sessão está na entrada seguinte, acima.
+
+---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 100 | 112.140 | 356.157 | 13.672.760 | 14.141.157 | US$ 13,2020 |
+| **TOTAL** | **100** | **112.140** | **356.157** | **13.672.760** | **14.141.157** | **US$ 13,2020** |
+
+Acumulado do processo: **261.038.320 tokens — US$ 223,2743**. Estimativa por token contra o
+`pricing.json` local, não a fatura.
+
+---
+
+## 2026-10-27 · Terceira colheita do NQuantic: o motor 3.0.0 e o release 1.0.0
+
+O motor foi realinhado ao NQuantic 3.0.0 (parecer de 26/10, nota 84). O autor assumiu todas as
+melhorias e escolheu o NQ nos pontos que contrariavam decisões fechadas: executor obrigatório (o ADR-011
+cai), idempotência imposta pelo tipo, com cache só lido (o ADR-036 cai), modo pendente, `[30]` fora,
+bases tipadas por etapa. Fechou ainda o release 1.0.0 com F1 a F5 e a publicação (ADR-039 a 045). O
+CONTEXT foi à v13 sem pergunta em aberto; o VOCABULARIO tem 27 tipos. Nenhum código mudou e
+nenhum teste rodou. Trava: o PRD v9 está defasado (`/bks:prd`), e a FEAT das guardas cita o papel de
+cache, que saiu.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 146 | 98.707 | 270.659 | 14.706.034 | 15.075.546 | US$ 12,5280 |
+| **TOTAL** | **146** | **98.707** | **270.659** | **14.706.034** | **15.075.546** | **US$ 12,5280** |
+
+Acumulado do processo: **246.897.163 tokens — US$ 210,0724**. Estimativa por token contra o
+`pricing.json` local, não a fatura.
+
+---
+
+## 2026-10-12 · Idempotência configurável, API de exemplo e as primeiras TASKs verdes
+
+Depois do canonize e do PRD (CONTEXT v10, PRD v7), o autor fechou mais três decisões: idempotência em
+três modos, com cache distribuído sobre o banco (ADR-036); uma API de exemplo só para teste manual
+(ADR-037); portas com prefixo `IBks` (ADR-038). O CONTEXT foi à v12 e o PRD à v9; a FEAT das guardas
+foi reaprovada, o `TEST` aprovado, e as 21 TASKs geradas. As TASKs 001 a 005 estão concluídas:
+`PACOTES.md`, `VOCABULARIO.md`, esqueleto (`0 Aviso(s)`, um `.nupkg`) e o leitor de documentos
+(`total: 12 · falhou: 0`). O canônico ficou defasado só pelo ADR-038.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 258 | 192.606 | 435.345 | 40.592.791 | 41.221.000 | US$ 29,4663 |
+
+Acumulado do processo: **231.821.617 tokens — US$ 197,5443**. Estimativa por token contra o
+`pricing.json` local, não fatura.
+
+---
+
+## 2026-10-12 · Guardas aprovadas: só .NET 10, um pacote, banco por chave
+
+O autor aprovou a FEAT das guardas e, na aprovação, fechou três premissas: a compilação gera um único
+componente, `Bks.Engine`, com o adaptador PostgreSQL dentro e isolado por guarda (ADR-033); o motor é
+só .NET 10 e Go sai do escopo (ADR-034); o banco é escolhido por uma chave `BksDatabase` nas options,
+transparente no resto da superfície, com PostgreSQL padrão e único da F1 e SQL Server em fase própria
+(ADR-035). As três FEATs de guardas viraram uma, aprovada; a v1 foi para `docs/history/`. O `TEST`
+espera o `/bks:canonize`, porque o canônico v9 ainda descreve duas plataformas e dois pacotes.
+
+---
+
+## 2026-10-09 · `/spec` começa pelas guardas; QN1 fechada
+
+O `/spec` manteve o recorte da F1 em quatro FEATs (guardas → composição e sessão → esquema SQL →
+transação) e começou pela primeira. As três FEATs de guardas foram revisadas contra o PRD v6 e o
+CONTEXT v9: a pureza de domínio .NET passa a cobrir todo `Bks.Engine/**` exceto `Hosting/**`. O autor
+fechou a QN1 com referência direta às abstrações de DI e options, só em `Hosting` (ADR-031), e decidiu
+que o Go publicado leva os documentos das guardas, sem `t.Skip` (ADR-032). A `FEAT-transacao-execute`
+antiga foi para `docs/history/`. As FEATs aguardam aprovação; o canônico ficou defasado.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 38 | 16.236 | 173.035 | 2.964.327 | 3.153.636 | US$ 3,6186 |
+
+Acumulado do processo: **150.327.254 tokens — US$ 132,7766**. Estimativa por token contra o
+`pricing.json` local, não fatura.
+
+---
+
+## 2026-10-08 · Quinta colheita do NQuantic, e nada muda depois do `Confirm`
+
+O ADR-070 NQ mostrou o consumidor ligando ao executor portas da própria aplicação; o motor do NQ não
+mudou. O autor fechou três pontos: o registro .NET por tipo ou fábrica, resolvido a cada execução
+(ADR-028); o efeito depois do `Confirm` ou do `Cancel` não muda o resultado (ADR-029); a `[50]` crítica
+é síncrona e, se falha, o motor estorna automaticamente, terminando em `Reversed` sem referência
+(ADR-030, supersede parcial do ADR-024). O CONTEXT foi à v9, e o PRD comum à v6, com R101 e R102 sem
+renumerar, e os derivados .NET e Go à v4. O `/spec` está liberado.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 150 | 63.669 | 189.592 | 11.307.007 | 11.560.418 | US$ 9,1419 |
+
+Sessão inteira, os dois `/bks:save` do dia. Acumulado do processo: **147.173.618 tokens — US$ 129,1580**,
+conforme o script, que soma os dois checkpoints desta sessão. Estimativa por token contra o
+`pricing.json` local, não fatura.
+
+---
+
+## 2026-10-07 · PRD v5 sobre o CONTEXT v8, e o pânico no Go
+
+O CONTEXT foi à v8, só trocando as citações da nota pelos ADR-023 a 026. O PRD comum foi à v5 com os
+requisitos R94 a R100, sem renumerar, e os derivados .NET e Go à v3. No PRD apareceu uma lacuna de
+plataforma: o pânico no Go. O autor decidiu recuperá-lo e devolver falha tipada, pela paridade com o
+.NET (ADR-027). O `/spec` está liberado; o canônico só não cita o ADR-027.
+
+### Consumo da sessão
+
+Sessão inteira, que inclui a entrada abaixo; o retrato daquela entrada era parcial.
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 204 | 92.383 | 266.957 | 18.961.428 | 19.320.972 | US$ 14,4609 |
+
+Acumulado do processo: **128.595.581 tokens — US$ 113,9850**. Estimativa por token contra o
+`pricing.json` local, não fatura.
+
+---
+
+## 2026-10-07 · A quarta colheita do NQuantic, e a `[50]` crítica
+
+O motor colheu os ADR-054 a 067 do NQuantic e três commits do motor de 02 e 03/10. O autor decidiu
+oito pontos. Entraram:
+- o reportável em toda saída pública, com a exceção virando falha tipada;
+- os spans nas operações internas;
+- a `[50]` crítica, sempre aguardada;
+- o estorno sem deleção, com a marca no `Confirm` e um código por motivo;
+- a recusa sem pendente citando o `transaction_id`.
+
+A gravação condicional na `spt` foi descartada, por ser de quem escreve a `spt`, e a `[20]` segue
+obrigatória para toda transação. O CONTEXT foi à v7, com as mesmas 3 perguntas da fase final, e as
+decisões viraram os ADR-023 a 026. O ADR-022 e o PRD v4 do `/bks:prd` de 01/10, que não tinham
+entrada aqui, entraram no canônico. O `/bks:prd` está liberado para absorver a v7.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 156 | 68.789 | 208.557 | 12.502.840 | 12.780.342 | US$ 10,0575 |
+
+Acumulado do processo: **122.054.951 tokens — US$ 109,5817**. Estimativa por token contra o
+`pricing.json` local, não fatura.
+
+---
+
+## 2026-10-01 · A terceira colheita do NQuantic, e a telemetria pelo motor
+
+O motor colheu os ADR-049 a 053 do NQuantic, fechados em 29 e 30/09. Entraram: quem decide é quem
+executou, com o mesmo cabeçalho; a decisão repetida devolve o desfecho, distinguindo `Cancelled` de
+`Reversed`; e o `Cancel` conclui a chave de idempotência, que ganha `status`. O bancário do ADR-052 NQ
+ficou fora. A decisão com mais consequência foi a **telemetria composta pelo motor**: três pacotes do
+OpenTelemetry no núcleo, subpacote `bksengine/telemetry` no Go, e exceção nomeada para o exportador
+OTLP na guarda de transporte.
+
+As duas dúvidas, a varredura de órfã e o OpenTelemetry no Go, foram fechadas antes do canonize. O
+CONTEXT foi à v6, com as mesmas 3 perguntas da fase final, e as decisões viraram os ADR-019 a 021. Os
+ADR-003, 014, 016 e 018 foram marcados como parcialmente substituídos. O PRD v3 segue defasado, e o
+`/bks:prd` está liberado.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 96 | 62.873 | 200.134 | 7.430.998 | 7.694.101 | US$ 7,2891 |
+
+Acumulado do processo: **109.274.609 tokens — US$ 99,5242**. Estimativa por token contra o
+`pricing.json` local, não fatura.
+
+---
+
+## 2026-09-29 · A segunda colheita do NQuantic, e o canônico fechado em v5
+
+O motor absorveu o que o NQuantic validou depois de 2026-09-07: os ADR-016 a 048 do `nq-sdk` e o
+`nq-sec-sdk`. A essência entrou; o bancário ficou fora. A segurança passou a morar no próprio motor,
+com identidade e autorização injetáveis à espera de uma API-ACL futura. O PostgreSQL virou o dialeto
+primário. A decisão com mais consequência foi o **log de negócio como fonte de verdade do desfecho**:
+o `ExecutionUnknown` deixa de depender só do timeout e passa a ser apurado pelo log, que commita junto
+com a `spt`.
+
+O CONTEXT foi de v3 a v5 no mesmo dia: a v4 abriu 13 perguntas, e o autor as fechou uma a uma, com
+exemplos e recomendação. Viraram os ADR-014 a 018; sete ADRs antigos foram marcados como
+parcialmente substituídos. Libera o `/bks:prd`, e o PRD v3 está defasado. Ficam três perguntas, todas
+de publicação, adiadas para a fase final.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 186 | 131.045 | 478.173 | 19.496.033 | 20.105.437 | US$ 17,8068 |
+
+Acumulado do processo: **101.580.508 tokens — US$ 92,2350**. Estimativa por token contra o
+`pricing.json` local; não é fatura.
+
+### Modelos usados
+
+| Agente | Modelo | Invocações | Tokens |
+|---|---|---:|---:|
+| `Explore` | ? | 2 | 320.281 |
+
+Os dois `Explore` levantaram, em paralelo, os conceitos do `nq-sdk` e do `nq-sec-sdk`.
+
+## 2026-09-10 · PRD em três documentos, e a regra que o primeiro erro produziu
+
+Segunda sessão do dia. O PRD foi escrito duas vezes: a **v2** — PRD único .NET com uma seção de
+requisitos de plataforma ao lado — foi descartada no mesmo dia, por fazer o .NET parecer o default
+quando o ADR-008 diz que nenhuma plataforma é. A **v3** é o PRD comum em **comportamento observável**,
+com `PRD-bks-motor-sdk-dotnet.md` e `PRD-bks-motor-sdk-go.md` derivando dele; cada requisito derivado
+declara o pai e se foi **adotado** ou **ajustado**. Virou o **ADR-012**, e `FEAT`/`TEST`/`TASK` passam
+a seguir o mesmo arranjo.
+
+O arranjo rendeu na primeira oportunidade, e não do jeito esperado. Escrever o derivado Go fez a regra
+`NF2` — "o núcleo não depende de framework, driver ou transporte" — parecer não-neutra, porque em Go
+o OpenTelemetry é módulo externo e em .NET a API de tracing vem na biblioteca base. **A regra estava
+certa:** OpenTelemetry se divide em API e SDK, e a fronteira real é essa nas duas plataformas. O erro
+foi julgar o detalhe pela embalagem em vez do papel. Virou o **ADR-013** — a revisão passa a validar se
+um detalhe de linguagem quebra regra definida, e se quebrou a regra ou a leitura dela; forma cede e
+marca "ajustado", comportamento nunca cede.
+
+Fecharam também duas decisões de plataforma Go: **`go 1.26`** no `go.mod` — não a 1.27, porque
+biblioteca tem a versão mínima como contrato e o custo de subir é do consumidor — e o transporte do
+resultado como `(T, error)` com `errors.Join`, que deixou de ser proposta nossa ao ser confirmado pela
+referência de idioma. A skill `samber/cc-skills-golang` entrou na hierarquia de fontes como nível 4:
+consultável, nunca lei. Ela confirma, com regra explícita, cinco pontos que o PRD-GO registrava como
+proposta — domínio puro, interface no consumidor, construtor sem globais, `errors.Join`, e a tradução
+de erro técnico para reportável.
+
+Isso **libera** o `/spec` e **trava** a aprovação da feature: a `FEAT-transacao-execute` está escrita em
+C# (8 ocorrências de construção C# no arquivo) e não é nem comum nem marcada como .NET — precisa ser
+reescrita no arranjo do ADR-012. **A v2 do PRD foi sobrescrita sem ser arquivada**; a ausência e o
+mapa de onde cada parte dela foi estão em `docs/history/PRD-v2-2026-09-10-AUSENTE.md`. A sessão não
+tocou em código: não houve build nem teste a rodar.
+
+### Consumo da sessao
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5 | 210 | 177.397 | 553.810 | 22.675.595 | 23.407.012 | US$ 21,3119 |
+| **TOTAL** | **210** | **177.397** | **553.810** | **22.675.595** | **23.407.012** | **US$ 21,3119** |
+
+Mede a sessao inteira do dia (13:04 -> 19:25), nao so esta segunda metade; o delta sobre o `/save`
+anterior foi de **US$ 13,5527**, e e esse valor que entrou no painel de checkpoints.
+
+Acumulado do processo: **81.475.071 tokens — US$ 74,4282**.
+
+_Estimativa por token contra a tabela local de precos; nao e a fatura oficial._
+
+---
+
 ## 2026-09-10 · Duas plataformas, erro fechado e CONTEXT v3
 
 A sessão começou pelas três questões de erro em aberto e terminou reescrevendo o contexto canônico.

@@ -1,0 +1,94 @@
+using System;
+using System.Linq;
+using Bks.Engine.Diagnostics;
+using Bks.Engine.Extensibility;
+using Bks.Engine.Internal.Database.PostgreSql;
+using Bks.Engine.Internal.Ports;
+using Bks.Engine.Internal.Session;
+using Bks.Engine.Sessions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
+
+namespace Bks.Engine.Hosting;
+
+/// <summary>Composição do motor no contêiner do host.</summary>
+public static class BksEngineServiceCollectionExtensions
+{
+    private const int MinFailureCode = 60000;
+    private const int MaxFailureCode = 69999;
+
+    /// <summary>Compõe o motor com as options prontas, sem I/O; recusa options inválidas e a segunda chamada.</summary>
+    public static IServiceCollection AddBksEngine(this IServiceCollection services, BksEngineOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(options);
+        if (services.Any(descriptor => descriptor.ServiceType == typeof(BksEngineOptions)))
+        {
+            throw new BksCompositionException("AddBksEngine já foi chamado neste IServiceCollection.");
+        }
+
+        Validate(options);
+        services.AddSingleton(options);
+        services.AddSingleton<IConnectionPolicy>(ConnectionPolicyOf(options.Database));
+        services.AddSingleton<IBksSessionFactory, BksSessionFactory>();
+        services.TryAddSingleton<IBksSecretProvider, InMemorySecretProvider>();
+        services.TryAddScoped<IBksIdentityResolver, TrustedHostIdentityResolver>();
+        services.ConfigureOpenTelemetryTracerProvider(builder => builder.AddSource(BksDiagnostics.SourceName));
+        services.ConfigureOpenTelemetryMeterProvider(builder => builder.AddMeter(BksDiagnostics.MeterName));
+        return services;
+    }
+
+    /// <summary>Troca a porta de segredo pelo adaptador do consumidor, no tempo de vida que ele declarar.</summary>
+    public static IServiceCollection AddBksSecretProvider<T>(this IServiceCollection services, ServiceLifetime lifetime = ServiceLifetime.Scoped)
+        where T : class, IBksSecretProvider =>
+        Replace<IBksSecretProvider, T>(services, lifetime);
+
+    /// <summary>Troca a porta de identidade pelo adaptador do consumidor, no tempo de vida que ele declarar.</summary>
+    public static IServiceCollection AddBksIdentityResolver<T>(this IServiceCollection services, ServiceLifetime lifetime = ServiceLifetime.Scoped)
+        where T : class, IBksIdentityResolver =>
+        Replace<IBksIdentityResolver, T>(services, lifetime);
+
+    /// <summary>Registra o provedor de data de referência, no tempo de vida que o consumidor declarar.</summary>
+    public static IServiceCollection AddBksReferenceDateProvider<T>(this IServiceCollection services, ServiceLifetime lifetime = ServiceLifetime.Scoped)
+        where T : class, IBksReferenceDateProvider =>
+        Replace<IBksReferenceDateProvider, T>(services, lifetime);
+
+    private static IServiceCollection Replace<TPort, TAdapter>(IServiceCollection services, ServiceLifetime lifetime)
+        where TPort : class
+        where TAdapter : class, TPort
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.RemoveAll<TPort>();
+        services.Add(ServiceDescriptor.Describe(typeof(TPort), typeof(TAdapter), lifetime));
+        return services;
+    }
+
+    private static IConnectionPolicy ConnectionPolicyOf(BksDatabase database) => database switch
+    {
+        BksDatabase.PostgreSql => new PostgreSqlConnectionPolicy(),
+        _ => throw new BksCompositionException($"BksEngineOptions.Database {database} não tem política de conexão."),
+    };
+
+    private static void Validate(BksEngineOptions options)
+    {
+        Require(!string.IsNullOrWhiteSpace(options.TenantId), nameof(BksEngineOptions.TenantId), "não pode ser vazio");
+        Require(Enum.IsDefined(options.Database), nameof(BksEngineOptions.Database), "não é um banco conhecido");
+        Require(options.ExecutionTimeout > TimeSpan.Zero, nameof(BksEngineOptions.ExecutionTimeout), "tem de ser maior que zero");
+        Require(!string.IsNullOrWhiteSpace(options.ConnectionSecretName), nameof(BksEngineOptions.ConnectionSecretName), "não pode ser vazio");
+        Require(!string.IsNullOrWhiteSpace(options.DefaultFailureMessage), nameof(BksEngineOptions.DefaultFailureMessage), "não pode ser vazio");
+        Require(
+            options.DefaultFailureCode is >= MinFailureCode and <= MaxFailureCode,
+            nameof(BksEngineOptions.DefaultFailureCode),
+            $"tem de estar entre {MinFailureCode} e {MaxFailureCode}");
+    }
+
+    private static void Require(bool condition, string property, string reason)
+    {
+        if (!condition)
+        {
+            throw new BksCompositionException($"BksEngineOptions.{property} {reason}.");
+        }
+    }
+}

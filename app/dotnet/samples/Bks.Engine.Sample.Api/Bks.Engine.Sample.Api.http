@@ -1,0 +1,41 @@
+@api = http://localhost:5080
+
+### Carteira: sessão aberta — 204
+POST {{api}}/wallet/session
+X-User-Id: u-1
+X-Device-Id: dev-1
+
+### Carteira: identidade recusada, sem X-User-Id — 422 com 70001
+POST {{api}}/wallet/session
+X-Device-Id: dev-1
+
+### Carteira: cabeçalho inválido, sem X-Device-Id — 422 com 40001
+POST {{api}}/wallet/session
+X-User-Id: u-1
+
+### Academia: sessão aberta — 204
+POST {{api}}/gym/session
+X-User-Id: u-1
+X-Device-Id: dev-1
+
+### Academia: identidade recusada, sem X-User-Id — 422 com 70001
+POST {{api}}/gym/session
+X-Device-Id: dev-1
+
+### Academia: cabeçalho inválido, sem X-Device-Id — 422 com 40001
+POST {{api}}/gym/session
+X-User-Id: u-1
+
+### Clínica: sessão aberta, com aprovador — 204
+POST {{api}}/clinic/session
+X-User-Id: u-1
+X-Device-Id: dev-1
+X-Approver-Id: sup-1
+
+### Clínica: identidade recusada, sem X-User-Id — 422 com 70001
+POST {{api}}/clinic/session
+X-Device-Id: dev-1
+
+### Clínica: cabeçalho inválido, sem X-Device-Id — 422 com 40001
+POST {{api}}/clinic/session
+X-User-Id: u-1
