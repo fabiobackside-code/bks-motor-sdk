@@ -33,8 +33,8 @@ deles é de 2026-10-28.
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | v17, rascunho; **defasado** em relação ao ADR-052 e às specs do esquema |
-| PRD | v11, rascunho, sobre o CONTEXT v17 |
+| CONTEXT | v18, rascunho, em dia com `specs/` e `decisions/`; a v17 em `docs/history/` |
+| PRD | v11, rascunho, sobre o CONTEXT v17; não traz o `50500` nem os demais itens do ADR-052, que o `/bks:prd` absorve |
 | FEAT das guardas | **concluída**: TASKs 001 a 028 |
 | FEAT de composição e sessão | **concluída**: TASKs 029 a 042 |
 | FEAT de esquema SQL | **concluída**: TASKs 043 a 058; os 25 critérios de aceite marcados |
@@ -43,12 +43,6 @@ deles é de 2026-10-28.
 ---
 
 ## O que trava
-
-### Canônico defasado
-
-O `docs/canonical/CONTEXT.md` v17 é anterior ao ADR-052, com o item 8 do `50500`, à errata do ADR-050, ao ajuste da
-`FEAT-esquema-sql.md`, ao `TEST-esquema-sql.md` aprovado e às TASKs 043 a 058. Quem destrava é o
-`/bks:canonize`, que pode rodar entre TASKs, sem bloquear o `/bks:loop`.
 
 ### Hook de documentação do kit
 
@@ -76,9 +70,7 @@ voltar à raiz antes de editar evita o bloqueio.
 
 ## Próximo passo
 
-1. **`/bks:canonize`**, para levar o ADR-052 e o esquema concluído ao CONTEXT. Convém rodar antes de
-   especificar a transação, que lê o CONTEXT.
-2. **Especificar a FEAT de transação**: o registro tipado, os executores, a autorização, a cifra e as
+1. **Especificar a FEAT de transação**: o registro tipado, os executores, a autorização, a cifra e as
    nove transações dos três domínios da API de exemplo. O motor chama as `spt` com a assinatura do
    template e a `p_action` com a máscara inteira, e trata o `p_rows = 0` do desfazer como estorno que não
    era daquela original. Entram como meta as lições do parecer NQ de 08/11: contexto da transação sem
@@ -195,9 +187,9 @@ transação, a aplicação decide o negócio, a `spt` faz o ACID.** A régua da 
 
 | O que | Onde |
 |---|---|
-| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v17, rascunho**, defasado pelo ADR-052 |
+| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v18, rascunho**, em dia |
 | PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v11, rascunho** |
-| Versões anteriores | `docs/history/` — CONTEXT v1 a v16, PRD v1 e v3 a v10, FEATs de guardas v1 |
+| Versões anteriores | `docs/history/` — CONTEXT v1 a v17, PRD v1 e v3 a v10, FEATs de guardas v1 |
 | Specs | `specs/features/FEAT-guardas-de-arquitetura.md` e `specs/features/FEAT-composicao-e-sessao.md` — **concluídas**; os dois `TEST` aprovados. `specs/features/FEAT-esquema-sql.md` — **concluída**; o `TEST` aprovado, com 21 cenários e 14 bordas |
 | Documentos normativos | `docs/canonical/PACOTES.md` (sem o cache distribuído; DI, `Npgsql` e `Testcontainers.PostgreSql` com versão) e `docs/canonical/VOCABULARIO.md` (32 tipos, 17 `entregue`) |
 | Código | `app/dotnet/` — solution, API de exemplo em `samples/Bks.Engine.Sample.Api/`, `Bks.Engine` com a composição em `Hosting/` e `Diagnostics/`, o resultado em `Sessions/Results/`, a sessão em `Sessions/`, as portas em `Extensibility/`, a abertura em `Internal/Session/`, as portas internas em `Internal/Ports/` e a política do PostgreSQL em `Internal/Database/PostgreSql/`, e `Internal/` no layout do 3.0.0; `Bks.Engine.Tests` com o leitor de documentos, as guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, baseline de pacotes, orçamento de comentário e vocabulário |
@@ -205,7 +197,7 @@ transação, a aplicação decide o negócio, a `spt` faz o ACID.** A régua da 
 | Tasks | `specs/tasks/TASK-001` a `TASK-058` — todas concluídas; índice do esquema em `specs/tasks/INDEX-esquema-sql.md` |
 | Decisões | `decisions/ADR-001.md` a `ADR-052.md` |
 | Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
-| Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-11-16.md` |
+| Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-11-17.md` |
 | Motor de referência | `X:/2brains/repos/w3/nquantic` — colhido até o motor 3.3.0 (tag `v3.3.0`, `63f89e7`), as ADR-078 a 114 NQ e o parecer de 2026-11-08 |
 
 ---

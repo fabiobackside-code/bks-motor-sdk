@@ -1,8 +1,8 @@
 ---
 projeto: bks-motor-sdk
-version: 17
+version: 18
 status: rascunho
-atualizado: 2026-11-16
+atualizado: 2026-11-17
 fontes:
   - docs/input/notas/ADOCAO-NQUANTIC.md
   - docs/input/notas/ADOCAO-NQUANTIC-V3.md
@@ -70,13 +70,15 @@ fontes:
   - decisions/ADR-049.md
   - decisions/ADR-050.md
   - decisions/ADR-051.md
+  - decisions/ADR-052.md
   - specs/features/FEAT-guardas-de-arquitetura.md
   - specs/features/FEAT-composicao-e-sessao.md
   - specs/tests/TEST-guardas-de-arquitetura.md
   - specs/tests/TEST-composicao-e-sessao.md
   - specs/features/FEAT-esquema-sql.md
   - specs/tests/TEST-esquema-sql.md
-  - specs/tasks/TASK-001 a TASK-042
+  - specs/tasks/TASK-001 a TASK-058
+  - specs/tasks/INDEX-esquema-sql.md
 ---
 
 # CONTEXT — bks-motor-sdk
@@ -84,38 +86,38 @@ fontes:
 Contexto canônico consolidado. Fonte para o `/prd` e, depois, o `/spec`.
 
 Este documento não introduz decisão: consolida o que já está fechado nas notas de
-`docs/input/notas/`, nos ADRs 001 a 051, nas duas FEATs concluídas, `FEAT-guardas-de-arquitetura` e
-`FEAT-composicao-e-sessao`, e na `FEAT-esquema-sql`, aprovada. Onde a fonte é omissa, o ponto aparece em **Perguntas em aberto**, nunca preenchido por inferência.
+`docs/input/notas/`, nos ADRs 001 a 052 e nas três FEATs concluídas: `FEAT-guardas-de-arquitetura`,
+`FEAT-composicao-e-sessao` e `FEAT-esquema-sql`. Onde a fonte é omissa, o ponto aparece em **Perguntas em aberto**, nunca preenchido por inferência.
 
-As mudanças de cada versão anterior estão no arquivo dela em `docs/history/`: a da v15 para a v16 — a
-entrega do ADR-048 —, em `docs/history/CONTEXT-v16-2026-11-16.md`; as anteriores, de `CONTEXT-v3` a
-`CONTEXT-v15`.
+As mudanças de cada versão anterior estão no arquivo dela em `docs/history/`: a da v16 para a v17 — o
+esquema SQL e os ADR-049 a 051 —, em `docs/history/CONTEXT-v17-2026-11-17.md`; a da v15 para a v16, em
+`CONTEXT-v16-2026-11-16.md`; as anteriores, de `CONTEXT-v3` a `CONTEXT-v15`.
 
-## O que mudou desde v16
+## O que mudou desde v17
 
-A v17 absorve o esquema SQL e a quarta colheita do NQuantic, a do motor 3.2.0. Três decisões entram:
-o ADR-049, que alinha o esquema ao NQ 3.x; o ADR-050, que tira o bit `Register` da consulta; e o
-ADR-051, que tira da trilha da chave os passos da recuperação.
+A v18 absorve a conclusão da `FEAT-esquema-sql`, com as TASKs 043 a 058, e o ADR-052, que fechou o
+contrato das rotinas e da `spt` quando a FEAT foi quebrada em TASKs. Nenhuma decisão anterior é
+revogada: o ADR-052 preenche lacunas e corrige a regra 22 da FEAT, que deixava a etapa 1 do log fora do
+bloco com `EXCEPTION`.
 
-| O que mudou | v16 | v17 | Fonte |
+| O que mudou | v17 | v18 | Fonte |
 |---|---|---|---|
-| journal | três tabelas: `bks_transaction`, `bks_transaction_step`, `bks_idempotency` | não existe; o estado durável fica no log, na chave e na trilha | ADR-049, FEAT-esquema-sql |
-| schema e nomes | tabelas `bks_*` no schema do consumidor | schema `bks`, tabelas sem prefixo: `bks.business_log`, `bks.idempotency`, `bks.idempotency_attempt`, `bks.transaction_catalog`, `bks.schema_version` | ADR-049 |
-| estado da chave | aguardando · concluída · erro, sem valores | `smallint` de 1 a 4; a consulta devolve o desfecho de 0 a 4 | ADR-049 |
-| catálogo | lido por rotina, como toda leitura | lido por `SELECT` inline no adaptador, a única leitura fora de rotina | ADR-049 |
-| marca de estorno | no `Confirm` do estorno; cancelar o estorno pendente não toca a original | no `Execute` do estorno, desfeita no `Cancel` dele | ADR-049, ajusta ADR-026 |
-| estorno por transação | reusa o `Cancel` da própria `spt` | `spt` própria do estorno, que roda `Execute` com `reversal_of`; o `Cancel` com `Confirmed` fica para o estorno automático | ADR-049, FEAT-esquema-sql regras 16 e 23 |
-| recusas de estorno | um código por motivo, números da F1 | `60600` a `60604`, `Business`, pela `spx_reverse_transaction` | ADR-049 |
-| bit `Register` | em toda transicionadora | só na chamada do executor transacional; a `spt` que persiste declara `c_persists` e recusa a chamada sem o bit com `50600` | ADR-050, ajusta ADR-007 |
-| passos da recuperação | da `bks_transaction_step` | da trilha da chave, por `bks.fcn_idempotency_attempt` | ADR-051 |
-| instalação | versão em `bks_schema_version` | scripts por tipo; o último grava `1.0.0`; `migrations/` nasce vazia | ADR-049, ajusta ADR-045 |
+| bloco com `EXCEPTION` da `spt` | envolve o negócio | envolve a etapa 1 do registro, o negócio e a etapa 2; falha em qualquer ponto não deixa log nem mudança na chave | ADR-052 item 5, FEAT-esquema-sql regra 22 |
+| recusa de negócio na `spt` | volta pelo JSON de erro | preenche `p_status` e `p_error` e lança a exceção que desfaz o bloco | ADR-052 item 8, `templates/spt_template.sql` |
+| falha inesperada da `spt` | sem código | `Infrastructure` `50500`, com o `SQLSTATE` e sem a mensagem do banco | ADR-052 item 8 |
+| action sem transição | "action sem bloco é no-op" | a action `0` e o bit `Register` sozinho são no-op; o registro só roda com o bit e uma transição | ADR-052 item 6, FEAT-esquema-sql regra 20 |
+| `p_action` na `spx_log_transaction` | não definido | a máscara inteira; ignora `Validate` e `Register` e exige exatamente uma transição; outra coisa lança `22023` | ADR-052 item 2 |
+| dado bruto do `Confirm` | "conclui a chave com os dados brutos" | o `p_output` da etapa 2 vai para o `raw_data`, sem parâmetro novo | ADR-052 item 1 |
+| chave já concluída | `spx_idempotency` recusa | lança `22023`: é erro de programação do motor, não recusa de regra | ADR-052 item 7 |
+| desfazer por outro estorno | não definido | silencioso: `p_rows = 0`, sem `p_error` | ADR-052 item 3 |
+| `source` do erro das rotinas | não definido | o nome qualificado da rotina que recusou | ADR-052 item 4 |
+| esquema SQL | FEAT aprovada, TASKs a gerar | FEAT concluída; 283 testes sobre `postgres:18-alpine` com `Testcontainers.PostgreSql` 4.16.0 e `Npgsql` 10.0.3 | FEAT-esquema-sql, TASK-043 a 058, PACOTES.md |
 
-Da comparação com o NQ 3.1.0, 3.1.1 e 3.2.0, só a 3.2.0 trouxe mudança: o tempo limite por transação e a
-confirmada que não se desfaz já estavam aqui, e o domínio de erros do SPA não entra.
-[ADOCAO-NQUANTIC-V3-2.md]
+Da colheita do NQ 3.3.0, nada entra no motor: a descrição do tipo de conta é do domínio bancário, e a
+recusa do estorno confirmado já existe aqui como `60604`. A diferença vai para a skill `nqsdk`, em
+§ Divergências com skills. [STATUS.md, 2026-11-17]
 
-**Contagem:** nenhuma pergunta em aberto; a única que surgiu, a dos passos, o autor fechou no ADR-051.
-Divergências com skills: 2 — 1 aprendizado, 1 exceção.
+**Contagem:** nenhuma pergunta em aberto. Divergências com skills: 2 — 1 aprendizado, 1 exceção.
 
 ---
 
@@ -858,9 +860,26 @@ pergunta em aberto enquanto isso.
 
 **Os blocos do template PostgreSQL**, na ordem: as constantes `1 · 2 · 4 · 8 · 16` e `c_persists`;
 `Validate`, só consulta, com saída antecipada; a guarda do registro; o registro, etapa 1, com o bit
-`16`; `Execute`, `Confirm` e `Cancel`, cada um no seu `IF`; o registro, etapa 2; o `COMMIT`. O negócio
-roda num bloco com `EXCEPTION`, e o `COMMIT` fica fora dele, porque o PostgreSQL não aceita `COMMIT`
-dentro de bloco com `EXCEPTION`. [ADR-050, FEAT-esquema-sql regras 18 a 22]
+`16`; `Execute`, `Confirm` e `Cancel`, cada um no seu `IF`; o registro, etapa 2; o `COMMIT`. O template
+é `app/sql/postgresql/templates/spt_template.sql`, que declara `spt_template` e não é aplicado na base.
+[ADR-050, FEAT-esquema-sql regras 18 a 22]
+
+**Um bloco só com `EXCEPTION`, do registro ao registro.** A etapa 1 do registro, o negócio e a etapa 2
+rodam dentro dele, e o `COMMIT` fica fora, porque o PostgreSQL não aceita `COMMIT` dentro de bloco com
+`EXCEPTION`. Falha em qualquer ponto não deixa log nem mudança na chave. [ADR-052 item 5]
+
+- **Recusa de negócio:** a `spt` preenche `p_status` e `p_error` e lança a exceção. O bloco desfaz o
+  que foi escrito e devolve a recusa como veio. [ADR-052 item 8]
+- **Falha inesperada:** a que chega ao `EXCEPTION` sem `p_status` preenchido volta como
+  `Infrastructure` `50500`, com o `SQLSTATE` e sem a mensagem do banco, que pode carregar dado da
+  transação. [ADR-052 item 8]
+- **Action sem transição:** a `0` e o bit `16` sozinho não fazem nada e devolvem `p_status` 0. O
+  registro só roda com o bit `16` e um bit de transição. [ADR-052 item 6]
+- **Guarda da etapa 1 sem linha:** quando a etapa 1 devolve `p_rows = 0`, a `spt` termina sem erro e
+  sem gravar; a chamada repetida devolve o desfecho. [TASK-053]
+
+A demonstração em `bks_sample` — a nota, a `spt` que grava, a de estorno e a de consulta — é a prova
+executável do template e fica fora da instalação. [FEAT-esquema-sql regra 23]
 
 ### As `spx` e a `fcn` — uma por responsabilidade
 
@@ -881,6 +900,13 @@ mostrou serem necessárias em volta dessas duas. [ADR-016]
 - **A idempotência continua consultável por fora**, agora pela `fcn`.
 - **Parâmetro fora do domínio é erro de programação:** a rotina lança `22023` com o nome dela e o do
   parâmetro. Recusa de regra, como a do estorno, nunca é exceção. [FEAT-esquema-sql regra 17]
+- **Chamada que o motor nunca faria também é erro de programação:** gravar estado numa chave concluída,
+  ou concluir chave ausente, lança `22023`. A exceção expõe o defeito no teste em vez de escondê-lo como
+  desfecho de uma transação. [ADR-052 item 7]
+- **A `spx_log_transaction` recebe a máscara inteira:** ignora `Validate` e `Register` e exige
+  exatamente uma transição. Nenhuma `spt` limpa bits antes de chamar. [ADR-052 item 2]
+- **O `source` do erro é o nome qualificado da rotina que recusou**, como `bks.spx_reverse_transaction`.
+  [ADR-052 item 4]
 - **Não existe equivalente ao `spxRegistrarInfoExecutar` do NQ.** Lá o motor grava o envelope depois
   do `Execute`; aqui ele entra na mesma transação da action, o que é mais atômico.
 
@@ -935,7 +961,10 @@ transporta o `Context` e não o abre, como já faz com o payload.
 para minúsculo o identificador sem aspas; com camelCase, a ligação por nome dependeria de aspas em
 toda referência. [ADR-015]
 
-Os tipos PostgreSQL exatos (`text`, `uuid`, `bigint`) são artefato do template da `spt`, na F1.
+Os tipos PostgreSQL exatos estão no template da `spt`: `text` para identidade, origem, códigos e
+rastreio de texto; `smallint` para a action; `date` para a data de referência; `bigint` `INOUT` para o
+`transaction_id`; `uuid` para o `correlation_id`; `jsonb` para contexto e payload; `jsonb` `INOUT` para
+`p_payload_out` e `p_error`; `integer` `INOUT` para `p_status`. [FEAT-esquema-sql regra 19]
 `TransactionId` substitui o NSU no nome, e o ciclo do NSU (§ NSU) vale igual.
 
 ### Objetos auxiliares vindos do QuanticCore
@@ -1085,7 +1114,7 @@ A `spx_log_transaction` escreve em duas etapas por action: a 1 antes do negócio
 | Action | Etapa 1 | Etapa 2 |
 |---|---|---|
 | `Execute` | gera `transaction_id` da sequência e insere a linha `P` com o `input` e o `reversal_of` | grava o `output` em `info_execute` |
-| `Confirm` | passa de `P` a `C`, com guarda no `UPDATE`, e grava o `input` | grava o `output`, preenche `completed_at` e conclui a chave com 2 |
+| `Confirm` | passa de `P` a `C`, com guarda no `UPDATE`, e grava o `input` | grava o `output`, preenche `completed_at` e conclui a chave com 2, com o `output` no `raw_data` [ADR-052 item 1] |
 | `Cancel` | marca `reversed_at`, com guarda de não marcada, sem tocar no status, e grava o `input` | grava o `output`, preenche `completed_at` e conclui a chave com 3 e o erro |
 
 No `Cancel` sem erro informado, o erro gravado na chave é `Business` `60999`, "A transação não foi
@@ -1188,7 +1217,7 @@ Exemplo: um sistema de pedidos que quer buscar por `order_id` grava o id no `con
   a fonte dos passos da recuperação [ADR-051].
 - **`spx_idempotency`**: chave ausente insere com 1 ou 4; chave em 1 ou 4 atualiza para o estado
   recebido; 2 grava `raw_data`, 3 grava `error`, e os dois preenchem `completed_at`; chave já
-  concluída recusa. Roda na transação de quem chama.
+  concluída, ou 2 e 3 numa chave ausente, lança `22023`. Roda na transação de quem chama. [ADR-052 item 7]
 
 **Concluir é concluir, confirmando ou cancelando.** `[AUTOR]` O `Confirm` conclui a chave com 2. O
 `Cancel`, quando cancela de fato, grava o erro — o que a aplicação informou, ou o padrão "a transação
@@ -1318,10 +1347,11 @@ o banco. O primeiro da lista continua acessível para quem só quer um. [COLECAO
 | 60000-69999 | `Business` | a `spt`; e o motor, nas recusas de decisão (§ Quem decide, e a decisão repetida) |
 | 70000-79999 | `Security` | motor — identidade e autorização |
 
-**Códigos já fixados pelo esquema** [ADR-049, ADR-050, FEAT-esquema-sql]:
+**Códigos já fixados pelo esquema** [ADR-049, ADR-050, ADR-052, FEAT-esquema-sql]:
 
 | Código | `Type` | Quem gera | O quê |
 |---|---|---|---|
+| `50500` | `Infrastructure` | a `spt` | falha inesperada, que chegou ao `EXCEPTION` sem `p_status` preenchido; leva o `SQLSTATE` [ADR-052 item 8] |
 | `50600` | `Infrastructure` | a `spt` que persiste | a chamada transicionadora chegou sem o bit `Register` |
 | `60100` | `Business` | a `spt` de demonstração | texto vazio no `Validate` |
 | `60600` a `60604` | `Business` | `spx_reverse_transaction` | as recusas de estorno (§ Recuperação e estorno) |
@@ -1943,12 +1973,11 @@ release, foram fechadas pelo autor em 2026-10-27 [ADR-045]:
 
 Não são perguntas: as decisões que os governam estão fechadas, e eles fecham quando forem escritos.
 Saíram da lista os valores do estado da chave, os códigos das recusas de estorno e o índice do estorno
-ativo, fixados pelo ADR-049 e pela FEAT de esquema.
+ativo, fixados pelo ADR-049, e o template da `spt` e o DDL do log, da chave, da trilha e do catálogo,
+entregues pela `FEAT-esquema-sql` em `app/sql/postgresql/`.
 
 | Artefato | Governado por |
 |---|---|
-| template da `spt` em PL/pgSQL, com os tipos exatos dos parâmetros | `FEAT-esquema-sql` regras 18 a 22, aprovada; o `TEST` espera aprovação |
-| DDL do log, da chave, da trilha e do catálogo em PostgreSQL | `FEAT-esquema-sql` regras 7 a 11; § Registro: log, chave e trilha |
 | código do erro de cache de idempotência crítico que falhou | § A idempotência, § Faixas de código |
 | código do erro de procedure declarada que não existe no banco (SQLSTATE `42883`) | § Erros, § Catálogo de transações |
 | código da recusa de `rehydrate` nulo, de ação que grava sem chamar a `spt` e da segunda chamada à `spt` na mesma ação | § O executor, § Registro por código |
@@ -1962,12 +1991,13 @@ ativo, fixados pelo ADR-049 e pela FEAT de esquema.
 
 ## Divergências com skills
 
-Confronto desta versão: o que as colheitas do 3.0.0 e do 3.2.0 mudaram contra a `bks-dotnet-solutions`
-e a `nqsdk`.
+Confronto desta versão: o que as colheitas do 3.0.0, do 3.2.0 e do 3.3.0 mudaram contra a
+`bks-dotnet-solutions` e a `nqsdk`.
 
 | Skill | O que diz | O que o projeto concretizou | Classe |
 |---|---|---|---|
-| `nqsdk` | `Extensibility` traz `INqIdempotencyStore` e `INqActionRunner`; 46 tipos; métricas com `nq.modo` e `nq.desfecho`; o executor e o mapeador como bases a herdar | o NQ 3.0.0 tirou o runner e o store do público, tirou o mapeador, chegou a 40 tipos e trocou os nomes de telemetria pelas Semantic Conventions; o BKS segue o 3.0.0 | **aprendizado** — o frontmatter da skill diz `version: 3.2.0`, mas o corpo ainda descreve a 2.x: 46 tipos, o mapeador, `INqIdempotencyStore` e `INqActionRunner` públicos, a `[30]` de conta, as pastas antigas de `Internal/` e as métricas com `nq.modo`. Faltam também o tempo limite da 3.1.0, os códigos da 3.1.1 e o bit Registrar pela `GravaLog` da 3.2.0. Fonte para quem mantém a skill: `app/dotnet/nq-sdk/CHANGELOG.md` e `ARCHITECTURE.md` do NQ, e `docs/input/notas/ADOCAO-NQUANTIC-V3-2.md` deste projeto |
+| `nqsdk` | `Extensibility` traz `INqIdempotencyStore` e `INqActionRunner`; 46 tipos; métricas com `nq.modo` e `nq.desfecho`; o executor e o mapeador como bases a herdar | o NQ 3.0.0 tirou o runner e o store do público, tirou o mapeador, chegou a 40 tipos e trocou os nomes de telemetria pelas Semantic Conventions; o BKS segue o 3.0.0 | **aprendizado** — o frontmatter da skill diz `version: 3.2.0`, mas o corpo ainda descreve a 2.x: 46 tipos, o mapeador, `INqIdempotencyStore` e `INqActionRunner` públicos, a `[30]` de conta, as pastas antigas de `Internal/` e as métricas com `nq.modo`. Faltam também o tempo limite da 3.1.0, os códigos da 3.1.1, o bit Registrar pela `GravaLog` da 3.2.0 e,
+da 3.3.0, a `NqAccount.AccountTypeDescription` e a recusa `60166` do estorno confirmado. Fonte para quem mantém a skill: `app/dotnet/nq-sdk/CHANGELOG.md` e `ARCHITECTURE.md` do NQ, e `docs/input/notas/ADOCAO-NQUANTIC-V3-2.md` deste projeto |
 
 | `bks-dotnet-solutions` | `references/worker-patterns.md`: configuração por `IOptions<T>`, com `AddOptions<T>()` e `ValidateOnStart()` | o motor recebe `BksEngineOptions` pronta, `record` imutável, validada na hora pelo `AddBksEngine`, sem `IOptions<T>` | **exceção** — vale para biblioteca que recebe options imutáveis; a skill segue valendo para API e Worker. Registrada no ADR-047 |
 
