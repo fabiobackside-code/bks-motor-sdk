@@ -1,0 +1,179 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Npgsql;
+using NpgsqlTypes;
+
+namespace Bks.Engine.Tests.Sql;
+
+/// <summary>Arguments of one <c>bks.spx_log_transaction</c> call; the header is the scenario's.</summary>
+internal sealed record LogCall(
+    short Stage,
+    short Action,
+    string Key,
+    long? TransactionId = null,
+    string? Channel = SqlRoutines.Channel,
+    string Tenant = SqlRoutines.Tenant,
+    string? Input = null,
+    string? Output = null,
+    string? Error = null,
+    DateOnly? ReferenceDate = null,
+    long? ReversalOf = null);
+
+/// <summary>Calls the engine routines by named parameters and reads back their output row.</summary>
+internal static class SqlRoutines
+{
+    public const string Tenant = "acme";
+    public const string Channel = "wallet";
+    public const string TransactionCode = "note";
+
+    public const short Validate = 1;
+    public const short Execute = 2;
+    public const short Confirm = 4;
+    public const short Cancel = 8;
+    public const short Register = 16;
+
+    public const short ExecuteRegister = Execute | Register;
+    public const short ConfirmRegister = Confirm | Register;
+    public const short CancelRegister = Cancel | Register;
+
+    public static readonly DateOnly ReferenceDate = new(2026, 11, 17);
+
+    /// <summary>One call to <c>bks.spx_log_transaction</c>; returns the output row by parameter name.</summary>
+    public static async Task<IReadOnlyDictionary<string, object?>> LogAsync(NpgsqlConnection connection, LogCall call)
+    {
+        await using var command = new NpgsqlCommand("""
+            CALL bks.spx_log_transaction(
+                p_stage => @stage, p_action => @action, p_tenant_id => @tenant, p_channel => @channel,
+                p_idempotency_key => @key, p_user_id => 'u-1', p_device_id => 'dev-1',
+                p_transaction_code => @code, p_approver_id => NULL, p_reference_date => @reference_date,
+                p_context => NULL, p_input => @input, p_output => @output, p_error => @error,
+                p_reversal_of => @reversal_of, p_transaction_id => @transaction_id, p_rows => NULL)
+            """, connection);
+        command.Parameters.AddWithValue("stage", NpgsqlDbType.Smallint, call.Stage);
+        command.Parameters.AddWithValue("action", NpgsqlDbType.Smallint, call.Action);
+        command.Parameters.AddWithValue("tenant", NpgsqlDbType.Text, call.Tenant);
+        command.Parameters.AddWithValue("channel", NpgsqlDbType.Text, (object?)call.Channel ?? DBNull.Value);
+        command.Parameters.AddWithValue("key", NpgsqlDbType.Text, call.Key);
+        command.Parameters.AddWithValue("code", NpgsqlDbType.Text, TransactionCode);
+        command.Parameters.AddWithValue("reference_date", NpgsqlDbType.Date, (object?)call.ReferenceDate ?? DBNull.Value);
+        command.Parameters.AddWithValue("input", NpgsqlDbType.Jsonb, (object?)call.Input ?? DBNull.Value);
+        command.Parameters.AddWithValue("output", NpgsqlDbType.Jsonb, (object?)call.Output ?? DBNull.Value);
+        command.Parameters.AddWithValue("error", NpgsqlDbType.Jsonb, (object?)call.Error ?? DBNull.Value);
+        command.Parameters.AddWithValue("reversal_of", NpgsqlDbType.Bigint, (object?)call.ReversalOf ?? DBNull.Value);
+        command.Parameters.AddWithValue("transaction_id", NpgsqlDbType.Bigint, (object?)call.TransactionId ?? DBNull.Value);
+        return await ReadRowAsync(command);
+    }
+
+    /// <summary>The <c>transaction_id</c> of a new pending transaction, from the Execute stage 1.</summary>
+    public static async Task<long> ExecuteStageOneAsync(NpgsqlConnection connection, string key, string? input = null)
+    {
+        var row = await LogAsync(connection, new LogCall(1, ExecuteRegister, key, Input: input ?? """{"text": "olá"}""", ReferenceDate: ReferenceDate));
+        return (long)row["p_transaction_id"]!;
+    }
+
+    /// <summary>One call to <c>bks.spx_recover_transaction</c>, by id or, with a null id, by the key.</summary>
+    public static async Task<IReadOnlyDictionary<string, object?>> RecoverAsync(
+        NpgsqlConnection connection, long? transactionId, string? key = null, string? channel = Channel)
+    {
+        await using var command = new NpgsqlCommand("""
+            CALL bks.spx_recover_transaction(
+                p_tenant_id => @tenant, p_transaction_id => @transaction_id,
+                p_channel => @channel, p_idempotency_key => @key)
+            """, connection);
+        command.Parameters.AddWithValue("tenant", NpgsqlDbType.Text, Tenant);
+        command.Parameters.AddWithValue("transaction_id", NpgsqlDbType.Bigint, (object?)transactionId ?? DBNull.Value);
+        command.Parameters.AddWithValue("channel", NpgsqlDbType.Text, (object?)channel ?? DBNull.Value);
+        command.Parameters.AddWithValue("key", NpgsqlDbType.Text, (object?)key ?? DBNull.Value);
+        return await ReadRowAsync(command);
+    }
+
+    /// <summary>One call to a <c>spt</c> with the template signature; returns its output row.</summary>
+    public static async Task<IReadOnlyDictionary<string, object?>> SptAsync(
+        NpgsqlConnection connection, string procedure, short action, string key, string payload, long? transactionId = null)
+    {
+        await using var command = new NpgsqlCommand($"""
+            CALL {procedure}(
+                p_tenant_id => @tenant, p_user_id => 'u-1', p_approver_id => NULL, p_channel => @channel,
+                p_device_id => 'dev-1', p_transaction_code => @code, p_idempotency_key => @key,
+                p_action => @action, p_expected_status => NULL, p_target_status => NULL,
+                p_reference_date => @reference_date, p_transaction_id => @transaction_id,
+                p_correlation_id => NULL, p_trace_id => NULL, p_span_id => NULL,
+                p_context => NULL, p_payload => @payload,
+                p_payload_out => NULL, p_error => NULL, p_status => NULL)
+            """, connection);
+        command.Parameters.AddWithValue("tenant", NpgsqlDbType.Text, Tenant);
+        command.Parameters.AddWithValue("channel", NpgsqlDbType.Text, Channel);
+        command.Parameters.AddWithValue("code", NpgsqlDbType.Text, TransactionCode);
+        command.Parameters.AddWithValue("key", NpgsqlDbType.Text, key);
+        command.Parameters.AddWithValue("action", NpgsqlDbType.Smallint, action);
+        command.Parameters.AddWithValue("reference_date", NpgsqlDbType.Date, ReferenceDate);
+        command.Parameters.AddWithValue("transaction_id", NpgsqlDbType.Bigint, (object?)transactionId ?? DBNull.Value);
+        command.Parameters.AddWithValue("payload", NpgsqlDbType.Jsonb, payload);
+        return await ReadRowAsync(command);
+    }
+
+    /// <summary>The note, log, key and trail tables as one text, to prove a call changed nothing.</summary>
+    public static Task<string> SnapshotAsync(NpgsqlConnection connection) =>
+        SqlTestKit.ScalarAsync<string>(connection, """
+            SELECT concat_ws(' | ',
+                (SELECT coalesce(jsonb_agg(to_jsonb(n) ORDER BY n.transaction_id), '[]')::text FROM bks_sample.note AS n),
+                (SELECT coalesce(jsonb_agg(to_jsonb(l) ORDER BY l.transaction_id), '[]')::text FROM bks.business_log AS l),
+                (SELECT coalesce(jsonb_agg(to_jsonb(i) ORDER BY i.idempotency_key), '[]')::text FROM bks.idempotency AS i),
+                (SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.idempotency_key, a.sequence), '[]')::text FROM bks.idempotency_attempt AS a))
+            """);
+
+    /// <summary>One call to <c>bks.spx_reverse_transaction</c>: marks the original, or undoes the mark.</summary>
+    public static async Task<IReadOnlyDictionary<string, object?>> ReverseAsync(
+        NpgsqlConnection connection, long original, long reversal, bool undo = false)
+    {
+        await using var command = new NpgsqlCommand("""
+            CALL bks.spx_reverse_transaction(
+                p_tenant_id => @tenant, p_original_transaction_id => @original,
+                p_reversal_transaction_id => @reversal, p_undo => @undo)
+            """, connection);
+        command.Parameters.AddWithValue("tenant", NpgsqlDbType.Text, Tenant);
+        command.Parameters.AddWithValue("original", NpgsqlDbType.Bigint, original);
+        command.Parameters.AddWithValue("reversal", NpgsqlDbType.Bigint, reversal);
+        command.Parameters.AddWithValue("undo", NpgsqlDbType.Boolean, undo);
+        return await ReadRowAsync(command);
+    }
+
+    /// <summary>One call to <c>bks.spx_idempotency</c> for the scenario's key.</summary>
+    public static async Task WriteKeyAsync(
+        NpgsqlConnection connection, string key, short status, short action = Execute, long? transactionId = null,
+        string? rawData = null, string? error = null, string? channel = Channel)
+    {
+        await using var command = new NpgsqlCommand("""
+            CALL bks.spx_idempotency(
+                p_tenant_id => @tenant, p_channel => @channel, p_idempotency_key => @key,
+                p_transaction_code => @code, p_action => @action, p_status => @status,
+                p_transaction_id => @transaction_id, p_raw_data => @raw_data, p_error => @error)
+            """, connection);
+        command.Parameters.AddWithValue("tenant", NpgsqlDbType.Text, Tenant);
+        command.Parameters.AddWithValue("channel", NpgsqlDbType.Text, (object?)channel ?? DBNull.Value);
+        command.Parameters.AddWithValue("key", NpgsqlDbType.Text, key);
+        command.Parameters.AddWithValue("code", NpgsqlDbType.Text, TransactionCode);
+        command.Parameters.AddWithValue("action", NpgsqlDbType.Smallint, action);
+        command.Parameters.AddWithValue("status", NpgsqlDbType.Smallint, status);
+        command.Parameters.AddWithValue("transaction_id", NpgsqlDbType.Bigint, (object?)transactionId ?? DBNull.Value);
+        command.Parameters.AddWithValue("raw_data", NpgsqlDbType.Jsonb, (object?)rawData ?? DBNull.Value);
+        command.Parameters.AddWithValue("error", NpgsqlDbType.Jsonb, (object?)error ?? DBNull.Value);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static async Task<IReadOnlyDictionary<string, object?>> ReadRowAsync(NpgsqlCommand command)
+    {
+        await using var reader = await command.ExecuteReaderAsync();
+        var row = new Dictionary<string, object?>(StringComparer.Ordinal);
+        if (await reader.ReadAsync())
+        {
+            for (var column = 0; column < reader.FieldCount; column++)
+            {
+                row[reader.GetName(column)] = await reader.IsDBNullAsync(column) ? null : reader.GetValue(column);
+            }
+        }
+
+        return row;
+    }
+}

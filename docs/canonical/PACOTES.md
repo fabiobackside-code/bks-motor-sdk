@@ -32,7 +32,8 @@ escrever a versão aqui.
 | `xunit.runner.visualstudio` | 4.0.0 | RN29; versão aprovada pelo autor em 2026-10-12 |
 | `Microsoft.NET.Test.Sdk` | 18.10.1 | RN29; versão aprovada pelo autor em 2026-10-12 |
 | `Microsoft.Extensions.DependencyInjection` | 10.0.14 | ADR-047; versão aprovada pelo autor em 2026-10-28 |
-| `Testcontainers.PostgreSql` | a fixar | RN30 |
+| `Testcontainers.PostgreSql` | 4.16.0 | RN30, ADR-049; versão aprovada pelo autor em 2026-11-17 |
+| `Npgsql` | 10.0.3 | RN30, ADR-049; versão aprovada pelo autor em 2026-11-17 |
 
 ### Proibidos
 

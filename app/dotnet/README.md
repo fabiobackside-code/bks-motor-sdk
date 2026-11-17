@@ -30,6 +30,10 @@ dotnet pack Bks.Engine.slnx
 
 O `pack` gera um único pacote, `Bks.Engine`, com um único assembly; a API de exemplo não gera pacote.
 
+O `dotnet test` precisa de Docker. A suíte de `tests/Bks.Engine.Tests/Sql/` sobe um contêiner
+`postgres:18-alpine` por execução, aplica os scripts e chama as rotinas por `Npgsql`. Sem Docker, esses
+testes falham com a mensagem do Testcontainers; nunca são pulados.
+
 ## Estrutura
 
 ```
@@ -38,6 +42,7 @@ Directory.Build.props            Nullable, ImplicitUsings desligado, warning é 
 src/Bks.Engine/                  o componente — a pasta é o namespace; a raiz não tem código
 tests/Bks.Engine.Tests/          testes; Architecture/ traz as guardas, PublicApi/ a lista aprovada da superfície
 samples/Bks.Engine.Sample.Api/   a API de exemplo, fora do pacote
+../sql/postgresql/               os scripts do esquema no PostgreSQL, entregues à parte do pacote
 ```
 
 | Área | Papel |

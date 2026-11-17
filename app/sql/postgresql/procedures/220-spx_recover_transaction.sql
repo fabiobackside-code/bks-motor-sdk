@@ -1,0 +1,53 @@
+-- Lê o log pelo id ou, sem ele, pela chave; só lê.
+CREATE OR REPLACE PROCEDURE bks.spx_recover_transaction(
+    p_tenant_id                     text,
+    INOUT p_transaction_id          bigint      DEFAULT NULL,
+    INOUT p_channel                 text        DEFAULT NULL,
+    INOUT p_idempotency_key         text        DEFAULT NULL,
+    INOUT p_found                   boolean     DEFAULT NULL,
+    INOUT p_user_id                 text        DEFAULT NULL,
+    INOUT p_device_id               text        DEFAULT NULL,
+    INOUT p_approver_id             text        DEFAULT NULL,
+    INOUT p_reference_date          date        DEFAULT NULL,
+    INOUT p_context                 jsonb       DEFAULT NULL,
+    INOUT p_transaction_code        text        DEFAULT NULL,
+    INOUT p_status                  text        DEFAULT NULL,
+    INOUT p_reversed_at             timestamptz DEFAULT NULL,
+    INOUT p_reversal_transaction_id bigint      DEFAULT NULL,
+    INOUT p_reversal_of             bigint      DEFAULT NULL,
+    INOUT p_info_execute            jsonb       DEFAULT NULL,
+    INOUT p_created_at              timestamptz DEFAULT NULL,
+    INOUT p_completed_at            timestamptz DEFAULT NULL,
+    INOUT p_key_status              smallint    DEFAULT NULL)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF p_transaction_id IS NULL AND p_idempotency_key IS NULL THEN
+        RAISE EXCEPTION 'bks.spx_recover_transaction: informe p_transaction_id ou p_idempotency_key'
+            USING ERRCODE = '22023';
+    END IF;
+
+    SELECT l.transaction_id, l.channel, l.idempotency_key, l.user_id, l.device_id, l.approver_id,
+           l.reference_date, l.context, l.transaction_code, l.status, l.reversed_at,
+           l.reversal_transaction_id, l.reversal_of, l.info_execute, l.created_at, l.completed_at
+    INTO p_transaction_id, p_channel, p_idempotency_key, p_user_id, p_device_id, p_approver_id,
+         p_reference_date, p_context, p_transaction_code, p_status, p_reversed_at,
+         p_reversal_transaction_id, p_reversal_of, p_info_execute, p_created_at, p_completed_at
+    FROM bks.business_log AS l
+    WHERE l.tenant_id = p_tenant_id
+      AND ((p_transaction_id IS NOT NULL AND l.transaction_id = p_transaction_id)
+        OR (p_transaction_id IS NULL AND l.channel = coalesce(p_channel, '') AND l.idempotency_key = p_idempotency_key));
+
+    p_found := FOUND;
+    IF NOT p_found THEN
+        RETURN;
+    END IF;
+
+    SELECT i.status INTO p_key_status
+    FROM bks.idempotency AS i
+    WHERE i.tenant_id = p_tenant_id AND i.channel = p_channel AND i.idempotency_key = p_idempotency_key;
+END;
+$$;
+
+COMMENT ON PROCEDURE bks.spx_recover_transaction(text, bigint, text, text, boolean, text, text, text, date, jsonb, text, text, timestamptz, bigint, bigint, jsonb, timestamptz, timestamptz, smallint) IS
+    'Lê o log para a recuperação e a decisão, pelo id ou pela chave: devolve o cabeçalho, o status, a marca de estorno, o info_execute e o estado da chave. Só lê.';

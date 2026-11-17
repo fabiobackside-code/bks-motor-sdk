@@ -1,0 +1,72 @@
+-- Grava o estado da chave e acrescenta a linha da trilha, na transação de quem chama.
+CREATE OR REPLACE PROCEDURE bks.spx_idempotency(
+    p_tenant_id        text,
+    p_channel          text,
+    p_idempotency_key  text,
+    p_transaction_code text,
+    p_action           smallint,
+    p_status           smallint,
+    p_transaction_id   bigint DEFAULT NULL,
+    p_raw_data         jsonb  DEFAULT NULL,
+    p_error            jsonb  DEFAULT NULL)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_channel  text := coalesce(p_channel, '');
+    v_current  smallint;
+    v_sequence integer;
+BEGIN
+    IF p_status IS NULL OR p_status NOT BETWEEN 1 AND 4 THEN
+        RAISE EXCEPTION 'bks.spx_idempotency: p_status % fora de 1 a 4', p_status
+            USING ERRCODE = '22023';
+    END IF;
+
+    SELECT i.status INTO v_current
+    FROM bks.idempotency AS i
+    WHERE i.tenant_id = p_tenant_id
+      AND i.channel = v_channel
+      AND i.idempotency_key = p_idempotency_key
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        IF p_status IN (2, 3) THEN
+            RAISE EXCEPTION 'bks.spx_idempotency: p_status % numa chave ausente', p_status
+                USING ERRCODE = '22023';
+        END IF;
+
+        INSERT INTO bks.idempotency (tenant_id, channel, idempotency_key, transaction_code, status, transaction_id)
+        VALUES (p_tenant_id, v_channel, p_idempotency_key, p_transaction_code, p_status, p_transaction_id);
+    ELSIF v_current IN (2, 3) THEN
+        RAISE EXCEPTION 'bks.spx_idempotency: p_status % numa chave já concluída com %', p_status, v_current
+            USING ERRCODE = '22023';
+    ELSE
+        UPDATE bks.idempotency AS i
+        SET status         = p_status,
+            transaction_id = coalesce(p_transaction_id, i.transaction_id),
+            raw_data       = CASE WHEN p_status = 2 THEN p_raw_data ELSE i.raw_data END,
+            error          = CASE WHEN p_status = 3 THEN p_error ELSE i.error END,
+            completed_at   = CASE WHEN p_status IN (2, 3) THEN now() ELSE i.completed_at END
+        WHERE i.tenant_id = p_tenant_id
+          AND i.channel = v_channel
+          AND i.idempotency_key = p_idempotency_key;
+    END IF;
+
+    SELECT coalesce(max(a.sequence), 0) + 1 INTO v_sequence
+    FROM bks.idempotency_attempt AS a
+    WHERE a.tenant_id = p_tenant_id
+      AND a.channel = v_channel
+      AND a.idempotency_key = p_idempotency_key;
+
+    INSERT INTO bks.idempotency_attempt
+        (tenant_id, channel, idempotency_key, sequence, action, status, transaction_id, code, message)
+    VALUES
+        (p_tenant_id, v_channel, p_idempotency_key, v_sequence, p_action, p_status,
+         coalesce(p_transaction_id, (SELECT i.transaction_id FROM bks.idempotency AS i
+                                      WHERE i.tenant_id = p_tenant_id AND i.channel = v_channel
+                                        AND i.idempotency_key = p_idempotency_key)),
+         (p_error ->> 'code')::integer, p_error ->> 'message');
+END;
+$$;
+
+COMMENT ON PROCEDURE bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb) IS
+    'Grava o estado da chave de idempotência e acrescenta uma linha na trilha; não abre transação. Lança 22023 para estado fora de 1 a 4, conclusão de chave ausente e gravação em chave já concluída.';

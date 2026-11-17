@@ -7,6 +7,37 @@
 
 ---
 
+## 2026-11-17 · FEAT de esquema SQL concluída, com o ADR-052
+
+O commit `fbf7f5f` levou ao git dois meses de trabalho. O `TEST` do esquema foi aprovado e quebrado nas
+TASKs 043 a 058, e a quebra expôs lacunas na FEAT, fechadas pelo ADR-052, com o `50500` da falha
+inesperada da `spt`. As TASKs 043 a 055 entregaram o schema `bks` inteiro sobre PostgreSQL 18 em
+contêiner: tabelas, seis rotinas, template, versão e `verify.sql`, com 271 testes verdes e nenhum
+ignorado. As TASKs 056 a 058 entregaram a demonstração em `bks_sample` e
+consolidaram os README e o ARCHITECTURE: 283 testes verdes, FEAT concluída. Do NQ 3.3.0 nada entra.
+Libera a FEAT de transação; o CONTEXT v17 ficou defasado.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 402 | 195.409 | 702.236 | 42.256.160 | 43.154.207 | US$ 33,0377 |
+| **TOTAL** | **402** | **195.409** | **702.236** | **42.256.160** | **43.154.207** | **US$ 33,0377** |
+
+Acumulado do processo: **467.439.454 tokens — US$ 367,7498**, estimativa pela tabela local de preços.
+
+### Modelos usados
+
+| Agente | Modelo | Invocações | Tokens |
+|---|---|---:|---:|
+| `bks:planner` | declarado no agente | 2 | 345.613 |
+
+O planner gerou as TASKs 043 a 058 e o índice, depois aplicou as decisões do autor no ADR-052, na errata
+do ADR-050, no `TEST` e nas TASKs. A escrita dele na FEAT foi recusada pelo classificador de permissão,
+e o ajuste da FEAT saiu da sessão principal.
+
+---
+
 ## 2026-11-16 · PRD v11 sobre o CONTEXT v17
 
 O PRD saiu do CONTEXT v13 para o v17 e absorveu os ADR-046 a 051: o R50 foi revogado, entraram o R122

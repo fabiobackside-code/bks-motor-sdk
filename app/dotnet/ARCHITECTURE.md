@@ -14,6 +14,7 @@ guardas conferem e o dicionário dos tipos. O código só carrega contrato e gua
 7. Porta de segredo
 8. Abertura da sessão
 9. Telemetria da sessão
+10. Esquema SQL
 
 ## 1. Empacotamento
 
@@ -386,3 +387,115 @@ nomes. A composição da telemetria completa a lista, nas convenções semântic
 
 > *Decisão: nomes públicos, `error.type` no evento e `Success`/`Failure` no desfecho, como no motor
 > NQuantic 3.x (ADR-048).*
+
+## 10. Esquema SQL
+
+O esquema do motor vive no schema `bks` do PostgreSQL, criado pelos scripts de `app/sql/postgresql/`.
+O motor não cria nem migra a base: o consumidor aplica os scripts no deploy, e o `README.md` de
+`app/sql/` diz a ordem.
+
+A versão aplicada fica em `bks.schema_version`, gravada pelo último script da instalação, e o
+`verify.sql` confere objeto por objeto. Os dois servem ao deploy do consumidor. O motor não lê a versão
+nem verifica o esquema ao subir, para que a composição continue sem I/O.
+
+| Tabela | Papel | Chave e restrições |
+|---|---|---|
+| `bks.schema_version` | versões aplicadas | `version` |
+| `bks.transaction_catalog` | o código, a `spt`, os contratos e o tempo limite de cada transação | `(transaction_code, version)`; uma linha ativa por código; `version > 0`; `timeout_seconds >= 0`, zero é sem limite |
+| `bks.business_log` | o log de negócio, fonte de verdade do desfecho | `(tenant_id, transaction_id)`; uma transação por chave; um estorno ativo por original; `status` só `P` ou `C` |
+| `bks.idempotency` | o estado da chave | `(tenant_id, channel, idempotency_key)`; `status` de 1 a 4 |
+| `bks.idempotency_attempt` | a trilha da chave, uma linha por chamada que mudou o estado | a chave mais `sequence` |
+
+O `transaction_id` sai da sequência `bks.transaction_id_seq`, criada no mesmo script do log. O canal
+ausente é gravado como texto vazio, para que a unicidade da chave funcione sem `NULL`.
+
+O status do log tem dois valores. Pendente e confirmada são estados; cancelada e estornada não são: a
+transação desfeita guarda o status que tinha e ganha a marca `reversed_at`. O índice único parcial sobre
+`reversal_of` só olha os estornos sem marca, e por isso um estorno cancelado fica como histórico e
+libera a original para um novo estorno.
+
+### O estado da chave
+
+A `bks.spx_idempotency` grava o estado e acrescenta uma linha na trilha a cada chamada. A
+`bks.fcn_idempotency` lê o estado e o traduz no desfecho que o motor usa na etapa de idempotência:
+
+| Estado da chave | `outcome` | O que o motor faz |
+|---|---|---|
+| ausente | `0` | segue e executa |
+| `1` pendente | `3` | outra execução está em andamento |
+| `2` concluída | `1` | devolve o sucesso a partir do `raw_data` |
+| `3` erro | `2` | devolve o erro gravado |
+| `4` aguardando decisão | `4` | espera o `Confirm` ou o `Cancel` |
+
+A chave só nasce com 1 ou 4 e só se conclui uma vez. Concluir chave ausente ou gravar numa chave
+concluída lança `22023`. Quando o motor funciona direito, ele nunca faz essas chamadas: a consulta da
+chave vem antes e decide. Se uma delas acontece, é defeito do motor, e a exceção o expõe no teste. Uma
+recusa em parâmetro seria traduzida como desfecho de negócio e esconderia o defeito numa transação.
+
+Os estados operacionais do motor, como execução desconhecida e compensação falhada, não viram coluna:
+são apurados pela chave, pela trilha e pelo log.
+
+### As duas etapas do log
+
+A `spt` escreve o log pela `bks.spx_log_transaction`, em duas chamadas por action: a etapa 1 antes do
+negócio e a etapa 2 depois. As duas rodam na transação da `spt`, então uma falha no negócio desfaz também
+o que a etapa 1 escreveu.
+
+| Etapa | `Execute` | `Confirm` | `Cancel` |
+|---|---|---|---|
+| 1, antes do negócio | gera o `transaction_id` e insere a linha `P` com o `input` | passa de `P` a `C`, só se a linha não estiver marcada | marca `reversed_at`, só se ainda não estiver marcada |
+| 2, depois do negócio | grava o `output` | grava o `output`, fecha a linha e conclui a chave com 2 e o `output` como dado bruto | grava o `output`, fecha a linha e conclui a chave com 3 e o erro |
+
+A guarda que não acha a linha devolve `p_rows = 0` e não muda nada; quem decide se isso é erro é a
+`spt`. O cancelamento sem erro informado grava na chave o `60999`, "A transação não foi executada".
+
+A rotina recebe a action inteira, como a `spt` a recebeu. Ela ignora a validação e o bit de registro e
+exige exatamente uma transição entre `Execute`, `Confirm` e `Cancel`; outra coisa é erro de programação.
+Assim nenhuma `spt` precisa limpar bits antes de chamar, e cada uma não limpa do seu jeito.
+
+O `output` do `Confirm` é o dado bruto do sucesso, e por isso vai para o `raw_data` da chave sem
+parâmetro próprio. Um parâmetro a mais abriria espaço para o log e a chave divergirem.
+
+A recuperação lê pela `bks.spx_recover_transaction`, pelo id ou pela chave, e devolve o cabeçalho, o
+status, a marca de estorno, o `info_execute` e o estado da chave. Os passos vêm da trilha, pela
+`bks.fcn_idempotency_attempt`, só com metadados.
+
+### A marca de estorno
+
+O estorno é uma transação própria, com linha no log e `reversal_of` apontando a original. No `Execute`
+do estorno, a `bks.spx_reverse_transaction` marca a original: grava `reversed_at` e
+`reversal_transaction_id`, e o status dela continua `C`. No `Cancel` do estorno, a mesma rotina desfaz a
+marca, mas só quando foi aquele estorno que a fez.
+
+Só se estorna transação confirmada, que não é ela mesma um estorno e ainda não foi estornada. Cada
+motivo de recusa tem código próprio, de `60600` a `60604`, e volta em `p_error`, sem exceção, com o
+`source` igual ao nome da rotina: quem lê o erro sabe de onde ele veio sem olhar a `spt`. Desfazer depois
+de o estorno ser confirmado também é recusa: estorno confirmado não volta atrás.
+
+Desfazer com um estorno que não marcou a original não é recusa. A rotina devolve `p_rows = 0` e não muda
+nada: o consumidor não errou, e a marca de outro estorno continua onde está.
+
+O cancelamento de uma transação também deixa `reversed_at`, mas sem `reversal_transaction_id`. É assim
+que o log distingue o estorno feito por outra transação do desfazer da própria transação.
+
+### O template da `spt`
+
+Toda `spt` segue `app/sql/postgresql/templates/spt_template.sql`: a mesma assinatura e os mesmos blocos,
+na ordem `Validate`, guarda do registro, registro da etapa 1, `Execute`, `Confirm`, `Cancel`, registro da
+etapa 2 e `COMMIT`. O motor depende dessa forma para chamar qualquer transação do mesmo jeito.
+
+A guarda recusa com `50600` a chamada que transita sem o bit de registro, quando a `spt` grava. A action
+sem transição, a `0` ou o bit de registro sozinho, não faz nada. O registro e o negócio rodam num bloco só
+com `EXCEPTION`, e a recusa de negócio é uma exceção lançada depois de preencher `p_status`: assim a
+falha desfaz também o log. A falha que não preencheu `p_status` volta como `Infrastructure` `50500`.
+
+### A demonstração
+
+O schema `bks_sample` traz três `spt` escritas a partir do template, sobre uma nota: a que grava, a de
+estorno e a de consulta. Elas são a prova executável do template. Os testes do esquema rodam as três
+contra um PostgreSQL em contêiner e conferem a nota, o log, a chave e a trilha depois de cada chamada.
+Ficam fora da instalação, para que a base do consumidor não receba objeto de exemplo.
+
+> *Decisão: sem journal separado, schema `bks` e marca de estorno no lugar de terceiro status, como no
+> motor NQuantic 3.x (ADR-049). Exceção, e não recusa, na chave concluída, e a action inteira na rotina do log
+> (ADR-052). Os passos da recuperação vêm da trilha (ADR-051).*

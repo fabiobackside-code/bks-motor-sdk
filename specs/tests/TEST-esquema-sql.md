@@ -3,9 +3,10 @@
 - **Feature:** marco `F1` — esquema SQL, terceira FEAT (especificação de feature) das seis do release
   1.0.0
 - **Arquivo de feature:** `specs/features/FEAT-esquema-sql.md` (Aprovada em 2026-10-28; ajustada em
-  2026-11-16)
+  2026-11-16 e em 2026-11-17)
 - **Projeto:** bks-motor-sdk
-- **Status:** Rascunho
+- **Status:** Aprovado em 2026-11-17; asserções dos cenários 2, 16, 18 e 21 e da borda `E3` fixadas no
+  mesmo dia, sem cenário novo
 - **Criado:** 2026-10-28
 
 ---
@@ -47,7 +48,7 @@ And   existem as tabelas schema_version, transaction_catalog, business_log, idem
 And   existem a sequência transaction_id_seq, as funções fcn_idempotency e fcn_idempotency_attempt e as procedures spx_idempotency,
       spx_log_transaction, spx_recover_transaction e spx_reverse_transaction
 And   bks.schema_version tem a linha 1.0.0
-And   nenhum objeto de templates/ existe na base
+And   nenhuma rotina chamada spt_template, o objeto que o template declara, existe em nenhum schema
 ```
 
 **Critérios de aceite cobertos:** `CA-03`, `CA-22` (o template não é aplicado).
@@ -188,7 +189,7 @@ When  a etapa 1 do Confirm roda de novo
 Then  p_rows é 0 e nada muda
 When  a etapa 2 do Confirm roda
 Then  completed_at está preenchido
-And   a chave fica com status 2 e raw_data com os dados brutos
+And   a chave fica com status 2 e raw_data igual ao p_output da etapa 2
 ```
 
 **Critério de aceite coberto:** `CA-14`.
@@ -200,7 +201,7 @@ Given uma transação P no log e a chave com status 1
 When  spx_log_transaction roda as etapas 1 e 2 do Cancel, sem p_error
 Then  reversed_at está preenchido e o status continua P
 And   reversal_transaction_id é nulo
-And   a chave fica com status 3 e error = {"type": "Business", "code": 60999, "message": "A transação não foi executada", ...}
+And   a chave fica com status 3 e error = {"type": "Business", "code": 60999, "message": "A transação não foi executada", "source": "bks.spx_log_transaction"}
 ```
 
 ```gherkin
@@ -272,6 +273,7 @@ Then  lança exceção com ERRCODE 22023 e a mensagem contém o nome da rotina
 | `spx_idempotency` | `p_status = 7` |
 | `spx_log_transaction` | `p_stage = 3` |
 | `spx_log_transaction` | `p_action = 6`, duas transicionadoras |
+| `spx_log_transaction` | `p_action = 16`, nenhuma transicionadora |
 
 **Critério de aceite coberto:** `CA-18`.
 
@@ -294,8 +296,8 @@ Then  a nota some, o log fica (P, marcado) e a chave com status 3
 
 ```gherkin
 Given a base com a demonstração
-When  spt_sample_note roda com Execute | Register e um payload que faz o negócio falhar
-Then  p_status é diferente de 0
+When  spt_sample_note roda com Execute | Register, sem Validate, e um p_payload sem o campo text
+Then  a restrição de não nulo da nota falha dentro do bloco com EXCEPTION, e p_status é diferente de 0
 And   nem a nota, nem a linha do log, nem mudança na chave ficam gravadas
 ```
 
@@ -316,7 +318,7 @@ And   nada é gravado
 
 ```gherkin
 Given uma nota confirmada
-When  spt_sample_note_reversal roda com Execute | Register, apontando a original
+When  spt_sample_note_reversal roda com Execute | Register, com a original no campo original_transaction_id do p_payload
 Then  o estorno tem a linha P com reversal_of da original
 And   a original fica (C, marcada) com reversal_transaction_id do estorno
 When  o estorno roda com Cancel | Register
@@ -359,7 +361,7 @@ And   nem a nota, nem a linha do log, nem mudança na chave ficam gravadas
 
 ```gherkin
 Given uma nota confirmada
-When  spt_sample_note_read roda com Execute, sem o bit 16, apontando a nota
+When  spt_sample_note_read roda com Execute, sem o bit 16, com a nota no campo transaction_id do p_payload
 Then  p_status é 0 e p_payload_out traz o texto da nota
 And   o log, a chave e a trilha ficam como estavam
 ```
@@ -372,7 +374,7 @@ And   o log, a chave e a trilha ficam como estavam
 |---|----------|-------------------|-------------------|------|
 | `E1` | Canal ausente (regras 9 e 10) | `p_channel` nulo no log e na chave | gravado como `''`; a unicidade e a consulta funcionam | Limite |
 | `E2` | `Validate` com `Execute` (regra 20) | `Validate | Execute | Register` com texto válido | a validação roda antes, e a transação grava | Validação |
-| `E3` | Action sem bloco (regra 20) | `spt_sample_note` com uma action que ela não trata | no-op: `p_status` 0, nada gravado | Limite |
+| `E3` | Action sem bloco (regra 20) | `spt_sample_note` com a action `0` e, num segundo caso, com o bit `16` sozinho | no-op nos dois: `p_status` 0, nada gravado | Limite |
 | `E4` | `Confirm` de transação já cancelada (regra 14) | linha `(P, marcada)` | etapa 1 com `p_rows = 0` | Validação |
 | `E5` | `Cancel` de transação já marcada (regra 14) | segunda chamada ao `Cancel` | etapa 1 com `p_rows = 0`; a chave não muda | Resiliência |
 | `E6` | Estorno automático (regra 14) | `Cancel` sobre linha `C` | fica `(C, marcada)` com `reversal_transaction_id` nulo | Validação |
@@ -406,8 +408,8 @@ And   o log, a chave e a trilha ficam como estavam
 
 - **Feature:** `specs/features/FEAT-esquema-sql.md` — `CA-01` a `CA-25`, origem dos cenários 1 a 21;
   regras 1 a 25, origem das bordas `E1` a `E14`.
-- **PRD (documento de requisitos do produto):** `docs/canonical/PRD-bks-motor-sdk.md` (v10) — `R25` a
-  `R29`, `R50` a `R63`, `R66`, `R69`, `R92`, `R93`, `R121`.
-- **Contexto:** `docs/canonical/CONTEXT.md` (v16) — § O banco, § O papel da `spt`, § Acesso a dados,
+- **PRD (documento de requisitos do produto):** `docs/canonical/PRD-bks-motor-sdk.md` (v11) — `R25` a
+  `R29`, `R51` a `R63`, `R66`, `R69`, `R92`, `R93`, `R121`, `R122`, `R123`; o `R50` foi revogado.
+- **Contexto:** `docs/canonical/CONTEXT.md` (v17) — § O banco, § O papel da `spt`, § Acesso a dados,
   § Registro em duas camadas, § Recuperação e estorno; a forma nova vem da decisão de alinhamento ao
   motor NQuantic 3.x.

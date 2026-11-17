@@ -3,69 +3,69 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-11-16, terceira passada do dia
+> Última atualização: 2026-11-17, FEAT de esquema SQL concluída
 
 ---
 
 ## Em uma frase
 
-**A FEAT de composição e sessão está concluída**: o consumidor compõe o motor com `AddBksEngine`, sem
-I/O, e abre uma sessão pela cascata de oito passos, com identidade, segredo, política de conexão do
-PostgreSQL, data de referência e telemetria, alinhada ao motor NQuantic 3.x pelo ADR-048. A API de
-exemplo sobe com os três domínios e devolve `422` com a coleção. A FEAT de esquema SQL está aprovada,
-alinhada ao NQuantic 3.x pelo ADR-049 e ajustada pelo ADR-050, que tira o bit `Register` da consulta:
-o executor transacional sempre registra, o direto nunca. O CONTEXT v17 e o PRD v11 absorveram o esquema
-e as decisões até o ADR-051, e o `TEST` do esquema espera aprovação.
+**A FEAT de esquema SQL está concluída**: o schema `bks` no PostgreSQL tem as cinco tabelas, as seis
+rotinas do motor, o template da `spt`, a versão `1.0.0`, o `verify.sql` e a demonstração em
+`bks_sample`, provados por 283 testes sobre um PostgreSQL 18 em contêiner. Três das seis FEATs do 1.0.0
+estão prontas: guardas, composição e sessão, e esquema. O motor ainda não executa transação: a FEAT de
+transação, a próxima, é a que liga o `Bks.Engine` às `spt`.
 
 ---
 
 ## Fase atual
 
-**FEAT de composição e sessão concluída: TASKs 029 a 042.** Última verificação, em 2026-10-28:
+**FEAT de esquema SQL concluída: TASKs 043 a 058.** Verificação de 2026-11-17:
 
 ```
-0 Aviso(s) · 0 Erro(s)
-total: 189 · falhou: 0 · concluído com êxito: 189 · ignorados: 0
-dotnet pack Bks.Engine.slnx → Bks.Engine.1.0.0.nupkg — um pacote; a API de exemplo não gera pacote
-API de exemplo: /wallet, /gym e /clinic → 204 · 422 com 70001 sem X-User-Id · 422 com 40001 sem X-Device-Id
-writing_guard: 0 achado(s) nos dois README e no ARCHITECTURE
+dotnet build Bks.Engine.slnx → 0 Aviso(s) · 0 Erro(s)
+dotnet test Bks.Engine.slnx  → total: 283 · falhou: 0 · concluído com êxito: 283 · ignorados: 0
+writing_guard app/sql/README.md app/dotnet/ARCHITECTURE.md app/dotnet/README.md → 0 achado(s)
 ```
+
+A borda `E12` foi conferida com o Docker encerrado. O template da `spt` foi aplicado também num
+PostgreSQL 18 à parte. O `dotnet pack` e a API de exemplo não rodaram nesta sessão; a última verificação
+deles é de 2026-10-28.
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | v17, rascunho, em dia com `specs/` e `decisions/`; a v16 em `docs/history/` |
-| PRD | v11, rascunho, sobre o CONTEXT v17; a v10 em `docs/history/` |
+| CONTEXT | v17, rascunho; **defasado** em relação ao ADR-052 e às specs do esquema |
+| PRD | v11, rascunho, sobre o CONTEXT v17 |
 | FEAT das guardas | **concluída**: TASKs 001 a 028 |
-| FEAT de composição e sessão | **concluída**: TASKs 029 a 039, mais 040 a 042 do ADR-048 |
-| FEAT de esquema SQL | **aprovada**, ajustada em 2026-11-16 pelos ADR-050 e 051; `TEST` em **rascunho**; TASKs a gerar |
+| FEAT de composição e sessão | **concluída**: TASKs 029 a 042 |
+| FEAT de esquema SQL | **concluída**: TASKs 043 a 058; os 25 critérios de aceite marcados |
 | FEATs de transação, telemetria, publicação e documentação | a especificar |
-
-A superfície pública tem 17 tipos `entregue` no `VOCABULARIO.md`, e a lista aprovada confere com o XML
-do compilador. `IBksAuthorizer` e `IBksCipher` seguem `planejado`, para a FEAT de transação.
 
 ---
 
 ## O que trava
 
-### O `TEST` do esquema SQL espera aprovação
+### Canônico defasado
 
-`specs/tests/TEST-esquema-sql.md` tem 21 cenários e 14 bordas. Com a aprovação, saem as TASKs; a
-primeira fixa a versão do `Testcontainers.PostgreSql`, com o aval do autor. O Docker desta máquina
-respondeu, versão 26.1.1.
+O `docs/canonical/CONTEXT.md` v17 é anterior ao ADR-052, com o item 8 do `50500`, à errata do ADR-050, ao ajuste da
+`FEAT-esquema-sql.md`, ao `TEST-esquema-sql.md` aprovado e às TASKs 043 a 058. Quem destrava é o
+`/bks:canonize`, que pode rodar entre TASKs, sem bloquear o `/bks:loop`.
 
 ### Hook de documentação do kit
 
 O `dod_docs.py` do kit bks procura README e ARCHITECTURE pelo nome no `git status --porcelain`. Pasta
-inteira fora do git aparece como uma linha só, e o hook bloqueia por engano. Aqui, `app/dotnet/` foi
-marcado com `git add -N`. A correção no kit é `git status --porcelain -uall`; fica para quem mantém o kit.
+inteira fora do git aparece como uma linha só, e o hook bloqueia por engano. A correção no kit é
+`git status --porcelain -uall`; fica para quem mantém o kit.
+
+### Hook de escrita do repositório
+
+O guarda de escrita toma o diretório atual da sessão como raiz do projeto. Com a sessão em
+`app/dotnet/`, ele recusa a escrita em `docs/` e `specs/`. Rodar o `dotnet` com caminho absoluto ou
+voltar à raiz antes de editar evita o bloqueio.
 
 ### Artefatos do release — sem decisão pendente
 
-- template da `spt` em PL/pgSQL; DDL do journal, do log, da idempotência e do catálogo, com
-  `timeout_seconds`, os valores do `status` da chave (aguardando incluído) e o índice único parcial do
-  estorno ativo;
-- códigos de erro: recusas de decisão e de estorno, `[50]` crítica, cache crítico, procedure ausente,
-  `rehydrate` nulo, ação que grava sem chamar a `spt`, segunda chamada à `spt`;
+- códigos de erro: recusas de decisão, `[50]` crítica, cache crítico, procedure ausente, `rehydrate`
+  nulo, ação que grava sem chamar a `spt`, segunda chamada à `spt`;
 - nomes dos tipos do envelope, da semente e do contexto da transação, fora do `VOCABULARIO.md`;
 - lista completa dos nomes de telemetria nas Semantic Conventions, com os da sessão, hoje internos;
 - suíte de conformidade do cache e o cache em memória da API de exemplo;
@@ -76,19 +76,23 @@ marcado com `git add -N`. A correção no kit é `git status --porcelain -uall`;
 
 ## Próximo passo
 
-1. **Aprovar o `TEST-esquema-sql.md`** e gerar as TASKs dele; depois `/bks:loop` delas.
-2. Depois, a FEAT de transação: o registro tipado, os executores, a autorização, a cifra e as nove
-   transações dos três domínios da API de exemplo, sem `IsReplay` e sem journal de três tabelas. Entram
-   como meta as lições do parecer NQ de 08/11: contexto da transação sem estado mutável, teto de saltos
-   da sessão ao driver e teto de tamanho do runner e do matcher.
+1. **Commit** do trabalho desde o `fbf7f5f`: o ADR-052, a FEAT de esquema concluída e as TASKs 043 a 058,
+   com `app/sql/` e os testes de `Sql/`.
+2. **`/bks:canonize`**, para levar o ADR-052 e o esquema concluído ao CONTEXT. Convém rodar antes de
+   especificar a transação, que lê o CONTEXT.
+3. **Especificar a FEAT de transação**: o registro tipado, os executores, a autorização, a cifra e as
+   nove transações dos três domínios da API de exemplo. O motor chama as `spt` com a assinatura do
+   template e a `p_action` com a máscara inteira, e trata o `p_rows = 0` do desfazer como estorno que não
+   era daquela original. Entram como meta as lições do parecer NQ de 08/11: contexto da transação sem
+   estado mutável, teto de saltos da sessão ao driver e teto de tamanho do runner e do matcher.
 
 **Depois do 1.0.0:** SQL Server, como minor [ADR-035, ADR-041].
 
 **Fora do motor:** a skill `nqsdk` descreve a 2.x do NQ; o aprendizado do 3.0.0 está em
 `docs/canonical/CONTEXT.md` § Divergências com skills, para quem mantém a skill.
 
-**Git:** o último commit é `75da0cf`; todo o trabalho desde 2026-09-10, inclusive `app/dotnet/` e os
-ADR-012 a 051, está fora de commit. `app/dotnet/` está marcado com `git add -N`, sem conteúdo no índice.
+**Git:** o último commit é o `fbf7f5f`, de 2026-11-17, com o trabalho até o ADR-051. Tudo desta FEAT está
+fora de commit.
 
 ---
 
@@ -96,13 +100,13 @@ ADR-012 a 051, está fora de commit. `app/dotnet/` está marcado com `git add -N
 
 | Decisão | Onde ficou |
 |---|---|
-| Do NQ 3.1.0, o tempo limite por transação e a confirmada que não se desfaz já estavam no BKS | `decisions/ADR-039.md` |
-| Do NQ 3.1.1, o domínio de erros do SPA não entra: é de um banco, não de um motor genérico | `docs/input/notas/ADOCAO-NQUANTIC-V3-2.md` |
-| Do NQ 3.2.0, o log pelo catálogo entra adaptado: o tipo do executor decide o bit `Register`, sem coluna nova; a `spt` que persiste declara `c_persists` e recusa a chamada sem o bit com `50600` | `decisions/ADR-050.md` |
-| A FEAT de esquema ganha a regra 21, a `spt_sample_note_read` e o `CA-25`; o `TEST`, o cenário 21 e as bordas `E13` e `E14` | `specs/features/FEAT-esquema-sql.md`, `specs/tests/TEST-esquema-sql.md` |
-| O estado recuperado continua trazendo os passos, lidos da trilha da chave pela `bks.fcn_idempotency_attempt` | `decisions/ADR-051.md`; FEAT regra 12, `CA-03`, `CA-16`; `TEST` cenários 2 e 13 |
-| O CONTEXT v17 tira o journal de todas as seções; o estorno por transação tem `spt` própria, com a marca no `Execute` | `docs/canonical/CONTEXT.md`, `docs/prompts/prompt-canonize-2026-11-16.md` |
-| O PRD v11 absorve os ADR-046 a 051: R50 revogado; R122 e R123 novos; RN47 novo; sem marca de replay; `422` no exemplo; nenhuma questão em aberto | `docs/canonical/PRD-bks-motor-sdk.md` |
+| O `TEST` do esquema é aprovado, com a rastreabilidade no PRD v11 e no CONTEXT v17 | `specs/tests/TEST-esquema-sql.md` |
+| `Testcontainers.PostgreSql` 4.16.0 e `Npgsql` 10.0.3 no `Bks.Engine.Tests`; contêiner `postgres:18-alpine` | `docs/canonical/PACOTES.md`, FEAT regra 25, TASK-043 e TASK-044 |
+| A falha inesperada da `spt` volta como `Infrastructure` `50500`, com o `SQLSTATE` e sem a mensagem do banco | `decisions/ADR-052.md` item 8; FEAT regra 22 |
+| O contrato das rotinas e da `spt` fechado: `raw_data` do `p_output`, máscara inteira em `p_action`, desfazer silencioso, `source` qualificado, `EXCEPTION` sobre o registro e o negócio, no-op da action `0` e do bit `16`, exceção `22023` na chave concluída | `decisions/ADR-052.md`; FEAT regras 13, 14, 16, 20 e 22 |
+| A sequência nasce no arquivo do `business_log`; o template declara `spt_template`; os campos do `p_payload` da demonstração | FEAT regras 1, 18 e 23 |
+| Errata da numeração das regras no ADR-050 | `decisions/ADR-050.md` |
+| Do NQ 3.3.0 nada entra: a descrição do tipo de conta é do domínio bancário, e o estorno confirmado que recusa já está no ADR-039 e no `60604` | este `STATUS.md` |
 
 ---
 
@@ -185,7 +189,8 @@ transação, a aplicação decide o negócio, a `spt` faz o ACID.** A régua da 
 | **ADR-048** | **a sessão alinhada ao NQuantic 3.x: replay, telemetria, escopo e exposição** |
 | **ADR-049** | **o esquema SQL alinhado ao NQuantic 3.x: sem journal separado, schema `bks`, estorno no `Execute`** |
 | **ADR-050** | **o bit `Register` segue o tipo do executor; a `spt` que persiste recusa a chamada sem ele** |
-| **ADR-051** | **os passos da recuperação vêm da trilha da chave** |
+| ADR-051 | os passos da recuperação vêm da trilha da chave |
+| **ADR-052** | **o contrato das rotinas e da `spt` fechado para as TASKs do esquema** |
 
 ---
 
@@ -193,17 +198,18 @@ transação, a aplicação decide o negócio, a `spt` faz o ACID.** A régua da 
 
 | O que | Onde |
 |---|---|
-| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v17, rascunho**, em dia |
+| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v17, rascunho**, defasado pelo ADR-052 |
 | PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v11, rascunho** |
 | Versões anteriores | `docs/history/` — CONTEXT v1 a v16, PRD v1 e v3 a v10, FEATs de guardas v1 |
-| Specs | `specs/features/FEAT-guardas-de-arquitetura.md` e `specs/features/FEAT-composicao-e-sessao.md` — **concluídas**; os dois `TEST` aprovados. `specs/features/FEAT-esquema-sql.md` — **aprovada**; o `TEST` em rascunho, com 21 cenários e 14 bordas |
-| Documentos normativos | `docs/canonical/PACOTES.md` (sem o cache distribuído; DI e `Npgsql` com versão) e `docs/canonical/VOCABULARIO.md` (32 tipos, 17 `entregue`) |
+| Specs | `specs/features/FEAT-guardas-de-arquitetura.md` e `specs/features/FEAT-composicao-e-sessao.md` — **concluídas**; os dois `TEST` aprovados. `specs/features/FEAT-esquema-sql.md` — **concluída**; o `TEST` aprovado, com 21 cenários e 14 bordas |
+| Documentos normativos | `docs/canonical/PACOTES.md` (sem o cache distribuído; DI, `Npgsql` e `Testcontainers.PostgreSql` com versão) e `docs/canonical/VOCABULARIO.md` (32 tipos, 17 `entregue`) |
 | Código | `app/dotnet/` — solution, API de exemplo em `samples/Bks.Engine.Sample.Api/`, `Bks.Engine` com a composição em `Hosting/` e `Diagnostics/`, o resultado em `Sessions/Results/`, a sessão em `Sessions/`, as portas em `Extensibility/`, a abertura em `Internal/Session/`, as portas internas em `Internal/Ports/` e a política do PostgreSQL em `Internal/Database/PostgreSql/`, e `Internal/` no layout do 3.0.0; `Bks.Engine.Tests` com o leitor de documentos, as guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, baseline de pacotes, orçamento de comentário e vocabulário |
-| Tasks | `specs/tasks/TASK-001` a `TASK-042` — todas concluídas |
-| Decisões | `decisions/ADR-001.md` a `ADR-051.md` |
+| Scripts SQL | `app/sql/postgresql/` — `tables/`, `functions/`, `procedures/`, `version/`, `verify/`, `templates/`, `samples/` e `migrations/` vazia; o roteiro em `app/sql/README.md` |
+| Tasks | `specs/tasks/TASK-001` a `TASK-058` — todas concluídas; índice do esquema em `specs/tasks/INDEX-esquema-sql.md` |
+| Decisões | `decisions/ADR-001.md` a `ADR-052.md` |
 | Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
 | Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-11-16.md` |
-| Motor de referência | `X:/2brains/repos/w3/nquantic` — colhido até o motor 3.2.0 (`ed6786d`, branch `docs/v3`), as ADR-078 a 114 NQ e o parecer de 2026-11-08 |
+| Motor de referência | `X:/2brains/repos/w3/nquantic` — colhido até o motor 3.3.0 (tag `v3.3.0`, `63f89e7`), as ADR-078 a 114 NQ e o parecer de 2026-11-08 |
 
 ---
 

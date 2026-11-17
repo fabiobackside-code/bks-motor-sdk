@@ -1,0 +1,124 @@
+# Scripts SQL do motor
+
+O motor fala com o banco só por stored procedure. Estes scripts criam no PostgreSQL o schema `bks`, com
+o log de negócio, a chave de idempotência, a trilha da chave e o catálogo das transações. Os scripts vão
+na mesma release do pacote, em artefato à parte.
+
+## Estrutura
+
+| Pasta | O que tem |
+|---|---|
+| `postgresql/tables/` | o schema, as tabelas, a sequência e os índices |
+| `postgresql/functions/` | as consultas do motor: `bks.fcn_idempotency` e `bks.fcn_idempotency_attempt` |
+| `postgresql/procedures/` | as rotinas do motor: `bks.spx_idempotency`, `bks.spx_log_transaction`, `bks.spx_recover_transaction` e `bks.spx_reverse_transaction` |
+| `postgresql/version/` | a linha da versão em `bks.schema_version`; roda por último |
+| `postgresql/verify/` | `verify.sql`, a conferência da instalação |
+| `postgresql/templates/` | `spt_template.sql`, o modelo de uma `spt`; não é aplicado na base |
+| `postgresql/samples/` | a demonstração: o schema `bks_sample` e três `spt` de exemplo |
+| `postgresql/migrations/` | vazia no 1.0.0; recebe só o que vier depois dele |
+
+O prefixo numérico do arquivo dá a ordem de execução dentro da pasta.
+
+## Instalação
+
+Numa base nova, rode `postgresql/tables/`, `postgresql/functions/`, `postgresql/procedures/` e
+`postgresql/version/`, nessa ordem, e em cada pasta os scripts em ordem de nome. O último grava a versão
+`1.0.0` em `bks.schema_version`. Rodar de novo não falha: tabela, índice e sequência usam
+`IF NOT EXISTS`, rotina usa `CREATE OR REPLACE`, e a versão usa `ON CONFLICT DO NOTHING`.
+
+Depois da instalação, rode `postgresql/verify/verify.sql`. Ele confere cada tabela, índice, sequência e
+rotina do motor e a versão. Se falta alguma coisa, lança exceção com o nome do que falta; se está tudo
+lá, termina sem saída. O motor não faz essa conferência ao subir: ela é do deploy.
+
+`postgresql/samples/` e `postgresql/verify/` rodam à parte, depois da instalação; `postgresql/templates/`
+nunca roda na base.
+
+## Versão e migrações
+
+A versão deste esquema é a `1.0.0`. Depois dela, mudança no esquema só entra por `migrations/`: um script
+novo com o número seguinte, que só acrescenta e grava a linha da versão nova em `bks.schema_version`.
+Script já publicado não muda. O motor não migra a base nem confere a versão ao subir.
+
+## Erro de programação e recusa
+
+As rotinas separam dois tipos de falha. Recusa de regra é desfecho de negócio e volta em parâmetro, para
+o motor traduzir. Chamada que o motor nunca faria quando funciona direito é erro de programação e lança
+exceção com `ERRCODE` `22023`, com o nome da rotina na mensagem. Assim o defeito aparece no teste, e não
+como desfecho de uma transação. Gravar estado numa chave já concluída é desse segundo tipo.
+
+## Posse das tabelas
+
+| Tabela | Quem escreve | O consumidor pode |
+|---|---|---|
+| `bks.schema_version` | os scripts de versão | ler |
+| `bks.transaction_catalog` | o consumidor, uma linha por tipo de transação | inserir e desativar versões |
+| `bks.business_log` | as rotinas do motor, chamadas pela `spt` | ler e criar índice, inclusive sobre o `context` |
+| `bks.idempotency` | as rotinas do motor | ler |
+| `bks.idempotency_attempt` | as rotinas do motor | ler |
+
+O consumidor não altera coluna nem restrição das tabelas do motor. O catálogo é a exceção de escrita
+porque é ele quem diz quais transações existem e qual `spt` executa cada uma.
+
+## Retenção
+
+O motor não apaga nada e não entrega rotina de limpeza. A limpeza da chave de idempotência e da trilha é
+de um serviço à parte, do consumidor. Esse serviço precisa respeitar uma regra: não apagar a chave de uma
+transação que não chegou a estado terminal, ou seja, chave com estado 1, pendente, ou 4, aguardando
+decisão. Apagar essa chave permitiria executar a mesma transação duas vezes. O log de negócio é
+histórico permanente e não entra na limpeza.
+
+## Recusas do estorno
+
+A `bks.spx_reverse_transaction` recusa em `p_error`, com `type` `Business` e `source` igual ao nome
+dela, sem mudar nada:
+
+| Código | Motivo |
+|---|---|
+| `60600` | a transação original não existe |
+| `60601` | a original é ela mesma um estorno |
+| `60602` | a original não está confirmada |
+| `60603` | a original já foi estornada |
+| `60604` | no desfazer, o estorno já foi confirmado |
+
+Desfazer com um estorno que não marcou a original não é recusa: devolve `p_rows = 0` e nada muda.
+
+## Uma `spt` nova a partir do template
+
+A `spt` é a procedure do consumidor que faz o negócio de uma transação. O motor a chama sempre com a
+mesma assinatura e conduz o resto: validação, idempotência, registro e decisão.
+
+1. Copie `postgresql/templates/spt_template.sql` para os scripts do seu projeto e troque `spt_template`
+   pelo nome qualificado no seu schema, como `wallet.spt_transfer`. O mesmo nome vai em `c_source`.
+2. Declare `c_persists`. A `spt` que grava fica com `true`; a de consulta fica com `false` e não registra.
+3. Preencha os pontos de negócio: a validação no bloco `Validate`, que só consulta; o que grava no
+   `Execute`; o que efetiva no `Confirm`; o que desfaz no `Cancel`.
+4. Não mexa no registro nem na guarda. As duas etapas do log, a recusa `50600` da chamada sem o bit de
+   registro e o `COMMIT` são o contrato com o motor.
+5. Para recusar, preencha `p_status` e `p_error` com o código de negócio e lance uma exceção. O bloco com
+   `EXCEPTION` desfaz o que já foi escrito, log incluído, e devolve a recusa.
+6. Cadastre a transação em `bks.transaction_catalog`, com o nome da `spt`, os contratos e o tempo limite.
+
+A chamada sem transição, com a action `0` ou só com o bit de registro, não faz nada e devolve
+`p_status` 0. A validação sozinha também não grava: o bloco `Validate` sai antes do registro.
+
+O bloco com `EXCEPTION` envolve do registro da etapa 1 ao da etapa 2, e o `COMMIT` fica fora dele: o
+PostgreSQL não aceita `COMMIT` dentro de bloco com `EXCEPTION`. Por isso a `spt` é chamada por `CALL`,
+fora de transação aberta. Falha inesperada, que não preencheu `p_status`, volta como `Infrastructure`
+`50500`, com o `SQLSTATE` e sem a mensagem do banco, que pode carregar dado da transação.
+
+## A demonstração
+
+`postgresql/samples/` mostra o template em uso, sobre uma nota em `bks_sample.note`. Não faz parte da
+instalação: aplique depois dela, em base de teste, rodando os scripts da pasta em ordem de nome.
+
+| `spt` | O que mostra | Campo do `p_payload` |
+|---|---|---|
+| `bks_sample.spt_sample_note` | a transação que grava: `Validate` recusa texto vazio com `60100`, `Execute` grava a nota, `Confirm` a confirma, `Cancel` a apaga | `text` |
+| `bks_sample.spt_sample_note_reversal` | o estorno: marca a nota original no `Execute` e desfaz a marca no `Cancel` | `original_transaction_id` |
+| `bks_sample.spt_sample_note_read` | a consulta: devolve a nota em `p_payload_out`, sem registro e sem gravar | `transaction_id` |
+
+A `spt_sample_note` também mostra a falha que desfaz tudo. Sem o campo `text`, o `NOT NULL` da nota
+falha dentro do bloco com `EXCEPTION`, e a chamada volta com `50500`, sem nota, sem log e sem mudança na
+chave. A de estorno mostra a recusa de negócio: a recusa da `bks.spx_reverse_transaction` vira o
+`p_status` da `spt`, e a exceção lançada em seguida desfaz o registro já feito.
+
