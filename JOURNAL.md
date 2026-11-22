@@ -7,6 +7,63 @@
 
 ---
 
+## 2026-11-21 · Executor único do NQuantic 4.0.0 adotado na 4a
+
+As duas decisões pendentes da 4a fecharam: a constante `bks.authorization.refusal` e a borda `E17`
+automatizada no par 083/084. A análise do NQuantic 4.0.0, caso a caso com o autor, levou ao `ADR-054`. Ele
+cria uma base de executor só, põe no catálogo `writes_log`, `uses_idempotency` e `rule_in_spt`, torna a
+chave opcional e passa o modo da regra à `spt` pelo `p_context`; o `ADR-050` ficou superseded. A FEAT e o
+`TEST` da 4a voltaram a rascunho, ajustados para 82 critérios, 66 cenários e 20 bordas, e esperam a
+reaprovação; nada rodou, e nada foi para commit.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 110 | 45.444 | 296.567 | 6.414.732 | 6.756.853 | US$ 7,3097 |
+| **TOTAL** | **110** | **45.444** | **296.567** | **6.414.732** | **6.756.853** | **US$ 7,3097** |
+
+Acumulado do processo: 555.610.445 tokens, US$ 430,4564. Estimativa pela tabela local de preços, não
+fatura.
+
+### Modelos usados
+
+| Agente | Modelo | Invocações | Tokens |
+|---|---|---:|---:|
+| `bks:planner` | ? | 2 | 851.558 |
+
+O planejador ajustou a FEAT, o `TEST`, as TASKs e o índice da 4a ao `ADR-054`, em duas rodadas.
+
+---
+
+## 2026-11-17 · Transação em quatro FEATs; 4a e TEST aprovados
+
+O canonize levou o canônico à v18. A FEAT de transação foi partida em quatro (ADR-053), e a 4a — executor,
+caminho feliz e compensação — foi especificada, aprovada e ajustada pelo `TEST`, também aprovado: 72
+critérios, 56 cenários, 18 bordas. A revisão achou e corrigiu uma corrida na mesma chave e trocou o
+`JsonSchema.Net`, cujo binário exige taxa, pelo `NJsonSchema` com draft-07. As 29 TASKs da 4a, de 059 a
+087, ficaram escritas, com o índice. Nenhum código de produção mudou; a suíte segue com 283 testes
+verdes.
+
+### Consumo da sessão
+
+Snapshot cumulativo da sessão inteira, que também produziu a entrada anterior.
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 590 | 261.738 | 871.011 | 80.280.799 | 81.414.138 | US$ 55,3969 |
+| **TOTAL** | **590** | **261.738** | **871.011** | **80.280.799** | **81.414.138** | **US$ 55,3969** |
+
+Acumulado do processo: **548.853.592 tokens — US$ 423,1467**, estimativa pela tabela local de preços.
+
+### Modelos usados
+
+| Agente | Modelo | Invocações | O que fez |
+|---|---|---:|---|
+| `bks:planner` | declarado no agente | 7 | a FEAT 4a, duas rodadas de decisões, o `TEST`, as correções da E4 e da E9 e as TASKs 059 a 087 com o índice |
+
+---
+
 ## 2026-11-17 · FEAT de esquema SQL concluída, com o ADR-052
 
 O commit `fbf7f5f` levou ao git dois meses de trabalho. O `TEST` do esquema foi aprovado e quebrado nas

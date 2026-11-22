@@ -153,7 +153,7 @@ public sealed class NormativeDocumentReaderTests
 
         Assert.Contains(document.Packages, p => p.Project == "Bks.Engine");
         Assert.Contains(document.Packages, p => p.Project == "Bks.Engine.Tests");
-        Assert.Equal(4, document.Roles.Count);
+        Assert.Equal(5, document.Roles.Count);
         Assert.NotEmpty(document.NamedExceptions);
     }
 

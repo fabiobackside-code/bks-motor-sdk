@@ -32,7 +32,7 @@ public sealed class PackageBaselineTests
 
     [Theory]
     [InlineData("OpenTelemetry.Api.ProviderBuilderExtensions", "1.18.0", "1.19.1")]
-    [InlineData("JsonSchema.Net", "7.3.4", "a fixar")]
+    [InlineData("Microsoft.Extensions.Options", "10.0.14", "a fixar")]
     public void DetectsPlanted_VersionOtherThanTheDocument(string package, string version, string documented)
     {
         var file = Project("src/Bks.Engine/Bks.Engine.csproj", package, version);

@@ -18,10 +18,10 @@ escrever a versão aqui.
 | `OpenTelemetry.Api.ProviderBuilderExtensions` | 1.19.1 | RN25, ADR-020 |
 | `OpenTelemetry.Extensions.Hosting` | 1.19.1 | RN25, ADR-020 |
 | `OpenTelemetry.Exporter.OpenTelemetryProtocol` | 1.19.1 | RN25, ADR-020 |
-| `JsonSchema.Net` | a fixar | RN19, ADR-014 |
+| `NJsonSchema` | 11.6.1 | RN19, ADR-053; MIT; traz `Newtonsoft.Json` por transitividade; versão aprovada pelo autor em 2026-11-17 |
 | `Microsoft.Extensions.DependencyInjection.Abstractions` | 10.0.14 | RN26, ADR-031; versão aprovada pelo autor em 2026-10-28 |
 | `Microsoft.Extensions.Options` | a fixar | RN26, ADR-031 |
-| `Dapper` | a fixar | RN18, ADR-033 |
+| `Dapper` | 2.1.89 | RN18, ADR-033; Apache-2.0; versão aprovada pelo autor em 2026-11-17 |
 | `Npgsql` | 10.0.3 | RN18, ADR-033; versão aprovada pelo autor em 2026-10-28 |
 
 ### Bks.Engine.Tests
@@ -40,6 +40,7 @@ escrever a versão aqui.
 | Pacote | Motivo | Fonte |
 |---|---|---|
 | `FluentAssertions` | licença comercial a partir da v8 | RN29 |
+| `JsonSchema.Net` | binário do NuGet exige taxa de manutenção | ADR-053 |
 | `Microsoft.Data.SqlClient` | SQL Server só na F6 | ADR-035 |
 | `Testcontainers.MsSql` | SQL Server só na F6 | ADR-035 |
 | `StackExchange.Redis` | o motor fala com cache só pela porta `IBksIdempotencyCache`; o adapter é do consumidor | ADR-040 |
@@ -53,13 +54,14 @@ papel acrescenta ao do código que executa transação.
 
 | Papel | Pastas | Referências permitidas |
 |---|---|---|
-| código que executa transação | `**` | `System`, `Json.Schema`, `Json.More`, `Json.Pointer`, `Bks.Engine` |
+| código que executa transação | `**` | `System`, `Bks.Engine` |
 | composição | `Hosting/**` | `OpenTelemetry`, `Microsoft.Extensions` |
 | abertura da sessão | `Internal/Session/**` | `Microsoft.Extensions.DependencyInjection` |
 | adaptador PostgreSQL | `Internal/Database/PostgreSql/**` | `Npgsql`, `Dapper`, `System.Data` |
+| contrato JSON Schema | `Internal/Contract/**` | `NJsonSchema` |
 
-`Json.Schema`, `Json.More` e `Json.Pointer` são os namespaces do `JsonSchema.Net` e das bibliotecas que
-ele traz.
+`NJsonSchema` fica confinado ao contrato. O `JsonSchema.Net` saiu: o binário publicado exige taxa de
+manutenção.
 
 ## Fronteira de transporte
 

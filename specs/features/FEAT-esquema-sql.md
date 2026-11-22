@@ -1,10 +1,10 @@
 ---
-relacionada: [ADR-002, ADR-003, ADR-005, ADR-007, ADR-010, ADR-015, ADR-016, ADR-019, ADR-026, ADR-030, ADR-035, ADR-039, ADR-040, ADR-042, ADR-045, ADR-049, ADR-050, ADR-051, ADR-052]
+relacionada: [ADR-002, ADR-003, ADR-005, ADR-007, ADR-010, ADR-015, ADR-016, ADR-019, ADR-026, ADR-030, ADR-035, ADR-039, ADR-040, ADR-042, ADR-045, ADR-049, ADR-050, ADR-051, ADR-052, ADR-054]
 ---
 # FEAT-esquema-sql
 
 - **Bounded Context:** Esquema SQL do motor — o que o PostgreSQL precisa ter para o motor rodar
-- **Status:** Concluída em 2026-11-17 (TASKs 043 a 058); `0 Aviso(s)`, `total: 283 · falhou: 0 · ignorados: 0`. Aprovada em 2026-10-28; ajustada em 2026-11-16: o registro segue o tipo do executor, e os passos da recuperação vêm da trilha; ajustada em 2026-11-17: o contrato das rotinas e da `spt` fechado para as TASKs
+- **Status:** Concluída em 2026-11-17 (TASKs 043 a 058); `0 Aviso(s)`, `total: 283 · falhou: 0 · ignorados: 0`. Aprovada em 2026-10-28; ajustada em 2026-11-16: o registro segue o tipo do executor, e os passos da recuperação vêm da trilha; ajustada em 2026-11-17: o contrato das rotinas e da `spt` fechado para as TASKs; ajustada em 2026-11-21: o registro segue o catálogo, e as mudanças do esquema entram pelas TASKs 059 e 060
 - **Projeto:** bks-motor-sdk
 - **Marco do PRD (documento de requisitos do produto):** `F1`, terceira FEAT (especificação de
   feature) do recorte: guardas → composição e sessão → **esquema SQL** → transação → telemetria →
@@ -236,8 +236,8 @@ O motor não tem regra de negócio própria. As regras abaixo são do contrato d
 21. **A guarda do registro.** A `spt` que grava declara `c_persists := true`; a de consulta, `false`.
     Com `c_persists` verdadeiro, `Execute`, `Confirm` ou `Cancel` sem o bit `16` recusam com
     `Infrastructure` `50600`, "A transação persiste, mas a chamada não traz o registro.", e nada é
-    gravado. O motor liga o bit só na chamada do executor transacional; o executor direto chama com
-    `Execute`, sem o bit [ADR-050].
+    gravado. O motor liga o bit conforme a coluna `writes_log` do catálogo; o código sem log chama com
+    a action sozinha, sem o bit [ADR-054].
 22. **O tratamento de erro do PostgreSQL**: a etapa 1 do registro, o negócio e a etapa 2 rodam num
     bloco só com `EXCEPTION`, que desfaz até o começo do bloco; falha em qualquer ponto não deixa log nem
     mudança na chave [ADR-052]. O `COMMIT` fica fora dele, porque o PostgreSQL não aceita `COMMIT` dentro de bloco
