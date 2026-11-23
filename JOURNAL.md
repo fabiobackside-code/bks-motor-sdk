@@ -7,6 +7,24 @@
 
 ---
 
+## 2026-11-23 · TASK-069 concluída em vermelho: os testes do contrato
+
+O LOOP-4 da TASK-069 passou na segunda tentativa; a primeira parou em acessibilidade inconsistente nos
+tipos do teste. O cenário 4, o confinamento do `NJsonSchema`, passa; os quatro casos do cenário 20 falham
+porque o núcleo ainda não confere o contrato, com `total: 351 · falhou: 4`. O ponto de troca do batimento
+é o `IContractMatcher`. Isso libera a TASK-070.
+
+### Consumo da sessão
+
+Sessão única, com as TASKs 060 a 069; a tabela vale para as dez entradas de 2026-11-23.
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 480 | 174.521 | 427.626 | 57.612.490 | 58.215.117 | US$ 37,4479 |
+
+Acumulado do processo: 631.639.772 tokens, US$ 483,3475. Estimativa pela tabela local `pricing.json`,
+não a fatura.
+
 ## 2026-11-23 · TASK-068 concluída: a entrada do `ExecuteAsync` até o contexto
 
 O LOOP-4 da TASK-068 passou na primeira tentativa, com `0 Aviso(s)` e `total: 346 · falhou: 0 ·
@@ -14,17 +32,6 @@ ignorados: 0`. O núcleo `CompleteExecution` confere registro, uso concorrente, 
 chave, e monta o contexto; os cenários 11, 12 e 14 e as bordas da TASK-067 estão verdes. Depois do
 contexto, devolve `50002` até a TASK-070. O `AddBksEngine` ainda não registra o catálogo. Isso libera a
 TASK-069.
-
-### Consumo da sessão
-
-Sessão única, com as TASKs 060 a 068; a tabela vale para as nove entradas de 2026-11-23.
-
-| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
-|---|---:|---:|---:|---:|---:|---:|
-| claude-opus-5-5 | 448 | 161.462 | 402.165 | 51.788.571 | 52.352.646 | US$ 33,9547 |
-
-Acumulado do processo: 625.777.301 tokens, US$ 479,8543. Estimativa pela tabela local `pricing.json`,
-não a fatura.
 
 ## 2026-11-23 · TASK-067 concluída em vermelho: os testes da entrada e da autorização
 

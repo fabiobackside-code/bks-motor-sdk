@@ -29,7 +29,8 @@ internal static class PipelineTestKit
         new(Note, 1, "bks_sample.spt_sample_note", "{}", "{}", 30, writesLog, usesIdempotency, ruleInSpt);
 
     /// <summary>A provider with the engine, the note and the doubles; the authorizer is replaced when given.</summary>
-    public static ServiceProvider Build(PortLog log, CatalogEntry? row = null, IBksAuthorizer? authorizer = null)
+    public static ServiceProvider Build(
+        PortLog log, CatalogEntry? row = null, IBksAuthorizer? authorizer = null, Action<IServiceCollection>? configure = null)
     {
         var services = new ServiceCollection();
         services.AddBksEngine(SessionTestKit.Options())
@@ -47,6 +48,8 @@ internal static class PipelineTestKit
         {
             services.AddSingleton(authorizer);
         }
+
+        configure?.Invoke(services);
 
         return services.BuildServiceProvider();
     }

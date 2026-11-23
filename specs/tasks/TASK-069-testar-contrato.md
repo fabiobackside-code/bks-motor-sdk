@@ -11,7 +11,11 @@ relacionada: [ADR-039, ADR-041, ADR-053]
 **Método semântico alvo:** Hydrate — o contrato
 **Agente:** implementador
 **Dependências:** TASK-068
-**Status:** Pendente
+**Status:** Concluída em 2026-11-23, em vermelho pelo motivo certo, na segunda tentativa do LOOP-4:
+`0 Aviso(s)`, `total: 351 · falhou: 4`. O cenário 4 passa; os quatro casos do cenário 20 falham porque o
+núcleo ainda não confere o contrato. O ponto de troca é `IContractMatcher.Match(inputSchema, bodyType)`,
+em `Internal/Contract/`, que devolve os erros do batimento, vazio no sucesso. A memoização por código,
+versão e tipo fica fora dele, para o contador do teste ver só as rodadas reais
 
 ---
 
@@ -44,10 +48,10 @@ pacote no projeto, e precisa seguir verde quando ele entrar.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste: 4 e 20; o 20 em
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste: 4 e 20; o 20 em
       vermelho
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Os testes que já existiam seguem verdes
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo
