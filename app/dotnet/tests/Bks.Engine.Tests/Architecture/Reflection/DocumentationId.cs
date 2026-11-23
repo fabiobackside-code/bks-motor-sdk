@@ -22,12 +22,16 @@ internal static class DocumentationId
     private static bool IsSurface(MemberInfo member) =>
         member.GetCustomAttribute<CompilerGeneratedAttribute>() is null && member switch
         {
-            MethodBase method => IsVisible(method) && (!method.IsSpecialName || method.Name.StartsWith("op_", StringComparison.Ordinal) || method is ConstructorInfo),
+            MethodBase method => IsVisible(method) && !IsRuntimeImplemented(method) && (!method.IsSpecialName || method.Name.StartsWith("op_", StringComparison.Ordinal) || method is ConstructorInfo),
             PropertyInfo property => property.GetAccessors(nonPublic: true).Any(IsVisible),
             FieldInfo field => !field.IsSpecialName && (field.IsPublic || field.IsFamily || field.IsFamilyOrAssembly),
             EventInfo @event => @event.AddMethod is not null && IsVisible(@event.AddMethod),
             _ => false,
         };
+
+    // The delegate's constructor, Invoke, BeginInvoke and EndInvoke come from the runtime, without XML documentation.
+    private static bool IsRuntimeImplemented(MethodBase method) =>
+        (method.MethodImplementationFlags & MethodImplAttributes.CodeTypeMask) == MethodImplAttributes.Runtime;
 
     private static bool IsVisible(MethodBase method) => method.IsPublic || method.IsFamily || method.IsFamilyOrAssembly;
 

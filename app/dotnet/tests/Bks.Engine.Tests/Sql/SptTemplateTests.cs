@@ -81,6 +81,33 @@ public sealed class SptTemplateTests
         Assert.Equal(positions.OrderBy(position => position), positions);
     }
 
+    [Fact]
+    public void Template_CancelPassesThePayloadError_ToTheRegisterStageTwo()
+    {
+        var cancelToCommit = Block(ReadTemplate(), "-- [bloco] Cancel", "-- [bloco] COMMIT");
+
+        Assert.Matches(new Regex(@"p_payload\s*->\s*'error'"), cancelToCommit);
+    }
+
+    [Fact]
+    public void Template_ValidateAndExecute_HaveTheRulePoint_ReadFromTheContext_NotFromTheCatalog()
+    {
+        var template = ReadTemplate();
+        var rulePoint = new Regex(@"p_context\s*->\s*'bks'\s*->>\s*'rule_in_spt'");
+
+        Assert.Matches(rulePoint, Block(template, "-- [bloco] Validate", "-- [bloco] Guarda do registro"));
+        Assert.Matches(rulePoint, Block(template, "-- [bloco] Execute", "-- [bloco] Confirm"));
+        Assert.DoesNotContain("transaction_catalog", template, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string Block(string template, string startMarker, string endMarker)
+    {
+        var start = template.IndexOf(startMarker, StringComparison.Ordinal);
+        var end = template.IndexOf(endMarker, start, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start, $"{startMarker} .. {endMarker}");
+        return template[start..end];
+    }
+
     private static string ReadTemplate() =>
         File.ReadAllText(Path.Combine(SqlTestKit.ScriptRoot, "templates", "spt_template.sql"));
 }

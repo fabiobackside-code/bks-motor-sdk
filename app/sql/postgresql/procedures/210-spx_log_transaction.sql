@@ -25,6 +25,8 @@ DECLARE
     c_transition constant smallint := 14;
     v_channel    text := coalesce(p_channel, '');
     v_transition integer := p_action & c_transition;
+    v_raw_data   jsonb;
+    v_key_rows   integer;
     v_not_executed constant jsonb := jsonb_build_object(
         'type', 'Business', 'code', 60999,
         'message', 'A transação não foi executada', 'source', 'bks.spx_log_transaction');
@@ -63,11 +65,12 @@ BEGIN
         UPDATE bks.business_log AS l
         SET info_confirm = coalesce(l.info_confirm, '{}'::jsonb) || jsonb_build_object('output', p_output),
             completed_at = now()
-        WHERE l.tenant_id = p_tenant_id AND l.transaction_id = p_transaction_id;
+        WHERE l.tenant_id = p_tenant_id AND l.transaction_id = p_transaction_id
+        RETURNING coalesce(p_output, l.info_execute -> 'output') INTO v_raw_data;
         GET DIAGNOSTICS p_rows = ROW_COUNT;
-        IF p_rows > 0 THEN
+        IF p_rows > 0 AND p_idempotency_key IS NOT NULL THEN
             CALL bks.spx_idempotency(p_tenant_id, v_channel, p_idempotency_key, p_transaction_code,
-                                     p_action, 2::smallint, p_transaction_id, p_output, NULL);
+                                     p_action, 2::smallint, p_transaction_id, v_raw_data, NULL, v_key_rows);
         END IF;
     ELSIF p_stage = 1 THEN
         UPDATE bks.business_log AS l
@@ -81,13 +84,14 @@ BEGIN
             completed_at = now()
         WHERE l.tenant_id = p_tenant_id AND l.transaction_id = p_transaction_id;
         GET DIAGNOSTICS p_rows = ROW_COUNT;
-        IF p_rows > 0 THEN
+        IF p_rows > 0 AND p_idempotency_key IS NOT NULL THEN
             CALL bks.spx_idempotency(p_tenant_id, v_channel, p_idempotency_key, p_transaction_code,
-                                     p_action, 3::smallint, p_transaction_id, NULL, coalesce(p_error, v_not_executed));
+                                     p_action, 3::smallint, p_transaction_id, NULL, coalesce(p_error, v_not_executed),
+                                     v_key_rows);
         END IF;
     END IF;
 END;
 $$;
 
 COMMENT ON PROCEDURE bks.spx_log_transaction(smallint, smallint, text, text, text, text, text, text, text, date, jsonb, jsonb, jsonb, jsonb, bigint, bigint, integer) IS
-    'Escreve o log de negócio da spt em duas etapas por action: a 1 antes do negócio, a 2 depois. A etapa 2 do Confirm e a do Cancel concluem a chave. Lança 22023 para etapa fora de 1 e 2 e para action sem exatamente um bit de transição.';
+    'Escreve o log de negócio da spt em duas etapas por action: a 1 antes do negócio, a 2 depois. A etapa 2 do Confirm e a do Cancel concluem a chave, quando há chave; a do Confirm grava a saída do Confirm ou, vazia, a do Execute. Lança 22023 para etapa fora de 1 e 2 e para action sem exatamente um bit de transição.';

@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS bks.business_log (
     tenant_id               text        NOT NULL,
     transaction_id          bigint      NOT NULL,
     channel                 text        NOT NULL DEFAULT '',
-    idempotency_key         text        NOT NULL,
+    idempotency_key         text,
     user_id                 text        NOT NULL,
     device_id               text        NOT NULL,
     approver_id             text,
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS bks.business_log (
     CONSTRAINT ck_business_log_status CHECK (status IN ('P', 'C'))
 );
 
--- Uma chave, uma transação.
+-- Uma chave, uma transação; linhas sem chave não colidem, porque nulo não repete no índice único.
 CREATE UNIQUE INDEX IF NOT EXISTS ux_business_log_key
     ON bks.business_log (tenant_id, channel, idempotency_key);
 
@@ -47,7 +47,7 @@ COMMENT ON TABLE bks.business_log IS 'Log de negócio: uma linha por transação
 COMMENT ON COLUMN bks.business_log.tenant_id IS 'Tenant dono da transação.';
 COMMENT ON COLUMN bks.business_log.transaction_id IS 'Identidade da transação, da sequência bks.transaction_id_seq.';
 COMMENT ON COLUMN bks.business_log.channel IS 'Canal de origem; vazio quando não há canal.';
-COMMENT ON COLUMN bks.business_log.idempotency_key IS 'Chave de idempotência da chamada.';
+COMMENT ON COLUMN bks.business_log.idempotency_key IS 'Chave de idempotência da chamada; nula no código com log e sem idempotência.';
 COMMENT ON COLUMN bks.business_log.user_id IS 'Usuário que executou.';
 COMMENT ON COLUMN bks.business_log.device_id IS 'Dispositivo de origem.';
 COMMENT ON COLUMN bks.business_log.approver_id IS 'Aprovador, quando houve.';

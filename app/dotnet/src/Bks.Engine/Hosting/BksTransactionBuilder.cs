@@ -1,0 +1,36 @@
+using System;
+using Bks.Engine.Sessions.Transactions;
+
+namespace Bks.Engine.Hosting;
+
+/// <summary>Registro tipado de uma transação: a fábrica do envelope e o executor do código.</summary>
+/// <typeparam name="TIn">A entrada que o consumidor passa a <c>ExecuteAsync</c>.</typeparam>
+/// <typeparam name="TEnvelope">O envelope da transação.</typeparam>
+/// <typeparam name="TOut">A saída da transação.</typeparam>
+public sealed class BksTransactionBuilder<TIn, TEnvelope, TOut>
+    where TEnvelope : BksTransactionEnvelope<TOut>
+{
+    internal BksTransactionBuilder()
+    {
+    }
+
+    internal Func<BksEnvelopeSeed, TIn, TEnvelope>? Create { get; private set; }
+
+    internal Type? ExecutorType { get; private set; }
+
+    /// <summary>Declara a fábrica do envelope, pura: monta o envelope a partir da semente e da entrada.</summary>
+    public BksTransactionBuilder<TIn, TEnvelope, TOut> Envelope(Func<BksEnvelopeSeed, TIn, TEnvelope> create)
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        Create = create;
+        return this;
+    }
+
+    /// <summary>Declara o executor do código, resolvido do escopo da sessão.</summary>
+    public BksTransactionBuilder<TIn, TEnvelope, TOut> Executor<TExecutor>()
+        where TExecutor : BksExecutor<TEnvelope, TOut>
+    {
+        ExecutorType = typeof(TExecutor);
+        return this;
+    }
+}

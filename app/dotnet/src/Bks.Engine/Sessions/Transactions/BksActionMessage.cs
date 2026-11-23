@@ -1,0 +1,46 @@
+using System;
+using System.Text.Json;
+
+namespace Bks.Engine.Sessions.Transactions;
+
+/// <summary>A mensagem de uma action, que o motor serializa uma vez e leva à <c>spt</c> e ao log.</summary>
+public sealed class BksActionMessage
+{
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+
+    private BksActionMessage(object body) => Body = body;
+
+    internal object Body { get; }
+
+    /// <summary>Cria a mensagem com o objeto que a <c>spt</c> espera; recusa texto e o próprio envelope.</summary>
+    public static BksActionMessage From(object body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body is string)
+        {
+            throw new ArgumentException("A mensagem precisa de um objeto, não de texto.", nameof(body));
+        }
+
+        if (IsEnvelope(body.GetType()))
+        {
+            throw new ArgumentException("A mensagem não pode ser o próprio envelope.", nameof(body));
+        }
+
+        return new BksActionMessage(body);
+    }
+
+    internal string ToJson() => JsonSerializer.Serialize(Body, Body.GetType(), Web);
+
+    private static bool IsEnvelope(Type type)
+    {
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            if (current.IsGenericType && current.GetGenericTypeDefinition() == typeof(BksTransactionEnvelope<>))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

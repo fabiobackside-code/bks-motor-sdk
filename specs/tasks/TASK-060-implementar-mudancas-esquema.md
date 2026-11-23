@@ -11,7 +11,7 @@ relacionada: [ADR-052, ADR-053, ADR-054]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** TASK-059
-**Status:** Pendente
+**Status:** Concluída em 2026-11-23, na primeira tentativa do LOOP-4: `0 Aviso(s)`, `total: 301 · falhou: 0 · ignorados: 0`
 
 ---
 
@@ -69,16 +69,16 @@ Os testes da TASK-059 passam, e a suíte de `Sql/` inteira segue verde, com `ign
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes passando: 45, 46, 47, 54, 57, 64 e o
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes passando: 45, 46, 47, 54, 57, 64 e o
       primeiro bloco do 65
-- [ ] Sem regressões nos testes existentes
-- [ ] `app/sql/README.md` e `app/dotnet/ARCHITECTURE.md` atualizados com o que esta task produziu
-- [ ] Comentários seguem a convenção, também nos `--` do SQL: contrato e guarda, até cinco linhas por
+- [x] Sem regressões nos testes existentes
+- [x] `app/sql/README.md` e `app/dotnet/ARCHITECTURE.md` atualizados com o que esta task produziu
+- [x] Comentários seguem a convenção, também nos `--` do SQL: contrato e guarda, até cinco linhas por
       bloco, sem marca de severidade
-- [ ] `writing_guard` sem achado nos dois documentos
-- [ ] Task marcada como Concluída neste arquivo
+- [x] `writing_guard` sem achado nos dois documentos
+- [x] Task marcada como Concluída neste arquivo
 
 Nota de decisão: as mudanças emendam o contrato das rotinas, do catálogo e da `spt` fechado para o
 esquema.

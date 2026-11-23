@@ -11,7 +11,12 @@ relacionada: [ADR-039, ADR-047, ADR-053]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** TASK-063
-**Status:** Pendente
+**Status:** Concluída em 2026-11-23, em vermelho pelo motivo certo, na primeira tentativa do LOOP-4. Sem o
+teste novo, `total: 328 · falhou: 2`: só as guardas de vocabulário e de superfície aprovada. Com ele, o
+build para em `CS0246`, pela falta do `BksTransactionBuilder<,,>`. O motor ainda não tem porta interna de
+conexão para dublar. O cenário 5 conta as chamadas a um `IBksSecretProvider` dublado: a conexão sempre
+lê o segredo antes de abrir, e zero leitura prova zero conexão. Quando a porta de conexão nascer, o
+teste pode contar nela
 
 ---
 
@@ -45,9 +50,9 @@ dos dois métodos.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste, em vermelho: 5 e 6
-- [ ] Os testes que já existiam seguem verdes, salvo as duas guardas que leem os documentos alterados
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste, em vermelho: 5 e 6
+- [x] Os testes que já existiam seguem verdes, salvo as duas guardas que leem os documentos alterados
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

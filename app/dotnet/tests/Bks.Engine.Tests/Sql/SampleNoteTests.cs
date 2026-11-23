@@ -115,6 +115,22 @@ public sealed class SampleNoteTests(PostgreSqlFixture fixture)
         Assert.Equal(before, await SnapshotAsync(connection));
     }
 
+    [Theory]
+    [InlineData("""{"compensation": true, "error": {"type": "Business", "code": 62205, "message": "m", "source": "s"}}""", 62205)]
+    [InlineData("""{"compensation": true}""", 60999)]
+    public async Task Cancel_ConcludesTheKey_WithThePayloadError_WhenPresent(string payload, int code)
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync(withSamples: true);
+        var id = await ExecutedNoteAsync(connection, "k-46");
+
+        var cancelled = await SptAsync(connection, Note, CancelRegister, "k-46", payload, id);
+
+        Assert.Equal(0, cancelled["p_status"]);
+        Assert.Equal(3, await KeyStatusAsync(connection, "k-46"));
+        Assert.Equal(code, await SqlTestKit.ScalarAsync<int>(connection,
+            "SELECT (error ->> 'code')::int FROM bks.idempotency WHERE idempotency_key = 'k-46'"));
+    }
+
     /// <summary>A note executed with the key in state 1, not yet confirmed.</summary>
     public static async Task<long> ExecutedNoteAsync(NpgsqlConnection connection, string key)
     {

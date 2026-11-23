@@ -14,7 +14,7 @@ a confronta com os tipos exportados; o teste não guarda cópia dela.
 |---|---|---|---|
 | configuração estática do motor | `BksEngineOptions` | `Bks.Engine.Hosting` | entregue |
 | chave que escolhe o banco do motor | `BksDatabase` | `Bks.Engine.Hosting` | entregue |
-| registro tipado de uma transação | `BksTransactionBuilder<TIn, TEnvelope, TOut>` | `Bks.Engine.Hosting` | planejado |
+| registro tipado de uma transação | `BksTransactionBuilder<TIn, TEnvelope, TOut>` | `Bks.Engine.Hosting` | entregue |
 | composição recusada na subida | `BksCompositionException` | `Bks.Engine.Hosting` | entregue |
 | composição do motor e troca das portas | `BksEngineServiceCollectionExtensions` | `Bks.Engine.Hosting` | entregue |
 | nomes da fonte, do medidor, dos spans e dos atributos | `BksDiagnostics` | `Bks.Engine.Diagnostics` | entregue |
@@ -27,20 +27,22 @@ a confronta com os tipos exportados; o teste não guarda cópia dela.
 | erro com natureza, origem, código, mensagem e fonte | `BksError` | `Bks.Engine.Sessions.Results` | entregue |
 | natureza do erro | `BksErrorType` | `Bks.Engine.Sessions.Results` | entregue |
 | origem do erro | `BksErrorOrigin` | `Bks.Engine.Sessions.Results` | entregue |
-| actions por bitmask | `BksAction` | `Bks.Engine.Sessions.Transactions` | planejado |
+| actions por bitmask | `BksAction` | `Bks.Engine.Sessions.Transactions` | entregue |
 | estado da transação | `BksStatus` | `Bks.Engine.Sessions.Transactions` | planejado |
 | base da etapa de validação da entrada | `BksValidationStep<TIn>` | `Bks.Engine.Sessions.Transactions` | planejado |
 | base da etapa de pós-processamento | `BksPostProcessingStep<TEnvelope, TOut>` | `Bks.Engine.Sessions.Transactions` | planejado |
-| base comum dos executores | `BksExecutor<TEnvelope, TOut>` | `Bks.Engine.Sessions.Transactions` | planejado |
-| executor de transação que grava | `BksTransactionalExecutor<TEnvelope, TValidation, TOut>` | `Bks.Engine.Sessions.Transactions` | planejado |
-| executor de consulta, sem gravar | `BksDirectExecutor<TEnvelope, TOut>` | `Bks.Engine.Sessions.Transactions` | planejado |
-| chamada à `spt` amarrada à action | `BksSptCall<T>` | `Bks.Engine.Sessions.Transactions` | planejado |
-| mensagem da action | `BksActionMessage` | `Bks.Engine.Sessions.Transactions` | planejado |
-| modo de execução: completo, pendente, avaliação e as decisões | `BksExecutionMode` | `Bks.Engine.Sessions.Transactions` | planejado |
+| base comum dos executores, que o consumidor não deriva | `BksExecutor<TEnvelope, TOut>` | `Bks.Engine.Sessions.Transactions` | entregue |
+| base de toda transação, de gravação ou de consulta, com compensação | `BksTransactionalExecutor<TEnvelope, TValidation, TOut>` | `Bks.Engine.Sessions.Transactions` | entregue |
+| chamada à `spt` amarrada à action | `BksSptCall<T>` | `Bks.Engine.Sessions.Transactions` | entregue |
+| mensagem da action | `BksActionMessage` | `Bks.Engine.Sessions.Transactions` | entregue |
+| modo de execução: completo, pendente, avaliação e as decisões | `BksExecutionMode` | `Bks.Engine.Sessions.Transactions` | entregue |
+| contexto da transação, imutável e sem retorno da `spt` | `BksTransactionContext` | `Bks.Engine.Sessions.Transactions` | entregue |
+| envelope da transação, que diz a mensagem de cada action | `BksTransactionEnvelope<TOut>` | `Bks.Engine.Sessions.Transactions` | entregue |
+| semente que o motor entrega à fábrica do envelope | `BksEnvelopeSeed` | `Bks.Engine.Sessions.Transactions` | entregue |
 | porta de identidade | `IBksIdentityResolver` | `Bks.Engine.Extensibility` | entregue |
 | porta de segredo | `IBksSecretProvider` | `Bks.Engine.Extensibility` | entregue |
 | segredo que não se revela no texto | `BksSecret` | `Bks.Engine.Extensibility` | entregue |
-| porta de autorização | `IBksAuthorizer` | `Bks.Engine.Extensibility` | planejado |
+| porta de autorização | `IBksAuthorizer` | `Bks.Engine.Extensibility` | entregue |
 | porta de cifra | `IBksCipher` | `Bks.Engine.Extensibility` | planejado |
 | porta de data de referência | `IBksReferenceDateProvider` | `Bks.Engine.Extensibility` | entregue |
 | cache de idempotência na frente do banco | `IBksIdempotencyCache` | `Bks.Engine.Extensibility` | planejado |

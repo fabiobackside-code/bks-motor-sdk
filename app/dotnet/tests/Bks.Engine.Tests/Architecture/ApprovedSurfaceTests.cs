@@ -74,4 +74,13 @@ public sealed class ApprovedSurfaceTests
 
         Assert.Empty(ApprovedSurfaceDetector.Inspect([typeof(BksSampleApprovedKind)], lines, documented));
     }
+
+    [Fact]
+    public void AcceptsLegitimate_DelegateWithoutTheRuntimeMembers()
+    {
+        string[] lines = ["T:Bks.Engine.Tests.Architecture.Samples.BksSampleApprovedCall"];
+        var documented = ApprovedSurfaceDetector.ReadDocumented($"<doc><members><member name=\"{lines[0]}\" /></members></doc>");
+
+        Assert.Empty(ApprovedSurfaceDetector.Inspect([typeof(BksSampleApprovedCall)], lines, documented));
+    }
 }

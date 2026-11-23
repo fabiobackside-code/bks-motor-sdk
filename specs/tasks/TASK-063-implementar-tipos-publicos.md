@@ -11,7 +11,9 @@ relacionada: [ADR-039, ADR-041, ADR-053, ADR-054]
 **Método semântico alvo:** Hydrate — o contexto da transação e o envelope
 **Agente:** implementador
 **Dependências:** TASK-062
-**Status:** Pendente
+**Status:** Concluída em 2026-11-23, na primeira tentativa do LOOP-4: `0 Aviso(s)`, `total: 328 · falhou: 0 ·
+ignorados: 0`. A guarda de superfície passou a deixar de fora o método implementado pelo runtime, para o
+`BksSptCall<T>` entrar só pela linha do tipo, com teste próprio
 
 ---
 
@@ -63,13 +65,13 @@ Os testes e as guardas da TASK-062 passam. A suíte inteira segue verde, com `ig
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes passando: 3, 8, 13 e 36
-- [ ] Estado de cada fase verificado no valor que ela devolve; o contexto não tem campo mutável
-- [ ] Sem regressões nos testes existentes
-- [ ] `VOCABULARIO.md` e `PublicApi/Bks.Engine.publicapi.txt` batem com o código
-- [ ] README.md e ARCHITECTURE.md atualizados com o que esta task produziu
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] `writing_guard` sem achado no `README.md` e no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes passando: 3, 8, 13 e 36
+- [x] Estado de cada fase verificado no valor que ela devolve; o contexto não tem campo mutável
+- [x] Sem regressões nos testes existentes
+- [x] `VOCABULARIO.md` e `PublicApi/Bks.Engine.publicapi.txt` batem com o código
+- [x] README.md e ARCHITECTURE.md atualizados com o que esta task produziu
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] `writing_guard` sem achado no `README.md` e no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

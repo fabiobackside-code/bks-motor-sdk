@@ -36,7 +36,7 @@ internal sealed class SqlTestKit(PostgreSqlFixture fixture)
             await create.ExecuteNonQueryAsync();
         }
 
-        var builder = new NpgsqlConnectionStringBuilder(fixture.ServerConnectionString) { Database = name };
+        var builder = new NpgsqlConnectionStringBuilder(fixture.ServerConnectionString) { Database = name, Pooling = false };
         var connection = new NpgsqlConnection(builder.ConnectionString);
         await connection.OpenAsync();
         return connection;
@@ -77,6 +77,24 @@ internal sealed class SqlTestKit(PostgreSqlFixture fixture)
             await using var command = new NpgsqlCommand(await File.ReadAllTextAsync(script), connection);
             await command.ExecuteNonQueryAsync();
         }
+    }
+
+    /// <summary>The suite's own <c>bks_test</c> script, copied next to the test assembly.</summary>
+    public static string TestProceduresScript => Path.Combine(AppContext.BaseDirectory, "Sql", "Scripts", "bks_test.sql");
+
+    /// <summary>A new database with the installation, the samples and the <c>bks_test</c> procedures.</summary>
+    public async Task<NpgsqlConnection> CreateTestProceduresDatabaseAsync()
+    {
+        var connection = await CreateInstalledDatabaseAsync(withSamples: true);
+        await ApplyTestProceduresAsync(connection);
+        return connection;
+    }
+
+    /// <summary>Applies <c>bks_test.sql</c> to a database that already has the installation and the samples.</summary>
+    public static async Task ApplyTestProceduresAsync(NpgsqlConnection connection)
+    {
+        await using var command = new NpgsqlCommand(await File.ReadAllTextAsync(TestProceduresScript), connection);
+        await command.ExecuteNonQueryAsync();
     }
 
     /// <summary>Runs one statement and returns the number of affected rows.</summary>

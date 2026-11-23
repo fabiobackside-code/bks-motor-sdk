@@ -11,7 +11,13 @@ relacionada: [ADR-039, ADR-041, ADR-053, ADR-054]
 **Método semântico alvo:** Hydrate — o contexto da transação e o envelope
 **Agente:** implementador
 **Dependências:** nenhuma
-**Status:** Pendente
+**Status:** Concluída em 2026-11-23, em vermelho pelo motivo certo, na primeira tentativa do LOOP-4. Com os
+documentos novos e antes dos testes novos, `total: 317 · falhou: 2`: só as guardas de vocabulário e de
+superfície aprovada. Com os três arquivos novos, o build para em `CS0234` e `CS0246`, só pela falta dos
+tipos. Ficam para a TASK-063 conferir os nomes escolhidos para a lista aprovada: `BksEnvelopeSeed(Context,
+Code)`, `BksTransactionEnvelope<TOut>.Context`, `BksActionMessage.From(object)`. O `BksSptCall<T>` entrou
+só com a linha do tipo: os membros que o runtime gera no delegate, `Invoke`, `BeginInvoke`, `EndInvoke` e
+o construtor, não têm documentação XML, e a guarda de superfície precisa deixá-los de fora
 
 ---
 
@@ -66,10 +72,10 @@ arquivos de teste novos não compilam por falta dos tipos.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste, em vermelho: 3, 8, 13
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste, em vermelho: 3, 8, 13
       e 36
-- [ ] Os documentos normativos não duplicam regra no código de teste
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Os documentos normativos não duplicam regra no código de teste
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

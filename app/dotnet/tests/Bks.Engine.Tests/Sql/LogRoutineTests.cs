@@ -170,6 +170,74 @@ public sealed class LogRoutineTests(PostgreSqlFixture fixture)
             $"SELECT reference_date IS NULL FROM bks.business_log WHERE transaction_id = {(long)row["p_transaction_id"]!}"));
     }
 
+    [Theory]
+    [InlineData(null, """{"transaction_id": 7}""")]
+    [InlineData("""{"receipt": "r-1"}""", """{"receipt": "r-1"}""")]
+    public async Task Confirm_StageTwo_WritesTheConfirmOutput_OrTheExecuteOutput_AsRawData(string? output, string rawData)
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        var id = await PendingWithKeyAsync(connection, "k-45");
+        await LogAsync(connection, new LogCall(2, ExecuteRegister, "k-45", TransactionId: id, Output: """{"transaction_id": 7}"""));
+        await LogAsync(connection, new LogCall(1, ConfirmRegister, "k-45", TransactionId: id, Input: "{}"));
+
+        await LogAsync(connection, new LogCall(2, ConfirmRegister, "k-45", TransactionId: id, Output: output));
+
+        Assert.True(await ScalarAsync<bool>(connection,
+            $"SELECT raw_data IS NOT DISTINCT FROM '{rawData}'::jsonb FROM bks.idempotency WHERE idempotency_key = 'k-45'"));
+    }
+
+    [Fact]
+    public async Task ExecuteAndConfirm_WithoutKey_ConfirmTheRow_AndWriteNoKey()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        var id = await PendingWithoutKeyAsync(connection);
+
+        await LogAsync(connection, new LogCall(2, ExecuteRegister, null, TransactionId: id, Output: Output));
+        await LogAsync(connection, new LogCall(1, ConfirmRegister, null, TransactionId: id, Input: "{}"));
+        await LogAsync(connection, new LogCall(2, ConfirmRegister, null, TransactionId: id, Output: Output));
+
+        Assert.Equal("C|t|t", await ScalarAsync<string>(connection, $"""
+            SELECT status || '|' || (reversed_at IS NULL)::text::char || '|' || (idempotency_key IS NULL)::text::char
+            FROM bks.business_log WHERE transaction_id = {id}
+            """));
+        Assert.Equal(0L, await KeyRowsAsync(connection));
+    }
+
+    [Fact]
+    public async Task Cancel_WithoutKey_MarksTheRow_AndWritesNoKey()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        var id = await PendingWithoutKeyAsync(connection);
+
+        await LogAsync(connection, new LogCall(1, CancelRegister, null, TransactionId: id, Input: "{}"));
+        await LogAsync(connection, new LogCall(2, CancelRegister, null, TransactionId: id, Output: "{}"));
+
+        Assert.True(await ScalarAsync<bool>(connection,
+            $"SELECT reversed_at IS NOT NULL FROM bks.business_log WHERE transaction_id = {id}"));
+        Assert.Equal(0L, await KeyRowsAsync(connection));
+    }
+
+    [Fact]
+    public async Task TwoRowsWithoutKey_InTheSameTenantAndChannel_Coexist()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+
+        await PendingWithoutKeyAsync(connection);
+        await PendingWithoutKeyAsync(connection);
+
+        Assert.Equal(2L, await ScalarAsync<long>(connection,
+            "SELECT count(*) FROM bks.business_log WHERE tenant_id = 'acme' AND channel = 'wallet' AND idempotency_key IS NULL"));
+    }
+
+    private static async Task<long> PendingWithoutKeyAsync(NpgsqlConnection connection)
+    {
+        var row = await LogAsync(connection, new LogCall(1, ExecuteRegister, null, Input: "{}", ReferenceDate: ReferenceDate));
+        return (long)row["p_transaction_id"]!;
+    }
+
+    private static Task<long> KeyRowsAsync(NpgsqlConnection connection) => ScalarAsync<long>(connection,
+        "SELECT (SELECT count(*) FROM bks.idempotency) + (SELECT count(*) FROM bks.idempotency_attempt)");
+
     private static async Task<long> PendingWithKeyAsync(NpgsqlConnection connection, string key)
     {
         var id = await ExecuteStageOneAsync(connection, key);

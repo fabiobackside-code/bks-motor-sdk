@@ -13,3 +13,6 @@ public enum BksSampleApprovedKind
     /// <summary>The only value.</summary>
     Only = 0,
 }
+
+/// <summary>Delegate whose surface is the type alone, without the members the runtime implements.</summary>
+public delegate int BksSampleApprovedCall(int count);

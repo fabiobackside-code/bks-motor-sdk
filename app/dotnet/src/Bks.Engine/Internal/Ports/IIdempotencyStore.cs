@@ -1,0 +1,16 @@
+using System.Threading;
+using System.Threading.Tasks;
+using Bks.Engine.Sessions.Results;
+using Bks.Engine.Sessions.Transactions;
+
+namespace Bks.Engine.Internal.Ports;
+
+/// <summary>A chave de idempotência no banco: a consulta do desfecho e o pedido do estado 1.</summary>
+internal interface IIdempotencyStore
+{
+    /// <summary>O desfecho da chave do contexto; 0 quando ela não existe.</summary>
+    Task<BksResult<int>> ReadOutcomeAsync(BksTransactionContext context, CancellationToken ct);
+
+    /// <summary>Pede o estado 1 para a chave do contexto; devolve 0 quando outra execução chegou antes.</summary>
+    Task<BksResult<int>> RequestAsync(BksTransactionContext context, CancellationToken ct);
+}

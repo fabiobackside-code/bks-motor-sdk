@@ -11,7 +11,7 @@ relacionada: [ADR-052, ADR-053, ADR-054]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** TASK-060
-**Status:** Pendente
+**Status:** Concluída em 2026-11-23, na segunda tentativa do LOOP-4: `0 Aviso(s)`, `total: 317 · falhou: 0 · ignorados: 0`. O kit abre as bases de teste sem pool, porque os 16 testes novos esgotaram as conexões do contêiner
 
 ---
 
@@ -55,10 +55,10 @@ fumaça passam, e a suíte inteira segue verde com `ignorados: 0`.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes escritos e passando: o segundo bloco do 65
-- [ ] Sem regressões nos testes existentes
-- [ ] O script de teste não entra em `app/sql/`
-- [ ] Comentários seguem a convenção, também nos `--` do SQL
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes escritos e passando: o segundo bloco do 65
+- [x] Sem regressões nos testes existentes
+- [x] O script de teste não entra em `app/sql/`
+- [x] Comentários seguem a convenção, também nos `--` do SQL
+- [x] Task marcada como Concluída neste arquivo

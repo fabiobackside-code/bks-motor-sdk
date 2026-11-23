@@ -102,7 +102,8 @@ BEGIN
             CALL bks.spx_log_transaction(
                 p_stage => 2::smallint, p_action => p_action, p_tenant_id => p_tenant_id, p_channel => p_channel,
                 p_idempotency_key => p_idempotency_key, p_user_id => p_user_id, p_device_id => p_device_id,
-                p_transaction_code => p_transaction_code, p_output => p_payload_out, p_error => p_error,
+                p_transaction_code => p_transaction_code, p_output => p_payload_out,
+                p_error => CASE WHEN v_transition = c_cancel THEN coalesce(p_payload -> 'error', p_error) ELSE p_error END,
                 p_transaction_id => p_transaction_id, p_rows => v_rows);
         END IF;
     EXCEPTION

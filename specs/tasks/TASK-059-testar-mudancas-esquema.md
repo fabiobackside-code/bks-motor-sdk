@@ -11,7 +11,8 @@ relacionada: [ADR-052, ADR-053, ADR-054]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** nenhuma
-**Status:** Pendente
+**Status:** Concluída em 2026-11-22: 18 testes novos, 16 em vermelho pelo motivo certo, 2 de guarda verdes;
+`0 Aviso(s)`, `total: 301 · falhou: 16`, os 283 anteriores verdes
 
 ---
 
@@ -79,10 +80,10 @@ Os testes que já existiam seguem verdes.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste, em vermelho: 45, 46,
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste, em vermelho: 45, 46,
       54, 57, 64 e o primeiro bloco do 65; o cenário 47 fica para a TASK-060
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Os testes que já existiam seguem verdes
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

@@ -3,42 +3,43 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-11-21, executor único do NQuantic 4.0.0 adotado; a FEAT (especificação de
-> feature) 4a e o TEST (especificação de teste) aguardam reaprovação
+> Última atualização: 2026-11-23, TASKs 060 a 065 concluídas: o esquema da 4a, as `spt` de teste, os
+> tipos públicos e a composição da transação, com a suíte verde
 
 ---
 
 ## Em uma frase
 
-**A 4a adotou o executor único do NQuantic 4.0.0**: uma base só, toda transação percorre `Validate`,
-regra, `Execute` e `Confirm`, e o catálogo decide log, idempotência e se a regra mora na aplicação ou na
-`spt`. A decisão está em `decisions/ADR-054.md`. A FEAT e o `TEST` da 4a voltaram a rascunho, ajustados —
-82 critérios de aceite, 66 cenários e 20 bordas — e **esperam a reaprovação do autor**. As 29 TASKs, de
-059 a 087, estão ajustadas. Três das seis FEATs do 1.0.0 seguem concluídas: guardas, composição e sessão,
-e esquema SQL.
+**A transação já se registra por código.** A TASK-065 criou o `BksTransactionBuilder<TIn, TEnvelope,
+TOut>`, o `AddBksTransaction`, o `AddBksAuthorizer<T>`, o registro interno dos códigos e as três portas
+internas, ainda sem implementação de banco. A suíte está verde. A próxima é a TASK-066, que faz a sessão
+guardar o cabeçalho e a conexão. **O motor ainda não executa transação**: o `ExecuteAsync` nasce nas
+TASKs 066 a 087.
 
 ---
 
 ## Fase atual
 
-**Especificação da 4a, `FEAT-transacao-executor`: revista pelo executor único; FEAT e `TEST` em
-rascunho, TASKs ajustadas.** Última verificação, de 2026-11-17:
+**Implementação da 4a, `FEAT-transacao-executor`: TASKs 059 a 065 de 29 concluídas.** Verificação de
+2026-11-23, depois da TASK-065, com o Docker no ar:
 
 ```
-dotnet test Bks.Engine.slnx → total: 283 · falhou: 0 · ignorados: 0
+dotnet build Bks.Engine.slnx → 0 Aviso(s) · 0 Erro(s)
+dotnet test Bks.Engine.slnx → total: 332 · falhou: 0 · concluído com êxito: 332 · ignorados: 0
 ```
 
-Nesta sessão nada rodou: nem build, nem teste, nem `writing_guard`. Só specs e ADRs mudaram; o código de
-produção é o mesmo.
+Todas as TASKs de hoje passaram na primeira tentativa do LOOP-4, salvo a 061, que passou na segunda; a
+tentativa 1 dela está em `sessions/2026-11-23-loop.md`. A `writing_guard` deu `0 achado(s)` no README e
+no ARCHITECTURE de `app/dotnet/`.
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | v18, rascunho; **defasado** pelos `ADR-053` e `ADR-054` e pelas specs da 4a |
-| PRD (documento de requisitos do produto) | v11, rascunho, sobre o CONTEXT v17; sem os `ADR-052`, `ADR-053` e `ADR-054` |
+| CONTEXT | **v19**, rascunho, de 2026-11-22; absorve os `ADR-053` e `ADR-054` e a 4a; as TASKs 060 a 065 são mais novas que ele, só pelo Status |
+| PRD (documento de requisitos do produto) | **v12**, rascunho, de 2026-11-22, sobre o CONTEXT v19; a transação em quatro FEATs, o executor único e as declarações do catálogo; nenhuma pergunta em aberto |
 | FEAT das guardas | **concluída**: TASKs 001 a 028 |
 | FEAT de composição e sessão | **concluída**: TASKs 029 a 042 |
-| FEAT de esquema SQL | **concluída**: TASKs 043 a 058; a regra 21 segue o catálogo, e as mudanças do esquema entram pelas TASKs 059 e 060 |
-| FEAT 4a, executor e caminho feliz | **rascunho**, revista pelo executor único; `TEST` **rascunho**; TASKs 059 a 087 ajustadas, índice em `specs/tasks/INDEX-transacao-executor.md` |
+| FEAT de esquema SQL | **concluída**: TASKs 043 a 058; as mudanças da 4a entraram pelas TASKs 059 e 060 |
+| FEAT 4a, executor e caminho feliz | **reaprovada em 2026-11-22**, com o `TEST`; TASKs 059 a 065 concluídas, 066 a 087 pendentes; índice em `specs/tasks/INDEX-transacao-executor.md` |
 | FEATs 4b, 4c e 4d | a especificar; a 4c herda o modo pendente que exige log e o estorno de linha de log sem chave |
 | FEATs de telemetria e de publicação e documentação | a especificar |
 
@@ -46,26 +47,33 @@ produção é o mesmo.
 
 ## O que trava
 
-### Reaprovação da FEAT 4a e do TEST
+### Revisão do canônico e do PRD
 
-A `FEAT-transacao-executor` e o `TEST-transacao-executor` voltaram a rascunho com o executor único. O
-autor revisa e aprova antes do commit e do `/bks:loop`. O que mudou:
+O CONTEXT v19 e o PRD v12 estão em rascunho, à espera da revisão do autor. Não bloqueia o loop da 4a,
+que já tem FEAT aprovada; a revisão vem antes do `/bks:spec` da 4b.
 
-- uma base só, `BksTransactionalExecutor`; sai o `BksDirectExecutor`, e os tipos públicos vão de 12 a 11;
-- três colunas no catálogo, `writes_log`, `uses_idempotency` e `rule_in_spt`, `NOT NULL` sem padrão, com
-  um `CHECK` de que a idempotência exige log;
-- a chave opcional, com o `40007` depois do catálogo, e o log aceitando a chave nula;
-- o modo da regra vai à `spt` pelo `p_context`, como `{"bks": {"rule_in_spt": …}}`, gravado no log;
-- `CLINIC.DOCTOR.CREATE` com a regra na `spt`: recusa `62301` no `Validate` e no `Execute`, sobre um
-  índice único, com o cenário 66 para a corrida;
-- regras novas, de 79 a 84; critérios `CA-73` a `CA-82`; cenários 57 a 66; bordas `E19` e `E20`.
+O `find specs decisions -newer docs/canonical/CONTEXT.md` acusa as TASKs 060 a 065. A mudança é o
+Status das seis, sem contrato novo. O `VOCABULARIO.md` mudou como a FEAT manda. O `/bks:canonize` pode
+esperar a próxima rodada.
 
-### Canônico defasado
+### Nomes públicos sem regra na FEAT
 
-O `docs/canonical/CONTEXT.md` v18 é anterior aos `ADR-053` e `ADR-054`, às emendas dos `ADR-014`,
-`ADR-050` e `ADR-052`, à `FEAT-transacao-executor`, ao `TEST-transacao-executor`, às TASKs 059 a 087 e ao
-ajuste da `FEAT-esquema-sql`: 38 arquivos mais novos que ele. Quem destrava é o `/bks:canonize`, depois
-da reaprovação.
+A FEAT não fixa os membros de dois tipos, e o código nasceu com `BksEnvelopeSeed(Context, Code)`,
+`BksTransactionEnvelope<TOut>.Context` e `BksActionMessage.From(object)`. Estão na lista aprovada e no
+código. Trocar agora custa uma mudança na lista e nos três arquivos; depois da publicação, sobe a major.
+Não bloqueia a 064.
+
+### Skills desatualizadas, fora do repositório
+
+O CONTEXT v19, em § Divergências com skills, registra dois aprendizados para quem mantém as skills: a
+`nqsdk` descreve a 2.x do NQuantic e não tem o 4.0.0; a `bks-dotnet-solutions` precisa mudar as regras
+14, 16 e 17 do modo TXC para o executor único, a chave opcional e a regra na `spt`. Não bloqueia nada
+aqui.
+
+### Docker para a suíte SQL
+
+Os testes de `Sql/` sobem `postgres:18-alpine` pelo Testcontainers. Sem o Docker Desktop no ar, 70
+testes caem com `DockerUnavailableException`, e o G2 do LOOP-4 não tem como ser verificado.
 
 ### Harvest pendente
 
@@ -74,21 +82,22 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, segundo o `h
 
 ### Hook de documentação do kit
 
-O `dod_docs.py` do kit bks procura README e ARCHITECTURE pelo nome no `git status --porcelain`. Pasta
+O `dod_docs.py` do kit bks procura README e ARCHITECTURE pelo nome no `git status --porcelain`. Uma pasta
 inteira fora do git aparece como uma linha só, e o hook bloqueia por engano. A correção no kit é
 `git status --porcelain -uall`; fica para quem mantém o kit.
 
-### Hook de escrita do repositório
+### Hooks de escrita e de segredo
 
-O guarda de escrita toma o diretório atual da sessão como raiz do projeto. Com a sessão em
-`app/dotnet/` ou em `specs/`, ele recusa a escrita fora dali. Rodar comandos com caminho absoluto, sem
-`cd`, evita o bloqueio.
+O guarda de escrita toma o diretório atual da sessão como raiz do projeto. Com a sessão em `app/dotnet/`
+ou em `specs/`, ele recusa a escrita fora dali. Rodar com caminho absoluto, sem `cd`, evita o bloqueio.
+O guarda de segredo recusa comandos de shell que contêm um ponto seguido de `Key`, porque lê isso como
+extensão de arquivo de chave. Para passar código assim, use um script num arquivo.
 
 ### Artefatos do release — sem decisão pendente
 
-- códigos de erro: recusas de decisão, `[50]` crítica, cache crítico, procedure ausente, `rehydrate`
-  nulo, modo pendente sem log;
-- nomes dos tipos do envelope, da semente e do contexto da transação, fora do `VOCABULARIO.md`;
+- códigos de erro: recusas de decisão, `[50]` crítica, cache crítico, `rehydrate` nulo, modo pendente
+  sem log;
+- recuperação e estorno da linha de log sem chave, na 4c;
 - lista completa dos nomes de telemetria nas Semantic Conventions, com os da sessão, hoje internos;
 - suíte de conformidade do cache e o cache em memória da API de exemplo;
 - pipeline de publicação: tag, `pack`, registro e anexo dos scripts.
@@ -97,21 +106,29 @@ O guarda de escrita toma o diretório atual da sessão como raiz do projeto. Com
 
 ## Próximo passo
 
-1. **Reaprovar** a `FEAT-transacao-executor` e o `TEST-transacao-executor`, e marcar os dois como
-   aprovados.
-2. **Commit** das specs da 4a, dos `ADR-053` e `ADR-054`, das emendas dos `ADR-014`, `ADR-050` e
-   `ADR-052`, do ajuste da `FEAT-esquema-sql`, do `PACOTES.md` e dos dois testes de guarda.
-3. **`/bks:loop` da TASK-059** e seguir o índice. Alguns pares podem não começar em vermelho — os
-   cenários 49, 55 e 56 e parte da TASK-075 —; as TASKs mandam registrar isso no Status delas.
-4. `/bks:canonize` e `/bks:prd`, para o canônico e o PRD absorverem os `ADR-052`, `ADR-053` e `ADR-054`.
+1. **`/bks:loop` da TASK-066**: a sessão guarda o cabeçalho e ganha o portador da conexão, aberta na
+   primeira vez que alguém a pede e fechada no descarte.
+2. Seguir o índice a partir da 067. Alguns pares podem não começar em vermelho, como os cenários 49, 55 e
+   56 e parte da TASK-075; as TASKs mandam registrar isso no Status delas.
+3. Revisar o CONTEXT v19 e o PRD v12; depois da 4a, `/bks:spec` da 4b.
+4. Depois da 4a, especificar e implementar as FEATs 4b, 4c e 4d, a de telemetria e a de publicação e
+   documentação. Só com as seis concluídas sai o 1.0.0.
 
 **Depois do 1.0.0:** SQL Server, como minor, pelos `ADR-035` e `ADR-041`.
 
-**Fora do motor:** a skill `nqsdk` descreve a 2.x do motor NQuantic; o aprendizado está em
+**Fora do motor:** a skill `nqsdk` descreve a 2.x do motor NQuantic. O aprendizado está em
 `docs/canonical/CONTEXT.md` § Divergências com skills, para quem mantém a skill.
 
-**Git:** o último commit é o `e786639`, o canonize v18. Tudo o que as sessões de 2026-11-17 e 2026-11-21
-produziram está fora de commit.
+**Git:** o último commit é o `89716b9`, com a reaprovação da 4a. Estão fora de commit os testes da
+TASK-059 e o Status dela, os scripts, o README, o ARCHITECTURE e o Status da TASK-060, o `bks_test.sql`, os fumaças, o kit e o
+Status da TASK-061, o `sessions/2026-11-23-loop.md`, o `VOCABULARIO.md`, a lista aprovada, os três testes
+e o Status da TASK-062, os tipos, a guarda, o README, o ARCHITECTURE e o Status da TASK-063, o teste, o vocabulário, a lista e o Status da
+TASK-064, o builder, o registro, as portas, o autorizador padrão, o README, o ARCHITECTURE e o Status da
+TASK-065, o CONTEXT v19 e o PRD v12 com os arquivos da v18 e da v11, o critério do
+canonize, as remissões nos `ADR-007`, `ADR-039`, `ADR-040` e `ADR-053`, este `STATUS.md` e o `JOURNAL.md`.
+O remoto `origin` é `https://github.com/fabiobackside-code/bks-motor-sdk.git`, configurado em
+2026-11-22, ainda vazio: nada foi enviado. O branch local é `master`. O `outputs/run/status-canvas.md`,
+um espelho gerado e desatualizado do STATUS, segue sem rastreio, à espera de decisão do autor.
 
 ---
 
@@ -119,16 +136,21 @@ produziram está fora de commit.
 
 | Decisão | Onde ficou |
 |---|---|
-| A constante do motivo da recusa de autorização é `AuthorizationRefusalTag = "bks.authorization.refusal"` | TASK-068; regra 68 da FEAT |
-| A borda `E17` sai da TASK-087 para o par 083/084, automatizada com `ActivityListener`; a 083 depende também da 080 | TASKs 083, 084 e 087; índice |
-| Um executor só; a consulta é transação completa e compensa como a gravação | `decisions/ADR-054.md`, itens 1 a 3 |
-| `writes_log`, `uses_idempotency` e `rule_in_spt` no catálogo, `NOT NULL` sem padrão, com `CHECK` de que a idempotência exige log | `decisions/ADR-054.md`, itens 4 a 7 |
-| Chave opcional, com o `40007` depois do catálogo; log com chave nula | `decisions/ADR-054.md`, itens 8 e 13 |
-| A regra na aplicação ou na `spt`, por código, sem `@pChamador` nem procedure de orquestração; o modo vai pelo `p_context`; paridade para quem tem os dois modos | `decisions/ADR-054.md`, itens 9, 10 e 14 |
-| O modo pendente exige log, com o código da recusa na 4c | `decisions/ADR-054.md`, item 11 |
-| A base pública segue `BksTransactionalExecutor` | `decisions/ADR-054.md`, item 15 |
-| O `p_payload_out` como entrada e saída, do NQuantic, não entra | `decisions/ADR-054.md`, alternativas |
-| `CLINIC.DOCTOR.CREATE` com a regra na `spt`, `62301`, revalidada por índice único no `Execute` | regra 84 da FEAT; TASKs 083 e 084 |
+| A `spx_idempotency` antiga, sem `p_rows`, sai por `DROP PROCEDURE IF EXISTS` antes do `CREATE`, para não ficar instalada ao lado da nova | `app/sql/postgresql/procedures/200-spx_idempotency.sql` |
+| O `raw_data` do `Confirm` sai do `RETURNING` do próprio `UPDATE` do log, sem consulta a mais | `app/sql/postgresql/procedures/210-spx_log_transaction.sql` |
+| O template lê `rule_in_spt` uma vez, em `v_rule_in_spt`; cada ponto de regra cita a origem em comentário, que é o que o teste da TASK-059 procura em cada bloco | `app/sql/postgresql/templates/spt_template.sql` |
+| O `InsertCatalog` de `TableConstraintTests` grava as três declarações como as da nota | `app/dotnet/tests/Bks.Engine.Tests/Sql/TableConstraintTests.cs` |
+| As onze `spt` de teste seguem o template sobre a nota de `bks_sample`, geradas uma a uma no `bks_test.sql`, e mudam só o bloco que o teste provoca | `app/dotnet/tests/Bks.Engine.Tests/Sql/Scripts/bks_test.sql` |
+| O kit da suíte SQL abre as bases de teste sem pool: com pool, os 16 testes novos esgotaram as conexões do contêiner com `53300` | `app/dotnet/tests/Bks.Engine.Tests/Sql/SqlTestKit.cs` |
+| O `SptAsync` do kit aceita o `p_context`, opcional e nulo por padrão | `app/dotnet/tests/Bks.Engine.Tests/Sql/SqlRoutines.cs` |
+| A lista aprovada leva os nomes da seção do que trava; o `BksSptCall<T>` só com a linha do tipo | `app/dotnet/tests/Bks.Engine.Tests/PublicApi/Bks.Engine.publicapi.txt`; Status da TASK-062 |
+| A guarda de superfície deixa de fora o método implementado pelo runtime, o do `delegate`, com amostra e teste próprios | `app/dotnet/tests/Bks.Engine.Tests/Architecture/Reflection/DocumentationId.cs`; `app/dotnet/ARCHITECTURE.md` § Superfície aprovada |
+| O `BksTransactionContext` tem `required` em tenant, usuário, dispositivo, código e correlação; o resto é opcional, e o `Mode` vale `Complete` | `app/dotnet/src/Bks.Engine/Sessions/Transactions/BksTransactionContext.cs` |
+| O padrão do `ToCancelMessage` leva o `type` do erro como texto, como a `spt` de exemplo o lê | `app/dotnet/src/Bks.Engine/Sessions/Transactions/BksTransactionEnvelope.cs` |
+| O cenário 5 conta as leituras de um `IBksSecretProvider` dublado, porque o motor ainda não tem porta interna de conexão; zero leitura prova zero conexão | `app/dotnet/tests/Bks.Engine.Tests/Hosting/AddBksTransactionTests.cs`; Status da TASK-064 |
+| O `AddBksAuthorizer<T>` segue a forma das outras trocas de porta, com `ServiceLifetime` | `app/dotnet/tests/Bks.Engine.Tests/PublicApi/Bks.Engine.publicapi.txt` |
+| O registro dos códigos é o `TransactionRegistry`, singleton guardado como instância no `IServiceCollection`, com o registro sem os tipos genéricos | `app/dotnet/src/Bks.Engine/Internal/Contract/`; `app/dotnet/ARCHITECTURE.md` § O registro por código |
+| As portas internas são `ICatalogReader`, `ISptRunner` e `IIdempotencyStore`; nenhuma recebe conexão por parâmetro | `app/dotnet/src/Bks.Engine/Internal/Ports/`; `app/dotnet/ARCHITECTURE.md` § As portas internas |
 
 ---
 
@@ -222,17 +244,17 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 
 | O que | Onde |
 |---|---|
-| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v18, rascunho**, defasado pelos `ADR-053` e `ADR-054` e pela 4a |
-| PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v11, rascunho** |
-| Versões anteriores | `docs/history/` — CONTEXT v1 a v17, PRD v1 e v3 a v10, FEATs de guardas v1 |
+| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v19, rascunho**, em dia; critério em `docs/prompts/prompt-canonize-2026-11-22.md` |
+| PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v12, rascunho**, sobre o CONTEXT v19 |
+| Versões anteriores | `docs/history/` — CONTEXT v1 a v18, PRD v1 e v3 a v11, FEATs de guardas v1 |
 | Specs | `specs/features/FEAT-guardas-de-arquitetura.md` e `specs/features/FEAT-composicao-e-sessao.md` — **concluídas**; os dois `TEST` aprovados. `specs/features/FEAT-esquema-sql.md` — **concluída**; o `TEST` aprovado, com 21 cenários e 14 bordas |
-| Documentos normativos | `docs/canonical/PACOTES.md` (sem o cache distribuído; DI, `Npgsql` e `Testcontainers.PostgreSql` com versão) e `docs/canonical/VOCABULARIO.md` (32 tipos, 17 `entregue`) |
+| Documentos normativos | `docs/canonical/PACOTES.md` (sem o cache distribuído; DI, `Npgsql` e `Testcontainers.PostgreSql` com versão) e `docs/canonical/VOCABULARIO.md` (34 tipos, 28 `entregue`) |
 | Código | `app/dotnet/` — solution, API de exemplo em `samples/Bks.Engine.Sample.Api/`, `Bks.Engine` com a composição em `Hosting/` e `Diagnostics/`, o resultado em `Sessions/Results/`, a sessão em `Sessions/`, as portas em `Extensibility/`, a abertura em `Internal/Session/`, as portas internas em `Internal/Ports/` e a política do PostgreSQL em `Internal/Database/PostgreSql/`, e `Internal/` no layout do 3.0.0; `Bks.Engine.Tests` com o leitor de documentos, as guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, baseline de pacotes, orçamento de comentário e vocabulário |
 | Scripts SQL | `app/sql/postgresql/` — `tables/`, `functions/`, `procedures/`, `version/`, `verify/`, `templates/`, `samples/` e `migrations/` vazia; o roteiro em `app/sql/README.md` |
-| Tasks | `specs/tasks/TASK-001` a `TASK-058` — concluídas; `TASK-059` a `TASK-087` da 4a, ajustadas ao executor único, pendentes; índice em `INDEX-transacao-executor.md` |
+| Tasks | `specs/tasks/TASK-001` a `TASK-065` — concluídas; `TASK-066` a `TASK-087` da 4a pendentes; índice em `INDEX-transacao-executor.md` |
 | Decisões | `decisions/ADR-001.md` a `ADR-054.md` |
 | Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
-| Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-11-17.md` |
+| Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-11-22.md` |
 | Motor de referência | `X:/2brains/repos/w3/nquantic` — colhido até o motor 4.0.0 (tag `v4.0.0`, `3177b08`), as decisões 078 a 114, 122 e 123 do NQuantic e o parecer de 2026-11-08 |
 
 ---

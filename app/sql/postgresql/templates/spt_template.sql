@@ -34,6 +34,7 @@ DECLARE
     v_transition integer := p_action & (c_execute | c_confirm | c_cancel);
     v_register   boolean := (p_action & c_register) <> 0 AND v_transition <> 0;
     v_rows       integer;
+    v_rule_in_spt boolean := coalesce((p_context -> 'bks' ->> 'rule_in_spt')::boolean, false);
 BEGIN
     p_status := 0;
     p_error := NULL;
@@ -42,6 +43,11 @@ BEGIN
     -- [bloco] Validate
     IF (p_action & c_validate) <> 0 THEN
         -- Negócio: validação, só consulta. Na recusa, preencha p_status e p_error e saia com RETURN.
+        -- Ponto de regra: só age com v_rule_in_spt, lido de p_context -> 'bks' ->> 'rule_in_spt'.
+        IF v_rule_in_spt THEN
+            -- Regra: a validação que o catálogo declarou na spt. Recuse como acima.
+            NULL;
+        END IF;
         IF v_transition = 0 THEN
             RETURN;
         END IF;
@@ -76,7 +82,11 @@ BEGIN
         -- [bloco] Execute
         IF v_transition = c_execute THEN
             -- Negócio: grave aqui com p_transaction_id e devolva o resultado em p_payload_out.
-            NULL;
+            -- Ponto de regra: só age com v_rule_in_spt, lido de p_context -> 'bks' ->> 'rule_in_spt'.
+            IF v_rule_in_spt THEN
+                -- Regra: a decisão que o catálogo declarou na spt. Recuse como no bloco de exceção.
+                NULL;
+            END IF;
         END IF;
 
         -- [bloco] Confirm
@@ -96,7 +106,8 @@ BEGIN
             CALL bks.spx_log_transaction(
                 p_stage => 2::smallint, p_action => p_action, p_tenant_id => p_tenant_id, p_channel => p_channel,
                 p_idempotency_key => p_idempotency_key, p_user_id => p_user_id, p_device_id => p_device_id,
-                p_transaction_code => p_transaction_code, p_output => p_payload_out, p_error => p_error,
+                p_transaction_code => p_transaction_code, p_output => p_payload_out,
+                p_error => CASE WHEN v_transition = c_cancel THEN coalesce(p_payload -> 'error', p_error) ELSE p_error END,
                 p_transaction_id => p_transaction_id, p_rows => v_rows);
         END IF;
     EXCEPTION

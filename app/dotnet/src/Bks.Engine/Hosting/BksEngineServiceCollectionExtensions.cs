@@ -2,10 +2,12 @@ using System;
 using System.Linq;
 using Bks.Engine.Diagnostics;
 using Bks.Engine.Extensibility;
+using Bks.Engine.Internal.Contract;
 using Bks.Engine.Internal.Database.PostgreSql;
 using Bks.Engine.Internal.Ports;
 using Bks.Engine.Internal.Session;
 using Bks.Engine.Sessions;
+using Bks.Engine.Sessions.Transactions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using OpenTelemetry.Metrics;
@@ -35,10 +37,42 @@ public static class BksEngineServiceCollectionExtensions
         services.AddSingleton<IBksSessionFactory, BksSessionFactory>();
         services.TryAddSingleton<IBksSecretProvider, InMemorySecretProvider>();
         services.TryAddScoped<IBksIdentityResolver, TrustedHostIdentityResolver>();
+        services.TryAddScoped<IBksAuthorizer, TrustedHostAuthorizer>();
+        RegistryOf(services);
         services.ConfigureOpenTelemetryTracerProvider(builder => builder.AddSource(BksDiagnostics.SourceName));
         services.ConfigureOpenTelemetryMeterProvider(builder => builder.AddMeter(BksDiagnostics.MeterName));
         return services;
     }
+
+    /// <summary>Registra a transação do código, sem I/O; recusa o registro sem envelope, sem executor ou com código repetido.</summary>
+    public static IServiceCollection AddBksTransaction<TIn, TEnvelope, TOut>(
+        this IServiceCollection services,
+        string code,
+        Action<BksTransactionBuilder<TIn, TEnvelope, TOut>> configure)
+        where TEnvelope : BksTransactionEnvelope<TOut>
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        var builder = new BksTransactionBuilder<TIn, TEnvelope, TOut>();
+        configure(builder);
+        var create = builder.Create ?? throw new BksCompositionException($"A transação {code} não declara o envelope.");
+        var executor = builder.ExecutorType ?? throw new BksCompositionException($"A transação {code} não declara o executor.");
+
+        if (!RegistryOf(services).TryAdd(new TransactionRegistration<TIn, TEnvelope, TOut>(code, create, executor)))
+        {
+            throw new BksCompositionException($"A transação {code} já foi registrada.");
+        }
+
+        services.TryAddScoped(executor);
+        return services;
+    }
+
+    /// <summary>Troca a porta de autorização pelo adaptador do consumidor, no tempo de vida que ele declarar.</summary>
+    public static IServiceCollection AddBksAuthorizer<T>(this IServiceCollection services, ServiceLifetime lifetime = ServiceLifetime.Scoped)
+        where T : class, IBksAuthorizer =>
+        Replace<IBksAuthorizer, T>(services, lifetime);
 
     /// <summary>Troca a porta de segredo pelo adaptador do consumidor, no tempo de vida que ele declarar.</summary>
     public static IServiceCollection AddBksSecretProvider<T>(this IServiceCollection services, ServiceLifetime lifetime = ServiceLifetime.Scoped)
@@ -63,6 +97,19 @@ public static class BksEngineServiceCollectionExtensions
         services.RemoveAll<TPort>();
         services.Add(ServiceDescriptor.Describe(typeof(TPort), typeof(TAdapter), lifetime));
         return services;
+    }
+
+    private static TransactionRegistry RegistryOf(IServiceCollection services)
+    {
+        var existing = services.FirstOrDefault(descriptor => descriptor.ServiceType == typeof(TransactionRegistry));
+        if (existing?.ImplementationInstance is TransactionRegistry registry)
+        {
+            return registry;
+        }
+
+        var created = new TransactionRegistry();
+        services.AddSingleton(created);
+        return created;
     }
 
     private static IConnectionPolicy ConnectionPolicyOf(BksDatabase database) => database switch

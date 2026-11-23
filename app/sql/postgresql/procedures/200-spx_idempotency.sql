@@ -1,4 +1,7 @@
 -- Grava o estado da chave e acrescenta a linha da trilha, na transação de quem chama.
+-- A assinatura sem p_rows não pode ficar instalada ao lado da atual.
+DROP PROCEDURE IF EXISTS bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb);
+
 CREATE OR REPLACE PROCEDURE bks.spx_idempotency(
     p_tenant_id        text,
     p_channel          text,
@@ -8,7 +11,8 @@ CREATE OR REPLACE PROCEDURE bks.spx_idempotency(
     p_status           smallint,
     p_transaction_id   bigint DEFAULT NULL,
     p_raw_data         jsonb  DEFAULT NULL,
-    p_error            jsonb  DEFAULT NULL)
+    p_error            jsonb  DEFAULT NULL,
+    INOUT p_rows       integer DEFAULT NULL)
 LANGUAGE plpgsql
 AS $$
 DECLARE
@@ -39,6 +43,10 @@ BEGIN
     ELSIF v_current IN (2, 3) THEN
         RAISE EXCEPTION 'bks.spx_idempotency: p_status % numa chave já concluída com %', p_status, v_current
             USING ERRCODE = '22023';
+    ELSIF p_status = 1 THEN
+        -- Pedir de novo uma chave existente não muda nada nem grava trilha.
+        p_rows := 0;
+        RETURN;
     ELSE
         UPDATE bks.idempotency AS i
         SET status         = p_status,
@@ -65,8 +73,10 @@ BEGIN
                                       WHERE i.tenant_id = p_tenant_id AND i.channel = v_channel
                                         AND i.idempotency_key = p_idempotency_key)),
          (p_error ->> 'code')::integer, p_error ->> 'message');
+
+    p_rows := 1;
 END;
 $$;
 
-COMMENT ON PROCEDURE bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb) IS
-    'Grava o estado da chave de idempotência e acrescenta uma linha na trilha; não abre transação. Lança 22023 para estado fora de 1 a 4, conclusão de chave ausente e gravação em chave já concluída.';
+COMMENT ON PROCEDURE bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb, integer) IS
+    'Grava o estado da chave de idempotência e acrescenta uma linha na trilha; não abre transação. Devolve p_rows = 0 quando o estado 1 é pedido numa chave que existe, sem mudar nada, e 1 nos demais caminhos. Lança 22023 para estado fora de 1 a 4, conclusão de chave ausente e gravação em chave já concluída.';

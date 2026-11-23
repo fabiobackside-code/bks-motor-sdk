@@ -97,6 +97,46 @@ public sealed class IdempotencyRoutineTests(PostgreSqlFixture fixture)
             "SELECT count(*) FROM bks.idempotency WHERE channel = 'wallet' AND idempotency_key = 'k-1'"));
     }
 
+    [Fact]
+    public async Task SpxIdempotency_ReturnsRows_AndRepeatedStateOneChangesNothing()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+
+        Assert.Equal(1, await RequestKeyAsync(connection, 1));
+        Assert.Equal(1, await ScalarAsync<int>(connection, "SELECT status FROM bks.idempotency WHERE idempotency_key = 'k-54'"));
+        Assert.Equal(1L, await ScalarAsync<long>(connection, "SELECT count(*) FROM bks.idempotency_attempt WHERE idempotency_key = 'k-54'"));
+        var before = await KeyAndTrailAsync(connection);
+
+        Assert.Equal(0, await RequestKeyAsync(connection, 1));
+        Assert.Equal(before, await KeyAndTrailAsync(connection));
+
+        Assert.Equal(1, await RequestKeyAsync(connection, 2, rawData: """{"note": 1}"""));
+        Assert.Equal(2, await ScalarAsync<int>(connection, "SELECT status FROM bks.idempotency WHERE idempotency_key = 'k-54'"));
+    }
+
+    private static async Task<int?> RequestKeyAsync(NpgsqlConnection connection, short status, string? rawData = null)
+    {
+        await using var command = new NpgsqlCommand("""
+            CALL bks.spx_idempotency(
+                p_tenant_id => 'acme', p_channel => 'wallet', p_idempotency_key => 'k-54',
+                p_transaction_code => 'note', p_action => @action, p_status => @status,
+                p_transaction_id => NULL, p_raw_data => @raw_data, p_error => NULL, p_rows => NULL)
+            """, connection);
+        command.Parameters.AddWithValue("action", NpgsqlDbType.Smallint, ExecuteAction);
+        command.Parameters.AddWithValue("status", NpgsqlDbType.Smallint, status);
+        command.Parameters.AddWithValue("raw_data", NpgsqlDbType.Jsonb, (object?)rawData ?? System.DBNull.Value);
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        var ordinal = reader.GetOrdinal("p_rows");
+        return await reader.IsDBNullAsync(ordinal) ? null : reader.GetInt32(ordinal);
+    }
+
+    private static Task<string> KeyAndTrailAsync(NpgsqlConnection connection) => ScalarAsync<string>(connection, """
+        SELECT concat_ws(' | ',
+            (SELECT coalesce(jsonb_agg(to_jsonb(i)), '[]')::text FROM bks.idempotency AS i WHERE i.idempotency_key = 'k-54'),
+            (SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.sequence), '[]')::text FROM bks.idempotency_attempt AS a WHERE a.idempotency_key = 'k-54'))
+        """);
+
     private static async Task WriteKeyAsync(NpgsqlConnection connection, string tenant, short status, string? rawData = null, string? error = null)
     {
         await using var command = new NpgsqlCommand("""

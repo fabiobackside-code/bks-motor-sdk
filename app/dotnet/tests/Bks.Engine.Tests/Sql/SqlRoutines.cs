@@ -10,7 +10,7 @@ namespace Bks.Engine.Tests.Sql;
 internal sealed record LogCall(
     short Stage,
     short Action,
-    string Key,
+    string? Key,
     long? TransactionId = null,
     string? Channel = SqlRoutines.Channel,
     string Tenant = SqlRoutines.Tenant,
@@ -54,7 +54,7 @@ internal static class SqlRoutines
         command.Parameters.AddWithValue("action", NpgsqlDbType.Smallint, call.Action);
         command.Parameters.AddWithValue("tenant", NpgsqlDbType.Text, call.Tenant);
         command.Parameters.AddWithValue("channel", NpgsqlDbType.Text, (object?)call.Channel ?? DBNull.Value);
-        command.Parameters.AddWithValue("key", NpgsqlDbType.Text, call.Key);
+        command.Parameters.AddWithValue("key", NpgsqlDbType.Text, (object?)call.Key ?? DBNull.Value);
         command.Parameters.AddWithValue("code", NpgsqlDbType.Text, TransactionCode);
         command.Parameters.AddWithValue("reference_date", NpgsqlDbType.Date, (object?)call.ReferenceDate ?? DBNull.Value);
         command.Parameters.AddWithValue("input", NpgsqlDbType.Jsonb, (object?)call.Input ?? DBNull.Value);
@@ -90,7 +90,8 @@ internal static class SqlRoutines
 
     /// <summary>One call to a <c>spt</c> with the template signature; returns its output row.</summary>
     public static async Task<IReadOnlyDictionary<string, object?>> SptAsync(
-        NpgsqlConnection connection, string procedure, short action, string key, string payload, long? transactionId = null)
+        NpgsqlConnection connection, string procedure, short action, string key, string payload, long? transactionId = null,
+        string? context = null)
     {
         await using var command = new NpgsqlCommand($"""
             CALL {procedure}(
@@ -99,7 +100,7 @@ internal static class SqlRoutines
                 p_action => @action, p_expected_status => NULL, p_target_status => NULL,
                 p_reference_date => @reference_date, p_transaction_id => @transaction_id,
                 p_correlation_id => NULL, p_trace_id => NULL, p_span_id => NULL,
-                p_context => NULL, p_payload => @payload,
+                p_context => @context, p_payload => @payload,
                 p_payload_out => NULL, p_error => NULL, p_status => NULL)
             """, connection);
         command.Parameters.AddWithValue("tenant", NpgsqlDbType.Text, Tenant);
@@ -110,6 +111,7 @@ internal static class SqlRoutines
         command.Parameters.AddWithValue("reference_date", NpgsqlDbType.Date, ReferenceDate);
         command.Parameters.AddWithValue("transaction_id", NpgsqlDbType.Bigint, (object?)transactionId ?? DBNull.Value);
         command.Parameters.AddWithValue("payload", NpgsqlDbType.Jsonb, payload);
+        command.Parameters.AddWithValue("context", NpgsqlDbType.Jsonb, (object?)context ?? DBNull.Value);
         return await ReadRowAsync(command);
     }
 

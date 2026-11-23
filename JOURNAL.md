@@ -7,6 +7,90 @@
 
 ---
 
+## 2026-11-23 · TASK-065 concluída: a composição da transação
+
+O LOOP-4 da TASK-065 passou na primeira tentativa, com `0 Aviso(s)` e `total: 332 · falhou: 0 ·
+ignorados: 0`. Entraram o builder, o `AddBksTransaction`, o `AddBksAuthorizer<T>` com o host confiável
+como padrão, o `TransactionRegistry` e as portas `ICatalogReader`, `ISptRunner` e `IIdempotencyStore`,
+sem implementação de banco. Os cenários 5 e 6 estão verdes. Isso libera a TASK-066.
+
+### Consumo da sessão
+
+Sessão única, com as TASKs 060 a 065; a tabela vale para as seis entradas de 2026-11-23.
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 324 | 111.006 | 310.806 | 31.585.723 | 32.007.859 | US$ 21,6777 |
+
+Acumulado do processo: 605.432.514 tokens, US$ 467,5773. Estimativa pela tabela local `pricing.json`,
+não a fatura.
+
+## 2026-11-23 · TASK-064 concluída em vermelho: os testes da composição da transação
+
+O LOOP-4 da TASK-064 passou na primeira tentativa. O `VOCABULARIO.md` marca o `BksTransactionBuilder`
+como `entregue`, e a lista aprovada ganhou o builder, o `AddBksTransaction` e o `AddBksAuthorizer<T>`.
+Antes do teste novo, a suíte deu `total: 328 · falhou: 2`, só as duas guardas. O `AddBksTransactionTests`,
+dos cenários 5 e 6, para o build em `CS0246`. Isso libera a TASK-065.
+
+## 2026-11-23 · TASK-063 concluída: os tipos públicos da execução
+
+O LOOP-4 da TASK-063 passou na primeira tentativa, com `0 Aviso(s)` e `total: 328 · falhou: 0 ·
+ignorados: 0`. Os dez tipos e o `BksResult<T>.TransactionId` estão no código, e os cenários 3, 8, 13 e 36
+estão verdes. A guarda de superfície deixou de fora os membros que o runtime gera no `delegate`, com teste
+próprio. README e ARCHITECTURE sem achado na `writing_guard`. Isso libera a TASK-064.
+
+## 2026-11-23 · TASK-062 concluída em vermelho: os testes dos tipos públicos da execução
+
+O LOOP-4 da TASK-062 passou na primeira tentativa. O `VOCABULARIO.md` marca os dez tipos como `entregue`,
+tira o `BksDirectExecutor` e fica com 34 tipos, 27 entregues. A lista aprovada ganhou 45 linhas. Antes dos
+testes novos, a suíte deu `total: 317 · falhou: 2`, só as guardas de vocabulário e de superfície. Os três
+testes dos cenários 8, 13 e 36 param o build em `CS0234` e `CS0246`. Isso libera a TASK-063.
+
+## 2026-11-23 · TASK-061 concluída: as onze `spt` de teste em `bks_test`
+
+O LOOP-4 da TASK-061 passou na segunda tentativa, com `0 Aviso(s)` e `total: 317 · falhou: 0 · ignorados:
+0`. O `bks_test.sql` fica na suíte, fora de `app/sql/`, e aplica duas vezes sem erro. Cada `spt` tem o seu
+fumaça, e o de `spt_test_rule_parity` é o segundo bloco do cenário 65. Na tentativa 1, três fumaças de
+`Confirm` não criavam a chave e três testes caíram com `53300`; o kit abre as bases sem pool desde
+então. Isso libera a TASK-062.
+
+## 2026-11-23 · TASK-060 concluída: o esquema SQL tem as mudanças da 4a
+
+O LOOP-4 da TASK-060 passou na primeira tentativa, com `0 Aviso(s)` e `total: 301 · falhou: 0 ·
+ignorados: 0`. A `spx_idempotency` ganhou `p_rows`, e a assinatura antiga sai na instalação. O catálogo
+ganhou `writes_log`, `uses_idempotency` e `rule_in_spt`, e o log aceita linha sem chave. O `Confirm`
+herda o `output` do `Execute` no `raw_data`. O template e a nota passam o erro do `p_payload` no `Cancel`,
+e o template ganhou o ponto de regra. README e ARCHITECTURE sem achado na `writing_guard`. Isso libera a
+TASK-061.
+
+## 2026-11-22 · 4a reaprovada; TASK-059 concluída em vermelho; canônico v19 e PRD v12
+
+O autor reaprovou a FEAT e o `TEST` do executor único. Specs, ADRs e os dois testes de guarda do
+`PACOTES.md` foram para o commit `89716b9`, depois de `0 Aviso(s)` e 213 testes não SQL verdes; o Docker
+estava fora. Com o Docker no ar, a suíte voltou a `total: 283 · falhou: 0`. O LOOP-4 da TASK-059 passou na
+primeira tentativa. São 18 testes novos dos cenários 45, 46, 54, 57, 64 e 65: 16 falham pelo motivo
+certo e 2 são guardas verdes, com `total: 301 · falhou: 16`. Isso libera a TASK-060.
+
+O canonize levou o CONTEXT à v19, com os `ADR-053` e `ADR-054` e a 4a, sem pergunta em aberto. O autor
+mandou anotar as remissões nos `ADR-007`, `ADR-039`, `ADR-040` e `ADR-053` e classificou como aprendizado
+a divergência com a `bks-dotnet-solutions`. O `/bks:prd` levou o PRD à v12 sobre o CONTEXT v19: a
+transação em quatro FEATs, o executor único, as declarações do catálogo e o cenário 1 com a autorização
+antes do catálogo. O remoto `origin` foi configurado no GitHub, sem push. O motor ainda não executa
+transação.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 190 | 122.393 | 372.274 | 17.319.353 | 17.814.210 | US$ 15,4432 |
+| **TOTAL** | **190** | **122.393** | **372.274** | **17.319.353** | **17.814.210** | **US$ 15,4432** |
+
+Snapshot cumulativo da sessão inteira, que também produziu os fechamentos anteriores do dia. Acumulado
+do processo: 573.424.655 tokens, US$ 445,8996. Estimativa pela tabela local de preços, não
+fatura.
+
+---
+
 ## 2026-11-21 · Executor único do NQuantic 4.0.0 adotado na 4a
 
 As duas decisões pendentes da 4a fecharam: a constante `bks.authorization.refusal` e a borda `E17`

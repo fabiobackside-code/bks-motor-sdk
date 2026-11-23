@@ -96,7 +96,8 @@ mesma assinatura e conduz o resto: validação, idempotência, registro e decis�
    registro e o `COMMIT` são o contrato com o motor.
 5. Para recusar, preencha `p_status` e `p_error` com o código de negócio e lance uma exceção. O bloco com
    `EXCEPTION` desfaz o que já foi escrito, log incluído, e devolve a recusa.
-6. Cadastre a transação em `bks.transaction_catalog`, com o nome da `spt`, os contratos e o tempo limite.
+6. Cadastre a transação em `bks.transaction_catalog`, com o nome da `spt`, os contratos, o tempo limite
+   e as três declarações descritas abaixo.
 
 A chamada sem transição, com a action `0` ou só com o bit de registro, não faz nada e devolve
 `p_status` 0. A validação sozinha também não grava: o bloco `Validate` sai antes do registro.
@@ -105,6 +106,35 @@ O bloco com `EXCEPTION` envolve do registro da etapa 1 ao da etapa 2, e o `COMMI
 PostgreSQL não aceita `COMMIT` dentro de bloco com `EXCEPTION`. Por isso a `spt` é chamada por `CALL`,
 fora de transação aberta. Falha inesperada, que não preencheu `p_status`, volta como `Infrastructure`
 `50500`, com o `SQLSTATE` e sem a mensagem do banco, que pode carregar dado da transação.
+
+### As três declarações do catálogo
+
+Cada linha do catálogo declara três colunas `boolean`, todas obrigatórias e sem valor padrão:
+
+| Coluna | Verdadeira quando |
+|---|---|
+| `writes_log` | a transação grava o log de negócio |
+| `uses_idempotency` | a transação exige chave de idempotência |
+| `rule_in_spt` | a regra de negócio roda dentro da `spt` |
+
+Idempotência sem log é recusada pela restrição `ck_transaction_catalog_idempotency_requires_log`. A
+transação com log e sem idempotência grava a linha do log com a chave nula, e nada em `bks.idempotency`.
+Duas linhas sem chave convivem no mesmo tenant e canal.
+
+### O ponto de regra
+
+O template tem um ponto de regra no bloco `Validate` e outro no `Execute`. Preencha os dois só quando a
+regra de negócio da transação vive no banco. Quando ela vive no executor .NET, deixe os dois vazios.
+
+A `spt` não lê o catálogo. O motor lê `rule_in_spt` da linha do catálogo e o passa em
+`p_context`, como `{"bks": {"rule_in_spt": true}}`. O template lê o valor uma vez, na variável
+`v_rule_in_spt`, e ausente vale falso. A recusa no ponto de regra segue a do bloco onde ele está: no
+`Validate`, preencha `p_status` e `p_error` e saia com `RETURN`; no `Execute`, lance a exceção.
+
+### O erro do cancelamento
+
+No `Cancel`, a etapa 2 do registro grava na chave o `error` do `p_payload`, quando o motor o manda. Sem
+ele, vale o `p_error` da `spt`, e sem os dois a chave recebe o `60999`, "A transação não foi executada".
 
 ## A demonstração
 

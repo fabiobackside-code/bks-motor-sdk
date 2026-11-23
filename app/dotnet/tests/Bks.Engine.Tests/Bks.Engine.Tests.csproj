@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <None Include="PublicApi\Bks.Engine.publicapi.txt" CopyToOutputDirectory="PreserveNewest" LinkBase="PublicApi" />
+    <None Include="Sql\Scripts\bks_test.sql" CopyToOutputDirectory="PreserveNewest" LinkBase="Sql\Scripts" />
   </ItemGroup>
 
   <ItemGroup>

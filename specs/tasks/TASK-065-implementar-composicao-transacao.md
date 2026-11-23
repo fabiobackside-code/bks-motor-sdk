@@ -11,7 +11,9 @@ relacionada: [ADR-039, ADR-047, ADR-053]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** TASK-064
-**Status:** Pendente
+**Status:** Concluída em 2026-11-23, na primeira tentativa do LOOP-4: `0 Aviso(s)`, `total: 332 · falhou: 0 ·
+ignorados: 0`. As portas internas são `ICatalogReader`, `ISptRunner` e `IIdempotencyStore`; a linha do
+catálogo ainda sem as três colunas, que a TASK-068 acrescenta
 
 ---
 
@@ -51,12 +53,12 @@ Os testes da TASK-064 passam, guardas incluídas. A suíte inteira segue verde, 
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes passando: 5 e 6
-- [ ] Sem regressões nos testes existentes
-- [ ] `VOCABULARIO.md` e `PublicApi/Bks.Engine.publicapi.txt` batem com o código
-- [ ] README.md e ARCHITECTURE.md atualizados com o que esta task produziu
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] `writing_guard` sem achado no `README.md` e no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes passando: 5 e 6
+- [x] Sem regressões nos testes existentes
+- [x] `VOCABULARIO.md` e `PublicApi/Bks.Engine.publicapi.txt` batem com o código
+- [x] README.md e ARCHITECTURE.md atualizados com o que esta task produziu
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] `writing_guard` sem achado no `README.md` e no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

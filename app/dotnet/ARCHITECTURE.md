@@ -64,7 +64,7 @@ Cada pasta tem um papel, e o papel diz o que ela pode referenciar. A lista de ca
 | abertura da sessão | `Internal/Session/` |
 | adaptador PostgreSQL | `Internal/Database/PostgreSql/` |
 
-Não há papel de cache: a idempotência vem do tipo do executor, e o motor fala com o cache só pela
+Não há papel de cache: a idempotência vem da linha do catálogo, e o motor fala com o cache só pela
 porta pública. O adaptador é do consumidor.
 
 > *Decisão: a idempotência é do motor, no banco, e o cache é só lido (ADR-040).*
@@ -201,6 +201,10 @@ batem. O confronto achou duas diferenças, resolvidas assim:
 - o construtor implícito de um `record` é superfície sem documentação: o tipo público declara o
   construtor sem parâmetros e o documenta.
 
+O primeiro `delegate` público, o `BksSptCall<T>`, trouxe uma terceira. O construtor, o `Invoke`, o
+`BeginInvoke` e o `EndInvoke` dele são implementados pelo runtime e não vão ao XML. Método marcado como
+implementado pelo runtime fica fora da superfície, e o `delegate` entra na lista só pela linha do tipo.
+
 ### Tipo interno no lugar
 
 `InternalPlacementDetector` olha todos os tipos de `Bks.Engine` e recusa tipo de topo não público fora
@@ -242,6 +246,39 @@ O dicionário normativo é `docs/canonical/VOCABULARIO.md`. Os tipos entregues a
 | `BksIdentity` | `Sessions` | identidade resolvida |
 | `IBksIdentityResolver` | `Extensibility` | porta de identidade |
 | `IBksReferenceDateProvider` | `Extensibility` | porta de data de referência |
+| `IBksAuthorizer` | `Extensibility` | porta de autorização, antes do catálogo |
+| `BksAction` | `Sessions.Transactions` | actions por bitmask: `Validate`, `Execute`, `Confirm`, `Cancel` |
+| `BksExecutionMode` | `Sessions.Transactions` | modo da execução; só `Complete` por ora |
+| `BksTransactionContext` | `Sessions.Transactions` | contexto da transação, imutável |
+| `BksEnvelopeSeed` | `Sessions.Transactions` | o contexto e o código, entregues à fábrica do envelope |
+| `BksTransactionEnvelope<TOut>` | `Sessions.Transactions` | a mensagem de cada action |
+| `BksActionMessage` | `Sessions.Transactions` | mensagem de uma action, criada por `From` |
+| `BksSptCall<T>` | `Sessions.Transactions` | a chamada à `spt` amarrada à action |
+| `BksExecutor<TEnvelope, TOut>` | `Sessions.Transactions` | base comum, que o consumidor não deriva |
+| `BksTransactionalExecutor<TEnvelope, TValidation, TOut>` | `Sessions.Transactions` | a base de toda transação |
+
+### Uma base de executor só
+
+O consumidor deriva de `BksTransactionalExecutor<TEnvelope, TValidation, TOut>`, para gravação e para
+consulta. O que muda entre uma e outra é a linha do catálogo, que diz se há log, se há idempotência e se
+a regra mora na `spt`. O tipo do executor não muda nada disso. `BksExecutor<TEnvelope, TOut>` existe para
+o registro restringir o executor a um tipo só. O construtor dela é `private protected`, e por isso nenhum
+tipo de fora do assembly a deriva direto.
+
+Só `ApplyRuleAsync` é abstrato. As demais ações chamam, por padrão, o `BksSptCall<T>` que recebem.
+Assim, o executor de uma transação comum tem um método só.
+
+> *Decisão: um executor só, e o catálogo decide log, idempotência e onde mora a regra (ADR-054).*
+
+### O contexto não guarda o que a `spt` devolve
+
+`BksTransactionContext` é um `record` com todas as propriedades `init`. O motor o monta uma vez, depois
+do catálogo e antes da fábrica do envelope, e o passa por parâmetro, sem `AsyncLocal`. Status, saída e
+erro de cada action voltam no resultado do runner, e o `TransactionId` volta no `BksResult<T>`. Um
+contexto que mudasse no meio da execução faria o envelope e o executor lerem estados diferentes da mesma
+transação.
+
+> *Decisão: o `TransactionId` volta no resultado, e o contexto segue imutável e sem retorno da `spt` (ADR-053).*
 
 ## 5. Composição
 
@@ -265,7 +302,39 @@ do OpenTelemetry, que só vale quando o host cria o provider. O motor não cria 
 Cada porta tem um adaptador padrão, registrado com `TryAdd`, e uma troca explícita, encadeada em
 `AddBksEngine`. A troca remove o registro anterior e aceita o tempo de vida que o consumidor declarar,
 `Scoped` por padrão. Como o padrão entra com `TryAdd`, a troca feita antes de `AddBksEngine` também
-vale.
+vale. A porta de autorização segue a mesma forma: o padrão é o host confiável, `TrustedHostAuthorizer`,
+que autoriza tudo, e `AddBksAuthorizer<T>()` o troca.
+
+### O registro por código
+
+`AddBksTransaction<TIn, TEnvelope, TOut>(code, configure)` roda o `configure` na hora sobre um
+`BksTransactionBuilder<TIn, TEnvelope, TOut>`. O builder guarda a fábrica do envelope e o tipo do
+executor; o construtor dele é interno, e o consumidor só o recebe. A restrição de `.Executor<T>()` é
+`BksExecutor<TEnvelope, TOut>`: um executor de outro envelope ou de outra saída não compila.
+
+O registro de cada código vai para o `TransactionRegistry`, em `Internal/Contract/`, um singleton
+guardado como instância no `IServiceCollection` e consultado por código na execução. Ele guarda o
+registro sem os tipos genéricos, com os tipos de entrada, de saída e do executor à mão. Assim a sessão
+confere `TIn` e `TOut` sem reflexão sobre o builder. O executor entra como `Scoped`.
+
+Falta de envelope, falta de executor e código repetido recusam com `BksCompositionException`, com o
+código na mensagem. O registro não abre conexão e não lê o catálogo. Log, idempotência e onde mora a
+regra ficam na linha do catálogo, lida na execução.
+
+> *Decisão: o registro é tipado, com fábrica de envelope e sem mapeador, e o executor é `Scoped` (ADR-039, ADR-053).*
+
+### As portas internas
+
+Três portas em `Internal/Ports/` separam o pipeline do banco, e a suíte as dubla:
+
+| Porta | O que faz |
+|---|---|
+| `ICatalogReader` | lê a linha ativa do código, sem cache |
+| `ISptRunner` | chama a `spt` e devolve status, saída, erro e `transaction_id` |
+| `IIdempotencyStore` | consulta o desfecho da chave e pede o estado 1 |
+
+As três ainda não têm implementação; a do PostgreSQL vem com o adaptador, em
+`Internal/Database/PostgreSql/`. Nenhuma recebe conexão por parâmetro: a conexão é da sessão.
 
 ## 6. Resultado e erro
 
@@ -401,10 +470,15 @@ nem verifica o esquema ao subir, para que a composição continue sem I/O.
 | Tabela | Papel | Chave e restrições |
 |---|---|---|
 | `bks.schema_version` | versões aplicadas | `version` |
-| `bks.transaction_catalog` | o código, a `spt`, os contratos e o tempo limite de cada transação | `(transaction_code, version)`; uma linha ativa por código; `version > 0`; `timeout_seconds >= 0`, zero é sem limite |
-| `bks.business_log` | o log de negócio, fonte de verdade do desfecho | `(tenant_id, transaction_id)`; uma transação por chave; um estorno ativo por original; `status` só `P` ou `C` |
+| `bks.transaction_catalog` | o código, a `spt`, os contratos, o tempo limite e as três declarações de cada transação | `(transaction_code, version)`; uma linha ativa por código; `version > 0`; `timeout_seconds >= 0`, zero é sem limite; idempotência exige log |
+| `bks.business_log` | o log de negócio, fonte de verdade do desfecho | `(tenant_id, transaction_id)`; uma transação por chave, que pode ser nula; um estorno ativo por original; `status` só `P` ou `C` |
 | `bks.idempotency` | o estado da chave | `(tenant_id, channel, idempotency_key)`; `status` de 1 a 4 |
 | `bks.idempotency_attempt` | a trilha da chave, uma linha por chamada que mudou o estado | a chave mais `sequence` |
+
+As três declarações do catálogo são `writes_log`, `uses_idempotency` e `rule_in_spt`, `boolean NOT NULL`
+sem valor padrão: quem cadastra a transação precisa dizer as três. A restrição
+`ck_transaction_catalog_idempotency_requires_log` recusa idempotência sem log. Com log e sem
+idempotência, a linha do log fica com a chave nula, e o índice único não a compara com outra nula.
 
 O `transaction_id` sai da sequência `bks.transaction_id_seq`, criada no mesmo script do log. O canal
 ausente é gravado como texto vazio, para que a unicidade da chave funcione sem `NULL`.
@@ -427,6 +501,12 @@ A `bks.spx_idempotency` grava o estado e acrescenta uma linha na trilha a cada c
 | `3` erro | `2` | devolve o erro gravado |
 | `4` aguardando decisão | `4` | espera o `Confirm` ou o `Cancel` |
 
+A rotina devolve `p_rows`. Pedir o estado 1 numa chave que já existe sai com `p_rows = 0`, sem mudar a
+chave e sem linha na trilha; os demais caminhos saem com 1. É por esse 0 que quem chama sabe que outra
+execução chegou antes.
+
+> *Decisão: o motor traduz esse 0, a corrida na mesma chave, no erro `40008` (ADR-053).*
+
 A chave só nasce com 1 ou 4 e só se conclui uma vez. Concluir chave ausente ou gravar numa chave
 concluída lança `22023`. Quando o motor funciona direito, ele nunca faz essas chamadas: a consulta da
 chave vem antes e decide. Se uma delas acontece, é defeito do motor, e a exceção o expõe no teste. Uma
@@ -444,7 +524,10 @@ o que a etapa 1 escreveu.
 | Etapa | `Execute` | `Confirm` | `Cancel` |
 |---|---|---|---|
 | 1, antes do negócio | gera o `transaction_id` e insere a linha `P` com o `input` | passa de `P` a `C`, só se a linha não estiver marcada | marca `reversed_at`, só se ainda não estiver marcada |
-| 2, depois do negócio | grava o `output` | grava o `output`, fecha a linha e conclui a chave com 2 e o `output` como dado bruto | grava o `output`, fecha a linha e conclui a chave com 3 e o erro |
+| 2, depois do negócio | grava o `output` | grava o `output`, fecha a linha e conclui a chave com 2 | grava o `output`, fecha a linha e conclui a chave com 3 e o erro |
+
+A etapa 2 do `Confirm` e a do `Cancel` só tocam a chave quando a chamada traz uma; sem chave, fecham a
+linha do log e param ali.
 
 A guarda que não acha a linha devolve `p_rows = 0` e não muda nada; quem decide se isso é erro é a
 `spt`. O cancelamento sem erro informado grava na chave o `60999`, "A transação não foi executada".
@@ -453,8 +536,9 @@ A rotina recebe a action inteira, como a `spt` a recebeu. Ela ignora a validaç�
 exige exatamente uma transição entre `Execute`, `Confirm` e `Cancel`; outra coisa é erro de programação.
 Assim nenhuma `spt` precisa limpar bits antes de chamar, e cada uma não limpa do seu jeito.
 
-O `output` do `Confirm` é o dado bruto do sucesso, e por isso vai para o `raw_data` da chave sem
-parâmetro próprio. Um parâmetro a mais abriria espaço para o log e a chave divergirem.
+O dado bruto do sucesso, o `raw_data` da chave, é o `output` do `Confirm`. Quando o `Confirm` não devolve
+nada, é o `output` que o `Execute` gravou no log. Ele sai do próprio log, sem parâmetro próprio: um
+parâmetro a mais abriria espaço para o log e a chave divergirem.
 
 A recuperação lê pela `bks.spx_recover_transaction`, pelo id ou pela chave, e devolve o cabeçalho, o
 status, a marca de estorno, o `info_execute` e o estado da chave. Os passos vêm da trilha, pela
@@ -488,6 +572,11 @@ A guarda recusa com `50600` a chamada que transita sem o bit de registro, quando
 sem transição, a `0` ou o bit de registro sozinho, não faz nada. O registro e o negócio rodam num bloco só
 com `EXCEPTION`, e a recusa de negócio é uma exceção lançada depois de preencher `p_status`: assim a
 falha desfaz também o log. A falha que não preencheu `p_status` volta como `Infrastructure` `50500`.
+
+O `Validate` e o `Execute` têm um ponto de regra, que só age quando o motor manda
+`{"bks": {"rule_in_spt": true}}` em `p_context`. O motor tira o valor do catálogo; a `spt` não lê o
+catálogo, e o valor ausente vale falso. No `Cancel`, a etapa 2 do registro conclui a chave com o `error`
+do `p_payload`, quando o motor o manda, e com o `p_error` da `spt` quando não manda.
 
 ### A demonstração
 

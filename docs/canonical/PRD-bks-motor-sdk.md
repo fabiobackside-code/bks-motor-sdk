@@ -1,21 +1,21 @@
 ---
 projeto: bks-motor-sdk
-version: 11
-baseado_em: docs/canonical/CONTEXT.md (v17)
+version: 12
+baseado_em: docs/canonical/CONTEXT.md (v19)
 status: rascunho
-atualizado: 2026-11-16
+atualizado: 2026-11-22
 ---
 
 # PRD (documento de requisitos do produto) — bks-motor-sdk
 
 **Status:** Rascunho
-**Versão:** 11
+**Versão:** 12
 **Owner:** Fabio (autor)
 **Criado:** 2026-09-09
-**Atualizado:** 2026-11-16
+**Atualizado:** 2026-11-22
 
 > **Documento único.** §5 traz o comportamento; §5b, a forma .NET. Todo requisito rastreia para uma
-> seção do `docs/canonical/CONTEXT.md` (v17) ou para um ADR, citado nas tabelas de rastreio. Onde o contexto é omisso, o ponto aparece
+> seção do `docs/canonical/CONTEXT.md` (v19) ou para um ADR, citado nas tabelas de rastreio. Onde o contexto é omisso, o ponto aparece
 > em §12 — nunca preenchido por inferência.
 >
 > **Numeração.** Os códigos são R (requisito funcional), RN (forma .NET), NF (não funcional), A
@@ -24,32 +24,33 @@ atualizado: 2026-11-16
 
 ---
 
-## 0. O que mudou desde a v10
+## 0. O que mudou desde a v11
 
-A v10 nasceu do CONTEXT v13, e o canônico foi à v17 com seis decisões. Elas fixam a forma da composição
-e da sessão e alinham a sessão e o esquema ao NQuantic 3.x. Também ligam o bit `Register` ao tipo do
-executor e tiram da trilha os passos da recuperação. [CONTEXT §O que mudou desde v16;
-`docs/history/CONTEXT-v13` a `v16`]
+A v11 nasceu do CONTEXT v17. O canônico foi à v19 com três decisões. O ADR-052 fechou o contrato das
+rotinas e da `spt`. O ADR-053 partiu a transação em quatro FEATs e fechou o contrato do executor. O
+ADR-054 adotou o executor único do NQuantic 4.0.0 e passou ao catálogo a decisão sobre log, idempotência
+e onde mora a regra. [CONTEXT §O que mudou desde v18; `docs/history/CONTEXT-v18-2026-11-22.md`]
 
 <!-- bks-escrita: ignorar -->
 
-| Eixo | v10 | v11 | Requisito | Fonte |
+| Eixo | v11 | v12 | Requisito | Fonte |
 |---|---|---|---|---|
-| Options | campos a fixar; destino de `UserId?` em aberto | `AddBksEngine(options)` com a `record` pronta; `Database`, `ConnectionSecretName`, `Secrets`, padrão `60999`; **sem `UserId?`** | R1, RN6, RN37 | ADR-047 |
-| Abertura da sessão | cabeçalho sem tipo; porta de segredo sem nome | `BksRequestHeader`; `IBksSecretProvider`; SSL exigido fora de `localhost`; data de referência resolvida uma vez | R5, R16, RN17, RN47 | ADR-047 |
-| Replay | marca de replay no resultado | **sem marca**: o replay devolve o resultado intacto e aparece na telemetria | R67, RN8 | ADR-048 |
-| Telemetria | nomes como artefato da FEAT de telemetria | nomes como constantes públicas de `BksDiagnostics`; erro no span com `error.type` | RN23 | ADR-048 |
-| API de exemplo | sete usos mínimos | três domínios — carteira, academia e clínica —, com SQL próprio; `422` com a coleção inteira em toda recusa | RN40 | ADR-046, ADR-048 |
-| Registro durável | journal de três tabelas mais o log | **sem journal**: log, chave e trilha no schema `bks`; estado da chave de 1 a 4 | R50 revogado, R51, R52, R62, R122 | ADR-049 |
-| Catálogo | lido por rotina | lido por `SELECT` no adaptador; a única leitura fora de rotina | R18 | ADR-049 |
-| Estorno | marca na confirmação do estorno; reusa o cancelar da `spt` original | `spt` própria do estorno; **marca no executar**, desfeita no cancelar dele; recusas `60600` a `60604` | R83, R97, R99 | ADR-049 |
-| Bit de registro | em toda transicionadora | **só no executor transacional**; a `spt` que persiste recusa a chamada sem ele | R38, R123 | ADR-050 |
-| Passos da recuperação | do journal | da trilha da chave | R82 | ADR-051 |
-| Recorte | guardas e composição em curso | guardas e composição **concluídas**; esquema SQL **aprovado** | §9 | `STATUS.md` |
+| Executor | duas bases, transacional e direto | **uma base**, para gravação e consulta; toda transação percorre validar, regra, executar e confirmar | R107 revogado, R127, R108, R109, RN20 | ADR-054 |
+| Catálogo | o tipo do executor decidia log e `[20]` | **três declarações por código**: grava log, usa idempotência, regra na `spt`; sem padrão; idempotência exige log | R18, R30, R38, R104, R128 | ADR-054 |
+| Regra na `spt` | só quando a guarda precisa do dado sob lock | **por código**: o motor não chama a regra da aplicação e informa a `spt` pelo contexto de domínio | R36, R129, R126 | ADR-054 |
+| Chave de idempotência | obrigatória, com fallback gerado | **opcional**, exigida só no código com idempotência, depois do catálogo; o motor não gera | R6 revogado, R124 | ADR-053, ADR-054 |
+| Log | chave obrigatória | **aceita linha sem chave**, no código com log e sem idempotência | R132, R54 | ADR-054 |
+| Chave em andamento | a `[20]` só consultava | a `[20]` grava a chave pendente antes do executar; a corrida vira recusa de contrato; falha antes do commit e tempo limite têm destino fixo | R131, R37, R74 | ADR-053 |
+| Compensação | na F3 | **na 4a**, com o erro da causa levado à chave pela `spt` | R85, R62, §9 | ADR-053 |
+| Autorização | recebia o contexto da transação | recebe identidade, código e máscara; **antes do catálogo**, sem tocar no banco | R9, RN17, cenário 1 | ADR-053 |
+| Contrato | `JsonSchema.Net`, draft 2020-12 | `NJsonSchema`, draft-07; o contrato de saída confere a saída da `spt` | R20, RN5, RN19 | ADR-053 |
+| Códigos | artefato do release | os da 4a fixados | R116, R133, R79 | FEAT-transacao-executor |
+| Recorte | a FEAT de transação a especificar; esquema SQL aprovado | esquema SQL **concluído**; transação em **quatro FEATs**, a 4a aprovada e em implementação | §9 | ADR-053, `STATUS.md` |
+| Consulta | executor direto, cenário 19 | transação completa sem log nem idempotência, cenário 22 | cenário 19 revogado, cenários 22 a 24 | ADR-054 |
 
 <!-- /bks-escrita -->
 
-A v10 está em `docs/history/PRD-v10-2026-11-16.md`, com o que mudou desde a v9.
+A v11 está em `docs/history/PRD-v11-2026-11-22.md`, com o que mudou desde a v10.
 
 ---
 
@@ -83,7 +84,7 @@ pública. [CONTEXT §A plataforma, §A escolha do banco, §A entrega 1.0.0]
   compensação; a aplicação escreve a regra [CONTEXT §O que o motor dá, §O executor]
 - ciclo de vida explícito da transação, com estado durável, recuperação, decisão posterior e
   compensação [CONTEXT §Ciclo de vida, §Modos de execução, §Recuperação e estorno]
-- idempotência imposta pelo tipo de transação, com replay barato [CONTEXT §A idempotência, §Replay]
+- idempotência ligada por código no catálogo, com replay barato [CONTEXT §A idempotência, §Replay]
 - segurança injetável, à espera de uma API-ACL futura, sem prender o motor a um provedor
   [CONTEXT §Segurança]
 - observabilidade embutida: o motor mede e rastreia sem a aplicação montar span à mão
@@ -135,15 +136,16 @@ motor atravessa as duas pontas.
   [CONTEXT §Layout do repositório, §A entrega 1.0.0]
 - Pipeline de quatro etapas de ordem fixa, precedido da autorização [CONTEXT §Steps]
 - Contrato fixo de `spt` [CONTEXT §O layout da spt]
-- Registro tipado por código, catálogo de transações com tempo limite e contrato permanente
-  [CONTEXT §Registro, catálogo e contrato]
-- **Executor obrigatório**, transacional ou direto, que conduz a cadeia de actions [CONTEXT §O executor]
+- Registro tipado por código, catálogo de transações com tempo limite e as declarações de log,
+  idempotência e regra na `spt`, e contrato permanente [CONTEXT §Registro, catálogo e contrato]
+- **Executor obrigatório**, de base única, que conduz a cadeia de actions de toda transação, gravação ou
+  consulta [CONTEXT §O executor]
 - Modos completo, avaliação e pendente, com a decisão posterior da pendente [CONTEXT §Modos de execução]
 - Portas de identidade, autorização, segredo, cifra, data de referência e cache de idempotência
   [CONTEXT §Portas outbound, §Segurança]
 - Máquina de estados, com recuperação, decisão e estorno [CONTEXT §Ciclo de vida]
-- Idempotência imposta pelo tipo do executor, no banco, com cache opcional só lido pelo motor
-  [CONTEXT §A idempotência]
+- Idempotência ligada por código no catálogo, no banco, com cache opcional só lido pelo motor
+  [CONTEXT §A idempotência, §Catálogo de transações]
 - Registro durável em log, chave e trilha, sem journal separado, com o log como fonte de verdade [CONTEXT §Registro: log, chave e trilha]
 - Observabilidade por OpenTelemetry: spans, métricas e composição a pedido do cliente [CONTEXT §Telemetria]
 - **Vocabulário normativo com dez guardas executáveis** [CONTEXT §Vocabulário normativo e guardas]
@@ -166,13 +168,13 @@ motor atravessa as duas pontas.
 | Banco por transação | um banco por motor | §A escolha do banco |
 | ORM, SQL ad-hoc | procedure-only vale por construção: nenhuma porta pública leva a conexão | §Escopo/Fora |
 | **Runner do consumidor** | o runner é interno | §Escopo/Fora, ADR-039 |
-| **Desligar a idempotência de transação que grava** | imposta pelo tipo do executor | §Escopo/Fora, ADR-040 |
+| **Opção de sessão ou de configuração que desligue a idempotência** | a idempotência é declarada por código no catálogo | §Escopo/Fora, ADR-054 |
 | **Gravar ou aquecer o cache de idempotência** | o motor só lê; aquecer é do consumidor | §Escopo/Fora, ADR-040 |
-| **Regra de negócio na base do executor** | a base conduz a cadeia; a regra é a do consumidor | §Escopo/Fora, ADR-039 |
+| **Regra de negócio na base do executor** | a base conduz a cadeia; a regra é a do consumidor, na aplicação ou na `spt` | §Escopo/Fora, ADR-039, ADR-054 |
 | **Governança da pendente** | quem decide e quando, prazo, pendência abandonada, alçada e consulta de pendentes em aberto | §Modos de execução, ADR-042 |
 | RPC do Supabase via PostgREST | só expõe `FUNCTION`; a `spt` é `PROCEDURE` | §O banco |
 | Adaptador de cofre de credencial, identity provider específico, validação de token própria | a porta existe; a fonte entregue é o host | §Escopo/Fora, §Segurança |
-| Implementação de cifra | a porta entra no contrato; o algoritmo vem depois | §Portas outbound |
+| Implementação de cifra | a porta entra no contrato; o algoritmo vem depois; nenhum marco da 4a a usa | §Portas outbound, ADR-053 |
 | Licença, HSM, SQLCLR, objetos `spi` e `spc` | do NQuantic, sem papel aqui | §Escopo/Fora |
 | Publicação de evento (broker) | o consumidor tem o log de negócio e publica no próprio host | §Escopo/Fora |
 | Scheduler / varredura de transação órfã | o motor entrega a recuperação; a varredura é do host | §Escopo/Fora |
@@ -199,11 +201,12 @@ motor atravessa as duas pontas.
 | # | Requisito | Prio | Fonte no CONTEXT |
 |---|---|---|---|
 | R1 | A configuração estática tem: identificador de tenant, timeout de execução, a mensagem/código padrão de falha, os segredos a registrar e a chave de banco. **A string de conexão não faz parte da configuração.** Não há identidade de usuário opcional na configuração: o Worker põe o próprio usuário no cabeçalho. | P0 | §Sessão e configuração, ADR-047 |
-| R2 | A configuração estática é única no processo. **A sessão é uma por unidade de trabalho** — uma por requisição na API, uma por unidade de trabalho no Worker —, aberta e descartada pelo consumidor; o descarte fecha a conexão e o escopo. A sessão abre um escopo do contêiner, e o executor e as etapas vivem nele. | P0 | §Sessão e configuração, §Usuários, ADR-039 |
+| R2 | A configuração estática é única no processo. **A sessão é uma por unidade de trabalho** — uma por requisição na API, uma por unidade de trabalho no Worker —, aberta e descartada pelo consumidor; o descarte fecha a conexão e o escopo. A sessão abre um escopo do contêiner, e o executor e as etapas vivem nele. **Uma conexão serve a sessão**, e o uso concorrente da mesma sessão é recusado com erro de contrato. | P0 | §Sessão e configuração, §Usuários, ADR-039, ADR-053 |
 | R3 | ~~O escopo "único no processo" só é aceito quando a identidade de usuário vem da configuração.~~ **Revogado:** não há mais escopo de sessão configurável. | — | ADR-039 |
 | R4 | Nem a composição nem a abertura da sessão fazem I/O: o processo sobe com o banco fora do ar. | P0 | §Sessão e configuração, §TXC e composição |
 | R5 | A data de referência é resolvida por porta opcional, **uma vez, na abertura da sessão**; sem provedor registrado, fica ausente. | P1 | §Sessão e configuração, ADR-047 |
-| R6 | Toda transação carrega chave de idempotência obrigatória; ausente, o motor gera um fallback. A chave pertence à transação, não à sessão. | P0 | §Sessão e configuração |
+| R6 | ~~Toda transação carrega chave de idempotência obrigatória; ausente, o motor gera um fallback.~~ **Revogado:** a chave é opcional e o motor não a gera (R124). | — | ADR-053, ADR-054 |
+| R124 | **A chave de idempotência é parâmetro opcional da execução** e pertence à transação, não à sessão. Só o código que usa idempotência a exige: nula ou vazia, recusa com erro de contrato, **depois da leitura do catálogo**. No código sem idempotência, a chave informada não é lida. O motor não gera chave. | P0 | §Sessão e configuração, §Registro por código, ADR-053, ADR-054 |
 | R7 | O contexto da transação (identidade, rastreio e modo) viaja por parâmetro, nunca por estado ambiente; as portas o recebem inteiro. **É somente leitura para o consumidor e não carrega o retorno da `spt`.** O que não muda entre requisições é configuração; o resto viaja no contexto. | P0 | §TXC e composição |
 
 ### Segurança
@@ -211,10 +214,10 @@ motor atravessa as duas pontas.
 | # | Requisito | Prio | Fonte no CONTEXT |
 |---|---|---|---|
 | R8 | Na abertura da sessão, a porta de identidade converte credencial opaca e cabeçalhos numa identidade (sujeito, tenant, papéis, escopos, claims) e preenche usuário, canal e aprovador. | P0 | §Segurança, §Portas outbound |
-| R9 | Antes da etapa `[10]`, por transação, a porta de autorização decide se a identidade pode executar aquele código, naquele canal, com aquela action. É **pré-condição fixa**: o consumidor não a reordena nem a desliga, e a recusa encerra antes de qualquer etapa. | P0 | §A autorização precede o pipeline |
+| R9 | Por transação, **antes da leitura do catálogo e sem tocar no banco**, a porta de autorização decide se a identidade pode executar aquele código com a máscara de actions pedida. Recebe a identidade, o código e a máscara, não o contexto da transação, e responde sim ou não pelo resultado. É **pré-condição fixa**: o consumidor não a reordena nem a desliga, e a recusa encerra antes de qualquer etapa. | P0 | §A autorização precede o pipeline, ADR-053 |
 | R10 | O adaptador padrão de identidade e de autorização é "host confiável": aceita a identidade já resolvida pelo host e autoriza tudo. | P0 | §Segurança |
 | R11 | A string de conexão e os demais segredos vêm **só da porta de segredo**, pedida por sessão. O adaptador padrão é um repositório em memória, preenchido na composição com o que foi setado na configuração. O segredo não revela o valor na representação textual. | P0 | §Sessão e configuração, §Segurança |
-| R12 | A porta de cifra (cifrar, decifrar, verificar) faz parte do contrato; a 1.0.0 não entrega implementação. | P1 | §Portas outbound |
+| R12 | A porta de cifra (cifrar, decifrar, verificar) faz parte do contrato; a 1.0.0 não entrega implementação, e a 4a não a usa. | P1 | §Portas outbound, ADR-053 |
 | R13 | Um adaptador externo consegue construir a identidade por conta própria. Nenhum registro de adaptador faz I/O. | P0 | §Segurança |
 | R14 | Erro de montagem na composição dispara falha de composição própria, na subida, e **nunca vira resultado**. | P0 | §Segurança, §Registro por código |
 | R15 | As portas de auditoria não aceitam valor sensível na assinatura. | P1 | §Segurança |
@@ -227,9 +230,9 @@ motor atravessa as duas pontas.
 | R17 | O consumidor registra cada tipo de transação **por código**, num registro tipado que liga a entrada, o envelope, a saída, **a fábrica do envelope**, o executor e as etapas opcionais. **Não há mapeador.** Quem chama só vê "executar o código X com esta entrada"; o envelope fica escondido. | P0 | §Registro por código, ADR-039 |
 | R101 | O executor e as etapas são registrados **por tipo** e resolvidos do escopo da sessão. Podem **depender de portas da própria aplicação**, recebidas na construção, com o tempo de vida que o host registrou — por requisição inclusive. O consumidor não escreve fábrica de dependência. | P0 | §Registro por código, ADR-039 |
 | R111 | **A fábrica do envelope é obrigatória e pura**: monta o envelope a partir da semente do motor e da entrada. Uma segunda função, opcional, **reidrata** o envelope a partir do que foi gravado, quando o gravado difere do pedido; reidratação que devolve nulo recusa a decisão sem chamar a `spt`. Depois de qualquer das duas, o motor repõe a saída e o estado. Falta de envelope, falta de executor ou código repetido recusam a composição na subida, nomeando o código. | P0 | §Registro por código, ADR-039 |
-| R18 | O catálogo de transações guarda código, versão, `spt`, contrato de entrada, contrato de resposta, ativo e **tempo limite da `spt`**, com uma linha ativa por código. É lido **por transação, sem cache**, por consulta direta no adaptador — a única leitura fora de rotina; toda escrita do motor é por procedure. O tempo limite tem padrão de 30 segundos, `0` é sem limite, e o motor o aplica a toda action daquela transação, sem expô-lo na superfície pública. | P0 | §Catálogo de transações, ADR-049 |
+| R18 | O catálogo de transações guarda código, versão, `spt`, contrato de entrada, contrato de resposta, ativo, **tempo limite da `spt`** e **as três declarações de R128**, com uma linha ativa por código. O nome da `spt` é conferido no formato antes da chamada. É lido **por transação, sem cache**, por consulta direta no adaptador — a única leitura fora de rotina; toda escrita do motor é por procedure. O tempo limite tem padrão de 30 segundos, `0` é sem limite, e o motor o aplica a toda action daquela transação, sem expô-lo na superfície pública. | P0 | §Catálogo de transações, ADR-049, ADR-053, ADR-054 |
 | R19 | O contrato é fixo por código: contrato novo exige código novo. A versão só memoiza a conferência; não decide a reidratação de transação antiga. | P0 | §Contrato permanente |
-| R20 | O JSON Schema confere **a mensagem, não o envelope**: a entrada da transação e o payload que vai à `spt`, no draft 2020-12. A conferência é memoizada por (código, versão, tipo). **O batimento usa o nome que o serializador do motor escreve** e é testado contra ele. | P0 | §Contrato permanente |
+| R20 | O JSON Schema confere **a mensagem, não o envelope**: o contrato de entrada confere o payload que vai à `spt`, e o de resposta, a saída da `spt`, no draft-07. A saída fora do contrato depois do executar compensa; depois do confirmar, devolve o erro com a identidade da transação, porque a confirmada não se desfaz. A conferência é memoizada por (código, versão, tipo). **O batimento usa o nome que o serializador do motor escreve** e é testado contra ele. | P0 | §Contrato permanente, ADR-053 |
 | R21 | As actions são executadas por um **runner interno** sobre a `spt`; não há runner do consumidor. A mensagem de cada action é produzida pelo envelope num tipo selado, que recusa texto cru e o próprio envelope; o motor a serializa uma vez, e o mesmo JSON vai à `spt` e ao log. Identidade da transação, gravação do log e leitura do estado são sempre do motor. | P0 | §Ações no envelope e runner interno, ADR-039 |
 | R22 | ~~Um executor-template **opcional** traz pronto o encadeamento.~~ **Revogado:** o executor é obrigatório (R107). | — | ADR-039 |
 | R102 | **Depois que a `spt` do `Confirm` confirmou, nada muda o resultado.** O que a ação do executor faz depois da `spt` do `Confirm` vai ao span se falhar, e a resposta é sucesso; depois da `spt` do `Cancel`, a resposta é a falha que motivou a compensação. Exceção e cancelamento da chamada incluídos. Vale na execução e na decisão da pendente. Desfazer uma confirmada só por estorno. | P0 | §O executor, ADR-029, ADR-039 |
@@ -239,9 +242,12 @@ motor atravessa as duas pontas.
 
 | # | Requisito | Prio | Fonte no CONTEXT |
 |---|---|---|---|
-| R107 | **Todo tipo de transação tem um executor**, derivado de uma de duas bases do motor, numa hierarquia fechada: o **transacional**, para transação que grava, e o **direto**, para consulta. O consumidor não estende a base comum. | P0 | §O executor, ADR-039 |
-| R108 | **A base transacional conduz** validar → regra → executar → confirmar e, quando algo falha depois do executar, **chama o cancelar**. Ordem, tratamento de falha e compensação são privados da base. A recuperação é do motor. | P0 | §Quem encadeia as actions, §O executor |
-| R109 | Cada ação do executor transacional — validar, executar, confirmar, cancelar — **recebe a chamada à `spt` amarrada à própria action**, e o corpo padrão é chamá-la. **Só a regra é obrigatória**; as ações são sobrescrevíveis, para chamar sistema externo antes ou depois da `spt`. O dado externo que a `spt` precisa gravar entra pelo envelope. | P0 | §O executor |
+| R107 | ~~Todo tipo de transação tem um executor, derivado de uma de duas bases: o transacional e o direto.~~ **Revogado:** há uma base só (R127). | — | ADR-054 |
+| R127 | **Todo tipo de transação tem um executor, derivado da base única do motor**, para gravação e consulta; o consumidor não estende a âncora comum. **Toda transação percorre validar → regra → executar → confirmar**, ou cancelar quando falha. Na consulta, a regra pode só devolver o que o validar trouxe, e o confirmar e o cancelar da `spt` não fazem nada além do que o log pedir. A falha depois do executar é compensada em toda transação, consulta inclusive. | P0 | §O executor, ADR-039, ADR-054 |
+| R128 | **O catálogo decide, por código, três coisas que o tipo do executor decidia:** se a transação grava log, o que liga o bit de registro; se usa idempotência, o que liga a `[20]`; e se a regra mora na `spt`. As três são declaradas em toda linha, sem valor padrão, e esquecer uma é erro na carga do catálogo. **Sem log não há idempotência**, por restrição do banco. O modo pendente exige log. No código sem log, a identidade da transação volta vazia. | P0 | §O executor, §Catálogo de transações, ADR-054 |
+| R129 | **Com a regra declarada na `spt`, o motor não chama a regra da aplicação** e informa a `spt` pelo contexto de domínio; a `spt` aplica a regra nos pontos de regra do validar e do executar. Ausente ou nulo, o modo vale "regra na aplicação". Quem chama a `spt` fora do motor decide o modo pelo mesmo campo. A transação que existe nos dois modos, dois códigos sobre a mesma `spt`, tem teste de paridade, com o mesmo desfecho. | P0 | §O papel da spt, §O executor, ADR-054 |
+| R108 | **A base conduz** validar → regra → executar → confirmar e, quando algo falha depois do executar, **chama o cancelar**. Ordem, tratamento de falha e compensação são privados da base. A recuperação é do motor. | P0 | §Quem encadeia as actions, §O executor |
+| R109 | Cada ação do executor — validar, executar, confirmar, cancelar — **recebe a chamada à `spt` amarrada à própria action**, e o corpo padrão é chamá-la. **Só a regra é obrigatória**; as ações são sobrescrevíveis, para chamar sistema externo antes ou depois da `spt`. O dado externo que a `spt` precisa gravar entra pelo envelope. | P0 | §O executor |
 | R110 | A base guarda em tempo de execução: a chamada só aciona a `spt` da própria action; **a segunda chamada na mesma ação é recusada**; ação transicionadora que devolve sucesso **sem chamar a `spt`** vira erro tipado. | P0 | §O executor |
 | R33 | ~~`[40]` chama uma action por vez; o motor não encadeia actions.~~ **Revogado:** quem encadeia é a base do executor (R108). | — | ADR-039 |
 
@@ -256,18 +262,19 @@ motor atravessa as duas pontas.
 | R27 | Os parâmetros são ligados **por nome** no adapter, nunca por posição. | P0 | §O layout da spt |
 | R28 | O motor transporta o contexto de domínio e o payload **sem os abrir**. Ambos são JSON sem teto de tamanho. | P0 | §O layout da spt, §Dados |
 | R29 | Os objetos de banco usam `snake_case` sem aspas e só os prefixos `spt` (transação), `spx` (auxiliar) e `fcn` (function). | P0 | §Acesso a dados |
+| R126 | Nesta versão, **o contexto de domínio que o motor passa à `spt` leva só o modo da regra**, em toda chamada, e é gravado no log. | P0 | §TXC e composição, ADR-054 |
 
 ### Steps
 
 | # | Requisito | Prio | Fonte no CONTEXT |
 |---|---|---|---|
-| R30 | O pipeline tem **quatro etapas** de ordem fixa: `[10]` Validation, `[20]` Idempotency, `[40]` Processing, `[50]` PostProcessing. `[40]` é sempre obrigatória; `[20]` é obrigatória no executor transacional e não existe no direto. O consumidor não reordena; só decide se registra as opcionais. Os números se mantêm porque nomeiam os spans. | P0 | §Steps, ADR-043 |
+| R30 | O pipeline tem **quatro etapas** de ordem fixa: `[10]` Validation, `[20]` Idempotency, `[40]` Processing, `[50]` PostProcessing. `[40]` é sempre obrigatória; `[20]` existe só no código que usa idempotência (R128). O consumidor não reordena; só decide se registra as opcionais. Os números se mantêm porque nomeiam os spans. | P0 | §Steps, ADR-043, ADR-054 |
 | R31 | `[10]` é **validação pura da entrada** — as regras mínimas de acionamento. Não lê o banco nem chama sistema externo, porque roda também na avaliação. A transformação da entrada no envelope é da fábrica do envelope; o enriquecimento por leitura vai no validar do executor. | P0 | §Steps, ADR-039, ADR-043 |
 | R32 | Cada etapa só pode acionar as actions permitidas a ela, **fixadas pela base da etapa**, não declaradas: `[10]`, nenhuma; `[20]`, validar, pelo motor; `[40]`, todas; `[50]`, confirmar e cancelar. **O tipo impede registrar a etapa no lugar errado.** | P0 | §Steps, ADR-044 |
 | R34 | `[50]` serve à conclusão de perna em arquitetura baseada em eventos e à difusão do resultado. Roda também em falha e não monta resposta. A não crítica roda **desacoplada da resposta**; a crítica, **antes** dela (R94). | P0 | §Steps |
 | R35 | A base de etapa provê posição, actions permitidas e o ponto que o consumidor implementa; abre o span, mede, captura erro e fecha. Quem escreve uma etapa de negócio **não escreve instrumentação**. | P0 | §Steps |
-| R36 | A regra de negócio roda no **ponto de regra do executor** ou, em parte, na `spt`, quando a guarda precisa do dado sob lock. `[10]` só valida a entrada. | P0 | §O papel da spt, §Steps |
-| R37 | Requisição duplicada com a primeira execução ainda em curso recebe erro de execução em andamento. **O motor não espera.** | P0 | §Por que `[20]` não é redundante |
+| R36 | A regra de negócio roda no **ponto de regra do executor** ou, em parte, na `spt`, quando a guarda precisa do dado sob lock; ou inteira na `spt`, quando o código a declara ali (R129). `[10]` só valida a entrada. | P0 | §O papel da spt, §Steps, ADR-054 |
+| R37 | Requisição duplicada com a primeira execução ainda em curso recebe erro de execução em andamento. **O motor não espera.** Até a 4b, é recusa de contrato, que cobre também duas requisições simultâneas com a mesma chave. | P0 | §Por que `[20]` não é redundante, ADR-053 |
 
 ### Modos de execução
 
@@ -275,13 +282,14 @@ motor atravessa as duas pontas.
 |---|---|---|---|
 | R112 | **Completo:** contrato → `[10]` → `[20]` → executor (validar → regra → executar → confirmar) → `[50]`. **Pendente:** o mesmo, mas o executor para depois do executar, e a chave fica **aguardando decisão**, com a saída gravada; "aguardando" não vence por tempo. **Avaliação:** contrato → `[10]` → validar e regra; **nada persiste**, a chave não é consumida e a `[50]` não roda. A avaliação responde o que a execução responderia até a regra. | P0 | §Modos de execução, ADR-039, ADR-042 |
 | R113 | **A pendente é achada pela identidade da transação mais o código**, no tenant da sessão — não pela chave de idempotência. Confirmar e cancelar a pendente percorrem recuperação → conferência do cabeçalho → aceitação → ação do executor → `[50]`, e **reidratam o envelope** pela fábrica do registro. O reenvio da chave de uma pendente devolve a saída e a identidade da transação, sem executar de novo. | P0 | §Modos de execução, ADR-042 |
-| R114 | O modo viaja no contexto da transação. **O resultado não distingue "executou e aguarda" de "confirmou"**: quem distingue é a rota chamada. O pendente vale só para o executor transacional. Todos os modos devolvem a **coleção de erros inteira**, por um núcleo único de execução. | P0 | §Modos de execução |
+| R114 | O modo viaja no contexto da transação. **O resultado não distingue "executou e aguarda" de "confirmou"**: quem distingue é a rota chamada. O pendente exige log no código (R128). Todos os modos devolvem a **coleção de erros inteira**, por um núcleo único de execução. | P0 | §Modos de execução |
 
 ### Idempotência
 
 | # | Requisito | Prio | Fonte no CONTEXT |
 |---|---|---|---|
-| R104 | **A idempotência é imposta pelo tipo do executor**: todo transacional recebe a `[20]`, sempre; o direto, nunca. Não há opção que a desligue. O armazenamento da chave é **interno**, no banco do motor. **Quem conclui a chave é a `spx` de log**, no confirmar e no cancelar, atômica com o negócio; o motor conduz as outras mudanças — pendente depois do executar, erro antes da compensação, aguardando decisão. | P0 | §A idempotência, ADR-040 |
+| R104 | **A idempotência é declarada por código no catálogo** (R128): o código que a usa recebe a `[20]`; o que não usa executa a cada chamada, sem ler nem gravar a chave. Não há opção de sessão ou de configuração que a ligue ou desligue. O armazenamento da chave é **interno**, no banco do motor. **Quem conclui a chave é a `spx` de log**, no confirmar e no cancelar, atômica com o negócio; o motor conduz as outras mudanças: pendente antes do executar, erro da falha antes do commit do executar e aguardando decisão. | P0 | §A idempotência, ADR-040, ADR-053, ADR-054 |
+| R131 | **A chave entra em andamento uma vez.** A `[20]` grava a chave pendente antes do executar; pedir pendente numa chave que já existe não muda nada e devolve zero linhas, e o motor recusa a requisição repetida antes do log. Falha antes do commit do executar conclui a chave com erro, gravada pelo motor. **Tempo limite no executar ou no confirmar deixa a chave pendente, sem compensar**: o desfecho é desconhecido, e a recuperação o apura pelo log. | P0 | §A chave de idempotência e a trilha, ADR-053 |
 | R105 | **Um cache opcional fica na frente do banco, e o motor só o lê**: consulta antes do banco, **nunca grava**. O cache responde só desfecho final — concluída com sucesso, concluída com erro; pendente, aguardando e ausência vão ao banco. O cache pode esquecer uma chave, nunca responder diferente do banco. Quem o aquece é um mecanismo do consumidor, fora do motor; o estorno automático da `[50]` crítica, que leva a chave a erro, também é dele acompanhar. | P0 | §A idempotência |
 | R115 | O cache é **crítico ou não crítico**, declarado no registro; o padrão é não crítico. **Não crítico que falha:** segue pelo banco, e a falha vai à telemetria. **Crítico que falha:** recusa antes de executar, com erro tipado próprio. | P0 | §A idempotência, ADR-040 |
 | R106 | ~~No modo sem replay, a `[20]` não roda.~~ **Revogado:** não há modo que desligue a idempotência. | — | ADR-040 |
@@ -291,7 +299,7 @@ motor atravessa as duas pontas.
 
 | # | Requisito | Prio | Fonte no CONTEXT |
 |---|---|---|---|
-| R38 | As actions públicas são **quatro**, combináveis por bitmask: validar (1), executar (2), confirmar (4) e cancelar (8). O registro (16) não é exposto; o motor o liga no executar, no confirmar e no cancelar **do executor transacional**, sempre, e nunca na chamada do executor direto. O tipo do executor decide; não há opção do consumidor nem coluna no catálogo. | P0 | §Valores e combinação, ADR-007, ADR-050 |
+| R38 | As actions públicas são **quatro**, combináveis por bitmask: validar (1), executar (2), confirmar (4) e cancelar (8). O registro (16) não é exposto; o motor o liga no executar, no confirmar e no cancelar **do código que grava log** (R128), e nunca no validar. Sem log, a `spt` recebe só a action. | P0 | §Valores e combinação, ADR-007, ADR-054 |
 | R39 | O motor recusa **duas transicionadoras na mesma chamada**. Validar combina com uma transicionadora, ou vai sozinho. | P0 | §Valores e combinação |
 | R40 | O motor é sempre two-phase: executar deixa em "executada", confirmar leva a "confirmada". **No modo completo, quem dispara a segunda fase é a base do executor; no pendente, o consumidor, pela decisão da pendente.** | P0 | §Valores e combinação, §Modos de execução, ADR-039 |
 | R41 | Action não implementada na `spt` é no-op, não erro. | P0 | §O que o motor NÃO garante |
@@ -311,10 +319,11 @@ motor atravessa as duas pontas.
 |---|---|---|---|
 | R50 | ~~O journal do motor persiste em três tabelas — transação, passos e idempotência.~~ **Revogado:** não há journal; o registro durável é o de R122. | — | ADR-049 |
 | R122 | **O estado durável fica em três tabelas do schema do motor**: o log de negócio, a chave de idempotência e a trilha da chave, uma linha por chamada que mudou o estado. Os estados operacionais — pendente, em execução, execução desconhecida e compensação falhada — são apurados pela chave, pela trilha e pelo log, e nenhum vira coluna. A chave é única por (tenant, canal, chave). | P0 | §Registro: log, chave e trilha, §Estados do motor × log e chave, ADR-049 |
+| R132 | **O log admite transação sem chave**, para o código que grava log sem usar idempotência. Linhas sem chave no mesmo tenant e canal convivem. A recuperação e o estorno de linha sem chave entram na 4c. | P0 | §Colunas do log de negócio, ADR-054 |
 | R51 | O payload da execução bem-sucedida é guardado no envelope da execução no log, e só ele; confirmar e cancelar não o sobrescrevem. O estorno guarda a referência à original no próprio log. | P0 | §Colunas do log de negócio, ADR-049 |
 | R52 | **O motor entrega o log de negócio**, `bks.business_log`, com colunas fixas mais um contexto em JSON. O consumidor não altera colunas e pode criar índices, inclusive sobre o contexto. | P0 | §Colunas do log de negócio, ADR-016, ADR-049 |
 | R53 | O log tem **dois campos de significado**: status "pendente" ou "confirmada", e a marca de estorno (momento e transação de estorno). **Não existe terceiro valor de status.** | P0 | §O log de negócio — dois campos, ADR-016 |
-| R54 | A rotina de log escreve em duas etapas por action, antes e depois do negócio. Executar cria o log pendente; confirmar marca confirmado e conclui a chave; cancelar marca o estorno **sem tocar no status** e conclui a chave com o erro. A guarda que não acha a linha não muda nada, e quem decide o erro é a `spt`. | P0 | §O log de negócio — dois campos, §As spx e a fcn, ADR-049 |
+| R54 | A rotina de log escreve em duas etapas por action, antes e depois do negócio. Executar cria o log pendente; confirmar marca confirmado e conclui a chave com a saída do confirmar ou, vazia, com a do executar; cancelar marca o estorno **sem tocar no status** e conclui a chave com o erro. A guarda que não acha a linha não muda nada, e quem decide o erro é a `spt`. Com a chave nula, a rotina não conclui chave. | P0 | §O log de negócio — dois campos, §As spx e a fcn, ADR-049, ADR-053, ADR-054 |
 | R55 | O log guarda o **cabeçalho da execução**: usuário, dispositivo, aprovador, canal e chave. | P0 | §Colunas do log de negócio, ADR-019 |
 | R56 | **O log é a fonte de verdade do desfecho**: é escrito na mesma transação da `spt` e commita ou some junto com o negócio. "Execução desconhecida" se resolve lendo o log: com a linha pendente, a execução commitou; sem ela, nada commitou. O motor **apura**; quem decide é o consumidor. | P0 | §Estados do motor × log e chave, ADR-016 |
 | R57 | Uma rotina por responsabilidade: escrita do log, leitura para recuperação, marca de estorno, estado da chave de idempotência, consulta da chave e leitura da trilha. Parâmetro fora do domínio é erro de programação, lançado pela rotina com o nome dela; recusa de regra nunca é exceção. | P0 | §As spx e a fcn, ADR-016, ADR-051 |
@@ -322,8 +331,8 @@ motor atravessa as duas pontas.
 | R59 | No template de `spt`, o bloco de registro roda antes da execução; a identidade da transação é gerada dentro da transação, na rotina de log, **só quando a action é executar**. Cada action é um bloco independente testado por bitmask. | P0 | §A chave de idempotência e a trilha |
 | R60 | A auditoria entra na mesma transação de banco do negócio: não há transação autônoma. | P0 | §Registro: log, chave e trilha |
 | R61 | Os blocos de validação da `spt` são apenas de consulta. Os de persistência abrem transação, alteram e commitam, com tratamento de erro que permita desfazer. | P0 | §Estrutura dos blocos |
-| R123 | **A `spt` declara se persiste.** A que grava recusa, com erro de infraestrutura próprio e sem gravar nada, a chamada de executar, confirmar ou cancelar que chega sem o bit de registro; validar sozinho passa. A de consulta não registra. | P0 | §Valores e combinação, §Estrutura dos blocos, ADR-050 |
-| R62 | **A chave de idempotência tem estado** e momento de conclusão; o estado inclui "aguardando decisão" para a pendente. Confirmar conclui a chave; cancelar, quando cancela de fato, grava o erro — o informado pela aplicação, ou o padrão "a transação não foi executada" — e conclui a chave, na mesma transação da `spt`. O estado tem quatro valores — pendente, concluída, erro e aguardando decisão —, e a consulta da chave devolve o desfecho: segue, sucesso, erro, em andamento ou aguardando. | P0 | §A chave de idempotência e a trilha, §A idempotência, ADR-019, ADR-042, ADR-049 |
+| R123 | **A `spt` declara se persiste.** A que grava recusa, com erro de infraestrutura próprio e sem gravar nada, a chamada de executar, confirmar ou cancelar que chega sem o bit de registro; validar sozinho passa. A de consulta não registra. | P0 | §Valores e combinação, §Estrutura dos blocos, ADR-054 |
+| R62 | **A chave de idempotência tem estado** e momento de conclusão; o estado inclui "aguardando decisão" para a pendente. Confirmar conclui a chave; cancelar, quando cancela de fato, grava o erro — o levado pela compensação no payload, ou o padrão "a transação não foi executada" — e conclui a chave, na mesma transação da `spt`. O estado tem quatro valores — pendente, concluída, erro e aguardando decisão —, e a consulta da chave devolve o desfecho: segue, sucesso, erro, em andamento ou aguardando. | P0 | §A chave de idempotência e a trilha, §A idempotência, ADR-019, ADR-042, ADR-049 |
 | R63 | O motor não purga e não entrega rotina de purga. A documentação registra a regra que o serviço de retenção precisa respeitar: não apagar chave de transação não terminal nem chave aguardando. O log é histórico permanente. | P1 | §A chave de idempotência e a trilha, ADR-016 |
 
 ### Dados e replay
@@ -333,9 +342,9 @@ motor atravessa as duas pontas.
 | R64 | O envelope de saída padroniza sucesso, identidade da transação e erro. O payload de entrada e o dado de saída são negociados entre aplicação e `spt`. O envelope tem **um erro singular**. | P0 | §Dados |
 | R65 | Uma action que retorna sucesso com dado vazio herda o dado da execução da transação corrente, lido do contexto em memória. | P0 | §Dados |
 | R66 | A idempotência guarda **dados brutos** e o estado, não a resposta pronta. | P0 | §Replay |
-| R67 | Encontrar a chave **não é erro**: `[20]` devolve o resultado da primeira execução, intacto, e encerra. **O resultado não leva marca de replay**; o replay aparece na telemetria da idempotência. O adapter recebe o mesmo resultado de uma execução normal. | P0 | §Replay, ADR-048 |
+| R67 | Encontrar a chave **não é erro**: `[20]` devolve o resultado da primeira execução, intacto, e encerra. Entra na 4b; até lá, desfecho diferente de "segue" recusa com erro de contrato. **O resultado não leva marca de replay**; o replay aparece na telemetria da idempotência. O adapter recebe o mesmo resultado de uma execução normal. | P0 | §Replay, ADR-048, ADR-053 |
 | R68 | Reenviar a chave de uma transação cancelada devolve o **erro gravado no cancelamento**, não a identidade pendente. A decisão repetida não consulta a idempotência: a fonte dela é o log. | P0 | §Replay |
-| R69 | A identidade da transação vai vazia na entrada da execução e volta preenchida; em confirmar e cancelar vai o valor obtido e ecoa igual. Só o motor a escreve, e só no retorno da execução. | P0 | §NSU |
+| R69 | A identidade da transação vai vazia na entrada da execução e volta preenchida; em confirmar e cancelar vai o valor obtido e ecoa igual. Só o motor a escreve, e só no retorno da execução. No código sem log, volta vazia. | P0 | §NSU, ADR-054 |
 
 ### Erros
 
@@ -345,14 +354,15 @@ motor atravessa as duas pontas.
 | R71 | As faixas são 40000–49999 contrato, 50000–59999 infraestrutura, 60000–69999 negócio, 70000–79999 segurança. O motor gera erro de negócio nas recusas de decisão. A faixa é **convenção, não árbitro**: a natureza declarada pela `spt` manda. | P0 | §Faixas de código |
 | R72 | O resultado carrega **coleção** de erros, e **nenhum erro de negócio escapa como exceção**. O primeiro da coleção permanece acessível. | P0 | §Os dois eixos |
 | R73 | Erro que chega **sem envelope** é sempre de infraestrutura. O motor nunca infere negócio de falha não declarada. | P0 | §Exceção sem envelope |
-| R74 | Timeout na execução **não dispara cancelamento**: o estado vira "execução desconhecida" e só sai por recuperação, sob decisão explícita do consumidor. | P0 | §Exceção sem envelope |
+| R74 | Timeout na execução **não dispara cancelamento**: o estado vira "execução desconhecida" e só sai por recuperação, sob decisão explícita do consumidor. O timeout no confirmar segue a mesma regra. | P0 | §Exceção sem envelope, ADR-053 |
 | R75 | O erro de sistema entra em par: o técnico, com dados reais, e um de negócio padrão reportável. **O par vale em toda saída pública** — abertura da sessão, execução, pendente, avaliação, confirmar e cancelar da pendente e decisão repetida —, salvo quando a falha já traz erro de negócio. Os erros da falha são registrados no span da operação pública. A mensagem padrão é fixa e sobrescrevível pela configuração. | P0 | §O par técnico + reportável, ADR-023 |
 | R76 | O motor devolve sempre a **coleção neutra**: não há modo de erro configurável nem mapeamento de status HTTP. | P0 | §Formato de saída |
 | R77 | A fonte do erro produzido pelo motor é preenchida pelo compilador ou runtime, vai como evento no span e **nunca ao cliente**. | P0 | §Origem no código |
 | R78 | Há um só tipo de resultado: os erros de segurança entram na mesma coleção. | P0 | §Origem no código |
-| R79 | Identidade recusada e autorização negada são de segurança; segredo indisponível e falha de cifra, de infraestrutura. **Um código por capacidade**: o motivo real vai só para a auditoria. | P0 | §Origem no código, ADR-017 |
+| R79 | Identidade recusada e autorização negada são de segurança, esta com o código `70002`; segredo indisponível e falha de cifra, de infraestrutura. **Um código por capacidade**: o motivo real vai só para a auditoria. | P0 | §Origem no código, ADR-017, FEAT-transacao-executor |
 | R95 | **Falha inesperada nunca chega crua ao cliente.** Se a fábrica do envelope, o executor ou uma etapa — a `[50]` inclusive — lançam exceção, o motor captura e devolve falha de infraestrutura com o par de R75. Vale no pipeline e na decisão da pendente. O cancelamento da chamada continua propagando. **Exceção declarada:** o efeito posterior à `spt` do confirmar ou do cancelar não muda o resultado (R102). | P0 | §Exceção sem envelope, ADR-023, ADR-039 |
-| R116 | Cada um destes tem **código próprio**: procedure declarada no catálogo que não existe no banco; reidratação que devolve nulo; ação transicionadora que devolve sucesso sem chamar a `spt`; segunda chamada à `spt` na mesma ação; cache de idempotência crítico que falhou. Os números e as faixas são artefato do release. | P0 | §Perguntas em aberto/Artefatos pendentes, §O executor, §A idempotência |
+| R116 | Cada um destes tem **código próprio**: procedure declarada no catálogo que não existe no banco (`50103`); reidratação que devolve nulo; ação transicionadora que devolve sucesso sem chamar a `spt` (`50201`); segunda chamada à `spt` na mesma ação (`50202`); cache de idempotência crítico que falhou; modo pendente sem log. Os sem número nascem nas FEATs 4b e 4c. | P0 | §Faixas de código, §Perguntas em aberto/Artefatos pendentes, ADR-053, ADR-054 |
+| R133 | **Os códigos da 4a** são os do CONTEXT §Faixas de código: `40002` a `40009` de contrato, entre eles a chave ausente no código com idempotência (`40007`), a chave já registrada (`40008`) e o uso concorrente da sessão (`40009`); `50002`, `50101` a `50107`, `50201`, `50202` e `50204` de infraestrutura, entre eles a saída fora do contrato (`50107`) e a compensação que falhou (`50204`); e `70002` de segurança. | P0 | §Faixas de código, FEAT-transacao-executor |
 
 ### Recuperação, estorno e escopo transacional
 
@@ -363,7 +373,7 @@ motor atravessa as duas pontas.
 | R82 | Os passos devolvidos trazem só metadados — ação, tempos e erro —, **nunca payload nem resultado**. Vêm da trilha da chave, em ordem; chamada que não mudou o estado não aparece. | P0 | §Recuperação e estorno, ADR-051 |
 | R83 | Estorno de transação confirmada é **transação nova**, com identidade própria e `spt` própria, que executa referenciando a original e a marca estornada. O cancelar com o estado esperado forçado fica para o estorno automático (R94). | P0 | §Recuperação e estorno, ADR-049 |
 | R84 | A `spt` controla o próprio escopo transacional; **o motor não controla transação de banco**. A base do executor dispara a compensação; a única ação do motor sobre uma transação já confirmada é o estorno automático da `[50]` crítica (R94). | P0 | §Escopo transacional, ADR-030, ADR-039 |
-| R85 | O erro que motivou a compensação vai no cancelar, dentro do payload, sem parâmetro novo e com a marca de que é compensação; a `spt` o grava com a compensação. | P0 | §Escopo transacional |
+| R85 | O erro que motivou a compensação vai no cancelar, dentro do payload, sem parâmetro novo e com a marca de que é compensação. O bloco de cancelar passa esse erro à etapa 2 do registro, que o grava na chave. A base compensa também quando a execução é cancelada entre o executar e o confirmar, antes de propagar o cancelamento. | P0 | §Escopo transacional, §Estrutura dos blocos, ADR-053 |
 | R86 | O template de `spt` e o README explicam o bloco de cancelar e a marca de compensação. **O envolver-e-cancelar deixou de ser contrato de uso da aplicação.** | P0 | §Escopo transacional, ADR-039 |
 | R97 | **A marca de estorno na original entra no executar do estorno**, e o cancelar do estorno a desfaz. A marca só pega original confirmada e não estornada; o desfazer só pega a original marcada por aquele estorno. "Estornada" segue terminal. A regra de quando estornar é da `spt` de estorno; o motor fixa o contrato da rotina de marca. | P0 | §Recuperação e estorno, ADR-026, ADR-049 |
 | R98 | **Estorno cancelado não é apagado** do log. A unicidade "um estorno por original" vale só para o estorno ativo, por índice único parcial; a original pode ser estornada de novo depois de um estorno cancelado. | P0 | §Recuperação e estorno, ADR-026 |
@@ -378,7 +388,7 @@ motor atravessa as duas pontas.
 | R89 | **A pedido do cliente**, o motor compõe a telemetria: liga o OpenTelemetry, a fonte e o medidor dele, o que o cliente acrescenta de rastreio e de métrica, o log e a exportação OTLP. Um provider por processo; coletor, amostragem e fila vêm das variáveis `OTEL_*`. | P0 | §Telemetria, ADR-020 |
 | R90 | O motor emite cinco instrumentos: duração da transação, duração da abertura de sessão, duração da `spt`, contador de desfechos de idempotência e **contador de falhas do cache**. A métrica mede a operação pública da sessão, recusa incluída. | P0 | §As métricas, ADR-040 |
 | R91 | **Atributo de métrica é de conjunto fechado.** Identidade da transação, chave e usuário ficam no span, nunca na métrica. Os atributos de span não levam PII, e o motor não escreve log. | P0 | §As métricas, §Superfície pública |
-| R100 | Além do span por etapa, o motor abre span, marcado em falha, nas operações internas: abertura da sessão, ida à fonte do segredo, leitura do catálogo, consulta da chave (com o desfecho do cache, quando há cache), cada chamada de `spt`, gravação no log e recuperação de pendente. | P0 | §Os spans, ADR-025, ADR-040 |
+| R100 | Além do span por etapa, o motor abre span, marcado em falha, na operação pública de execução, que recebe os erros, e nas operações internas: abertura da sessão, ida à fonte do segredo, leitura do catálogo, consulta e registro da chave (com o desfecho do cache, quando há cache), cada chamada de `spt`, gravação no log e recuperação de pendente. O span da `[20]` e o da chave só existem no código que usa idempotência. Payload, saída e senha não entram em span. | P0 | §Os spans, ADR-025, ADR-040, ADR-054 |
 | R117 | **Os nomes seguem as OpenTelemetry Semantic Conventions**, um nome por conceito — um só para `spt` e `spx`. O tenant é **atributo de recurso** dos providers de traces e de métricas, registrado pela composição: um processo serve um tenant. A lista completa é artefato da FEAT de telemetria. | P0 | §Telemetria, ADR-039 |
 
 ### Entregável, publicação e documentação
@@ -405,7 +415,7 @@ que a forma realiza.
 | RN2 | **Um projeto publicável, um assembly, um pacote: `Bks.Engine`, versão 1.0.0.** O adaptador de banco vive em `Internal/Database/{Banco}/`; o da API-ACL, quando existir, numa área própria do mesmo assembly. O projeto de teste e a API de exemplo não são empacotados. | R24, NF25 | §A plataforma, ADR-033, ADR-035, ADR-041 |
 | RN3 | Seis namespaces públicos, na ordem do consumidor: `Bks.Engine.Hosting`, `.Diagnostics`, `.Sessions`, `.Sessions.Results`, `.Sessions.Transactions`, `.Extensibility`. O resto fica em `Bks.Engine.Internal.*`, `internal`, **uma pergunta por pasta**: `Session/`, `Pipeline/`, `Contract/`, `Ports/`, `Domain/`, `Database/{Banco}/`. A raiz não tem código, e a pasta é o namespace. | NF5 | §Superfície pública, §Layout do repositório, ADR-018, ADR-039 |
 | RN4 | Todo tipo público leva prefixo `Bks`; toda porta, prefixo `IBks`. | NF3 | §Vocabulário, ADR-038 |
-| RN5 | **Pureza por papel de pasta**: o código que executa transação referencia só `System.*` (com a API de tracing e métricas de `System.Diagnostics`), `JsonSchema.Net` e `Bks.Engine.*`, menos `Bks.Engine.Internal.Database.*`. A composição (`Hosting/`) acrescenta `OpenTelemetry.*`, `Microsoft.Extensions.*` e `Bks.Engine.Internal.Database.*`. O adaptador PostgreSQL acrescenta `Npgsql`, `Dapper` e `System.Data.*`. **Não há papel de adaptador de cache.** A lista de cada papel vive em `PACOTES.md`. | NF1, NF2, R24 | §Vocabulário normativo e guardas, ADR-022, ADR-031, ADR-033, ADR-035, ADR-040 |
+| RN5 | **Pureza por papel de pasta**: o código que executa transação referencia só `System.*` (com a API de tracing e métricas de `System.Diagnostics`) e `Bks.Engine.*`, menos `Bks.Engine.Internal.Database.*`. O contrato (`Internal/Contract/`) acrescenta `NJsonSchema`. A composição (`Hosting/`) acrescenta `OpenTelemetry.*`, `Microsoft.Extensions.*` e `Bks.Engine.Internal.Database.*`. O adaptador PostgreSQL acrescenta `Npgsql`, `Dapper` e `System.Data.*`. **Não há papel de adaptador de cache.** A lista de cada papel vive em `PACOTES.md`. | NF1, NF2, R24 | §Vocabulário normativo e guardas, ADR-022, ADR-031, ADR-033, ADR-035, ADR-040, ADR-053 |
 
 ### Tipos e contratos
 
@@ -415,7 +425,7 @@ que a forma realiza.
 | RN37 | A chave de banco é o enum público `BksDatabase`, em `Bks.Engine.Hosting`, com `PostgreSql` como valor zero e padrão. Na 1.0.0 o enum tem um valor; `SqlServer` entra na fase própria, e acrescentar valor sobe a minor. A propriedade das options é `Database`. | R103 | §A escolha do banco, ADR-035, ADR-047 |
 | RN38 | ~~`BksIdempotencyMode`, com `Database`, `Cache` e `Disabled`.~~ **Revogado.** | — | ADR-040 |
 | RN39 | O cache é a porta `IBksIdempotencyCache`, em `Bks.Engine.Extensibility`, com uma operação, `FindAsync`. Registro por `AddBksIdempotencyCache<TCache>(critical)`, com padrão não crítico. **O motor não referencia `IDistributedCache` nem driver de Redis.** | R105, R115 | §A idempotência, ADR-040 |
-| RN7 | A sessão é `IBksSession : IAsyncDisposable`, aberta por `IBksSessionFactory.OpenAsync`, que devolve `BksResult<IBksSession>`; o consumidor a usa com `await using`. As rotas são `ExecuteAsync`, `ExecutePendingAsync`, `EvaluateAsync`, `ConfirmPendingAsync` e `CancelPendingAsync`. **`BksSessionScope` não existe.** | R2, R23, R112–R114 | §Sessão e configuração, §Modos de execução, ADR-039, ADR-042 |
+| RN7 | A sessão é `IBksSession : IAsyncDisposable`, aberta por `IBksSessionFactory.OpenAsync`, que devolve `BksResult<IBksSession>`; o consumidor a usa com `await using`. As rotas são `ExecuteAsync`, `ExecutePendingAsync`, `EvaluateAsync`, `ConfirmPendingAsync` e `CancelPendingAsync`. A execução é `ExecuteAsync<TIn, TOut>(string code, TIn input, string? idempotencyKey, CancellationToken ct)`. **`BksSessionScope` não existe.** | R2, R23, R112–R114, R124 | §Sessão e configuração, §Modos de execução, ADR-039, ADR-042, ADR-053 |
 | RN42 | A pendente é identificada por `BksPendingKey(TransactionId, TransactionCode)`, em `Bks.Engine.Sessions`. O modo é `BksExecutionMode`, em `Bks.Engine.Sessions.Transactions`, com `Complete` como valor zero. | R113, R114 | §Modos de execução, ADR-042 |
 | RN8 | O resultado é `BksResult<T>`, com `IReadOnlyList<BksError> Errors` e o indicador de sucesso. `Error` é o primeiro da lista. **Não há `IsReplay`.** | R72, R67 | §O transporte do resultado, §Replay, ADR-048 |
 | RN9 | `BksError` é `record (BksErrorType Type, BksErrorOrigin Origin, int Code, string Message, string Source)`. `BksErrorType` tem `Contract`, `Infrastructure`, `Business` e `Security`. `BksErrorOrigin` fica em `Bks.Engine.Sessions.Results`. | R70, R71 | §Os dois eixos, ADR-038 |
@@ -423,7 +433,8 @@ que a forma realiza.
 | RN11 | O estado é `BksStatus`, `enum` com os oito valores, em `Bks.Engine.Sessions.Transactions`. | R42 | §Ciclo de vida, ADR-038 |
 | RN12 | O estado devolvido pela recuperação é um `record` com `AllowedActions` e `Steps` como `IReadOnlyList<>` e o cabeçalho da execução. Os passos vêm da função de leitura da trilha. | R80–R82 | §Recuperação e estorno, ADR-051 |
 | RN13 | `BksIdentity` tem construtor público: um adaptador externo a constrói. | R13 | §Segurança |
-| RN14 | O TXC é `record` passado por parâmetro, somente leitura para o consumidor. **Sem `AsyncLocal`.** | R7 | §TXC e composição |
+| RN14 | O TXC é `BksTransactionContext`, `record` passado por parâmetro, somente leitura para o consumidor e sem retorno da `spt`. **Sem `AsyncLocal`.** | R7 | §TXC e composição, ADR-053 |
+| RN48 | O envelope deriva de `BksTransactionEnvelope<TOut>` e nasce de `BksEnvelopeSeed`; a chamada à `spt` que cada ação recebe é o `delegate` `BksSptCall<T>`. | R109, R111 | §Ações no envelope e runner interno, ADR-053 |
 | RN15 | Objetos imutáveis são `record`. Sem `dynamic` e sem `object` sem justificativa. | NF30 | CLAUDE.md, ADR-041 |
 | RN43 | `ToInputMessage`, `ToConfirmMessage` e `ToCancelMessage` do envelope devolvem **`BksActionMessage`**, selado, criado por `BksActionMessage.From(body)`; `From` recusa `string` e o próprio envelope. | R21 | §Ações no envelope e runner interno, ADR-039 |
 
@@ -431,13 +442,13 @@ que a forma realiza.
 
 | # | Requisito | Liga a | Fonte |
 |---|---|---|---|
-| RN16 | O registro é `AddBksEngine` no `IServiceCollection`, encadeado em `AddBksTransaction<TIn, TEnvelope, TOut>(code, builder)`, que recebe um `BksTransactionBuilder<TIn, TEnvelope, TOut>` com `.Envelope(create)` ou `.Envelope(create, rehydrate)`, `.Executor<T>()`, `.Validation<T>()` e `.PostProcessing<T>(critical)`. Executor e etapas são resolvidos por tipo, do escopo da sessão. **Não há `Func<IServiceProvider, T>` na superfície.** | R17, R101, R111 | §Registro por código, ADR-039 |
+| RN16 | O registro é `AddBksEngine` no `IServiceCollection`, encadeado em `AddBksTransaction<TIn, TEnvelope, TOut>(code, builder)`, que recebe um `BksTransactionBuilder<TIn, TEnvelope, TOut>` com `.Envelope(create)` ou `.Envelope(create, rehydrate)`, `.Executor<T>()`, `.Validation<T>()` e `.PostProcessing<T>(critical)`. Executor e etapas são resolvidos por tipo, do escopo da sessão; o executor é `Scoped`. A autorização é trocada por `AddBksAuthorizer<T>()`. **Não há `Func<IServiceProvider, T>` na superfície.** | R17, R101, R111, R9 | §Registro por código, ADR-039, ADR-053 |
 | RN44 | A composição errada — falta envelope, falta executor, código repetido, `[50]` crítica desacoplada — lança `BksCompositionException`, em `Bks.Engine.Hosting`, na subida, com o código. É erro de programação; não fere o Result Pattern. | R14, R111, R94 | §Registro por código, ADR-039 |
-| RN17 | As portas ficam em `Bks.Engine.Extensibility`: `IBksIdentityResolver`, `IBksAuthorizer`, `IBksSecretProvider`, `IBksCipher`, `IBksReferenceDateProvider` e `IBksIdempotencyCache`. `IBksSecretProvider` tem `GetSecretAsync(name)` e `GetConnectionStringAsync()` e devolve `BksResult<BksSecret>`; `BksSecret` não revela o valor no `ToString()`. As portas da sessão recebem o cabeçalho ou a identidade; `IBksAuthorizer` e `IBksCipher` recebem o contexto da transação. O runner, a leitura do catálogo, a leitura do log e o armazenamento da chave são **portas internas**, em `Internal/Ports/`. | R8–R12, R5, R105 | §Portas outbound, ADR-038, ADR-039, ADR-047 |
+| RN17 | As portas ficam em `Bks.Engine.Extensibility`: `IBksIdentityResolver`, `IBksAuthorizer`, `IBksSecretProvider`, `IBksCipher`, `IBksReferenceDateProvider` e `IBksIdempotencyCache`. `IBksSecretProvider` tem `GetSecretAsync(name)` e `GetConnectionStringAsync()` e devolve `BksResult<BksSecret>`; `BksSecret` não revela o valor no `ToString()`. As portas da sessão recebem o cabeçalho ou a identidade. `IBksAuthorizer.AuthorizeAsync(identity, transactionCode, action, ct)` devolve `BksResult<bool>`; `IBksCipher` segue planejada, fora da 4a. O runner, a leitura do catálogo, a leitura do log e o armazenamento da chave são **portas internas**, em `Internal/Ports/`. | R8–R12, R5, R105 | §Portas outbound, ADR-038, ADR-039, ADR-047, ADR-053 |
 | RN47 | A sessão abre a partir de `BksRequestHeader`, em `Bks.Engine.Sessions`: `DeviceId`, `Channel?`, `UserId?`, `ApproverId?`, `Credential?` e `Headers?`, com construtor explícito e propriedades `init`. A credencial e os cabeçalhos ficam para um resolver do consumidor; o host confiável usa os valores já resolvidos. | R8, R10 | §Sessão e configuração, ADR-047, ADR-048 |
-| RN18 | O runner PostgreSQL vive em `Internal/Database/PostgreSql/`, sobre **Dapper e `Npgsql`**, com `CALL` e parâmetros ligados por nome, aplicando o tempo limite do catálogo ao comando. **O runner devolve o estado da `spt` junto com o resultado.** O bit de registro é montado num ponto único, pelo tipo do executor. `AddBksEngine` o registra quando a chave é `PostgreSql`. | R18, R21, R25, R27, R38, R103, NF29 | §O banco, §A escolha do banco, ADR-002, ADR-015, ADR-035, ADR-039, ADR-050 |
-| RN19 | A conferência de contrato usa `JsonSchema.Net`, no draft 2020-12, com o batimento testado contra o serializador do motor. | R20, NF32 | §Contrato permanente, ADR-014 |
-| RN20 | A hierarquia de executores é selada: `BksExecutor<TEnvelope, TOut>`, com construtor `private protected`; `BksTransactionalExecutor<TEnvelope, TValidation, TOut>` e `BksDirectExecutor<TEnvelope, TOut>`. No transacional, `ValidateAsync`, `ExecuteAsync`, `ConfirmAsync` e `CancelAsync` são `virtual` e recebem um `BksSptCall<T>` amarrado à action; **só `ApplyRuleAsync` é `abstract`**. O direto expõe `ExecuteAsync(envelope, query)`. `OnConfirmedAsync` e `OnCancelledAsync` **não existem**. | R102, R107–R110 | §O executor, ADR-039 |
+| RN18 | O runner PostgreSQL vive em `Internal/Database/PostgreSql/`, sobre **Dapper (2.1.89) e `Npgsql`**, com `CALL` e parâmetros ligados por nome, aplicando o tempo limite do catálogo ao comando. **O runner devolve o estado da `spt` junto com o resultado.** O bit de registro é montado num ponto único, pela declaração de log do catálogo. `AddBksEngine` o registra quando a chave é `PostgreSql`. | R18, R21, R25, R27, R38, R103, NF29 | §O banco, §A escolha do banco, ADR-002, ADR-015, ADR-035, ADR-039, ADR-054 |
+| RN19 | A conferência de contrato usa `NJsonSchema` 11.6.1, confinado a `Internal/Contract/`, com os schemas em draft-07 e o batimento testado contra o serializador do motor. O pacote traz o `Newtonsoft.Json` por transitividade. | R20, NF32 | §Contrato permanente, ADR-053 |
+| RN20 | Uma base de executor: `BksTransactionalExecutor<TEnvelope, TValidation, TOut>`, sobre a âncora `BksExecutor<TEnvelope, TOut>`, com construtor `private protected`. **`BksDirectExecutor` não existe.** `ValidateAsync`, `ExecuteAsync`, `ConfirmAsync` e `CancelAsync` são `virtual` e recebem um `BksSptCall<T>` amarrado à action; **só `ApplyRuleAsync` é `abstract`**, e o motor não o chama no código com a regra na `spt`. `OnConfirmedAsync` e `OnCancelledAsync` **não existem**. | R102, R108–R110, R127, R129 | §O executor, ADR-039, ADR-054 |
 | RN21 | As bases públicas de etapa são `BksValidationStep<TIn>` (`[10]`) e `BksPostProcessingStep<TEnvelope, TOut>` (`[50]`), com ordem e actions fixas nelas. A base genérica `BksStep<TSubject>`, que abre o span `step.{Order}`, mede e marca o erro, é **interna**. | R30, R32, R35 | §Steps, ADR-044 |
 | RN22 | A origem do erro é preenchida por `CallerMemberName` e `CallerFilePath`. | R77 | §Origem no código |
 | RN23 | Tracing por `ActivitySource`, e métricas por `System.Diagnostics.Metrics`. `Bks.Engine.Diagnostics` expõe, como constantes públicas de `BksDiagnostics`, o nome da fonte, do medidor, dos spans, dos instrumentos e dos atributos. O erro vai ao span como evento com `error.type`, `bks.error.code` e `bks.error.source`; o desfecho da métrica é `Success` ou `Failure`. | R87, R90, R100, R117 | §Telemetria, ADR-048 |
@@ -467,7 +478,7 @@ que a forma realiza.
 
 | # | Requisito | Liga a | Fonte |
 |---|---|---|---|
-| RN40 | `app/dotnet/samples/Bks.Engine.Sample.Api`, Minimal API na solution, **só para teste manual**, com as chamadas num `.http` versionado. Usa só a superfície pública, por referência de projeto e sem `InternalsVisibleTo`; `IsPackable` falso; nenhum `PackageReference`. **Mostra o uso ideal**, sem comentário, nome ou rota que diga que algo mudou. Traz no mínimo: uma transação que grava só com os corpos padrão e a regra; uma com efeito depois da `spt` no confirmar; uma com reidratação; uma consulta por executor direto; o reenvio da mesma chave; a avaliação recusando entrada inválida; um cache em memória, desligado por padrão. **Três domínios** — carteira, academia e clínica —, com o SQL de domínio próprio em `sql/`. **Toda recusa devolve `422`** com a coleção inteira de erros — código, natureza e mensagem, na ordem do motor —, e a fonte do erro vai só ao log. É item de DoD de toda FEAT que toca a superfície de uso. | NF25, R118 | §A API de exemplo, ADR-037, ADR-041, ADR-046, ADR-048 |
+| RN40 | `app/dotnet/samples/Bks.Engine.Sample.Api`, Minimal API na solution, **só para teste manual**, com as chamadas num `.http` versionado. Usa só a superfície pública, por referência de projeto e sem `InternalsVisibleTo`; `IsPackable` falso; nenhum `PackageReference`. **Mostra o uso ideal**, sem comentário, nome ou rota que diga que algo mudou. Traz no mínimo: uma transação que grava só com os corpos padrão e a regra; uma com efeito depois da `spt` no confirmar; uma com reidratação; uma consulta sem log nem idempotência; uma com a regra na `spt`; o reenvio da mesma chave; a avaliação recusando entrada inválida; um cache em memória, desligado por padrão. **Três domínios** — carteira, academia e clínica —, com o SQL de domínio próprio em `sql/`. **Toda recusa devolve `422`** com a coleção inteira de erros — código, natureza e mensagem, na ordem do motor —, e a fonte do erro vai só ao log. É item de DoD de toda FEAT que toca a superfície de uso. | NF25, R118 | §A API de exemplo, ADR-037, ADR-041, ADR-046, ADR-048, ADR-054 |
 
 ## 6. Requisitos não-funcionais
 
@@ -504,6 +515,7 @@ que a forma realiza.
 | NF32 | O batimento de contrato é testado contra o serializador do motor. | Construção | teste de contrato com `[JsonPropertyName]` | §A entrega 1.0.0 (G13 NQ) |
 | NF33 | Integração com PostgreSQL real por Testcontainers para todo adaptador e toda `spx`. | Construção | inventário dos testes de integração | §A entrega 1.0.0 (P14, G14 NQ) |
 | NF34 | Lista aprovada da superfície pública conferida por teste; documentação XML em todo membro público. | Construção | guarda de superfície aprovada | §A entrega 1.0.0 |
+| NF37 | O runner e o batimento de contrato têm **no máximo 30 linhas por método**, sem a exceção por justificativa de NF27. | Construção | teste próprio da 4a | §Contrato permanente, ADR-053 |
 | NF35 | **O release fecha com o `/bks:maintainability`** sobre o `Bks.Engine`, mesma rubrica do parecer NQ. **Meta: 85 ou mais.** | Qualidade | nota do parecer | §A entrega 1.0.0, ADR-041 |
 
 <!-- /bks-escrita -->
@@ -512,12 +524,14 @@ que a forma realiza.
 
 **Cenário 1 — Transação bem-sucedida numa API**
 > A API recebe a requisição e abre a sessão; a porta de identidade preenche usuário e canal. O cliente
-> pede "executar o código X". O motor lê o catálogo, confere a entrada pelo contrato, monta o envelope
-> pela fábrica e pergunta à porta de autorização — sim. `[10]` valida a entrada. `[20]` não encontra a
-> chave. **A base do executor** chama o validar, que traz os dados da `spt`, e a regra da aplicação
-> roda. O executar chama a `spt`, que abre transação, persiste e grava o log pendente com o cabeçalho.
-> A `spt` gera a identidade da transação e commita. O confirmar chama a `spt`, e a chave é concluída.
-> `[50]` difunde o resultado. O cliente fez uma chamada só. [CONTEXT §Steps, §O executor, §Registro, §Escopo transacional]
+> pede "executar o código X" com a chave. O motor pergunta à porta de autorização — sim —, lê o
+> catálogo, que diz que o código grava log, usa idempotência e tem a regra na aplicação, monta o
+> envelope pela fábrica e confere a entrada pelo contrato. `[10]` valida a entrada. `[20]` não encontra
+> a chave e a grava pendente. **A base do executor** chama o validar, que traz os dados da `spt`, e a
+> regra da aplicação roda. O executar chama a `spt`, que abre transação, persiste e grava o log pendente
+> com o cabeçalho. A `spt` gera a identidade da transação e commita. O confirmar chama a `spt`, e a chave
+> é concluída. `[50]` difunde o resultado. O cliente fez uma chamada só. [CONTEXT §Steps, §A autorização
+> precede o pipeline, §O executor, §Registro, §Escopo transacional]
 
 **Cenário 2 — Falha da aplicação depois de uma execução bem-sucedida**
 > A execução commitou. A ação de executar do executor chama um sistema externo depois da `spt`, e ele
@@ -610,11 +624,8 @@ que a forma realiza.
 > chama o confirmar do executor. Outro usuário, tentando decidir, é recusado. [CONTEXT §Modos de
 > execução, §Quem decide]
 
-**Cenário 19 — Consulta por executor direto**
-> Um código de consulta é registrado com o executor direto. A execução não passa pela `[20]`, chama a
-> `spt` sem o bit de registro, não grava log nem chave e devolve o dado da `spt`. Uma `spt` que grava,
-> ligada por engano a um executor direto, recusa antes de gravar. [CONTEXT §O executor, §A idempotência,
-> §Valores e combinação]
+> **Cenário 19 — Consulta por executor direto: revogado** com o executor direto [CONTEXT §O executor,
+> ADR-054]; o número não é reusado. O caso passou ao cenário 22.
 
 **Cenário 20 — Composição errada**
 > Um consumidor registra um código sem fábrica de envelope; outro registra o mesmo código duas vezes;
@@ -626,6 +637,25 @@ que a forma realiza.
 > procedure ausente, e o `DEBUG.md` diz onde olhar. Um executor sobrescreve o executar e devolve sucesso
 > sem chamar a `spt`: erro tipado. Outro chama a `spt` duas vezes na mesma ação: a segunda é recusada.
 > [CONTEXT §O executor, §Perguntas em aberto/Artefatos pendentes]
+
+**Cenário 22 — Consulta como transação completa**
+> Um código de consulta é declarado no catálogo sem log e sem idempotência. A execução não passa pela
+> `[20]`, e a chave informada não é lida. A base percorre validar, regra, executar e confirmar; a `spt`
+> recebe as actions sem o bit de registro, nada grava no log nem na chave, e a identidade da transação
+> volta vazia. Uma `spt` que grava, ligada por engano a um código sem log, recusa antes de gravar.
+> [CONTEXT §O executor, §Catálogo de transações, §Valores e combinação]
+
+**Cenário 23 — Regra na `spt`**
+> Cadastrar médico é declarado com a regra na `spt`. O motor não chama a regra da aplicação e informa a
+> `spt` pelo contexto de domínio. O validar da `spt` recusa um médico já cadastrado com erro de negócio.
+> Duas requisições simultâneas passam pelo validar, e o executar da segunda recusa pelo índice único. A
+> mesma `spt`, chamada por um código com a regra na aplicação, dá o mesmo desfecho. [CONTEXT §O papel da
+> spt, §O executor]
+
+**Cenário 24 — Corrida na mesma chave**
+> Duas requisições chegam com a mesma chave. A primeira grava a chave pendente e executa. A segunda pede
+> pendente, a chave já existe, nada muda, e o motor a recusa com erro de contrato antes de chegar ao log.
+> [CONTEXT §A chave de idempotência e a trilha, §Por que `[20]` não é redundante]
 
 > O cenário 7 da v6 ("a mesma especificação nas duas plataformas") foi revogado com o Go
 > [CONTEXT §A plataforma]; o número não é reusado.
@@ -648,10 +678,10 @@ Consumidor (API / serviço / worker — .NET)
   │ abre a sessão; chama executar | executar pendente | avaliar | decidir a pendente
   ▼
 Núcleo do motor
-  ├── identidade na sessão · autorização antes do [10]
-  ├── catálogo (com tempo limite) + contrato permanente (JSON Schema)
+  ├── identidade na sessão · autorização antes do catálogo
+  ├── catálogo (tempo limite; log, idempotência e regra por código) + contrato permanente (JSON Schema)
   ├── pipeline [10] → [20] → [40] → [50]
-  │     [40] = executor: a base conduz validar → regra → executar → confirmar | cancelar
+  │     [40] = executor de base única: validar → regra → executar → confirmar | cancelar
   ├── máquina de estados · decisão (cabeçalho, decisão repetida) · actions permitidas
   ├── portas públicas: identidade, autorização, segredo, cifra, data de referência, cache
   ├── portas internas: runner, catálogo, log, armazenamento da chave
@@ -711,9 +741,9 @@ pelos seus cenários:
 
 | Marco | Conteúdo | Verificado por | Depende de |
 |---|---|---|---|
-| **F1** | **Contrato e caminho feliz.** As sete guardas; configuração com a chave de banco, sessão descartável, segredo, identidade e autorização com os adaptadores padrão; resultado e erros, com o par reportável e a falha inesperada tipada; registro tipado com fábrica de envelope e recusa de composição; catálogo com tempo limite e contrato; runner interno e adaptador PostgreSQL; executor transacional e direto; pipeline `[20]` + `[40]`; actions e máquina de estados; DDL do log, da chave, da trilha e do catálogo; as rotinas auxiliares; template e `spt` de demonstração. | cenários 1 (sem as etapas opcionais), 15, 19, 20 e 21 | — |
-| **F2** | **Idempotência e replay.** `[20]` completa, estado da chave, replay, herança de dado entre actions, erro de execução em andamento; o cache só lido, crítico e não crítico, e a suíte de conformidade. | cenários 3 e 16 | F1 |
-| **F3** | **Compensação, recuperação e decisão.** Cancelar pela base com o erro, conclusão da chave, estado esperado forçado, execução desconhecida apurada pelo log, recuperação com cabeçalho; **modo pendente e as duas decisões**, com reidratação; conferência do cabeçalho, decisão repetida, estorno com a marca no executar, desfeita no cancelar, estorno cancelado preservado e as recusas por motivo. | cenários 2, 4, 5, 8, 13 e 18 | F1, F2 |
+| **F1** | **Contrato e caminho feliz.** As sete guardas; configuração com a chave de banco, sessão descartável, segredo, identidade e autorização com os adaptadores padrão; resultado e erros, com o par reportável e a falha inesperada tipada; registro tipado com fábrica de envelope e recusa de composição; catálogo com tempo limite, as declarações de log, idempotência e regra na `spt`, e contrato; runner interno e adaptador PostgreSQL; executor de base única; pipeline `[20]` + `[40]`, com a chave gravada pendente antes do executar; **compensação pela base, com o erro da causa na chave**; herança de dado entre actions; actions e máquina de estados; DDL do log, da chave, da trilha e do catálogo; as rotinas auxiliares; template e `spt` de demonstração. | cenários 1 (sem as etapas opcionais), 2, 15, 20, 21, 22, 23 e 24 | — |
+| **F2** | **Idempotência e replay.** `[20]` completa, estado da chave, replay, erro de execução em andamento; o cache só lido, crítico e não crítico, e a suíte de conformidade. | cenários 3 e 16 | F1 |
+| **F3** | **Recuperação e decisão.** Estado esperado forçado, execução desconhecida apurada pelo log, recuperação com cabeçalho; **modo pendente e as duas decisões**, com reidratação; conferência do cabeçalho, decisão repetida, estorno com a marca no executar, desfeita no cancelar, estorno cancelado preservado e as recusas por motivo. | cenários 4, 5, 8, 13 e 18 | F1, F2 |
 | **F4** | **Etapas opcionais, avaliação e observabilidade.** `[10]` e `[50]` crítica e não crítica, com as bases tipadas; avaliação; efeito depois da `spt`; spans internos; métricas nas Semantic Conventions; composição da telemetria com o tenant no recurso. | cenários 1 completo, 10, 11, 12 e 14 | F1 |
 | **F5** | **Fechamento do release.** As três guardas do release; o pacote `Bks.Engine` 1.0.0; o artefato de scripts com `migrations/`; a pipeline de publicação; o pacote documental conferido contra o código; o parecer de manutenibilidade. | consumidor instala pelo registro, aplica os scripts e roda o cenário 1; parecer ≥ 85 | F1–F4 |
 | **SQL Server** | O valor `SqlServer` na chave, o adaptador interno, DDL, `spx`, template de `spt`, política de conexão e teste de integração; os pacotes do driver e do contêiner de teste, a aprovar. **Minor.** | o cenário 1 sobre SQL Server, com o mesmo código de consumidor do PostgreSQL | 1.0.0 |
@@ -728,16 +758,19 @@ pelos seus cenários:
 |---|---|---|---|
 | 1 | guardas de arquitetura | as sete guardas | **concluída**: TASKs 001 a 028 |
 | 2 | composição e sessão | options, chave de banco, recusa de composição, sessão, cabeçalho, segredo e política de conexão, identidade, data de referência, telemetria da sessão, API de exemplo com os três domínios | **concluída**: TASKs 029 a 042 |
-| 3 | esquema SQL | DDL, `spx`, `fcn`, template, demonstração, verificação, `migrations/` | `FEAT-esquema-sql` **aprovada**; `TEST` em rascunho |
-| 4 | transação | registro tipado, autorização, cifra, executor, pipeline, modos, idempotência e cache, recuperação, decisão e estorno; as nove transações da API de exemplo | a especificar |
-| 5 | telemetria | spans, métricas, composição, nomes | a especificar |
+| 3 | esquema SQL | DDL, `spx`, `fcn`, template, demonstração, verificação, `migrations/` | **concluída**: TASKs 043 a 058 |
+| 4a | executor, caminho feliz e compensação | registro tipado, autorização, catálogo com as três declarações, contrato, `[20]` que só consulta e registra, executor de base única, compensação, adaptador PostgreSQL, spans da execução, seis transações da API de exemplo | **aprovada** em 2026-11-22; TASK-059 concluída, 060 a 087 pendentes |
+| 4b | idempotência, replay e cache | replay pela `[20]`, cache só lido, crítico e não crítico, suíte de conformidade | a especificar |
+| 4c | recuperação, pendente, decisão e estorno | modo pendente, as duas decisões, reidratação, decisão repetida, estorno, recuperação e estorno de linha sem chave | a especificar |
+| 4d | etapas opcionais e avaliação | `[10]`, `[50]` crítica e não crítica, avaliação | a especificar |
+| 5 | telemetria | spans de métrica, métricas, composição, nomes | a especificar |
 | 6 | publicação e documentação | as três guardas do release (se não entrarem antes), pacote, artefato de scripts, pipeline, pacote documental, treinamento | a especificar |
 
 <!-- /bks-escrita -->
 
-**A quarta FEAT (especificação de feature) é grande.** O `/spec` decide se ela se parte — por exemplo, em executor e caminho feliz,
-idempotência, e recuperação/decisão/estorno, acompanhando os marcos `F1` a `F3`. A divisão em FEATs é sugestão
-deste PRD, revisável no `/spec`.
+**A transação sai em quatro FEATs**, na ordem 4a, 4b, 4c e 4d, decidida pelo autor ao especificar a
+primeira. A 4a cobre o marco `F1` com a compensação que era do `F3`; a 4b, o `F2`; a 4c, o resto do `F3`;
+a 4d, parte do `F4`. [ADR-053, CONTEXT §O que mudou desde v18]
 
 ## 10. Critérios de aceite
 
@@ -772,8 +805,14 @@ Critérios de comportamento, seguidos dos de forma .NET e dos de release.
 - [ ] O cenário 10 não deixa linha no log, na chave nem na trilha, e recusa a entrada inválida como a
       execução recusaria.
 - [ ] O cenário 11 vale, e **sem a composição nenhum provider é criado**.
-- [ ] O cenário 19 não passa pela `[20]`, não liga o bit de registro e não grava; a `spt` que grava,
-      chamada sem o bit, recusa com o código próprio e não grava nada.
+- [ ] O cenário 22 não passa pela `[20]`, não lê a chave, não liga o bit de registro e não grava; a
+      `spt` que grava, chamada sem o bit, recusa com o código próprio e não grava nada.
+- [ ] O cenário 23 vale: com a regra na `spt`, a regra da aplicação não é chamada; a recusa vem do
+      validar e, na corrida, do executar; os dois modos dão o mesmo desfecho.
+- [ ] O cenário 24 recusa a segunda requisição antes do log, sem mudar a chave.
+- [ ] Uma linha do catálogo sem uma das três declarações é recusada pelo banco, e a que declara
+      idempotência sem log também.
+- [ ] A chave ausente recusa só no código com idempotência, depois da leitura do catálogo.
 - [ ] O cenário 20 vale nos três casos, na subida, sem I/O.
 - [ ] O cenário 21 vale nos três casos, cada um com o seu código.
 - [ ] Uma etapa não pode ser registrada no lugar de outra, e a `[10]` não aciona action.
@@ -822,8 +861,8 @@ Critérios de comportamento, seguidos dos de forma .NET e dos de release.
 - [ ] `BksEngineOptions` não tem `ConnectionString`, `SessionScope`, modo de idempotência nem `UserId`.
 - [ ] `BksResult<T>` não tem `IsReplay`.
 - [ ] O valor padrão da chave de banco é `BksDatabase.PostgreSql`.
-- [ ] `BksExecutor<TEnvelope, TOut>` não pode ser estendido fora do assembly; no transacional, só
-      `ApplyRuleAsync` é `abstract`.
+- [ ] `BksExecutor<TEnvelope, TOut>` não pode ser estendido fora do assembly; no
+      `BksTransactionalExecutor`, só `ApplyRuleAsync` é `abstract`; `BksDirectExecutor` não existe.
 - [ ] Sem `AddBksEngineTelemetry`, nenhum `TracerProvider` nem `MeterProvider` é criado.
 - [ ] Uma etapa que lança `InvalidOperationException` produz `BksResult` com falha de `Infrastructure`;
       com `OperationCanceledException`, a exceção propaga.
@@ -853,7 +892,7 @@ Critérios de comportamento, seguidos dos de forma .NET e dos de release.
 | Risco / assunção | Impacto | Mitigação |
 |---|---|---|
 | **A18** — O release único concentra o risco: nada sai até tudo estar pronto, e o primeiro consumidor real só aparece na 1.0.0. | Alto | marcos internos verificados por cenário (§9); a API de exemplo exercita a superfície pública desde a FEAT de composição e sessão |
-| **A19** — O executor obrigatório tira do consumidor o encadeamento livre; um caso que não caiba em validar → regra → executar → confirmar fica sem forma. | Médio | as quatro ações são sobrescrevíveis; o modo pendente cobre o "decidir depois"; o direto cobre a consulta. Caso novo é decisão do autor, não exceção no código |
+| **A19** — O executor obrigatório tira do consumidor o encadeamento livre; um caso que não caiba em validar → regra → executar → confirmar fica sem forma. | Médio | as quatro ações são sobrescrevíveis; o modo pendente cobre o "decidir depois"; a consulta deriva da mesma base. Caso novo é decisão do autor, não exceção no código |
 | **A20** — A meta de 85 depende de uma rubrica externa; o NQ 3.0.0 teve 84. | Médio | os critérios NF26–NF34 são exatamente os achados que puxaram o NQ para baixo; conferidos na revisão de cada FEAT, não só no fim |
 | **A21** — A documentação diverge do código: no NQ, cerca de 110 afirmações. | Médio | conferência contra o código como item da FEAT de documentação (R118) |
 | **A22** — Com o cache aquecido pelo consumidor, um mecanismo de aquecimento errado responde diferente do banco. | Médio | a regra do contrato (esquecer, nunca divergir) e a suíte de conformidade em código-fonte (RN46) |
@@ -867,8 +906,11 @@ Critérios de comportamento, seguidos dos de forma .NET e dos de release.
 | **A12** — A versão do SDK do OpenTelemetry é a do motor: o cliente fica preso a instrumentações compatíveis, e compor a telemetria também por fora conflita. | Médio | NF11; a documentação diz que a telemetria se compõe num lugar só |
 | **A13** — O log registra como autor da decisão o cabeçalho original: numa varredura, quem de fato decidiu não aparece no log. | Baixo | decisão aceita pelo autor (ADR-019); o host registra na trilha dele que a varredura agiu |
 | **A14** — A forma SQL Server da v3 pode não portar direto. | Baixo | a fase do SQL Server decide a forma; a v3 é referência, não norma |
-| **A8** — O NQuantic é referência consultável, não normativa. | Baixo | o que entrou vale pelos ADR-014 a 051, não por vir de lá |
-| **A23** — Uma consulta ligada por engano a um executor transacional grava log e conclui a chave. | Baixo | é uso errado, visível no log, sem dano ao desfecho; o contrário — a `spt` que grava ligada a um executor direto — recusa antes de gravar (R123) |
+| **A8** — O NQuantic é referência consultável, não normativa. | Baixo | o que entrou vale pelos ADR-014 a 054, não por vir de lá |
+| ~~**A23** — Uma consulta ligada por engano a um executor transacional grava log.~~ **Revogado** com o executor direto. | — | ADR-054 |
+| **A24** — Uma consulta de dado sensível declarada com log grava o dado no log; o motor não tem guarda para isso. | Médio | as declarações não têm padrão e obrigam a escolher; a revisão do catálogo é de quem o preenche; a `spt` que grava sem log continua recusada (R123) |
+| **A25** — A consulta passa de uma ida ao banco para três: validar, executar e confirmar. | Baixo | custo aceito no ADR-054 para ter um fluxo só |
+| **A26** — O `NJsonSchema` traz o `Newtonsoft.Json` para todo consumidor, por transitividade. | Baixo | custo aceito no ADR-053; o `JsonSchema.Net` exige taxa no binário |
 
 <!-- /bks-escrita -->
 
@@ -877,9 +919,8 @@ O risco `A3` da v9 (empacotamento em aberto) fechou com a publicação decidida 
 
 ## 12. Questões em aberto
 
-**Nenhuma pergunta em aberto.** O CONTEXT v17 não tem nenhuma. A única que surgiu na consolidação, a
-dos passos da recuperação, o autor fechou: os passos vêm da trilha da chave. [CONTEXT §Perguntas em
-aberto, §Recuperação e estorno]
+**Nenhuma pergunta em aberto.** O CONTEXT v19 não tem nenhuma; as três que surgiram na consolidação, o
+autor respondeu em 2026-11-22. [CONTEXT §Perguntas em aberto]
 
 Os ajustes que a v10 listava aqui fecharam: as TASKs 006 e 007 saíram ajustadas na FEAT das guardas,
 concluída, e os três trechos de redação antiga do CONTEXT foram corrigidos até a v17.
@@ -888,31 +929,30 @@ concluída, e os três trechos de redação antiga do CONTEXT foram corrigidos a
 
 Não são perguntas: as decisões que os governam estão fechadas. [CONTEXT §Perguntas em aberto/Artefatos pendentes]
 
-- template da `spt` em `PL/pgSQL` e DDL do log, da chave, da trilha e do catálogo, governados pela
-  `FEAT-esquema-sql`, aprovada;
-- códigos: recusas de decisão, `[50]` crítica, cache crítico, procedure ausente, reidratação nula, ação
-  que grava sem chamar a `spt`, segunda chamada à `spt`;
-- nomes dos tipos do envelope e da semente do envelope, que ainda não estão no `VOCABULARIO.md`;
+- códigos: recusas de decisão, `[50]` crítica, cache crítico, reidratação nula, modo pendente sem log;
+- recuperação e estorno da linha de log sem chave, na 4c;
 - lista completa dos nomes de telemetria nas Semantic Conventions, com os da sessão, hoje internos, e
   os atributos do acerto no cache;
 - suíte de conformidade do cache e o cache em memória da API de exemplo;
 - pipeline de publicação: tag, `pack`, registro e anexo dos scripts;
-- versão de `JsonSchema.Net` e de `Microsoft.Extensions.Options`;
+- versão de `Microsoft.Extensions.Options`;
 - número de dias e divisão do treinamento, na FEAT de documentação.
 
 Saíram da lista, porque a composição e a sessão os fixaram: a forma dos segredos nas options, o nome da
 propriedade de `BksDatabase`, o destino de `UserId?` e o nome da porta de segredo. Saíram também, fixados
-pelo esquema, os valores do estado da chave, os códigos de estorno e o índice do estorno ativo.
+pelo esquema, os valores do estado da chave, os códigos de estorno, o índice do estorno ativo, o template
+e o DDL. Saíram, fixados pela 4a, os códigos da procedure ausente e das duas recusas do executor, os
+nomes do envelope e da semente e a versão do pacote de JSON Schema.
 [CONTEXT §Sessão e configuração, §A chave de idempotência e a trilha, §Recuperação e estorno]
 
 ## 13. Fontes
 
-- `docs/canonical/CONTEXT.md` (**v17**): fonte de todos os requisitos
+- `docs/canonical/CONTEXT.md` (**v19**): fonte de todos os requisitos
 - `docs/canonical/VOCABULARIO.md` e `docs/canonical/PACOTES.md`: os documentos normativos
-- `decisions/ADR-001` a `ADR-051`. Em especial:
+- `decisions/ADR-001` a `ADR-054`. Em especial:
   - 038: prefixo `IBks`
   - 039: executor obrigatório, registro tipado, sessão e runner interno
-  - 040: idempotência pelo tipo e cache só lido
+  - 040: idempotência no banco e cache só lido; parcialmente superseded pelo 054
   - 041: release 1.0.0, pacote documental e critérios de construção
   - 042: modo pendente
   - 043: a saída da `[30]`
@@ -922,11 +962,14 @@ pelo esquema, os valores do estado da chave, os códigos de estorno e o índice 
   - 047: forma da composição e da sessão
   - 048: a sessão alinhada ao NQ 3.x: sem marca de replay, nomes de telemetria públicos, `422` no exemplo
   - 049: o esquema alinhado ao NQ 3.x: sem journal, schema `bks`, marca de estorno no executar
-  - 050: o bit de registro pelo tipo do executor
+  - 050: o bit de registro pelo tipo do executor; superseded pelo 054
   - 051: os passos da recuperação pela trilha
-- `specs/features/FEAT-guardas-de-arquitetura.md` e `FEAT-composicao-e-sessao.md` (concluídas) e
-  `FEAT-esquema-sql.md` (aprovada)
+  - 052: o contrato das rotinas e da `spt`
+  - 053: a transação em quatro FEATs e o contrato do executor
+  - 054: executor único; o catálogo decide log, idempotência e onde mora a regra
+- `specs/features/FEAT-guardas-de-arquitetura.md`, `FEAT-composicao-e-sessao.md` e `FEAT-esquema-sql.md`
+  (concluídas) e `FEAT-transacao-executor.md` (aprovada)
 - `CLAUDE.md` do repositório e o perfil global: `NF12`, `NF13`, `RN1`, `RN15`, `RN27`, `RN29`, `RN30`
-- `docs/history/PRD-v10-2026-11-16.md` e as anteriores: o que esta versão substitui
+- `docs/history/PRD-v11-2026-11-22.md` e as anteriores: o que esta versão substitui
 
 > O `/spec` cita apenas `docs/canonical/` e `decisions/`.

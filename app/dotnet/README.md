@@ -4,7 +4,8 @@ Componente .NET 10 que padroniza o fluxo transacional de APIs e serviços sobre 
 falando com o banco só por stored procedure. É biblioteca: não tem host nem ponto de entrada.
 
 > Estado atual: as dez guardas de arquitetura, a composição do motor e a abertura da sessão existem,
-> com telemetria. A transação está em construção.
+> com telemetria. A transação está em construção: os tipos públicos dela existem, mas a sessão ainda não
+> a executa.
 
 ## Motor e exemplo
 
@@ -86,6 +87,7 @@ consumidor declarar, `Scoped` por padrão:
 | `IBksSecretProvider` | os segredos de `Secrets`, em memória | `AddBksSecretProvider<T>()` |
 | `IBksIdentityResolver` | o host confiável: aceita o `UserId` do cabeçalho | `AddBksIdentityResolver<T>()` |
 | `IBksReferenceDateProvider` | nenhum: a data fica nula | `AddBksReferenceDateProvider<T>()` |
+| `IBksAuthorizer` | o host confiável: autoriza tudo | `AddBksAuthorizer<T>()` |
 
 ```csharp
 builder.Services.AddBksEngine(options)
@@ -96,6 +98,25 @@ builder.Services.AddBksEngine(options)
 
 A string de conexão vem só da porta de segredo. O segredo chega como `BksSecret`, que devolve `***` em
 `ToString()`; o valor sai só por `Reveal()`.
+
+Cada transação é registrada pelo código, também encadeada em `AddBksEngine`. O registro declara a
+fábrica do envelope e o executor:
+
+```csharp
+builder.Services.AddBksEngine(options)
+    .AddBksTransaction<CreateNoteInput, CreateNoteEnvelope, CreateNoteOutput>(
+        "SAMPLE.NOTE", note => note
+            .Envelope((seed, input) => new CreateNoteEnvelope(seed, input))
+            .Executor<CreateNoteExecutor>());
+```
+
+A fábrica recebe a semente e a entrada e só monta o envelope, sem I/O. O executor precisa derivar da
+base do mesmo envelope e da mesma saída; o compilador recusa outro. Ele entra no contêiner como `Scoped`,
+uma instância por sessão, e recebe pelo construtor as portas da aplicação.
+
+O registro sem `.Envelope`, sem `.Executor<T>()` ou com um código já registrado lança
+`BksCompositionException` na subida, com o código na mensagem. Log, idempotência e onde mora a regra não
+se declaram aqui: vêm da linha do catálogo do código.
 
 ## Sessão
 
@@ -169,6 +190,51 @@ mostrar ao cliente é decisão do host.
 
 A política do PostgreSQL exige SSL (Secure Sockets Layer) na string de conexão, salvo quando todo host
 é `localhost` ou `127.0.0.1`.
+
+## A transação: envelope, executor e mensagem
+
+Uma transação do consumidor tem três peças, todas em `Bks.Engine.Sessions.Transactions`. O motor ainda
+não as conduz; aqui está a forma que o consumidor escreve.
+
+**O envelope** deriva de `BksTransactionEnvelope<TOut>` e diz a mensagem que cada action leva à `spt`.
+O construtor recebe a `BksEnvelopeSeed`, que o motor entrega à fábrica com o contexto da transação e o
+código. Só `ToInputMessage` é obrigatório:
+
+```csharp
+public sealed class CreateNoteEnvelope(BksEnvelopeSeed seed, CreateNoteInput input)
+    : BksTransactionEnvelope<CreateNoteOutput>(seed)
+{
+    public override BksActionMessage ToInputMessage() => BksActionMessage.From(new { input.Text });
+}
+```
+
+O `Confirm` leva, por padrão, a saída do `Execute`. O `Cancel` leva
+`{ "compensation": true, "error": { "type", "code", "message", "source" } }`, com o erro que causou a
+compensação.
+
+**A mensagem** nasce só por `BksActionMessage.From(body)`. O motor a serializa uma vez, com as opções web
+do `System.Text.Json`, e o mesmo JSON vai à `spt` e ao log. `From` lança `ArgumentException` com texto e
+com o próprio envelope: os dois produziriam um JSON que a `spt` não espera.
+
+**O executor** deriva de `BksTransactionalExecutor<TEnvelope, TValidation, TOut>`, a única base que o
+consumidor deriva, para gravação e para consulta. Só `ApplyRuleAsync` é obrigatório. Cada action recebe
+um `BksSptCall<T>`, a chamada à `spt` já amarrada a ela, e o corpo padrão é chamá-la:
+
+```csharp
+public sealed class CreateNoteExecutor : BksTransactionalExecutor<CreateNoteEnvelope, NoteCheck, CreateNoteOutput>
+{
+    protected override Task<BksResult<NoteCheck>> ApplyRuleAsync(
+        CreateNoteEnvelope envelope, NoteCheck validation, CancellationToken ct) =>
+        Task.FromResult(BksResult<NoteCheck>.Success(validation));
+}
+```
+
+`ValidateAsync`, `ExecuteAsync`, `ConfirmAsync` e `CancelAsync` são `virtual` e podem ser sobrescritas.
+O contexto da transação, `BksTransactionContext`, é imutável e não traz retorno da `spt`. O id que o
+`Execute` gera volta em `BksResult<T>.TransactionId`.
+
+A autorização é a porta `IBksAuthorizer`: recebe a identidade, o código e a máscara de actions pedida, e
+devolve `BksResult<bool>`.
 
 ## Telemetria
 
