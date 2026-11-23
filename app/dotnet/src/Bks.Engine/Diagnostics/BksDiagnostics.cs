@@ -39,6 +39,15 @@ public static class BksDiagnostics
     /// <summary>Motivo da recusa de identidade, sem valor sensível.</summary>
     public const string IdentityRefusalTag = "bks.identity.refusal";
 
+    /// <summary>Span da execução de uma transação inteira.</summary>
+    public const string TransactionExecuteSpanName = "bks.transaction.execute";
+
+    /// <summary>Código da transação, no span da execução.</summary>
+    public const string TransactionCodeTag = "bks.transaction.code";
+
+    /// <summary>Motivo da recusa de autorização, sem valor sensível.</summary>
+    public const string AuthorizationRefusalTag = "bks.authorization.refusal";
+
     /// <summary>Tipo da exceção de uma falha inesperada; a mensagem não entra.</summary>
     public const string ExceptionTypeTag = "bks.exception.type";
 }

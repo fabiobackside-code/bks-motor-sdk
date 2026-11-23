@@ -11,7 +11,11 @@ relacionada: [ADR-017, ADR-023, ADR-053, ADR-054]
 **Método semântico alvo:** Authorize, Resolve e Hydrate — até o contexto montado
 **Agente:** implementador
 **Dependências:** TASK-067
-**Status:** Pendente
+**Status:** Concluída em 2026-11-23, na primeira tentativa do LOOP-4: `0 Aviso(s)`, `total: 346 · falhou: 0 ·
+ignorados: 0`. O núcleo é `CompleteExecution`, em `Internal/Pipeline/`; depois do contexto, devolve
+`Infrastructure` `50002` até a TASK-070 ligar a fábrica do envelope. O `AddBksEngine` ainda não registra a
+leitura do catálogo: sem ela, a sessão falha ao resolver a porta, fora da guarda do núcleo, até a TASK-074
+registrar o adaptador PostgreSQL
 
 ---
 
@@ -63,14 +67,14 @@ Os testes da TASK-067 passam. A suíte inteira segue verde, com `ignorados: 0`.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes passando: 11, 12 e 14; bordas `E10`,
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes passando: 11, 12 e 14; bordas `E10`,
       `E11`, `E13`, `E14` e `E18`
-- [ ] Estado de cada fase verificado no valor que ela devolve; o contexto sai como entrou
-- [ ] Sem regressões nos testes existentes
-- [ ] `PublicApi/Bks.Engine.publicapi.txt` bate com o código
-- [ ] README.md e ARCHITECTURE.md atualizados com o que esta task produziu
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] `writing_guard` sem achado no `README.md` e no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Estado de cada fase verificado no valor que ela devolve; o contexto sai como entrou
+- [x] Sem regressões nos testes existentes
+- [x] `PublicApi/Bks.Engine.publicapi.txt` bate com o código
+- [x] README.md e ARCHITECTURE.md atualizados com o que esta task produziu
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] `writing_guard` sem achado no `README.md` e no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

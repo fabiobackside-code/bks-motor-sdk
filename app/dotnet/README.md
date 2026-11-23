@@ -236,6 +236,24 @@ O contexto da transação, `BksTransactionContext`, é imutável e não traz ret
 A autorização é a porta `IBksAuthorizer`: recebe a identidade, o código e a máscara de actions pedida, e
 devolve `BksResult<bool>`.
 
+### Chamar a transação
+
+A sessão executa a transação pelo código, com a entrada, a chave de idempotência e o token:
+
+```csharp
+await using var session = (await factory.OpenAsync(header, ct)).Value!;
+var result = await session.ExecuteAsync<CreateNoteInput, CreateNoteOutput>("SAMPLE.NOTE", input, "k-1", ct);
+```
+
+A chave é obrigatória só quando a linha do catálogo do código declara `uses_idempotency`. Nesse caso,
+chave nula, vazia ou só com espaços recusa com `Contract` `40007`. No código sem idempotência, a chave
+informada é ignorada. Toda falha traz o erro técnico primeiro e, por último, o `Business` padrão das
+options, salvo quando já há um `Business`.
+
+Hoje o `ExecuteAsync` vai até o contexto da transação montado: confere o registro, a autorização, o
+catálogo e a chave. A fábrica do envelope e as chamadas à `spt` ainda não existem, e o caminho que passa
+por tudo isso devolve `Infrastructure` `50002`.
+
 ## Telemetria
 
 A fonte e o medidor do motor se chamam `Bks.Engine`, os dois em `BksDiagnostics`. O motor não cria

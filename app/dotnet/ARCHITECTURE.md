@@ -36,6 +36,10 @@ o runner novo do `dotnet test`, que o SDK 10 exige — o modo VSTest é recusado
 `xunit.runner.visualstudio` e `Microsoft.NET.Test.Sdk` ficam para o Test Explorer de ambientes que
 ainda usam VSTest.
 
+O `Bks.Engine.csproj` declara `InternalsVisibleTo` só para `Bks.Engine.Tests`: os testes dublam as portas
+internas e leem o estado interno da sessão. A API de exemplo não entra nessa lista e usa só a superfície
+pública; o que ela não consegue fazer com o público é lacuna da superfície.
+
 ## 2. Áreas e papéis de pasta
 
 Seis áreas públicas, pelo papel do consumidor. O resto é `internal`, em `Internal/`, com uma pergunta
@@ -430,6 +434,63 @@ Exige SSL (Secure Sockets Layer), com `SSL Mode` `Require`, `VerifyCA` ou `Verif
 A data de referência é resolvida uma vez, na abertura, pela porta `IBksReferenceDateProvider`, que
 recebe a identidade resolvida. Sem provedor registrado, a data fica nula. Todas as transações da sessão
 usam a mesma data.
+
+### A entrada do `ExecuteAsync`
+
+`IBksSession.ExecuteAsync<TIn, TOut>(code, input, idempotencyKey, ct)` entrega a chamada ao núcleo do modo
+completo, `CompleteExecution`, em `Internal/Pipeline/`. A sessão resolve do escopo as options, o registro,
+o autorizador e a leitura do catálogo, e o núcleo não toca no contêiner. A ordem é fixa, e cada passo que
+recusa encerra a chamada:
+
+| Passo | Recusa |
+|---|---|
+| o código tem registro | `Contract` `40002` |
+| `TIn` e `TOut` são os do registro | `Contract` `40003` |
+| a marca de chamada em curso está livre | `Contract` `40009` |
+| a porta de autorização aceita a máscara `7` | `Security` `70002` |
+| a linha ativa do catálogo | o erro da porta |
+| a chave, no código com `uses_idempotency` | `Contract` `40007` |
+
+O token já cancelado lança `OperationCanceledException` antes do primeiro passo. Exceção de qualquer
+porta vira `Infrastructure` `50002`, com o tipo da exceção no span; o cancelamento propaga. A marca é
+solta no `finally`, com sucesso, falha ou exceção.
+
+A chave é conferida depois do catálogo porque é a linha do catálogo que diz se o código usa
+idempotência. No código sem idempotência, a chave informada não entra no contexto da transação.
+
+Toda falha ganha o `Business` padrão das options no fim da coleção, salvo quando já traz um `Business`.
+O span `bks.transaction.execute` leva o código e o canal, um evento `bks.error` por erro e, na recusa de
+autorização, o motivo que a porta deu. O motivo é a mensagem do erro que o autorizador devolve, com o
+usuário, o aprovador e o dispositivo trocados por `***`.
+
+Depois da chave, o núcleo monta o `BksTransactionContext` e para ali: a fábrica do envelope entra no
+próximo passo da construção. Até lá, o caminho que passa por todos os passos devolve `Infrastructure`
+`50002`.
+
+> *Decisão: a autorização vem antes do catálogo, sem tocar no banco, e recebe a identidade, o código e a máscara (ADR-053).*
+
+### O que a sessão guarda para a transação
+
+A sessão guarda três coisas além da identidade e da data, todas internas.
+
+- **O cabeçalho** com que foi aberta, o `BksRequestHeader`. O contexto da transação tira dele o
+  `DeviceId`, que a identidade não tem.
+- **O portador da conexão**, `SessionConnection`. Ele abre a conexão na primeira vez que alguém a pede,
+  pela porta interna `IDatabaseConnector`, com a string de conexão guardada na abertura. Os pedidos
+  seguintes recebem a mesma conexão. O descarte da sessão fecha a conexão antes do escopo, e ela volta
+  ao pool.
+- **A marca de chamada em curso**, tomada e solta por `Interlocked`. Uma segunda chamada enquanto a
+  primeira corre não consegue a marca, e o pipeline a recusa.
+
+A abertura continua sem I/O: a sessão aberta sem nenhuma `spt` não abre conexão. A porta
+`IDatabaseConnector` não expõe tipo de driver. Ela devolve um `IDatabaseConnection` opaco, e só o
+adaptador do banco sabe o que há dentro. Assim `Internal/Session/` não referencia `System.Data` nem
+`Npgsql`, que a fronteira de transporte confina ao adaptador.
+
+O portador não tem trava própria. A marca de chamada em curso já impede dois pedidos ao mesmo tempo, e
+uma trava a mais esconderia um defeito do pipeline em vez de expô-lo.
+
+> *Decisão: uma conexão por sessão, e o uso concorrente da mesma sessão é recusado (ADR-053).*
 
 ## 9. Telemetria da sessão
 

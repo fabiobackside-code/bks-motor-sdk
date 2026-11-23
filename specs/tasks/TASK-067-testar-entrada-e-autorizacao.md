@@ -11,7 +11,12 @@ relacionada: [ADR-017, ADR-023, ADR-053, ADR-054]
 **Método semântico alvo:** Authorize, Resolve e Hydrate
 **Agente:** implementador
 **Dependências:** TASK-065 e TASK-066
-**Status:** Pendente
+**Status:** Concluída em 2026-11-23, em vermelho pelo motivo certo, na primeira tentativa do LOOP-4. Sem os
+arquivos novos, `total: 336 · falhou: 1`: só a guarda de superfície, pelo `ExecuteAsync`. Com eles, o build
+para em dois erros: `CS1061`, sem `IBksSession.ExecuteAsync`, e `CS1729`, sem as três colunas em
+`CatalogEntry`. Para a TASK-068: o kit cria a linha com `WritesLog`, `UsesIdempotency` e `RuleInSpt`, nessa
+ordem, depois do tempo limite; o motivo da recusa é a `Message` do erro que o autorizador devolve, e a
+borda `E18` exige que o atributo do span não traga o `UserId` da sessão
 
 ---
 
@@ -53,10 +58,10 @@ superfície aprovada falha nomeando o membro.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste, em vermelho: 11, 12 e
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste, em vermelho: 11, 12 e
       14; bordas `E10`, `E11`, `E13`, `E14` e `E18`
-- [ ] A pasta de teste `Internal/Pipeline/` tem par em `src/`, ou o par nasce na TASK-068
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] A pasta de teste `Internal/Pipeline/` tem par em `src/`, ou o par nasce na TASK-068
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

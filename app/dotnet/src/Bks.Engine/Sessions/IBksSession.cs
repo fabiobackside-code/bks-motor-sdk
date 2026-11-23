@@ -1,4 +1,7 @@
 using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Bks.Engine.Sessions.Results;
 
 namespace Bks.Engine.Sessions;
 
@@ -13,4 +16,7 @@ public interface IBksSession : IAsyncDisposable
 
     /// <summary>Data de referência das transações da sessão; nula sem provedor.</summary>
     DateOnly? ReferenceDate { get; }
+
+    /// <summary>Executa a transação do código; a chave é obrigatória só no código com idempotência no catálogo.</summary>
+    Task<BksResult<TOut>> ExecuteAsync<TIn, TOut>(string code, TIn input, string? idempotencyKey, CancellationToken ct);
 }

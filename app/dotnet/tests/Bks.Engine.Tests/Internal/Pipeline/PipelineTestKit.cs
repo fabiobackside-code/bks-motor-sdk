@@ -1,0 +1,179 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Bks.Engine.Diagnostics;
+using Bks.Engine.Extensibility;
+using Bks.Engine.Hosting;
+using Bks.Engine.Internal.Ports;
+using Bks.Engine.Sessions;
+using Bks.Engine.Sessions.Results;
+using Bks.Engine.Sessions.Transactions;
+using Bks.Engine.Tests.Sessions;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace Bks.Engine.Tests.Internal.Pipeline;
+
+/// <summary>The note registered over doubled internal ports, and what each double recorded.</summary>
+internal static class PipelineTestKit
+{
+    public const string Note = "SAMPLE.NOTE";
+
+    public static readonly NoteInput Hello = new("olá");
+
+    /// <summary>The note's catalog row: log and idempotency on, the rule in the application.</summary>
+    public static CatalogEntry NoteRow(bool writesLog = true, bool usesIdempotency = true, bool ruleInSpt = false) =>
+        new(Note, 1, "bks_sample.spt_sample_note", "{}", "{}", 30, writesLog, usesIdempotency, ruleInSpt);
+
+    /// <summary>A provider with the engine, the note and the doubles; the authorizer is replaced when given.</summary>
+    public static ServiceProvider Build(PortLog log, CatalogEntry? row = null, IBksAuthorizer? authorizer = null)
+    {
+        var services = new ServiceCollection();
+        services.AddBksEngine(SessionTestKit.Options())
+            .AddBksTransaction<NoteInput, NoteEnvelope, NoteOutput>(Note, note => note
+                .Envelope((seed, input) =>
+                {
+                    log.EnvelopeCalls++;
+                    return new NoteEnvelope(seed, input);
+                })
+                .Executor<NoteExecutor>());
+        services.AddSingleton<ICatalogReader>(new FakeCatalog(log, row ?? NoteRow()));
+        services.AddSingleton<IIdempotencyStore>(new FakeKeyStore(log));
+        services.AddSingleton<ISptRunner>(new FakeRunner(log));
+        if (authorizer is not null)
+        {
+            services.AddSingleton(authorizer);
+        }
+
+        return services.BuildServiceProvider();
+    }
+
+    /// <summary>Opens a session with the default header and runs the note.</summary>
+    public static async Task<BksResult<TOut>> ExecuteAsync<TOut>(
+        ServiceProvider provider, string? key, string code = Note, CancellationToken? ct = null)
+    {
+        var opened = await SessionTestKit.OpenAsync(provider);
+        Assert.True(opened.IsSuccess);
+        await using var session = opened.Value!;
+        return await session.ExecuteAsync<NoteInput, TOut>(code, Hello, key, ct ?? TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>The failure has the technical error first and the options' default Business last.</summary>
+    public static void AssertFailure<T>(BksResult<T> result, BksErrorType type, int code)
+    {
+        Assert.False(result.IsSuccess);
+        Assert.Equal(2, result.Errors.Count);
+        Assert.Equal(type, result.Errors[0].Type);
+        Assert.Equal(code, result.Errors[0].Code);
+        Assert.Equal(BksErrorType.Business, result.Errors[1].Type);
+        Assert.Equal(60999, result.Errors[1].Code);
+    }
+
+    public sealed record NoteInput(string Text);
+
+    public sealed record NoteOutput(long TransactionId);
+
+    public sealed class NoteEnvelope(BksEnvelopeSeed seed, NoteInput input) : BksTransactionEnvelope<NoteOutput>(seed)
+    {
+        public override BksActionMessage ToInputMessage() => BksActionMessage.From(new { input.Text });
+    }
+
+    public sealed class NoteExecutor : BksTransactionalExecutor<NoteEnvelope, NoteOutput, NoteOutput>
+    {
+        protected override Task<BksResult<NoteOutput>> ApplyRuleAsync(NoteEnvelope envelope, NoteOutput validation, CancellationToken ct) =>
+            Task.FromResult(BksResult<NoteOutput>.Success(validation));
+    }
+}
+
+/// <summary>How many times each doubled port and the envelope factory were called.</summary>
+internal sealed class PortLog
+{
+    public int CatalogCalls { get; set; }
+
+    public int KeyCalls { get; set; }
+
+    public int RunnerCalls { get; set; }
+
+    public int EnvelopeCalls { get; set; }
+
+    public bool NothingAfterTheCatalog => KeyCalls == 0 && RunnerCalls == 0 && EnvelopeCalls == 0;
+}
+
+internal sealed class FakeCatalog(PortLog log, CatalogEntry row) : ICatalogReader
+{
+    public Task<BksResult<CatalogEntry>> ReadAsync(string transactionCode, CancellationToken ct)
+    {
+        log.CatalogCalls++;
+        return Task.FromResult(BksResult<CatalogEntry>.Success(row));
+    }
+}
+
+internal sealed class FakeKeyStore(PortLog log) : IIdempotencyStore
+{
+    public Task<BksResult<int>> ReadOutcomeAsync(BksTransactionContext context, CancellationToken ct)
+    {
+        log.KeyCalls++;
+        return Task.FromResult(BksResult<int>.Success(0));
+    }
+
+    public Task<BksResult<int>> RequestAsync(BksTransactionContext context, CancellationToken ct)
+    {
+        log.KeyCalls++;
+        return Task.FromResult(BksResult<int>.Success(1));
+    }
+}
+
+internal sealed class FakeRunner(PortLog log) : ISptRunner
+{
+    public Task<BksResult<SptOutcome>> RunAsync(SptCall call, CancellationToken ct)
+    {
+        log.RunnerCalls++;
+        return Task.FromResult(BksResult<SptOutcome>.Success(new SptOutcome(0, "{}", null, 0)));
+    }
+}
+
+/// <summary>Records every call and authorizes, or refuses with the given reason.</summary>
+internal sealed class RecordingAuthorizer(string? refusal = null) : IBksAuthorizer
+{
+    public List<(BksIdentity Identity, string Code, BksAction Action)> Calls { get; } = [];
+
+    public Task<BksResult<bool>> AuthorizeAsync(BksIdentity identity, string transactionCode, BksAction action, CancellationToken ct)
+    {
+        Calls.Add((identity, transactionCode, action));
+        return Task.FromResult(refusal is null
+            ? BksResult<bool>.Success(true)
+            : BksResult<bool>.Failure(new BksError(BksErrorType.Security, BksErrorOrigin.Engine, 1, refusal)));
+    }
+}
+
+internal sealed class ThrowingAuthorizer : IBksAuthorizer
+{
+    public Task<BksResult<bool>> AuthorizeAsync(BksIdentity identity, string transactionCode, BksAction action, CancellationToken ct) =>
+        throw new InvalidOperationException("autorizador quebrado");
+}
+
+/// <summary>Captures the engine's stopped spans while it is alive.</summary>
+internal sealed class SpanCapture : IDisposable
+{
+    private readonly ActivityListener _listener;
+
+    public SpanCapture()
+    {
+        _listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == BksDiagnostics.SourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = Stopped.Add,
+        };
+        ActivitySource.AddActivityListener(_listener);
+    }
+
+    public List<Activity> Stopped { get; } = [];
+
+    public Activity Single(string name) => Assert.Single(Stopped, activity => activity.OperationName == name);
+
+    public void Dispose() => _listener.Dispose();
+}

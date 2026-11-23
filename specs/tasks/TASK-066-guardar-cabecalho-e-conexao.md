@@ -11,7 +11,10 @@ relacionada: [ADR-047, ADR-048, ADR-053]
 **Método semântico alvo:** Hydrate — a origem do contexto da transação
 **Agente:** implementador
 **Dependências:** nenhuma
-**Status:** Pendente
+**Status:** Concluída em 2026-11-23, na segunda tentativa do LOOP-4: `0 Aviso(s)`, `total: 336 · falhou: 0 ·
+ignorados: 0`. A conexão vem da porta interna `IDatabaseConnector`, que devolve um `IDatabaseConnection`
+opaco, sem tipo de driver fora do adaptador. O `Bks.Engine.csproj` ganhou `InternalsVisibleTo` para
+`Bks.Engine.Tests`
 
 ---
 
@@ -50,10 +53,10 @@ escopo da FEAT de composição e sessão seguem verdes.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Sem regressões nos testes existentes
-- [ ] ARCHITECTURE.md atualizado com o que esta task produziu
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] `writing_guard` sem achado no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Sem regressões nos testes existentes
+- [x] ARCHITECTURE.md atualizado com o que esta task produziu
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] `writing_guard` sem achado no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

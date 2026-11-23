@@ -7,23 +7,45 @@
 
 ---
 
+## 2026-11-23 · TASK-068 concluída: a entrada do `ExecuteAsync` até o contexto
+
+O LOOP-4 da TASK-068 passou na primeira tentativa, com `0 Aviso(s)` e `total: 346 · falhou: 0 ·
+ignorados: 0`. O núcleo `CompleteExecution` confere registro, uso concorrente, autorização, catálogo e
+chave, e monta o contexto; os cenários 11, 12 e 14 e as bordas da TASK-067 estão verdes. Depois do
+contexto, devolve `50002` até a TASK-070. O `AddBksEngine` ainda não registra o catálogo. Isso libera a
+TASK-069.
+
+### Consumo da sessão
+
+Sessão única, com as TASKs 060 a 068; a tabela vale para as nove entradas de 2026-11-23.
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 448 | 161.462 | 402.165 | 51.788.571 | 52.352.646 | US$ 33,9547 |
+
+Acumulado do processo: 625.777.301 tokens, US$ 479,8543. Estimativa pela tabela local `pricing.json`,
+não a fatura.
+
+## 2026-11-23 · TASK-067 concluída em vermelho: os testes da entrada e da autorização
+
+O LOOP-4 da TASK-067 passou na primeira tentativa. A lista aprovada ganhou o `IBksSession.ExecuteAsync`,
+e a suíte deu `total: 336 · falhou: 1`, só a guarda de superfície. O kit de `Internal/Pipeline/` dubla o
+catálogo, a chave e o runner, e os testes cobrem os cenários 11, 12 e 14 e as bordas `E10`, `E11`, `E13`,
+`E14` e `E18`. O build para em `CS1061` e `CS1729`. Isso libera a TASK-068.
+
+## 2026-11-23 · TASK-066 concluída: a sessão guarda cabeçalho, conexão e a marca de chamada
+
+O LOOP-4 da TASK-066 passou na segunda tentativa, com `0 Aviso(s)` e `total: 336 · falhou: 0 ·
+ignorados: 0`. A tentativa 1 parou no `xUnit2005`: o cabeçalho é `struct`. A sessão guarda o
+`BksRequestHeader`, abre a conexão só quando pedida, pela porta `IDatabaseConnector`, e tem a marca de
+chamada em curso. Os testes ganharam `InternalsVisibleTo`. Isso libera a TASK-067.
+
 ## 2026-11-23 · TASK-065 concluída: a composição da transação
 
 O LOOP-4 da TASK-065 passou na primeira tentativa, com `0 Aviso(s)` e `total: 332 · falhou: 0 ·
 ignorados: 0`. Entraram o builder, o `AddBksTransaction`, o `AddBksAuthorizer<T>` com o host confiável
 como padrão, o `TransactionRegistry` e as portas `ICatalogReader`, `ISptRunner` e `IIdempotencyStore`,
 sem implementação de banco. Os cenários 5 e 6 estão verdes. Isso libera a TASK-066.
-
-### Consumo da sessão
-
-Sessão única, com as TASKs 060 a 065; a tabela vale para as seis entradas de 2026-11-23.
-
-| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
-|---|---:|---:|---:|---:|---:|---:|
-| claude-opus-5-5 | 324 | 111.006 | 310.806 | 31.585.723 | 32.007.859 | US$ 21,6777 |
-
-Acumulado do processo: 605.432.514 tokens, US$ 467,5773. Estimativa pela tabela local `pricing.json`,
-não a fatura.
 
 ## 2026-11-23 · TASK-064 concluída em vermelho: os testes da composição da transação
 

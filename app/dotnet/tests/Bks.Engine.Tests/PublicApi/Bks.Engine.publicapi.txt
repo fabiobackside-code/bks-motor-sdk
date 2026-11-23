@@ -1,3 +1,4 @@
+F:Bks.Engine.Diagnostics.BksDiagnostics.AuthorizationRefusalTag
 F:Bks.Engine.Diagnostics.BksDiagnostics.ChannelTag
 F:Bks.Engine.Diagnostics.BksDiagnostics.ErrorCodeTag
 F:Bks.Engine.Diagnostics.BksDiagnostics.ErrorEventName
@@ -11,6 +12,8 @@ F:Bks.Engine.Diagnostics.BksDiagnostics.SessionOpenDurationName
 F:Bks.Engine.Diagnostics.BksDiagnostics.SessionOpenSpanName
 F:Bks.Engine.Diagnostics.BksDiagnostics.SessionSecretSpanName
 F:Bks.Engine.Diagnostics.BksDiagnostics.SourceName
+F:Bks.Engine.Diagnostics.BksDiagnostics.TransactionCodeTag
+F:Bks.Engine.Diagnostics.BksDiagnostics.TransactionExecuteSpanName
 F:Bks.Engine.Hosting.BksDatabase.PostgreSql
 F:Bks.Engine.Sessions.Results.BksErrorOrigin.Engine
 F:Bks.Engine.Sessions.Results.BksErrorOrigin.Network
@@ -46,6 +49,7 @@ M:Bks.Engine.Hosting.BksTransactionBuilder`3.Envelope(System.Func{Bks.Engine.Ses
 M:Bks.Engine.Hosting.BksTransactionBuilder`3.Executor``1
 M:Bks.Engine.Sessions.BksIdentity.#ctor
 M:Bks.Engine.Sessions.BksRequestHeader.#ctor(System.String,System.String,System.String,System.String,System.String,System.Collections.Generic.IReadOnlyDictionary{System.String,System.String})
+M:Bks.Engine.Sessions.IBksSession.ExecuteAsync``2(System.String,``0,System.String,System.Threading.CancellationToken)
 M:Bks.Engine.Sessions.IBksSessionFactory.OpenAsync(Bks.Engine.Sessions.BksRequestHeader,System.Threading.CancellationToken)
 M:Bks.Engine.Sessions.Results.BksError.#ctor(Bks.Engine.Sessions.Results.BksErrorType,Bks.Engine.Sessions.Results.BksErrorOrigin,System.Int32,System.String,System.String,System.String)
 M:Bks.Engine.Sessions.Results.BksResult`1.Failure(Bks.Engine.Sessions.Results.BksError)

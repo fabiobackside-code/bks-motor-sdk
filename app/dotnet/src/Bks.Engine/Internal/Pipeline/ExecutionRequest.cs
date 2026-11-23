@@ -1,0 +1,14 @@
+using System;
+using Bks.Engine.Sessions;
+
+namespace Bks.Engine.Internal.Pipeline;
+
+/// <summary>O que a sessão entrega ao núcleo: quem pede, o código, a entrada e a chave.</summary>
+internal sealed record ExecutionRequest<TIn>(
+    BksIdentity Identity,
+    BksRequestHeader Header,
+    Guid CorrelationId,
+    DateOnly? ReferenceDate,
+    string Code,
+    TIn Input,
+    string? IdempotencyKey);
