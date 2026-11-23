@@ -119,16 +119,10 @@ extensão de arquivo de chave. Para passar código assim, use um script num arqu
 **Fora do motor:** a skill `nqsdk` descreve a 2.x do motor NQuantic. O aprendizado está em
 `docs/canonical/CONTEXT.md` § Divergências com skills, para quem mantém a skill.
 
-**Git:** o último commit é o `89716b9`, com a reaprovação da 4a. Estão fora de commit os testes da
-TASK-059 e o Status dela, os scripts, o README, o ARCHITECTURE e o Status da TASK-060, o `bks_test.sql`, os fumaças, o kit e o
-Status da TASK-061, o `sessions/2026-11-23-loop.md`, o `VOCABULARIO.md`, a lista aprovada, os três testes
-e o Status da TASK-062, os tipos, a guarda, o README, o ARCHITECTURE e o Status da TASK-063, o teste, o vocabulário, a lista e o Status da
-TASK-064, o builder, o registro, as portas, o autorizador padrão, o README, o ARCHITECTURE e o Status da
-TASK-065, o CONTEXT v19 e o PRD v12 com os arquivos da v18 e da v11, o critério do
-canonize, as remissões nos `ADR-007`, `ADR-039`, `ADR-040` e `ADR-053`, este `STATUS.md` e o `JOURNAL.md`.
-O remoto `origin` é `https://github.com/fabiobackside-code/bks-motor-sdk.git`, configurado em
-2026-11-22, ainda vazio: nada foi enviado. O branch local é `master`. O `outputs/run/status-canvas.md`,
-um espelho gerado e desatualizado do STATUS, segue sem rastreio, à espera de decisão do autor.
+**Git:** o último commit é o `04cbf5a`, com as TASKs 059 a 065, o CONTEXT v19 e o PRD v12. O remoto
+`origin` é `https://github.com/fabiobackside-code/bks-motor-sdk.git`, configurado em 2026-11-22, ainda
+vazio: nada foi enviado. O branch local é `master`. O `outputs/run/status-canvas.md`, um espelho gerado e
+desatualizado do STATUS, segue sem rastreio, à espera de decisão do autor.
 
 ---
 
