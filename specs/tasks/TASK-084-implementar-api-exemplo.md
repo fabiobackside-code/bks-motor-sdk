@@ -11,7 +11,24 @@ relacionada: [ADR-037, ADR-041, ADR-046, ADR-048, ADR-053, ADR-054]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** TASK-083 e TASK-078
-**Status:** Pendente
+**Status:** Concluída em 2026-11-24, na primeira tentativa do LOOP-4. Build com `0 Aviso(s) · 0 Erro(s)`;
+testes com `total: 458 · falhou: 0 · ignorados: 0`. Entraram os doze scripts de `sql/`, os quatro tipos de
+cada transação nas pastas `Wallet/`, `Gym/` e `Clinic/`, um módulo por domínio com o registro e as rotas, e
+a rota genérica em `Transactions/`; a `SessionEndpoints` e a pasta `Sessions/` saíram.
+
+Além da suíte, a API subiu contra um PostgreSQL descartável, com a instalação e o `sql/` aplicados pelo
+`psql`. As doze chamadas de sucesso e de recusa responderam como o `.http` diz. O log ficou só com as duas
+gravações, as chaves em 2 ou em 3 com `62201` e `62301`, e o log da API sem a senha. A chamada manual pelo
+`.http` segue para a TASK-087.
+
+Escolhas desta task:
+- a senha inválida, e a conta que não existe, recusam com `62101`, e a válida devolve `valid` verdadeiro;
+- a regra do aluno no `ApplyRuleAsync` é a idade mínima de 14 anos na data de referência, com `62201`;
+  o erro leva a origem `Engine`, como os executores da suíte, porque o `BksErrorOrigin` não tem origem
+  de aplicação;
+- os demais códigos: `62102` conta não encontrada, `62202` dia sem treino, `62203` aluno sem nome,
+  `62302` médico não encontrado;
+- os testes da TASK-083 passaram a abrir o motor no tenant `demo`, o da carga e do `appsettings.json`.
 
 ---
 
@@ -68,12 +85,12 @@ com `ignorados: 0`. A chamada manual do `.http` fica para a TASK-087.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes passando: 51 e 66; borda `E17`
-- [ ] Sem regressões nos testes existentes
-- [ ] A API de exemplo sem `PackageReference` e fora de `InternalsVisibleTo`
-- [ ] README da API de exemplo atualizado com o que esta task produziu
-- [ ] Comentários seguem a convenção, também nos `--` do SQL
-- [ ] `writing_guard` sem achado no README da API de exemplo
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes passando: 51 e 66; borda `E17`
+- [x] Sem regressões nos testes existentes
+- [x] A API de exemplo sem `PackageReference` e fora de `InternalsVisibleTo`
+- [x] README da API de exemplo atualizado com o que esta task produziu
+- [x] Comentários seguem a convenção, também nos `--` do SQL
+- [x] `writing_guard` sem achado no README da API de exemplo
+- [x] Task marcada como Concluída neste arquivo

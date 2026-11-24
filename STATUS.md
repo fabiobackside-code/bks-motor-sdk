@@ -3,8 +3,8 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-11-24, TASKs 075 a 082 concluídas: caminho feliz, compensação, telemetria e
-> as metas do parecer NQuantic verdes
+> Última atualização: 2026-11-24, a 4a concluída: TASKs 059 a 087, com a execução validada de ponta a
+> ponta
 
 ---
 
@@ -14,13 +14,14 @@
 chama o `Cancel` quando algo falha depois do `Execute`, confere a saída contra o `output_schema` e recusa a
 corrida na mesma chave com `40008`. O trace mostra a transação por etapa, com um span por chamada de
 `spt`. O caminho da sessão ao runner tem 6 métodos do motor, documentado salto a salto no
-`ARCHITECTURE.md`, e nenhum método do runner ou do batimento passa de 30 linhas. O próximo é a TASK-083.
+`ARCHITECTURE.md`, e nenhum método do runner ou do batimento passa de 30 linhas. A API de exemplo tem as
+seis transações dos três domínios, com o `sql/` delas provado pela suíte. A TASK-087 validou a execução de ponta a ponta, e a 4a está concluída.
 
 ---
 
 ## Fase atual
 
-**Implementação da 4a, `FEAT-transacao-executor`: TASKs 059 a 082 de 29 concluídas.** Verificações de
+**Implementação da 4a, `FEAT-transacao-executor`: TASKs 059 a 087, todas as 29 concluídas.** Verificações de
 2026-11-23 e 2026-11-24, com o Docker no ar:
 
 ```
@@ -66,6 +67,14 @@ dotnet test Bks.Engine.slnx → total: 454 · falhou: 3 · ignorados: 0  (os sal
 depois da TASK-082:
 dotnet build Bks.Engine.slnx → 0 Aviso(s) · 0 Erro(s)
 dotnet test Bks.Engine.slnx → total: 454 · falhou: 0 · ignorados: 0
+
+depois da TASK-083:
+dotnet build Bks.Engine.slnx → 0 Aviso(s) · 0 Erro(s)
+dotnet test Bks.Engine.slnx → total: 458 · falhou: 4 · ignorados: 0  (cenários 51 e 66 e a borda E17: a sql/ da API de exemplo não existe)
+
+depois da TASK-084:
+dotnet build Bks.Engine.slnx → 0 Aviso(s) · 0 Erro(s)
+dotnet test Bks.Engine.slnx → total: 458 · falhou: 0 · ignorados: 0
 ```
 
 As TASKs 061, 066 e 069 passaram na segunda tentativa do LOOP-4, a 074 na terceira, e as demais na
@@ -78,7 +87,7 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 | FEAT das guardas | **concluída**: TASKs 001 a 028 |
 | FEAT de composição e sessão | **concluída**: TASKs 029 a 042 |
 | FEAT de esquema SQL | **concluída**: TASKs 043 a 058; as mudanças da 4a entraram pelas TASKs 059 e 060 |
-| FEAT 4a, executor e caminho feliz | **reaprovada em 2026-11-22**, com o `TEST`; TASKs 059 a 082 concluídas, 083 a 087 pendentes; o `TEST` mudou o cenário 19 em 2026-11-24; índice em `specs/tasks/INDEX-transacao-executor.md` |
+| FEAT 4a, executor e caminho feliz | **concluída em 2026-11-24**: TASKs 059 a 087; o `TEST` mudou o cenário 19 em 2026-11-24; índice em `specs/tasks/INDEX-transacao-executor.md` |
 | FEATs 4b, 4c e 4d | a especificar; a 4c herda o modo pendente que exige log e o estorno de linha de log sem chave |
 | FEATs de telemetria e de publicação e documentação | a especificar |
 
@@ -91,7 +100,7 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 O CONTEXT v19 e o PRD v12 estão em rascunho, à espera da revisão do autor. Não bloqueia o loop da 4a,
 que já tem FEAT aprovada; a revisão vem antes do `/bks:spec` da 4b.
 
-O `find specs decisions -newer docs/canonical/CONTEXT.md` acusa as TASKs 060 a 082 e o `TEST-transacao-executor.md`, contra o CONTEXT
+O `find specs decisions -newer docs/canonical/CONTEXT.md` acusa as TASKs 060 a 087, a `FEAT-composicao-e-sessao.md` e o `TEST-transacao-executor.md`, contra o CONTEXT
 v19. A mudança é o Status das tasks e o cenário 19 do `TEST`, sem contrato novo. O `VOCABULARIO.md` mudou como a FEAT manda. O `/bks:canonize` pode
 esperar a próxima rodada.
 
@@ -153,18 +162,16 @@ extensão de arquivo de chave. Para passar código assim, use um script num arqu
 
 ## Próximo passo
 
-1. **`/bks:loop` da TASK-083**, testar o SQL da API de exemplo. Alguns pares podem não começar em
-   vermelho; as TASKs mandam registrar isso no Status delas.
-2. Revisar o CONTEXT v19 e o PRD v12; depois da 4a, `/bks:spec` da 4b.
-3. Depois da 4a, especificar e implementar as FEATs 4b, 4c e 4d, a de telemetria e a de publicação e
-   documentação. Só com as seis concluídas sai o 1.0.0.
+1. **`/bks:canonize`**, para o CONTEXT v19 absorver a 4a; depois, revisar o CONTEXT e o PRD v12.
+2. **`/bks:spec` da 4b.** Depois dela, especificar e implementar as FEATs 4c e 4d, a de telemetria e a de
+   publicação e documentação. Só com as seis concluídas sai o 1.0.0.
 
 **Depois do 1.0.0:** SQL Server, como minor, pelos `ADR-035` e `ADR-041`.
 
 **Fora do motor:** a skill `nqsdk` descreve a 2.x do motor NQuantic. O aprendizado está em
 `docs/canonical/CONTEXT.md` § Divergências com skills, para quem mantém a skill.
 
-**Git:** as TASKs 070 a 076 estão no commit `33d3d92`, e as 077 a 082 no commit seguinte, da compensação, telemetria e metas do parecer.
+**Git:** as TASKs 070 a 076 estão no commit `33d3d92`, e as 077 a 082 no `77d4fd9`; as 083 a 087 estão no commit seguinte, da API de exemplo e do fecho da 4a.
 Nada foi enviado ao `origin`, que segue vazio. O branch local é `master`. O
 `outputs/run/status-canvas.md`, um espelho gerado e desatualizado do STATUS, segue sem rastreio, à espera
 de decisão do autor.
@@ -225,6 +232,10 @@ de decisão do autor.
 | O cenário 19 viola valores, e não tipos: `count` `int` com `minimum` 0, enviado como `-1`; o batimento da regra 17 segue estrito, sem curinga para `object`. Escolha do autor | `specs/tests/TEST-transacao-executor.md` § Cenário 19 |
 | O gateway não envolve a action: o `Bind` devolve um `ActionCall<T>`, e o `Checked` confere segunda chamada e transição sem chamada depois dela | `app/dotnet/src/Bks.Engine/Internal/Pipeline/ActionCall.cs`; `app/dotnet/ARCHITECTURE.md` § O caminho salto a salto |
 | As etapas anteriores ao executor rodam em sequência no `CompleteExecution`, `Admit` e `PrepareAsync`, para não somarem saltos ao caminho | `app/dotnet/src/Bks.Engine/Internal/Pipeline/CompleteExecution.cs` |
+| Os testes do SQL da API de exemplo fixam os nomes de campo, a carga da senha e a tabela `clinic.doctor`, que a FEAT não fixa; os scripts ficam no topo de `sql/`, pela ordem do nome | Status da TASK-083 |
+| A senha inválida recusa com `62101`; a regra do aluno é a idade mínima de 14 anos, no `ApplyRuleAsync`, com `62201` e origem `Engine` | Status da TASK-084 |
+| A API de exemplo tem um módulo por domínio, com o registro e as rotas, e uma rota genérica em `Transactions/`; a chave só é lida nas rotas que gravam | `app/dotnet/samples/Bks.Engine.Sample.Api/` |
+| Os 5 achados antigos do `writing_guard` na `FEAT-composicao-e-sessao.md`, ADR fora da nota de decisão, ficam como estão: a especificação concluída só muda na regra 5. Escolha do autor | Status da TASK-085 |
 
 ---
 
@@ -325,7 +336,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | Documentos normativos | `docs/canonical/PACOTES.md` (sem o cache distribuído; DI, `Npgsql` e `Testcontainers.PostgreSql` com versão) e `docs/canonical/VOCABULARIO.md` (34 tipos, 28 `entregue`) |
 | Código | `app/dotnet/` — solution, API de exemplo em `samples/Bks.Engine.Sample.Api/`, `Bks.Engine` com a composição em `Hosting/` e `Diagnostics/`, o resultado em `Sessions/Results/`, a sessão em `Sessions/`, as portas em `Extensibility/`, a abertura em `Internal/Session/`, as portas internas em `Internal/Ports/` e a política do PostgreSQL em `Internal/Database/PostgreSql/`, e `Internal/` no layout do 3.0.0; `Bks.Engine.Tests` com o leitor de documentos, as guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, baseline de pacotes, orçamento de comentário e vocabulário |
 | Scripts SQL | `app/sql/postgresql/` — `tables/`, `functions/`, `procedures/`, `version/`, `verify/`, `templates/`, `samples/` e `migrations/` vazia; o roteiro em `app/sql/README.md` |
-| Tasks | `specs/tasks/TASK-001` a `TASK-082` — concluídas; `TASK-083` a `TASK-087` da 4a pendentes; índice em `INDEX-transacao-executor.md` |
+| Tasks | `specs/tasks/TASK-001` a `TASK-087` — concluídas da 4a pendentes; índice em `INDEX-transacao-executor.md` |
 | Decisões | `decisions/ADR-001.md` a `ADR-054.md` |
 | Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
 | Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-11-22.md` |

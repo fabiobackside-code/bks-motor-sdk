@@ -82,6 +82,22 @@ dela, sem mudar nada:
 
 Desfazer com um estorno que não marcou a original não é recusa: devolve `p_rows = 0` e nada muda.
 
+## O que o esquema da versão 1.0.0 traz para a transação
+
+O esquema `1.0.0` é o que o executor do motor espera. Cinco pontos mexem com quem escreve uma `spt` ou
+preenche o catálogo:
+
+| No esquema | Para quem escreve a `spt` | Para quem preenche o catálogo |
+|---|---|---|
+| o catálogo tem `writes_log`, `uses_idempotency` e `rule_in_spt`, obrigatórias e sem padrão | o bit de registro chega só nos códigos com `writes_log`; a `spt` não lê o catálogo | toda linha declara as três; idempotência sem log é recusada pela restrição do catálogo |
+| o motor manda `{"bks": {"rule_in_spt": …}}` em `p_context` | os dois pontos de regra do template agem só com o valor verdadeiro | `rule_in_spt` verdadeira faz o motor pular o `ApplyRuleAsync` do executor |
+| a `bks.spx_idempotency` devolve `p_rows = 0` quando o estado 1 é pedido numa chave que já existe, a corrida inclusive | nada muda: a `spt` não chama a rotina da chave | a corrida de duas chamadas com a mesma chave recusa com `40008`, sem falha de banco |
+| a etapa 2 do `Confirm` grava em `raw_data` a saída do `Confirm` ou, vazia, a do `Execute` | o `Confirm` pode devolver `p_payload_out` nulo | nenhum efeito |
+| as etapas 2 do `Confirm` e do `Cancel` só tocam a chave quando há chave | a `spt` com log e sem idempotência funciona com a chave nula | o código com `writes_log` e sem `uses_idempotency` grava o log sem linha em `bks.idempotency` |
+
+A assinatura da `bks.spx_idempotency` tem o `p_rows` no fim, com padrão nulo. O script apaga a assinatura
+sem o parâmetro antes de criar a nova, para as duas não ficarem instaladas lado a lado.
+
 ## Uma `spt` nova a partir do template
 
 A `spt` é a procedure do consumidor que faz o negócio de uma transação. O motor a chama sempre com a

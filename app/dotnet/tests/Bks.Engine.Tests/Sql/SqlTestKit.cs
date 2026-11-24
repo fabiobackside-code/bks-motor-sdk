@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Bks.Engine.Tests.Architecture.Sources;
 using Npgsql;
+using Xunit;
 
 namespace Bks.Engine.Tests.Sql;
 
@@ -73,6 +74,37 @@ internal sealed class SqlTestKit(PostgreSqlFixture fixture)
     public static async Task ApplyFolderAsync(NpgsqlConnection connection, string folder)
     {
         foreach (var script in ScriptsOf(folder))
+        {
+            await using var command = new NpgsqlCommand(await File.ReadAllTextAsync(script), connection);
+            await command.ExecuteNonQueryAsync();
+        }
+    }
+
+    /// <summary>The <c>sql/</c> folder of the sample API, under <c>app/dotnet/samples/</c>.</summary>
+    public static string SampleApiRoot =>
+        Path.Combine(SourceTree.FindDotnetRoot(AppContext.BaseDirectory), "samples", "Bks.Engine.Sample.Api", "sql");
+
+    /// <summary>A new database with the installation and the sample API's <c>sql/</c>, without the engine samples.</summary>
+    public async Task<NpgsqlConnection> CreateSampleApiDatabaseAsync()
+    {
+        var connection = await CreateInstalledDatabaseAsync();
+        await ApplySampleApiAsync(connection);
+        return connection;
+    }
+
+    /// <summary>Runs the scripts at the top of the sample API's <c>sql/</c>, by their numeric prefix.</summary>
+    public static async Task ApplySampleApiAsync(NpgsqlConnection connection)
+    {
+        if (!Directory.Exists(SampleApiRoot))
+        {
+            throw new DirectoryNotFoundException($"{SampleApiRoot} not found.");
+        }
+
+        var scripts = Directory.EnumerateFiles(SampleApiRoot, "*.sql")
+            .OrderBy(file => Path.GetFileName(file), StringComparer.Ordinal)
+            .ToList();
+        Assert.NotEmpty(scripts);
+        foreach (var script in scripts)
         {
             await using var command = new NpgsqlCommand(await File.ReadAllTextAsync(script), connection);
             await command.ExecuteNonQueryAsync();

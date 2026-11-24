@@ -3,22 +3,85 @@
 API de exemplo do motor `Bks.Engine`, só para teste manual da superfície pública. Não é parte do pacote
 e não vai para produção.
 
-Ela mostra o motor em três domínios de uso, cada um num grupo de rotas com o seu canal:
+Ela mostra o motor em três domínios, cada um num grupo de rotas com o seu canal, e duas transações por
+domínio. Cada transação é um `POST` com a entrada no corpo:
 
-| Grupo | Canal | Domínio |
+| Rota | Código | O que faz |
 |---|---|---|
-| `/wallet` | `wallet` | carteira: validar senha, consultar saldo, transferir entre contas |
-| `/gym` | `gym` | academia: cadastrar aluno, consultar o treino do dia, anotar feedback |
-| `/clinic` | `clinic` | clínica: agendar consulta, consultar a agenda, cadastrar médico |
+| `POST /wallet/password/validate` | `WALLET.PASSWORD.VALIDATE` | compara a senha com o hash da conta e devolve `valid` |
+| `POST /wallet/balance` | `WALLET.BALANCE.GET` | devolve o saldo da conta |
+| `POST /gym/students` | `GYM.STUDENT.CREATE` | cadastra o aluno, com a regra da idade no `ApplyRuleAsync` |
+| `POST /gym/workout` | `GYM.WORKOUT.GET` | devolve o treino do dia da semana |
+| `POST /clinic/doctors` | `CLINIC.DOCTOR.CREATE` | cadastra o médico, com a regra do registro repetido na `spt` |
+| `POST /clinic/schedule` | `CLINIC.SCHEDULE.GET` | devolve a agenda de um médico, ou de todos com `registry` nulo |
 
-Por enquanto cada grupo tem só `POST /{grupo}/session`, que abre a sessão do motor e a descarta. As
-transações de cada domínio, com as procedures e as tabelas delas, entram com a transação do motor.
+## Como cada transação é montada
+
+Cada transação tem quatro tipos, na pasta do domínio: a entrada, o envelope, a saída e o executor. O
+executor deriva de `BksTransactionalExecutor<TEnvelope, TValidation, TOut>` e percorre `Validate`,
+`Execute` e `Confirm`, cada um chamando a `spt` do catálogo. O envelope manda a entrada à `spt` como veio
+do cliente. O `WalletModule`, o `GymModule` e o `ClinicModule` registram as transações com
+`AddBksTransaction` e mapeiam as rotas.
+
+As duas transações que gravam mostram, lado a lado, os dois lugares da regra de negócio:
+
+- **Cadastrar aluno** tem a regra no `ApplyRuleAsync` do executor. O aluno precisa ter 14 anos na data de
+  referência da transação; abaixo disso, a recusa é `62201`, antes do `Execute`.
+- **Cadastrar médico** tem a regra na `spt`, e o `ApplyRuleAsync` só devolve a validação, porque o
+  motor não o chama. A `spt` recusa o registro já cadastrado no tenant com `62301`, nos dois pontos de
+  regra do template. O do `Validate` consulta a tabela e recusa cedo, sem gravar. O do `Execute` grava
+  contra o índice único `uq_doctor_registry`, de tenant e registro, e traduz a violação para o `62301`.
+  O segundo ponto cobre a corrida: duas chamadas com o mesmo médico passam juntas pelo `Validate`, e a
+  que grava depois é recusada no `Execute`. As duas `spt` sabem onde mora a regra pelo `p_context` que
+  o motor passa.
+
+## O catálogo
+
+Cada linha do catálogo declara três colunas, e o motor age por elas:
+
+| Código | `writes_log` | `uses_idempotency` | `rule_in_spt` |
+|---|---|---|---|
+| `WALLET.PASSWORD.VALIDATE` | `false` | `false` | `false` |
+| `WALLET.BALANCE.GET` | `false` | `false` | `false` |
+| `GYM.STUDENT.CREATE` | `true` | `true` | `false` |
+| `GYM.WORKOUT.GET` | `false` | `false` | `false` |
+| `CLINIC.DOCTOR.CREATE` | `true` | `true` | `true` |
+| `CLINIC.SCHEDULE.GET` | `false` | `false` | `false` |
+
+As quatro consultas não gravam log nem chave. A validação de senha é uma delas, e por isso a senha não
+chega ao `bks.business_log`; ela também não entra em span nem no log da API. As duas que gravam exigem o
+cabeçalho `Idempotency-Key`: sem ele, o motor recusa com `40007`. As consultas não leem o cabeçalho.
+
+Os erros de negócio das `spt` ficam na faixa de cada domínio: `62100` a `62199` na carteira, `62200` a
+`62299` na academia e `62300` a `62399` na clínica.
 
 ## O que é preciso
 
 - SDK do .NET 10: `dotnet --version` começa com `10.`.
-- Um PostgreSQL local, para a string de conexão. Nesta etapa a sessão não conecta ao banco: basta a
-  string válida, com `Host` e `Database`.
+- Um PostgreSQL local, com a instalação do motor e o `sql/` desta API aplicados.
+
+## Como aplicar o `sql/`
+
+Primeiro a instalação do motor, de `app/sql/postgresql/`, pelo roteiro de `app/sql/README.md`. Depois os
+scripts de `sql/` desta pasta, na ordem do prefixo numérico:
+
+| Script | O que cria |
+|---|---|
+| `000-extensions.sql` | o `pgcrypto`, para o hash da senha |
+| `100` a `120` | o schema `wallet`, as contas e as duas `spt` da carteira |
+| `200` a `220` | o schema `gym`, os alunos, os treinos e as duas `spt` da academia |
+| `300` a `320` | o schema `clinic`, os médicos, as consultas e as duas `spt` da clínica |
+| `800-catalog.sql` | as seis linhas do catálogo |
+| `900-seed.sql` | a carga das consultas, no tenant `demo` |
+
+Com o `psql`, a partir de `app/dotnet/samples/Bks.Engine.Sample.Api/`:
+
+```
+for f in sql/*.sql; do psql -v ON_ERROR_STOP=1 -d bks -f "$f"; done
+```
+
+A carga traz as contas `acc-001`, com a senha `senha-001`, e `acc-002`, com a senha `senha-002`; o treino
+de segunda a sexta; e os médicos `CRM-SP-100001` e `CRM-SP-100002`, com uma consulta cada.
 
 ## A string de conexão
 
@@ -51,15 +114,19 @@ A API sobe em `http://localhost:5080`.
 
 ## O que o `.http` exercita
 
-`Bks.Engine.Sample.Api.http` traz três chamadas por domínio:
+`Bks.Engine.Sample.Api.http` traz duas chamadas por transação, uma de sucesso e uma de recusa:
 
-| Chamada | Cabeçalhos | Resposta | O que mostra |
-|---|---|---|---|
-| sessão aberta | `X-User-Id`, `X-Device-Id` | `204` | a cascata da abertura inteira: identidade, segredo e política |
-| identidade recusada | só `X-Device-Id` | `422` | o host confiável recusa sem usuário, com `70001` |
-| cabeçalho inválido | só `X-User-Id` | `422` | o primeiro passo recusa sem dispositivo, com `40001` |
+| Transação | Sucesso | Recusa |
+|---|---|---|
+| validar senha | a senha `senha-001` da `acc-001`, `200` com `valid` | a senha errada, `422` com `62101` |
+| consultar saldo | o saldo da `acc-002` | a conta que não existe, `62102` |
+| cadastrar aluno | um aluno adulto, `200` com `transaction_id` | um aluno de 6 anos, `62201`, do `ApplyRuleAsync` |
+| consultar o treino | o treino de quarta | o domingo, sem treino, `62202` |
+| cadastrar médico | um registro novo, `200` com `transaction_id` | o registro da carga, `62301`, da `spt` |
+| consultar a agenda | a agenda de todos, com `registry` nulo | o médico que não existe, `62302` |
 
-A clínica traz também `X-Approver-Id`, que vai à identidade como aprovador.
+Toda chamada leva `X-User-Id` e `X-Device-Id`; a clínica leva também `X-Approver-Id`, que vai à
+identidade como aprovador. As duas que gravam levam uma `Idempotency-Key` nova a cada chamada.
 
 ## Como a falha vira resposta
 
@@ -70,11 +137,12 @@ que o motor a devolveu. Quem recebe escolhe o que mostrar.
 ```json
 {
   "errors": [
-    { "code": 70001, "type": "Security", "message": "Identidade recusada." },
+    { "code": 40007, "type": "Contract", "message": "A transação GYM.STUDENT.CREATE exige a chave de idempotência." },
     { "code": 60999, "type": "Business", "message": "Transação não concluída" }
   ]
 }
 ```
 
 O primeiro erro é o técnico, com o código da capacidade; o último é o reportável, com o código e a
-mensagem padrão das options. A fonte de cada erro vai só ao log da API, nunca à resposta.
+mensagem padrão das options. A recusa de negócio da `spt` ou do `ApplyRuleAsync` já é `Business` e sai
+sozinha. A fonte de cada erro vai só ao log da API, nunca à resposta.

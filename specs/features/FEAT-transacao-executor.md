@@ -5,7 +5,7 @@ relacionada: [ADR-054, ADR-053, ADR-039, ADR-002, ADR-003, ADR-005, ADR-006, ADR
 
 - **Bounded Context:** Execução de transação — do código registrado até a `spt` confirmada, ou
   compensada quando algo falha depois do `Execute`
-- **Status:** Reaprovada em 2026-11-22, com o executor único (ADR-054). Aprovada antes em 2026-11-17, com
+- **Status:** Concluída em 2026-11-24 (TASKs 059 a 087); `0 Aviso(s)`, `total: 458 · falhou: 0 · ignorados: 0`. Reaprovada em 2026-11-22, com o executor único (ADR-054). Aprovada antes em 2026-11-17, com
   as decisões do autor do mesmo dia, ajustada no mesmo dia pelo TEST (especificação de teste) e revista
   em 2026-11-21
 - **Projeto:** bks-motor-sdk

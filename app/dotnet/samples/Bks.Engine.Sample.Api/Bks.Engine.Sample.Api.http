@@ -1,41 +1,103 @@
 @api = http://localhost:5080
 
-### Carteira: sessão aberta — 204
-POST {{api}}/wallet/session
+### Carteira: senha válida — 200 com valid
+POST {{api}}/wallet/password/validate
+Content-Type: application/json
 X-User-Id: u-1
 X-Device-Id: dev-1
 
-### Carteira: identidade recusada, sem X-User-Id — 422 com 70001
-POST {{api}}/wallet/session
-X-Device-Id: dev-1
+{ "account_id": "acc-001", "password": "senha-001" }
 
-### Carteira: cabeçalho inválido, sem X-Device-Id — 422 com 40001
-POST {{api}}/wallet/session
-X-User-Id: u-1
-
-### Academia: sessão aberta — 204
-POST {{api}}/gym/session
+### Carteira: senha inválida — 422 com 62101
+POST {{api}}/wallet/password/validate
+Content-Type: application/json
 X-User-Id: u-1
 X-Device-Id: dev-1
 
-### Academia: identidade recusada, sem X-User-Id — 422 com 70001
-POST {{api}}/gym/session
+{ "account_id": "acc-001", "password": "errada" }
+
+### Carteira: saldo — 200
+POST {{api}}/wallet/balance
+Content-Type: application/json
+X-User-Id: u-1
 X-Device-Id: dev-1
 
-### Academia: cabeçalho inválido, sem X-Device-Id — 422 com 40001
-POST {{api}}/gym/session
-X-User-Id: u-1
+{ "account_id": "acc-002" }
 
-### Clínica: sessão aberta, com aprovador — 204
-POST {{api}}/clinic/session
+### Carteira: saldo de conta que não existe — 422 com 62102
+POST {{api}}/wallet/balance
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+
+{ "account_id": "acc-999" }
+
+### Academia: cadastrar aluno — 200 com transaction_id
+POST {{api}}/gym/students
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: {{$guid}}
+
+{ "name": "Ana Prado", "birth_date": "2000-05-10" }
+
+### Academia: aluno abaixo de 14 anos — 422 com 62201, da regra no ApplyRuleAsync
+POST {{api}}/gym/students
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: {{$guid}}
+
+{ "name": "Bia Prado", "birth_date": "2020-05-10" }
+
+### Academia: treino do dia — 200
+POST {{api}}/gym/workout
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+
+{ "weekday": 3 }
+
+### Academia: dia sem treino — 422 com 62202
+POST {{api}}/gym/workout
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+
+{ "weekday": 7 }
+
+### Clínica: cadastrar médico — 200 com transaction_id
+POST {{api}}/clinic/doctors
+Content-Type: application/json
 X-User-Id: u-1
 X-Device-Id: dev-1
 X-Approver-Id: sup-1
+Idempotency-Key: {{$guid}}
 
-### Clínica: identidade recusada, sem X-User-Id — 422 com 70001
-POST {{api}}/clinic/session
+{ "registry": "CRM-SP-200001", "name": "Dra. Eva Ramos" }
+
+### Clínica: médico repetido — 422 com 62301, da regra na spt
+POST {{api}}/clinic/doctors
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+X-Approver-Id: sup-1
+Idempotency-Key: {{$guid}}
+
+{ "registry": "CRM-SP-100001", "name": "Dra. Beatriz Lima" }
+
+### Clínica: agenda de todos os médicos — 200
+POST {{api}}/clinic/schedule
+Content-Type: application/json
+X-User-Id: u-1
 X-Device-Id: dev-1
 
-### Clínica: cabeçalho inválido, sem X-Device-Id — 422 com 40001
-POST {{api}}/clinic/session
+{ "registry": null }
+
+### Clínica: agenda de médico que não existe — 422 com 62302
+POST {{api}}/clinic/schedule
+Content-Type: application/json
 X-User-Id: u-1
+X-Device-Id: dev-1
+
+{ "registry": "CRM-SP-999999" }

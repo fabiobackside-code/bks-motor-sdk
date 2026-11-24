@@ -75,8 +75,8 @@ O motor não tem regra de negócio própria. As regras abaixo são do contrato d
 4. **A composição não faz I/O** (`R4`). Ela registra serviços e declara a fonte de spans e o medidor
    pelo registro do OpenTelemetry, sem criar provider (`RN24`).
 5. **A chave `Database` escolhe a implementação interna** daquele banco: na 1.0.0, só a política de
-   conexão do PostgreSQL nesta FEAT. O runner e a leitura do journal entram nas FEATs seguintes
-   (`R103`).
+   conexão do PostgreSQL nesta FEAT. A leitura do catálogo, o runner e o armazenamento da chave entram
+   pela FEAT da 4a (`R103`).
 6. **As portas têm adaptador padrão e troca explícita.** `AddBksEngine` registra os padrões. O
    consumidor troca com `AddBksIdentityResolver<T>()`, `AddBksSecretProvider<T>()` e
    `AddBksReferenceDateProvider<T>()`, encadeados nele. Cada um substitui o registro anterior e aceita

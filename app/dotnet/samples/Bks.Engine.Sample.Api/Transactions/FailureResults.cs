@@ -4,7 +4,7 @@ using Bks.Engine.Sessions.Results;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
-namespace Bks.Engine.Sample.Api.Sessions;
+namespace Bks.Engine.Sample.Api.Transactions;
 
 /// <summary>Política de exposição do exemplo: toda recusa sai 422, com a coleção de erros; a fonte fica no log.</summary>
 public static class FailureResults

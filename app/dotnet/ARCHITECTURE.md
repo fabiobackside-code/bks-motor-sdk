@@ -400,6 +400,40 @@ aparece na telemetria da idempotência.
 
 > *Decisão: sem flag de replay no resultado, como no motor NQuantic 3.x (ADR-048).*
 
+### Os códigos da transação
+
+Cada recusa do `ExecuteAsync` tem um código fixo, e o código diz onde procurar a causa. A tabela vale
+para o modo completo; a coluna do meio é o que provoca o erro, e a última, o que conferir primeiro:
+
+| Código | Natureza | Causa | Onde olhar |
+|---|---|---|---|
+| `40002` | `Contract` | o código não tem registro na composição | o `AddBksTransaction` do host |
+| `40003` | `Contract` | `TIn` ou `TOut` diferentes dos do registro | a chamada de `ExecuteAsync` contra o registro |
+| `40004` | `Contract` | o tipo do corpo da mensagem não bate com o `input_schema` | o `ToInputMessage` do envelope e o `input_schema` do catálogo |
+| `40005` | `Contract` | o payload viola o `input_schema`, um erro por violação | o valor enviado; a mensagem nomeia a violação |
+| `40006` | `Contract` | duas transicionadoras na mesma máscara | o `ActionMask.Compose`; o executor do consumidor não provoca |
+| `40007` | `Contract` | chave nula, vazia ou só com espaços no código com `uses_idempotency` | a chave passada ao `ExecuteAsync` |
+| `40008` | `Contract` | chave já registrada, inclusive na corrida de duas sessões | `bks.idempotency` e o span `bks.idempotency.check` |
+| `40009` | `Contract` | a mesma sessão usada por duas chamadas ao mesmo tempo | o host, que compartilhou a sessão |
+| `50002` | `Infrastructure` | exceção inesperada de porta, fábrica ou executor | o tipo da exceção no span `bks.transaction.execute` |
+| `50101` | `Infrastructure` | o código sem linha ativa no catálogo | `bks.transaction_catalog`, coluna `active` |
+| `50102` | `Infrastructure` | schema ilegível ou `spt_name` fora do formato | os schemas e o `spt_name` da linha do catálogo |
+| `50103` | `Infrastructure` | a `spt` do catálogo não existe no banco | o `spt_name` contra as procedures instaladas |
+| `50104` | `Infrastructure` | o tempo limite da `spt` esgotou | o `timeout_seconds` do catálogo; a chave fica em 1 para a apuração |
+| `50105` | `Infrastructure` | falha do banco sem envelope, a conexão inclusive | o log do banco; a mensagem dele não chega ao resultado |
+| `50106` | `Infrastructure` | o retorno da `spt` fora do contrato | o `p_error` e o `transaction_id` que a `spt` devolveu |
+| `50107` | `Infrastructure` | a saída da `spt` fora do `output_schema` | o `p_payload_out` contra o `output_schema` |
+| `50201` | `Infrastructure` | a transicionadora devolveu sucesso sem chamar a `spt` | a action sobrescrita no executor |
+| `50202` | `Infrastructure` | a action chamou a `spt` duas vezes | a action sobrescrita no executor |
+| `50204` | `Infrastructure` | o `Cancel` da compensação falhou | o span `bks.spt.exec` do `Cancel` e a linha do log |
+| `70002` | `Security` | a autorização negou o código | o `IBksAuthorizer` e o motivo no span |
+
+O erro que a `spt` declara no `p_error` chega com o código dela, como o `60100` da nota de exemplo, e com a
+origem `SqlBusiness` ou `SqlTransaction`. Os blocos do template devolvem `50500`, na falha inesperada
+dentro da `spt`, e `50600`, na chamada sem o bit de log a uma `spt` que grava.
+
+> *Decisão: os códigos da transação e a origem de cada erro foram aprovados junto com o contrato do executor (ADR-053).*
+
 ## 7. Porta de segredo
 
 A string de conexão vem só da porta de segredo, `IBksSecretProvider`. O motor nunca a lê da
@@ -545,6 +579,10 @@ A `[20]` existe só no código com `uses_idempotency`. Ela consulta o desfecho d
 `0`, pede o estado 1. Qualquer outro desfecho recusa com `40008`, e a resposta `0` do pedido também: outra
 sessão chegou antes. As duas recusas vêm antes do `Validate`, e nada do negócio foi tocado.
 
+A chave vem antes do `Execute` porque é ela que impede o efeito duplo. Se a conferência viesse depois,
+duas chamadas com a mesma chave chegariam juntas à `spt` e gravariam duas vezes. Com o pedido do estado
+1 antes, só uma passa, e a outra recusa sem chamar a `spt`.
+
 A corrida também cai nessa resposta `0`. Duas sessões podem achar a chave ausente ao mesmo tempo, e as
 duas tentam o `INSERT`. A `spx_idempotency` insere com `ON CONFLICT DO NOTHING`, e a que chega depois
 recebe `p_rows = 0` em vez da violação de chave primária. A recusa da corrida é então a mesma `40008`,
@@ -653,6 +691,11 @@ Duas transicionadoras na mesma máscara recusam ali com `40006`, sem chamar a `s
 `{"bks": {"rule_in_spt": <valor da coluna>}}`, igual em toda chamada da transação. Com `rule_in_spt`, a
 base não chama o `ApplyRuleAsync`, e a `spt` aplica a regra. O ponto é puro, sem porta nem driver, e por
 isso mora em `Internal/Domain/`.
+
+Log, chave e regra são propriedades do código, e não do executor. Por isso o bit, a `[20]` e o lugar da
+regra saem da linha do catálogo. Ligar o log de um código, ou levar a regra para a `spt`, é mudar uma
+linha, sem recompilar nem trocar a base. Dois códigos sobre a mesma `spt`, um com a regra na aplicação e
+outro na `spt`, chegam ao mesmo desfecho, e um teste de paridade confere isso.
 
 > *Decisão: o bit `Register` segue o `writes_log` do catálogo, e a base é uma só (ADR-054).*
 

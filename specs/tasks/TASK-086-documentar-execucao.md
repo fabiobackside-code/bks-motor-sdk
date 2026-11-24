@@ -11,7 +11,16 @@ relacionada: [ADR-021, ADR-041, ADR-052, ADR-053, ADR-054]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** TASK-082, TASK-084 e TASK-085
-**Status:** Pendente
+**Status:** Concluída em 2026-11-24, na primeira tentativa do LOOP-4. Build com `0 Aviso(s) · 0 Erro(s)`;
+testes com `total: 458 · falhou: 0 · ignorados: 0`; `writing_guard` com `0 achado(s) em 4 arquivo(s)`.
+
+O cenário 53 foi conferido por inspeção. O `README.md` de `app/dotnet/` já trazia o registro, o executor que
+grava, a consulta, as três colunas, o `ExecuteAsync` e a compensação, das TASKs anteriores, e não mudou. O
+`ARCHITECTURE.md` ganhou a tabela dos códigos da transação, com causa e onde olhar, e o porquê da
+configuração pelo catálogo e da chave antes do `Execute`. O caminho salto a salto já estava lá, conferido
+pelo `ExecutionPathTests`, e o contexto imutável e a compensação já tinham o porquê. O `README.md` de
+`app/sql/` ganhou a seção do que o esquema `1.0.0` traz para a transação. O da API de exemplo é o da
+TASK-084. Nenhum README cita ADR nem código de spec.
 
 ---
 
@@ -48,10 +57,10 @@ Os quatro documentos do cenário 53 com o conteúdo listado, sem ADR nem código
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes conferidos por inspeção: 53
-- [ ] Sem regressões nos testes existentes
-- [ ] README.md e ARCHITECTURE.md atualizados com o que a especificação de feature produziu
-- [ ] `writing_guard` sem achado nos quatro documentos
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes conferidos por inspeção: 53
+- [x] Sem regressões nos testes existentes
+- [x] README.md e ARCHITECTURE.md atualizados com o que a especificação de feature produziu
+- [x] `writing_guard` sem achado nos quatro documentos
+- [x] Task marcada como Concluída neste arquivo

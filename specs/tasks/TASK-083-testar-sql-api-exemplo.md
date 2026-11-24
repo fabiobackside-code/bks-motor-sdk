@@ -11,7 +11,21 @@ relacionada: [ADR-037, ADR-046, ADR-053, ADR-054]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** TASK-060 e TASK-080
-**Status:** Pendente
+**Status:** Concluída em 2026-11-24, na primeira tentativa do LOOP-4. Escritos `SampleApiSqlTests.cs`, com o
+cenário 51 em dois testes e a borda `E17`, e `SampleDoctorRaceTests.cs`, com o cenário 66; o `SqlTestKit`
+ganhou `SampleApiRoot`, `CreateSampleApiDatabaseAsync` e `ApplySampleApiAsync`. Build com
+`0 Aviso(s) · 0 Erro(s)`; testes com `total: 458 · falhou: 4 · ignorados: 0`. As quatro falhas são
+`DirectoryNotFoundException` na `samples/Bks.Engine.Sample.Api/sql`; os testes que já existiam seguem
+verdes. A compilação da API de exemplo, no cenário 51, é a do `dotnet build` da solution.
+
+O que os testes fixam para a TASK-084:
+- os scripts ficam no topo de `sql/`, sem subpasta, e rodam pela ordem do nome, sobre a base só com a
+  instalação do esquema;
+- `WALLET.PASSWORD.VALIDATE` recebe `account_id` e `password`; a carga traz a conta `acc-001` com a senha
+  `senha-001`, e a senha válida responde com sucesso, com `valid` na saída;
+- `CLINIC.DOCTOR.CREATE` recebe `registry` e `name` e grava em `clinic.doctor`, com a coluna `registry`;
+- a borda `E17` confere ainda que a validação de senha não deixa linha em `bks.business_log` nem em
+  `bks.idempotency`.
 
 ---
 
@@ -63,11 +77,11 @@ O cenário 51, o cenário 66 e a borda `E17` falham porque a pasta `sql/` da API
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste, em vermelho: 51 e 66;
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste, em vermelho: 51 e 66;
       borda `E17`
-- [ ] Os testes que já existiam seguem verdes
-- [ ] O projeto de teste não referencia a API de exemplo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Os testes que já existiam seguem verdes
+- [x] O projeto de teste não referencia a API de exemplo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

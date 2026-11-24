@@ -7,6 +7,50 @@
 
 ---
 
+## 2026-11-24 · TASK-087 concluída: a 4a fechada, validada de ponta a ponta
+
+Build e suíte limpos, `total: 458 · falhou: 0 · ignorados: 0`, e o `pack` com um pacote e um assembly. As
+doze chamadas do `.http` responderam sobre um PostgreSQL local, sem linha da senha no log nem na chave.
+Com o Docker parado, o teste de integração falhou com o `DockerUnavailableException`, sem ser pulado. A
+FEAT da 4a está concluída; o próximo passo é a revisão do canônico e a especificação da 4b.
+
+---
+
+## 2026-11-24 · TASK-086 concluída: a documentação da execução consolidada
+
+O `ARCHITECTURE.md` ganhou a tabela dos códigos da transação, com causa e onde olhar, e o porquê da
+configuração pelo catálogo e da chave antes do `Execute`. O `README.md` de `app/sql/` registra o que o
+esquema `1.0.0` traz para quem escreve a `spt` e preenche o catálogo. O `writing_guard` passa nos quatro
+documentos, e a suíte segue verde. Libera a TASK-087.
+
+---
+
+## 2026-11-24 · TASK-085 concluída: a regra 5 da FEAT de composição sem o journal
+
+A regra 5 da `FEAT-composicao-e-sessao.md` passou a dizer que a leitura do catálogo, o runner e o
+armazenamento da chave entram pela FEAT da 4a. Os 5 achados antigos do `writing_guard` no arquivo ficam,
+por escolha do autor. Libera a TASK-086.
+
+---
+
+## 2026-11-24 · TASK-084 concluída: as seis transações da API de exemplo
+
+Entraram o `sql/` da API de exemplo, com três schemas, seis `spt`, o catálogo e a carga, e as seis
+transações em C#, uma rota `POST` cada. Cadastrar aluno tem a regra no `ApplyRuleAsync`, e cadastrar
+médico, na `spt`, com o índice único na corrida. A suíte volta a `total: 458 · falhou: 0 · ignorados: 0`, e
+a API respondeu às doze chamadas contra um PostgreSQL descartável. Libera a TASK-085.
+
+---
+
+## 2026-11-24 · TASK-083 concluída: o SQL da API de exemplo em vermelho
+
+Entraram `SampleApiSqlTests.cs`, com o cenário 51 e a borda `E17`, e `SampleDoctorRaceTests.cs`, com a
+corrida do cenário 66. A suíte fica em `total: 458 · falhou: 4 · ignorados: 0`, as quatro por falta da
+`sql/` da API de exemplo. Os testes fixam nomes de campo, carga e tabela que a FEAT deixava em aberto.
+Libera a TASK-084.
+
+---
+
 ## 2026-11-24 · TASK-082 concluída: o caminho da sessão ao runner em seis métodos
 
 O caminho caiu de 14 para 6 métodos do motor, sem mudar comportamento. As etapas anteriores ao executor

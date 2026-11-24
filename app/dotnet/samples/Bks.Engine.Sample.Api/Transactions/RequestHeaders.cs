@@ -1,7 +1,7 @@
 using Bks.Engine.Sessions;
 using Microsoft.AspNetCore.Http;
 
-namespace Bks.Engine.Sample.Api.Sessions;
+namespace Bks.Engine.Sample.Api.Transactions;
 
 /// <summary>Monta o cabeçalho da sessão a partir dos cabeçalhos HTTP do exemplo.</summary>
 public static class RequestHeaders
