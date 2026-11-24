@@ -13,4 +13,7 @@ internal interface IIdempotencyStore
 
     /// <summary>Pede o estado 1 para a chave do contexto; devolve 0 quando outra execução chegou antes.</summary>
     Task<BksResult<int>> RequestAsync(BksTransactionContext context, CancellationToken ct);
+
+    /// <summary>Conclui a chave do contexto em 3, com o erro da falha antes do commit do <c>Execute</c>.</summary>
+    Task<BksResult<int>> FailAsync(BksTransactionContext context, BksError error, CancellationToken ct);
 }

@@ -11,7 +11,11 @@ relacionada: [ADR-006, ADR-039, ADR-040, ADR-053, ADR-054]
 **Método semântico alvo:** Hydrate a Finalize — a transação inteira
 **Agente:** implementador
 **Dependências:** TASK-075
-**Status:** Pendente
+**Status:** Concluída em 2026-11-24, na primeira tentativa do LOOP-4, sem mudança no código de produção.
+Os dezoito casos da TASK-075 já passavam contra as fases das TASKs 068 a 074, salvo o cenário 19, que
+mudou no TEST por escolha do autor. Build com `0 Aviso(s) · 0 Erro(s)`; testes com `total: 432 ·
+falhou: 2 · ignorados: 0`, os dois do `Cancel` do cenário 58, que ficam verdes na TASK-078. Nenhum salto
+mudou, e o `ARCHITECTURE.md` segue como estava.
 
 ---
 
@@ -47,12 +51,12 @@ Os testes da TASK-075 passam. A suíte inteira segue verde, com `ignorados: 0`.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes passando: 10, 16, 19, 21, 23, 24, 25, 27,
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes passando: 10, 16, 19, 21, 23, 24, 25, 27,
       33, 37 e 63; bordas `E1`, `E2`, `E3`, `E12`, `E15`, `E19` e `E20`
-- [ ] Estado de cada fase verificado no valor que ela devolve
-- [ ] Sem regressões nos testes existentes
-- [ ] ARCHITECTURE.md atualizado, se a ligação mudou algum salto
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Estado de cada fase verificado no valor que ela devolve
+- [x] Sem regressões nos testes existentes
+- [x] ARCHITECTURE.md atualizado, se a ligação mudou algum salto
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

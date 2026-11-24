@@ -1,0 +1,348 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Serialization;
+using System.Threading;
+using System.Threading.Tasks;
+using Bks.Engine.Hosting;
+using Bks.Engine.Internal.Database.PostgreSql;
+using Bks.Engine.Internal.Ports;
+using Bks.Engine.Sessions;
+using Bks.Engine.Sessions.Results;
+using Bks.Engine.Sessions.Transactions;
+using Bks.Engine.Tests.Internal.Database.PostgreSql;
+using Bks.Engine.Tests.Sessions;
+using Bks.Engine.Tests.Sql;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Xunit;
+
+namespace Bks.Engine.Tests.Internal.Pipeline;
+
+/// <summary>The engine over a test database, with the codes of the convention and a recorder around the real ports.</summary>
+internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
+{
+    public const string Note = "SAMPLE.NOTE";
+    public const string Read = "SAMPLE.NOTE.READ";
+    public const string NoKey = "SAMPLE.NOTE.NOKEY";
+    public const string NoLog = "SAMPLE.NOTE.NOLOG";
+    public const string RefusingRule = "SAMPLE.NOTE.REFUSING";
+    public const string NoCall = "SAMPLE.NOTE.NOCALL";
+    public const string ReadNoCall = "SAMPLE.NOTE.READ.NOCALL";
+    public const string Counted = "SAMPLE.NOTE.COUNTED";
+    public const string ExecuteFails = "TEST.EXECUTE.FAILS";
+    public const string ReadsKey = "TEST.READS.KEY";
+    public const string ParityApp = "SAMPLE.PARITY.APP";
+    public const string ParitySpt = "SAMPLE.PARITY.SPT";
+
+    public const string NoteSchema = PipelineTestKit.NoteInputSchema;
+
+    public const string ReadSchema = """
+        {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": { "transaction_id": { "type": "integer" } },
+          "required": ["transaction_id"],
+          "additionalProperties": false
+        }
+        """;
+
+    private readonly AdapterTestKit _adapter = new(fixture);
+
+    public CallLog Calls { get; } = new();
+
+    public ParityProbe Parity { get; } = new();
+
+    /// <summary>A new database with the test procedures and every code of the convention in the catalog.</summary>
+    public async Task<NpgsqlConnection> CreateDatabaseAsync()
+    {
+        var database = await _adapter.CreateDatabaseAsync();
+        await WriteCatalogAsync(database, Note);
+        await WriteCatalogAsync(database, RefusingRule);
+        await WriteCatalogAsync(database, NoCall);
+        await WriteCatalogAsync(database, Counted);
+        await WriteCatalogAsync(database, Read, "bks_sample.spt_sample_note_read", ReadSchema, false, false);
+        await WriteCatalogAsync(database, ReadNoCall, "bks_sample.spt_sample_note_read", ReadSchema, false, false);
+        await WriteCatalogAsync(database, NoKey, usesIdempotency: false);
+        await WriteCatalogAsync(database, NoLog, writesLog: false, usesIdempotency: false);
+        await WriteCatalogAsync(database, ExecuteFails, "bks_test.spt_test_execute_fails");
+        await WriteCatalogAsync(database, ReadsKey, "bks_test.spt_test_reads_key");
+        await WriteCatalogAsync(database, ParityApp, "bks_test.spt_test_rule_parity");
+        await WriteCatalogAsync(database, ParitySpt, "bks_test.spt_test_rule_parity", ruleInSpt: true);
+        return database;
+    }
+
+    /// <summary>The engine with every code of the convention, over the real ports wrapped by the recorder.</summary>
+    public ServiceProvider Engine(NpgsqlConnection database)
+    {
+        var services = new ServiceCollection();
+        services.AddBksEngine(SessionTestKit.Options(new() { ["ConnectionString"] = _adapter.EngineConnectionString(database) }));
+        Register(services);
+        services.AddSingleton(Calls).AddSingleton(Parity);
+        services.AddScoped<PostgreSqlSptRunner>();
+        services.AddScoped<PostgreSqlIdempotencyStore>();
+        services.AddScoped<ISptRunner>(provider => new RecordingSptRunner(provider.GetRequiredService<PostgreSqlSptRunner>(), Calls));
+        services.AddScoped<IIdempotencyStore>(provider => new CountingKeyStore(provider.GetRequiredService<PostgreSqlIdempotencyStore>(), Calls));
+        return services.BuildServiceProvider();
+    }
+
+    /// <summary>Opens a session with the given header, or the convention's, and runs one code.</summary>
+    public static async Task<BksResult<TOut>> RunAsync<TIn, TOut>(
+        ServiceProvider engine, string code, TIn input, string? key, BksRequestHeader? header = null)
+    {
+        var opened = await SessionTestKit.OpenAsync(engine, header);
+        Assert.True(opened.IsSuccess, string.Join("; ", opened.Errors.Select(error => $"{error.Code} {error.Message}")));
+        await using var session = opened.Value!;
+        return await session.ExecuteAsync<TIn, TOut>(code, input, key, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Runs the note with the text.</summary>
+    public static Task<BksResult<Created>> NoteAsync(ServiceProvider engine, string text, string? key, string code = Note) =>
+        RunAsync<NoteText, Created>(engine, code, new NoteText(text), key);
+
+    /// <summary>Runs the read of the note for the transaction.</summary>
+    public static Task<BksResult<ReadNote>> ReadAsync(ServiceProvider engine, long transactionId, string? key, string code = Read) =>
+        RunAsync<NoteId, ReadNote>(engine, code, new NoteId(transactionId), key);
+
+    /// <summary>Writes the active row of the code; the columns default to the note's.</summary>
+    public static Task WriteCatalogAsync(
+        NpgsqlConnection database,
+        string code,
+        string sptName = AdapterTestKit.SampleNote,
+        string inputSchema = NoteSchema,
+        bool writesLog = true,
+        bool usesIdempotency = true,
+        bool ruleInSpt = false) =>
+        SqlTestKit.ExecuteAsync(database, $"""
+            INSERT INTO bks.transaction_catalog
+                (transaction_code, version, spt_name, input_schema, output_schema, active, timeout_seconds,
+                 writes_log, uses_idempotency, rule_in_spt)
+            VALUES
+                ('{code}', 1, '{sptName}', '{inputSchema.Replace("'", "''", StringComparison.Ordinal)}'::jsonb, '{"{}"}'::jsonb,
+                 true, 30, {Bool(writesLog)}, {Bool(usesIdempotency)}, {Bool(ruleInSpt)})
+            """);
+
+    /// <summary>Replaces the input schema of the code.</summary>
+    public static Task ReplaceSchemaAsync(NpgsqlConnection database, string code, string inputSchema) =>
+        SqlTestKit.ExecuteAsync(database, $"""
+            UPDATE bks.transaction_catalog SET input_schema = '{inputSchema.Replace("'", "''", StringComparison.Ordinal)}'::jsonb
+             WHERE transaction_code = '{code}'
+            """);
+
+    public static Task<long> CountAsync(NpgsqlConnection database, string table, string where = "true") =>
+        SqlTestKit.ScalarAsync<long>(database, $"SELECT count(*) FROM {table} WHERE {where}");
+
+    public static string Errors<T>(BksResult<T> result) => string.Join("; ", result.Errors.Select(error => $"{error.Code} {error.Message}"));
+
+    private static string Bool(bool value) => value ? "true" : "false";
+
+    private static void Register(IServiceCollection services)
+    {
+        services
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(Note, NoteOf<ApprovingNote>)
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(NoKey, NoteOf<ApprovingNote>)
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(NoLog, NoteOf<ApprovingNote>)
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(RefusingRule, NoteOf<RefusingNote>)
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(NoCall, NoteOf<NoCallNote>)
+            .AddBksTransaction<NoteText, CountedEnvelope, Created>(Counted, counted => counted
+                .Envelope((seed, input) => new CountedEnvelope(seed, input)).Executor<CountedNote>())
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(ExecuteFails, NoteOf<ApprovingNote>)
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(ParityApp, NoteOf<ParityAppNote>)
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(ParitySpt, NoteOf<ParitySptNote>)
+            .AddBksTransaction<NoteText, KeyEnvelope, KeyStatus>(ReadsKey, key => key
+                .Envelope((seed, input) => new KeyEnvelope(seed, input)).Executor<KeyExecutor>())
+            .AddBksTransaction<NoteId, ReadEnvelope, ReadNote>(Read, read => read
+                .Envelope((seed, input) => new ReadEnvelope(seed, input)).Executor<ReadExecutor>())
+            .AddBksTransaction<NoteId, ReadEnvelope, ReadNote>(ReadNoCall, read => read
+                .Envelope((seed, input) => new ReadEnvelope(seed, input)).Executor<NoCallRead>());
+    }
+
+    private static void NoteOf<TExecutor>(BksTransactionBuilder<NoteText, NoteEnvelope, Created> note)
+        where TExecutor : BksExecutor<NoteEnvelope, Created> =>
+        note.Envelope((seed, input) => new NoteEnvelope(seed, input)).Executor<TExecutor>();
+
+    public sealed record NoteText(string Text);
+
+    public sealed record NoteId(long TransactionId);
+
+    public sealed record Created([property: JsonPropertyName("transaction_id")] long TransactionId);
+
+    public sealed record ReadNote(
+        [property: JsonPropertyName("transaction_id")] long TransactionId,
+        [property: JsonPropertyName("text")] string? Text,
+        [property: JsonPropertyName("confirmed")] bool Confirmed);
+
+    public sealed record KeyStatus(
+        [property: JsonPropertyName("transaction_id")] long TransactionId,
+        [property: JsonPropertyName("key_status")] int Status);
+
+    public sealed class NoteEnvelope(BksEnvelopeSeed seed, NoteText input) : BksTransactionEnvelope<Created>(seed)
+    {
+        public string Text { get; } = input.Text;
+
+        public override BksActionMessage ToInputMessage() => BksActionMessage.From(new { text = Text });
+    }
+
+    public sealed class CountedEnvelope(BksEnvelopeSeed seed, NoteText input) : BksTransactionEnvelope<Created>(seed)
+    {
+        public override BksActionMessage ToInputMessage() => BksActionMessage.From(new { text = input.Text, count = -1 });
+    }
+
+    public sealed class KeyEnvelope(BksEnvelopeSeed seed, NoteText input) : BksTransactionEnvelope<KeyStatus>(seed)
+    {
+        public override BksActionMessage ToInputMessage() => BksActionMessage.From(new { text = input.Text });
+    }
+
+    public sealed class ReadEnvelope(BksEnvelopeSeed seed, NoteId input) : BksTransactionEnvelope<ReadNote>(seed)
+    {
+        public override BksActionMessage ToInputMessage() => BksActionMessage.From(new NoteKey(input.TransactionId));
+    }
+
+    public sealed record NoteKey([property: JsonPropertyName("transaction_id")] long TransactionId);
+
+    public sealed class ApprovingNote : BksTransactionalExecutor<NoteEnvelope, Created, Created>
+    {
+        protected override Task<BksResult<Created>> ApplyRuleAsync(NoteEnvelope envelope, Created validation, CancellationToken ct) =>
+            Task.FromResult(BksResult<Created>.Success(validation));
+    }
+
+    public sealed class RefusingNote : BksTransactionalExecutor<NoteEnvelope, Created, Created>
+    {
+        protected override Task<BksResult<Created>> ApplyRuleAsync(NoteEnvelope envelope, Created validation, CancellationToken ct) =>
+            Task.FromResult(BksResult<Created>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Engine, 62201, "recusa da regra")));
+    }
+
+    public sealed class NoCallNote : BksTransactionalExecutor<NoteEnvelope, Created, Created>
+    {
+        protected override Task<BksResult<Created>> ApplyRuleAsync(NoteEnvelope envelope, Created validation, CancellationToken ct) =>
+            Task.FromResult(BksResult<Created>.Success(validation));
+
+        protected override Task<BksResult<Created>> ExecuteAsync(NoteEnvelope envelope, BksSptCall<Created> persist, CancellationToken ct) =>
+            Task.FromResult(BksResult<Created>.Success(new Created(0)));
+    }
+
+    public sealed class CountedNote : BksTransactionalExecutor<CountedEnvelope, Created, Created>
+    {
+        protected override Task<BksResult<Created>> ApplyRuleAsync(CountedEnvelope envelope, Created validation, CancellationToken ct) =>
+            Task.FromResult(BksResult<Created>.Success(validation));
+    }
+
+    public sealed class ParityAppNote : BksTransactionalExecutor<NoteEnvelope, Created, Created>
+    {
+        protected override Task<BksResult<Created>> ApplyRuleAsync(NoteEnvelope envelope, Created validation, CancellationToken ct) =>
+            Task.FromResult(envelope.Text switch
+            {
+                "recusar" => BksResult<Created>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Engine, 62207, "recusa da regra")),
+                "recusar-no-execute" => BksResult<Created>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Engine, 62208, "recusa da regra")),
+                _ => BksResult<Created>.Success(validation),
+            });
+    }
+
+    public sealed class ParitySptNote(ParityProbe probe) : BksTransactionalExecutor<NoteEnvelope, Created, Created>
+    {
+        protected override Task<BksResult<Created>> ApplyRuleAsync(NoteEnvelope envelope, Created validation, CancellationToken ct)
+        {
+            probe.RuleCalls++;
+            return Task.FromResult(BksResult<Created>.Success(validation));
+        }
+    }
+
+    public sealed class KeyExecutor : BksTransactionalExecutor<KeyEnvelope, KeyStatus, KeyStatus>
+    {
+        protected override Task<BksResult<KeyStatus>> ApplyRuleAsync(KeyEnvelope envelope, KeyStatus validation, CancellationToken ct) =>
+            Task.FromResult(BksResult<KeyStatus>.Success(validation));
+    }
+
+    public sealed class ReadExecutor : BksTransactionalExecutor<ReadEnvelope, ReadNote, ReadNote>
+    {
+        protected override Task<BksResult<ReadNote>> ApplyRuleAsync(ReadEnvelope envelope, ReadNote validation, CancellationToken ct) =>
+            Task.FromResult(BksResult<ReadNote>.Success(validation));
+    }
+
+    public sealed class NoCallRead : BksTransactionalExecutor<ReadEnvelope, ReadNote, ReadNote>
+    {
+        protected override Task<BksResult<ReadNote>> ApplyRuleAsync(ReadEnvelope envelope, ReadNote validation, CancellationToken ct) =>
+            Task.FromResult(BksResult<ReadNote>.Success(validation));
+
+        protected override Task<BksResult<ReadNote>> ExecuteAsync(ReadEnvelope envelope, BksSptCall<ReadNote> persist, CancellationToken ct) =>
+            Task.FromResult(BksResult<ReadNote>.Success(new ReadNote(0, null, false)));
+    }
+}
+
+/// <summary>Every call the engine made to the spt and to the key port, across the sessions of one test.</summary>
+internal sealed class CallLog
+{
+    private readonly List<SptCall> _calls = [];
+    private int _keyCalls;
+
+    public IReadOnlyList<SptCall> Spt
+    {
+        get
+        {
+            lock (_calls)
+            {
+                return [.. _calls];
+            }
+        }
+    }
+
+    public IReadOnlyList<int> Masks => Spt.Select(call => call.Action).ToList();
+
+    public int KeyCalls => Volatile.Read(ref _keyCalls);
+
+    public void Add(SptCall call)
+    {
+        lock (_calls)
+        {
+            _calls.Add(call);
+        }
+    }
+
+    public void AddKeyCall() => Interlocked.Increment(ref _keyCalls);
+
+    public void Clear()
+    {
+        lock (_calls)
+        {
+            _calls.Clear();
+        }
+
+        Interlocked.Exchange(ref _keyCalls, 0);
+    }
+}
+
+/// <summary>How many times the parity code that keeps the rule in the spt called its ApplyRuleAsync.</summary>
+internal sealed class ParityProbe
+{
+    public int RuleCalls { get; set; }
+}
+
+internal sealed class RecordingSptRunner(ISptRunner inner, CallLog log) : ISptRunner
+{
+    public Task<BksResult<SptOutcome>> RunAsync(SptCall call, CancellationToken ct)
+    {
+        log.Add(call);
+        return inner.RunAsync(call, ct);
+    }
+}
+
+internal sealed class CountingKeyStore(IIdempotencyStore inner, CallLog log) : IIdempotencyStore
+{
+    public Task<BksResult<int>> ReadOutcomeAsync(BksTransactionContext context, CancellationToken ct)
+    {
+        log.AddKeyCall();
+        return inner.ReadOutcomeAsync(context, ct);
+    }
+
+    public Task<BksResult<int>> RequestAsync(BksTransactionContext context, CancellationToken ct)
+    {
+        log.AddKeyCall();
+        return inner.RequestAsync(context, ct);
+    }
+
+    public Task<BksResult<int>> FailAsync(BksTransactionContext context, BksError error, CancellationToken ct)
+    {
+        log.AddKeyCall();
+        return inner.FailAsync(context, error, ct);
+    }
+}

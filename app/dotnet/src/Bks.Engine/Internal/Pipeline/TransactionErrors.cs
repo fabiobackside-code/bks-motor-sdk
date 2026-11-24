@@ -1,4 +1,5 @@
 using Bks.Engine.Sessions.Results;
+using Bks.Engine.Sessions.Transactions;
 
 namespace Bks.Engine.Internal.Pipeline;
 
@@ -13,6 +14,18 @@ internal static class TransactionErrors
 
     public static BksError KeyRequired(string code) =>
         new(BksErrorType.Contract, BksErrorOrigin.Engine, 40007, $"A transação {code} exige a chave de idempotência.");
+
+    public static BksError KeyAlreadyUsed(string code) =>
+        new(BksErrorType.Contract, BksErrorOrigin.Engine, 40008, $"A chave de idempotência de {code} já foi registrada.");
+
+    public static BksError ReplyOutOfContract(string reason) =>
+        new(BksErrorType.Infrastructure, BksErrorOrigin.Engine, 50106, $"O retorno da spt está fora do contrato: {reason}.");
+
+    public static BksError TransitionWithoutCall(BksAction action) =>
+        new(BksErrorType.Infrastructure, BksErrorOrigin.Engine, 50201, $"A ação {action} devolveu sucesso sem chamar a spt.");
+
+    public static BksError SecondCall(BksAction action) =>
+        new(BksErrorType.Infrastructure, BksErrorOrigin.Engine, 50202, $"A ação {action} chamou a spt uma segunda vez.");
 
     public static BksError ConcurrentUse() =>
         new(BksErrorType.Contract, BksErrorOrigin.Engine, 40009, "A sessão já tem uma execução em curso.");

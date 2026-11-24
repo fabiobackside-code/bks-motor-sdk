@@ -193,8 +193,8 @@ A política do PostgreSQL exige SSL (Secure Sockets Layer) na string de conexão
 
 ## A transação: envelope, executor e mensagem
 
-Uma transação do consumidor tem três peças, todas em `Bks.Engine.Sessions.Transactions`. O motor ainda
-não as conduz; aqui está a forma que o consumidor escreve.
+Uma transação do consumidor tem três peças, todas em `Bks.Engine.Sessions.Transactions`: o envelope, a
+mensagem e o executor. O motor as conduz na ordem fixa `Validate`, regra, `Execute` e `Confirm`.
 
 **O envelope** deriva de `BksTransactionEnvelope<TOut>` e diz a mensagem que cada action leva à `spt`.
 O construtor recebe a `BksEnvelopeSeed`, que o motor entrega à fábrica com o contexto da transação e o
@@ -229,7 +229,23 @@ public sealed class CreateNoteExecutor : BksTransactionalExecutor<CreateNoteEnve
 }
 ```
 
+Esse executor grava só com o `ApplyRuleAsync`: as quatro actions ficam no padrão, e a `spt` faz o resto. A
+consulta deriva da mesma base, e o `ApplyRuleAsync` dela só devolve o que o `Validate` trouxe:
+
+```csharp
+public sealed class ReadNoteExecutor : BksTransactionalExecutor<ReadNoteEnvelope, ReadNoteOutput, ReadNoteOutput>
+{
+    protected override Task<BksResult<ReadNoteOutput>> ApplyRuleAsync(
+        ReadNoteEnvelope envelope, ReadNoteOutput validation, CancellationToken ct) =>
+        Task.FromResult(BksResult<ReadNoteOutput>.Success(validation));
+}
+```
+
 `ValidateAsync`, `ExecuteAsync`, `ConfirmAsync` e `CancelAsync` são `virtual` e podem ser sobrescritas.
+A ação que sobrescreve chama a `spt` uma vez só. A segunda chamada não chega ao banco e falha a ação com
+`Infrastructure` `50202`. O `ExecuteAsync`, o `ConfirmAsync` e o `CancelAsync` que devolvem sucesso sem
+chamar a `spt` viram `Infrastructure` `50201`; o `ValidateAsync` pode não chamar. A saída da transação é a
+do `Confirm` e, quando ela vem vazia, a do `Execute`.
 O contexto da transação, `BksTransactionContext`, é imutável e não traz retorno da `spt`. O id que o
 `Execute` gera volta em `BksResult<T>.TransactionId`.
 
@@ -250,9 +266,27 @@ chave nula, vazia ou só com espaços recusa com `Contract` `40007`. No código 
 informada é ignorada. Toda falha traz o erro técnico primeiro e, por último, o `Business` padrão das
 options, salvo quando já há um `Business`.
 
-Hoje o `ExecuteAsync` vai até o contexto da transação montado: confere o registro, a autorização, o
-catálogo e a chave. A fábrica do envelope e as chamadas à `spt` ainda não existem, e o caminho que passa
-por tudo isso devolve `Infrastructure` `50002`.
+O motor confere a mensagem de `ToInputMessage` contra o `input_schema` do catálogo. O corpo que não bate
+com o schema, por propriedade que falta, que sobra ou de tipo errado, recusa com `Contract` `40004`. O
+payload que viola o schema recusa com um `Contract` `40005` por violação, e o schema que não se lê, com
+`Infrastructure` `50102`. O nome conferido é o que o serializador escreve, `[JsonPropertyName]` incluído.
+
+A linha do catálogo do código declara três colunas, e cada uma muda a condução:
+
+| Coluna | Ligada | Desligada |
+|---|---|---|
+| `writes_log` | o `Execute`, o `Confirm` e o `Cancel` levam o bit de log, e o `TransactionId` volta no resultado | a `spt` recebe só a action, e o `TransactionId` sai nulo |
+| `uses_idempotency` | a chave é consultada e registrada antes do `Validate`; chave já usada recusa com `Contract` `40008` | a chave não é lida nem gravada |
+| `rule_in_spt` | o motor não chama o `ApplyRuleAsync`, e a `spt` aplica a regra | a regra é do `ApplyRuleAsync` |
+
+O motor avisa a `spt` do modo da regra em toda chamada, pelo `p_context` `{"bks": {"rule_in_spt": …}}`. No
+código com idempotência, a falha antes do commit do `Execute` conclui a chave com o primeiro erro.
+
+O `AddBksEngine` registra o adaptador PostgreSQL do catálogo, da chave e do runner. A falha do banco
+chega tipada: procedure inexistente é `Infrastructure` `50103`, tempo limite da `spt` esgotado é `50104`,
+e as demais falhas do banco, a conexão recusada inclusive, são `50105`, sem a mensagem do banco.
+
+A compensação pelo `Cancel`, quando algo falha depois do `Execute`, ainda não é conduzida.
 
 ## Telemetria
 

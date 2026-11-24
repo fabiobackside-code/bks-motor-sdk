@@ -11,7 +11,12 @@ relacionada: [ADR-015, ADR-035, ADR-039, ADR-052, ADR-053, ADR-054]
 **Método semântico alvo:** Resolve e Apply no banco
 **Agente:** implementador
 **Dependências:** TASK-073
-**Status:** Pendente
+**Status:** Concluída em 2026-11-23, na terceira tentativa do LOOP-4: `0 Aviso(s) · 0 Erro(s)`,
+`total: 406 · falhou: 2 · ignorados: 0`. Os dois que falham são o segundo bloco do cenário 58, à espera
+da TASK-078. O `Dapper` 2.1.89 restaurou sem aviso. A conexão da sessão chega aos adaptadores pela porta
+interna `ISessionConnection`, num slot por escopo. A falha ao abrir a conexão é sempre `50105`, e o tempo
+esgotado não conclui a chave em 3. O contador de comandos da suíte deixou de contar o `CONNECT` do
+Npgsql, que não é comando.
 
 ---
 
@@ -54,13 +59,13 @@ incluídas, com `ignorados: 0`. Build sem aviso de restauração.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes passando: 9, 17, 18, 38, 39, 40, 41, 43 e
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes passando: 9, 17, 18, 38, 39, 40, 41, 43 e
       44; borda `E8`
-- [ ] Estado de cada fase verificado no valor que ela devolve; o contexto sai como entrou
-- [ ] Sem regressões nos testes existentes
-- [ ] ARCHITECTURE.md atualizado com o que esta task produziu
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] `writing_guard` sem achado no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Estado de cada fase verificado no valor que ela devolve; o contexto sai como entrou
+- [x] Sem regressões nos testes existentes
+- [x] ARCHITECTURE.md atualizado com o que esta task produziu
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] `writing_guard` sem achado no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

@@ -28,7 +28,11 @@ internal sealed class BksSession(SessionOpening opening) : IBksSession, IInFligh
 
     internal BksRequestHeader Header { get; } = opening.Header;
 
-    internal SessionConnection Connection { get; } = new(opening.ConnectionString!, opening.Scope.ServiceProvider);
+    internal SessionConnection Connection { get; } = opening.Scope.ServiceProvider.GetRequiredService<SessionConnectionSlot>()
+        .Bind(new SessionConnection(opening.ConnectionString!, opening.Scope.ServiceProvider));
+
+    /// <summary>O escopo da sessão, de onde saem as portas e o executor.</summary>
+    internal IServiceProvider Services => opening.Scope.ServiceProvider;
 
     /// <summary>Toma a marca de chamada em curso; falso quando outra chamada já a tem.</summary>
     public bool TryEnter() => Interlocked.CompareExchange(ref _inFlight, 1, 0) == 0;
@@ -43,8 +47,13 @@ internal sealed class BksSession(SessionOpening opening) : IBksSession, IInFligh
         var execution = new CompleteExecution(
             services.GetRequiredService<BksEngineOptions>(),
             services.GetRequiredService<TransactionRegistry>(),
-            services.GetRequiredService<IBksAuthorizer>(),
-            services.GetRequiredService<ICatalogReader>(),
+            services.GetRequiredService<MessageContract>(),
+            new ExecutionPorts(
+                services.GetRequiredService<IBksAuthorizer>(),
+                services.GetRequiredService<ICatalogReader>(),
+                services.GetRequiredService<IIdempotencyStore>(),
+                services.GetRequiredService<ISptRunner>(),
+                services.GetRequiredService),
             this);
         var request = new ExecutionRequest<TIn>(Identity, Header, CorrelationId, ReferenceDate, code, input, idempotencyKey);
         return execution.ExecuteAsync<TIn, TOut>(request, ct);

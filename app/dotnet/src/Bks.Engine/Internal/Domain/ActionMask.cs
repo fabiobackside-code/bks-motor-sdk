@@ -1,0 +1,42 @@
+using System.Numerics;
+using Bks.Engine.Sessions.Results;
+using Bks.Engine.Sessions.Transactions;
+
+namespace Bks.Engine.Internal.Domain;
+
+/// <summary>O ponto único que monta a máscara, os estados e o <c>p_context</c> de uma chamada à <c>spt</c>.</summary>
+internal static class ActionMask
+{
+    private const int Register = 16;
+
+    private const BksAction Transitioners = BksAction.Execute | BksAction.Confirm | BksAction.Cancel;
+
+    /// <summary>A forma da chamada da action; duas transicionadoras na mesma máscara recusam com <c>40006</c>.</summary>
+    public static BksResult<ActionShape> Compose(BksAction action, bool writesLog, bool ruleInSpt)
+    {
+        if (BitOperations.PopCount((uint)(action & Transitioners)) > 1)
+        {
+            return BksResult<ActionShape>.Failure(
+                new BksError(BksErrorType.Contract, BksErrorOrigin.Engine, 40006, "A máscara tem duas actions transicionadoras."));
+        }
+
+        var transitions = (action & Transitioners) != 0;
+        var mask = (int)action | (writesLog && transitions ? Register : 0);
+        var (expected, target) = StatesOf(action & Transitioners);
+        return BksResult<ActionShape>.Success(new ActionShape(mask, expected, target, ContextOf(ruleInSpt)));
+    }
+
+    private static (string? Expected, string? Target) StatesOf(BksAction transition) => transition switch
+    {
+        BksAction.Execute => (null, "Executed"),
+        BksAction.Confirm => ("Executed", "Confirmed"),
+        BksAction.Cancel => ("Executed", "Cancelled"),
+        _ => (null, null),
+    };
+
+    private static string ContextOf(bool ruleInSpt) =>
+        ruleInSpt ? """{"bks":{"rule_in_spt":true}}""" : """{"bks":{"rule_in_spt":false}}""";
+}
+
+/// <summary>A máscara com o bit de log, os estados esperado e alvo e o <c>p_context</c> da chamada.</summary>
+internal sealed record ActionShape(int Mask, string? ExpectedStatus, string? TargetStatus, string ContextJson);

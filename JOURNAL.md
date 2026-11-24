@@ -7,6 +7,99 @@
 
 ---
 
+## 2026-11-24 · TASKs 075 e 076 concluídas: o caminho feliz ponta a ponta
+
+Entraram `HappyPathTests.cs`, `QueryTransactionTests.cs` e `RuleParityTests.cs`, com os onze cenários e
+as sete bordas da task, contra o motor e a base reais. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
+`total: 432 · falhou: 3 · ignorados: 0`. Dezessete dos dezoito casos já passam. O vermelho novo é o
+cenário 19: o batimento recusa com `40004` antes de o schema devolver os dois `40005`.
+
+O autor escolheu mudar o cenário 19 no `TEST`, que agora viola valores (`count` `-1` contra `minimum`
+0), em vez de abrir curinga para `object` no batimento. Com isso, a TASK-076 fechou sem mudar código de
+produção: `total: 432 · falhou: 2 · ignorados: 0`, os dois do cenário 58. A próxima é a TASK-077.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 84 | 27.734 | 165.589 | 4.390.995 | 4.584.402 | US$ 4,5452 |
+| **TOTAL** | **84** | **27.734** | **165.589** | **4.390.995** | **4.584.402** | **US$ 4,5452** |
+
+Acumulado do processo: **TOTAL GERAL: 672.155.344 tokens — US$ 513,4036**. Estimativa pela tabela local
+de preços, não a fatura.
+
+---
+
+## 2026-11-23 · TASK-075 em andamento: o kit ponta a ponta
+
+A TASK-075 ganhou o `EndToEndTestKit.cs`: os códigos da convenção no catálogo, os executores dos cenários
+e um gravador em volta do runner e da chave reais. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
+`total: 406 · falhou: 2 · ignorados: 0`, o `Cancel` do cenário 58. Faltam os três arquivos de teste. A
+sessão parou a pedido do autor, e o Status da task registra duas divergências do TEST, nos cenários 19
+e 21.
+
+### Consumo da sessão
+
+Sessão única, com as TASKs 070 a 075; a tabela vale para as seis entradas.
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 344 | 168.561 | 359.368 | 35.402.897 | 35.931.170 | US$ 25,5109 |
+
+Acumulado do processo: 667.570.942 tokens, US$ 508,8584. Estimativa pela tabela local `pricing.json`,
+não a fatura.
+
+---
+
+## 2026-11-23 · TASK-074 concluída: o adaptador PostgreSQL
+
+O LOOP-4 da TASK-074 passou na terceira tentativa. A primeira parou no `using NpgsqlTypes`, fora do
+prefixo admitido, e na porta fechada mapeada como `50104`. A segunda, no `CONNECT` do Npgsql contado como
+comando. O `Dapper` 2.1.89 entrou sem aviso, e o `AddBksEngine` registra o catálogo, a chave e o runner do
+PostgreSQL. Build com `0 Aviso(s) · 0 Erro(s)`; testes com `total: 406 · falhou: 2 · ignorados: 0`, o
+`Cancel` do cenário 58. Isso libera a TASK-075.
+
+---
+
+## 2026-11-23 · TASK-073 concluída em vermelho: os testes do adaptador PostgreSQL
+
+A TASK-073 escreveu os cenários 9, 17, 18, 38 a 41, 43 e 44 e a borda `E8`, de integração, sobre a base com
+as `spt` de teste. Build com `0 Aviso(s) · 0 Erro(s)`; testes com `total: 406 · falhou: 20 · ignorados: 0`.
+Dezoito caem porque as portas PostgreSQL não estão registradas, e dois são o `Cancel` do cenário 58. Isso
+libera a TASK-074.
+
+---
+
+## 2026-11-23 · TASK-072 concluída: a `[20]` e a base do executor
+
+O LOOP-4 da TASK-072 passou na primeira tentativa. O núcleo consulta e registra a chave, conduz
+`Validate`, regra, `Execute` e `Confirm` pela base única, guarda a chamada de cada action e monta a
+máscara e o `p_context` num ponto só. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
+`total: 387 · falhou: 2 · ignorados: 0`, o `Cancel` do cenário 58, à espera da TASK-078. Isso libera a
+TASK-073. A origem declarada pela `spt` ficou como trava, porque o `BksError` não a recebe.
+
+---
+
+## 2026-11-23 · TASK-071 concluída em vermelho: os testes da `[20]` e do executor
+
+O autor escolheu o `input_schema` da nota com `text` no kit de teste, no lugar de `{}`. A TASK-071
+escreveu os cenários 7, 15, 26, 28, 34, 35, 42 e 58 a 61, e as bordas `E5` e `E6`. Também definiu o ponto
+da máscara, `ActionMask.Compose`, só com a assinatura. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
+`total: 387 · falhou: 34 · ignorados: 0`, os 34 nos testes novos. Isso libera a TASK-072.
+
+---
+
+## 2026-11-23 · TASK-070 concluída: o contrato da mensagem
+
+O LOOP-4 da TASK-070 passou na primeira tentativa. O `NJsonSchema` 11.6.1 entrou sem aviso de
+restauração, confinado a `Internal/Contract/`. O núcleo chama a fábrica do envelope e confere o batimento,
+memoizado por código, versão e tipo, e a instância do payload. Depois do contrato, devolve um sucesso
+provisório até a TASK-072, por escolha do autor. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
+`total: 351 · falhou: 0 · ignorados: 0`. Isso libera a TASK-071, depois da decisão sobre o schema `{}` do
+kit de teste.
+
+---
+
 ## 2026-11-23 · TASK-069 concluída em vermelho: os testes do contrato
 
 O LOOP-4 da TASK-069 passou na segunda tentativa; a primeira parou em acessibilidade inconsistente nos

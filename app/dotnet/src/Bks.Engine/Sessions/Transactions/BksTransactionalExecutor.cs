@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Bks.Engine.Internal.Pipeline;
 using Bks.Engine.Sessions.Results;
 
 namespace Bks.Engine.Sessions.Transactions;
@@ -39,6 +40,37 @@ public abstract class BksTransactionalExecutor<TEnvelope, TValidation, TOut> : B
     {
         ArgumentNullException.ThrowIfNull(persist);
         return persist(ct);
+    }
+
+    /// <summary>Conduz validar, regra, executar e confirmar; a saída é a do <c>Confirm</c> e, vazia, a do <c>Execute</c>.</summary>
+    internal sealed override async Task<BksResult<TOut>> RunAsync(
+        TEnvelope envelope, BksActionMessage input, ActionGateway gateway, CancellationToken ct)
+    {
+        var validated = await gateway.RunAsync<TValidation>(BksAction.Validate, input, query => ValidateAsync(envelope, query, ct));
+        if (!validated.IsSuccess)
+        {
+            return BksResult<TOut>.Failure(validated.Errors);
+        }
+
+        if (!gateway.RuleInSpt)
+        {
+            var ruled = await ApplyRuleAsync(envelope, validated.Value!, ct);
+            if (!ruled.IsSuccess)
+            {
+                return BksResult<TOut>.Failure(ruled.Errors);
+            }
+        }
+
+        var executed = await gateway.RunAsync<TOut>(BksAction.Execute, input, persist => ExecuteAsync(envelope, persist, ct));
+        if (!executed.IsSuccess)
+        {
+            return executed;
+        }
+
+        var output = executed.Value!;
+        var confirmed = await gateway.RunAsync<TOut>(
+            BksAction.Confirm, envelope.ToConfirmMessage(output), persist => ConfirmAsync(envelope, output, persist, ct));
+        return !confirmed.IsSuccess || confirmed.Value is not null ? confirmed : executed;
     }
 
     /// <summary>Compensa chamando a <c>spt</c> com <c>Cancel</c>; recebe o primeiro erro da falha.</summary>

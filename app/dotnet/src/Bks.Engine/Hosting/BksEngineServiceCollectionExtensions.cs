@@ -34,10 +34,16 @@ public static class BksEngineServiceCollectionExtensions
         Validate(options);
         services.AddSingleton(options);
         services.AddSingleton<IConnectionPolicy>(ConnectionPolicyOf(options.Database));
+        AdapterOf(services, options.Database);
+        services.AddScoped<SessionConnectionSlot>();
+        services.AddScoped<ISessionConnection>(provider => provider.GetRequiredService<SessionConnectionSlot>());
         services.AddSingleton<IBksSessionFactory, BksSessionFactory>();
         services.TryAddSingleton<IBksSecretProvider, InMemorySecretProvider>();
         services.TryAddScoped<IBksIdentityResolver, TrustedHostIdentityResolver>();
         services.TryAddScoped<IBksAuthorizer, TrustedHostAuthorizer>();
+        services.AddSingleton<SchemaReader>();
+        services.TryAddSingleton<IContractMatcher, ContractMatcher>();
+        services.AddSingleton<MessageContract>();
         RegistryOf(services);
         services.ConfigureOpenTelemetryTracerProvider(builder => builder.AddSource(BksDiagnostics.SourceName));
         services.ConfigureOpenTelemetryMeterProvider(builder => builder.AddMeter(BksDiagnostics.MeterName));
@@ -110,6 +116,19 @@ public static class BksEngineServiceCollectionExtensions
         var created = new TransactionRegistry();
         services.AddSingleton(created);
         return created;
+    }
+
+    private static void AdapterOf(IServiceCollection services, BksDatabase database)
+    {
+        if (database != BksDatabase.PostgreSql)
+        {
+            throw new BksCompositionException($"BksEngineOptions.Database {database} não tem adaptador.");
+        }
+
+        services.TryAddSingleton<IDatabaseConnector, PostgreSqlConnector>();
+        services.TryAddScoped<ICatalogReader, PostgreSqlCatalogReader>();
+        services.TryAddScoped<ISptRunner, PostgreSqlSptRunner>();
+        services.TryAddScoped<IIdempotencyStore, PostgreSqlIdempotencyStore>();
     }
 
     private static IConnectionPolicy ConnectionPolicyOf(BksDatabase database) => database switch

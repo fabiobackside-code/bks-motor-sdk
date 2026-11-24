@@ -11,7 +11,7 @@ relacionada: [ADR-039, ADR-041, ADR-053]
 **Método semântico alvo:** Hydrate — o contrato
 **Agente:** implementador
 **Dependências:** TASK-069
-**Status:** Pendente
+**Status:** Concluída em 2026-11-23
 
 ---
 
@@ -51,12 +51,12 @@ incluídas, com `ignorados: 0`. Build sem aviso de restauração.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes passando: 4 e 20
-- [ ] Estado de cada fase verificado no valor que ela devolve
-- [ ] Sem regressões nos testes existentes
-- [ ] ARCHITECTURE.md atualizado com o que esta task produziu
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] `writing_guard` sem achado no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes passando: 4 e 20
+- [x] Estado de cada fase verificado no valor que ela devolve
+- [x] Sem regressões nos testes existentes
+- [x] ARCHITECTURE.md atualizado com o que esta task produziu
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] `writing_guard` sem achado no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

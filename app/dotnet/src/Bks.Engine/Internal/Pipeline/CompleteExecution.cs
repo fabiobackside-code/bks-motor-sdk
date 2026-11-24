@@ -12,15 +12,17 @@ using Bks.Engine.Sessions.Transactions;
 
 namespace Bks.Engine.Internal.Pipeline;
 
-/// <summary>O núcleo do modo completo: registro, uso concorrente, autorização, catálogo, chave e contexto.</summary>
+/// <summary>O núcleo do modo completo: registro, uso concorrente, autorização, catálogo, chave, contexto, contrato, <c>[20]</c> e <c>[40]</c>.</summary>
 internal sealed class CompleteExecution(
     BksEngineOptions options,
     TransactionRegistry registry,
-    IBksAuthorizer authorizer,
-    ICatalogReader catalog,
+    MessageContract contract,
+    ExecutionPorts ports,
     IInFlightMark mark)
 {
     private const BksAction CompleteMask = BksAction.Validate | BksAction.Execute | BksAction.Confirm;
+
+    private const int TimeoutCode = 50104;
 
     public async Task<BksResult<TOut>> ExecuteAsync<TIn, TOut>(ExecutionRequest<TIn> request, CancellationToken ct)
     {
@@ -44,7 +46,8 @@ internal sealed class CompleteExecution(
             return BksResult<TOut>.Failure(TransactionErrors.NotRegistered(request.Code));
         }
 
-        if (registration.InputType != typeof(TIn) || registration.OutputType != typeof(TOut))
+        if (registration is not ITransactionBinding<TIn, TOut> binding
+            || registration.InputType != typeof(TIn) || registration.OutputType != typeof(TOut))
         {
             return BksResult<TOut>.Failure(TransactionErrors.TypesMismatch(request.Code));
         }
@@ -56,7 +59,7 @@ internal sealed class CompleteExecution(
 
         try
         {
-            return await EnterAsync<TIn, TOut>(request, ct);
+            return await EnterAsync(request, registration.ExecutorType, binding, ct);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -69,9 +72,10 @@ internal sealed class CompleteExecution(
         }
     }
 
-    private async Task<BksResult<TOut>> EnterAsync<TIn, TOut>(ExecutionRequest<TIn> request, CancellationToken ct)
+    private async Task<BksResult<TOut>> EnterAsync<TIn, TOut>(
+        ExecutionRequest<TIn> request, Type executorType, ITransactionBinding<TIn, TOut> binding, CancellationToken ct)
     {
-        var authorized = await authorizer.AuthorizeAsync(request.Identity, request.Code, CompleteMask, ct);
+        var authorized = await ports.Authorizer.AuthorizeAsync(request.Identity, request.Code, CompleteMask, ct);
         if (!authorized.IsSuccess || !authorized.Value)
         {
             TransactionTelemetry.TagRefusal(
@@ -80,7 +84,7 @@ internal sealed class CompleteExecution(
             return BksResult<TOut>.Failure(TransactionErrors.NotAuthorized());
         }
 
-        var row = await catalog.ReadAsync(request.Code, ct);
+        var row = await ports.Catalog.ReadAsync(request.Code, ct);
         if (!row.IsSuccess)
         {
             return BksResult<TOut>.Failure(row.Errors);
@@ -91,12 +95,72 @@ internal sealed class CompleteExecution(
             return BksResult<TOut>.Failure(TransactionErrors.KeyRequired(request.Code));
         }
 
-        return Continue<TOut>(ContextOf(request, row.Value));
+        var context = ContextOf(request, row.Value);
+        var envelope = binding.CreateEnvelope(new BksEnvelopeSeed(context, request.Code), request.Input);
+        var input = envelope.ToInputMessage();
+        var violations = contract.Check(row.Value, input);
+        if (violations.Count > 0)
+        {
+            return BksResult<TOut>.Failure(violations);
+        }
+
+        if (row.Value.UsesIdempotency)
+        {
+            var claimed = await ClaimKeyAsync(context, ct);
+            if (!claimed.IsSuccess)
+            {
+                return BksResult<TOut>.Failure(claimed.Errors);
+            }
+        }
+
+        return await RunExecutorAsync(context, row.Value, executorType, binding, envelope, input, ct);
     }
 
-    // Ponto em que a fábrica do envelope continua o núcleo.
-    private static BksResult<TOut> Continue<TOut>(BksTransactionContext context) =>
-        BksResult<TOut>.Failure(TransactionErrors.Unexpected());
+    private async Task<BksResult<bool>> ClaimKeyAsync(BksTransactionContext context, CancellationToken ct)
+    {
+        var outcome = await ports.Keys.ReadOutcomeAsync(context, ct);
+        if (!outcome.IsSuccess)
+        {
+            return BksResult<bool>.Failure(outcome.Errors);
+        }
+
+        if (outcome.Value != 0)
+        {
+            return BksResult<bool>.Failure(TransactionErrors.KeyAlreadyUsed(context.TransactionCode));
+        }
+
+        var rows = await ports.Keys.RequestAsync(context, ct);
+        if (!rows.IsSuccess)
+        {
+            return BksResult<bool>.Failure(rows.Errors);
+        }
+
+        return rows.Value == 0
+            ? BksResult<bool>.Failure(TransactionErrors.KeyAlreadyUsed(context.TransactionCode))
+            : BksResult<bool>.Success(true);
+    }
+
+    private async Task<BksResult<TOut>> RunExecutorAsync<TIn, TOut>(
+        BksTransactionContext context,
+        CatalogEntry row,
+        Type executorType,
+        ITransactionBinding<TIn, TOut> binding,
+        BksTransactionEnvelope<TOut> envelope,
+        BksActionMessage input,
+        CancellationToken ct)
+    {
+        var gateway = new ActionGateway(context, row, ports.Runner);
+        var result = await binding.RunAsync(ports.ExecutorOf(executorType), envelope, input, gateway, ct);
+        if (!result.IsSuccess && row.UsesIdempotency && gateway.ExecutedTransactionId is null && !IsTimeout(result))
+        {
+            await ports.Keys.FailAsync(context, result.Errors[0], ct);
+        }
+
+        return row.WritesLog && gateway.ExecutedTransactionId is { } id ? result with { TransactionId = id } : result;
+    }
+
+    // Tempo esgotado deixa o desfecho em aberto: a chave fica em 1 para a apuração.
+    private static bool IsTimeout<TOut>(BksResult<TOut> result) => result.Errors[0].Code == TimeoutCode;
 
     private BksTransactionContext ContextOf<TIn>(ExecutionRequest<TIn> request, CatalogEntry row) => new()
     {

@@ -1,0 +1,73 @@
+using System;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Bks.Engine.Internal.Ports;
+using Bks.Engine.Sessions.Results;
+using Bks.Engine.Sessions.Transactions;
+using Dapper;
+
+namespace Bks.Engine.Internal.Database.PostgreSql;
+
+/// <summary>A chave no banco: consulta por <c>bks.fcn_idempotency</c> e escrita por <c>bks.spx_idempotency</c>.</summary>
+internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : IIdempotencyStore
+{
+    private const short Execute = (short)BksAction.Execute;
+    private const short Pending = 1;
+    private const short Failed = 3;
+
+    private const string Outcome = """
+        SELECT coalesce((SELECT outcome FROM bks.fcn_idempotency(@tenant, @channel, @key)), 0)::integer
+        """;
+
+    private const string Write = """
+        CALL bks.spx_idempotency(
+            p_tenant_id => @tenant, p_channel => @channel, p_idempotency_key => @key,
+            p_transaction_code => @code, p_action => @action, p_status => @status,
+            p_error => @error::jsonb, p_rows => NULL)
+        """;
+
+    public Task<BksResult<int>> ReadOutcomeAsync(BksTransactionContext context, CancellationToken ct) =>
+        RunAsync(context, Outcome, null, null, ct);
+
+    public Task<BksResult<int>> RequestAsync(BksTransactionContext context, CancellationToken ct) =>
+        RunAsync(context, Write, Pending, null, ct);
+
+    public Task<BksResult<int>> FailAsync(BksTransactionContext context, BksError error, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        var declared = JsonSerializer.Serialize(new { type = error.Type.ToString(), code = error.Code, message = error.Message, source = error.Source });
+        return RunAsync(context, Write, Failed, declared, ct);
+    }
+
+    private async Task<BksResult<int>> RunAsync(BksTransactionContext context, string sql, short? status, string? error, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var connection = await session.GetAsync(ct);
+        if (!connection.IsSuccess)
+        {
+            return BksResult<int>.Failure(connection.Errors);
+        }
+
+        var parameters = new
+        {
+            tenant = context.TenantId,
+            channel = context.Channel,
+            key = context.IdempotencyKey,
+            code = context.TransactionCode,
+            action = Execute,
+            status,
+            error,
+        };
+        try
+        {
+            var value = await ((PostgreSqlConnection)connection.Value!).Npgsql.ExecuteScalarAsync<int?>(
+                new CommandDefinition(sql, parameters, cancellationToken: ct));
+            return BksResult<int>.Success(value ?? 0);
+        }
+        catch (Exception exception) when (PostgreSqlErrors.IsDriverFailure(exception))
+        {
+            return BksResult<int>.Failure(PostgreSqlErrors.Of(exception));
+        }
+    }
+}

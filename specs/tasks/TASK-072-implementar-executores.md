@@ -11,7 +11,10 @@ relacionada: [ADR-006, ADR-039, ADR-040, ADR-053, ADR-054]
 **Método semântico alvo:** Apply — a `[20]` e o executor
 **Agente:** implementador
 **Dependências:** TASK-071
-**Status:** Pendente
+**Status:** Concluída em 2026-11-23, na primeira tentativa do LOOP-4: `0 Aviso(s) · 0 Erro(s)`,
+`total: 387 · falhou: 2 · ignorados: 0`. Os dois que falham são o segundo bloco do cenário 58, que espera
+a compensação da TASK-078. A porta da chave ganhou `FailAsync`, a conclusão em 3 da regra 32. A origem
+`source` declarada pela `spt` não chega ao `BksError`, cuja `Source` é calculada no construtor.
 
 ---
 
@@ -60,14 +63,14 @@ A suíte inteira segue verde nos demais, com `ignorados: 0`.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes passando: 7, 15, 26, 28, 34, 35, 42, 59,
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes passando: 7, 15, 26, 28, 34, 35, 42, 59,
       60, 61 e o primeiro bloco do 58; bordas `E5` e `E6`
-- [ ] Estado de cada fase verificado no valor que ela devolve; o contexto sai como entrou
-- [ ] Sem regressões nos testes existentes
-- [ ] `PublicApi/Bks.Engine.publicapi.txt` segue batendo: nada público novo
-- [ ] README.md e ARCHITECTURE.md atualizados com o que esta task produziu
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] `writing_guard` sem achado no `README.md` e no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Estado de cada fase verificado no valor que ela devolve; o contexto sai como entrou
+- [x] Sem regressões nos testes existentes
+- [x] `PublicApi/Bks.Engine.publicapi.txt` segue batendo: nada público novo
+- [x] README.md e ARCHITECTURE.md atualizados com o que esta task produziu
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] `writing_guard` sem achado no `README.md` e no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

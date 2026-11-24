@@ -67,6 +67,7 @@ Cada pasta tem um papel, e o papel diz o que ela pode referenciar. A lista de ca
 | composição | `Hosting/` |
 | abertura da sessão | `Internal/Session/` |
 | adaptador PostgreSQL | `Internal/Database/PostgreSql/` |
+| contrato JSON Schema | `Internal/Contract/` |
 
 Não há papel de cache: a idempotência vem da linha do catálogo, e o motor fala com o cache só pela
 porta pública. O adaptador é do consumidor.
@@ -337,8 +338,45 @@ Três portas em `Internal/Ports/` separam o pipeline do banco, e a suíte as dub
 | `ISptRunner` | chama a `spt` e devolve status, saída, erro e `transaction_id` |
 | `IIdempotencyStore` | consulta o desfecho da chave e pede o estado 1 |
 
-As três ainda não têm implementação; a do PostgreSQL vem com o adaptador, em
-`Internal/Database/PostgreSql/`. Nenhuma recebe conexão por parâmetro: a conexão é da sessão.
+A implementação das três é o adaptador PostgreSQL, em `Internal/Database/PostgreSql/`, que o
+`AddBksEngine` registra quando `Database` é `PostgreSql`. Nenhuma recebe conexão por parâmetro: a conexão
+é da sessão.
+
+### O adaptador PostgreSQL
+
+As três portas, o conector e o mapeamento de erro do driver moram em `Internal/Database/PostgreSql/`, a
+única pasta que referencia `Npgsql` e `Dapper`.
+
+- **O catálogo** é um `SELECT` inline da linha ativa do código, pelo `Dapper`, com as três colunas no
+  mesmo comando e sem cache. Sem linha ativa, recusa com `50101`. O `spt_name` fora da forma
+  `schema.nome`, os dois em `snake_case` minúsculo, recusa com `50102`, antes de qualquer `CALL`.
+- **O runner** monta o `CALL` com o `spt_name` já validado e liga cada parâmetro por nome, com o tipo do
+  banco declarado. O `p_context` e o `p_payload` vão como `jsonb`. O `timeout_seconds` da linha vai ao
+  comando, e `0` é sem limite. O runner devolve `p_status`, `p_payload_out`, `p_error` e
+  `p_transaction_id`, e não toca no contexto.
+- **A chave** consulta o desfecho por `bks.fcn_idempotency`, com `0` quando ela não existe, e escreve por
+  `bks.spx_idempotency`, lendo o `p_rows`. O estado 1 é o pedido da `[20]`; o 3, a conclusão com erro.
+
+A exceção do driver vira erro de infraestrutura num ponto só, `PostgreSqlErrors`, e a mensagem do banco
+nunca sai:
+
+| Caso | Código | Origem |
+|---|---|---|
+| `SQLSTATE` `42883`, procedure inexistente | `50103`, com o nome da `spt` | `SqlRuntime` |
+| tempo do comando esgotado | `50104` | `SqlRuntime` ou `Network` |
+| outro `SQLSTATE` | `50105`, com o `SQLSTATE` | `SqlRuntime` |
+| conexão recusada ou que não abre | `50105` | `Network` |
+
+A falha ao abrir a conexão é sempre `50105`, mesmo quando o driver a reporta como tempo esgotado: o
+`50104` é o tempo limite da `spt`, que o catálogo declara, e não o da conexão. O tempo esgotado também não
+conclui a chave em 3. O motor não sabe se a `spt` commitou, e a chave fica em 1 para a apuração.
+
+### A conexão por sessão
+
+A sessão amarra a sua conexão a um `SessionConnectionSlot`, registrado por escopo, e os adaptadores a
+pedem pela porta interna `ISessionConnection`. Assim o catálogo, a chave e o runner do mesmo escopo usam a
+mesma conexão sem recebê-la por parâmetro. A conexão abre no primeiro pedido, pelo `PostgreSqlConnector`,
+e o descarte da sessão a fecha, o que a devolve ao pool do Npgsql.
 
 ## 6. Resultado e erro
 
@@ -439,7 +477,7 @@ usam a mesma data.
 
 `IBksSession.ExecuteAsync<TIn, TOut>(code, input, idempotencyKey, ct)` entrega a chamada ao núcleo do modo
 completo, `CompleteExecution`, em `Internal/Pipeline/`. A sessão resolve do escopo as options, o registro,
-o autorizador e a leitura do catálogo, e o núcleo não toca no contêiner. A ordem é fixa, e cada passo que
+o autorizador, a leitura do catálogo e o contrato da mensagem, e o núcleo não toca no contêiner. A ordem é fixa, e cada passo que
 recusa encerra a chamada:
 
 | Passo | Recusa |
@@ -450,6 +488,10 @@ recusa encerra a chamada:
 | a porta de autorização aceita a máscara `7` | `Security` `70002` |
 | a linha ativa do catálogo | o erro da porta |
 | a chave, no código com `uses_idempotency` | `Contract` `40007` |
+| o batimento do corpo da mensagem com o `input_schema` | `Contract` `40004` |
+| a instância do payload contra o `input_schema` | `Contract` `40005`, um por violação |
+| a `[20]`, no código com `uses_idempotency` | `Contract` `40008` |
+| a condução do executor | o erro da action |
 
 O token já cancelado lança `OperationCanceledException` antes do primeiro passo. Exceção de qualquer
 porta vira `Infrastructure` `50002`, com o tipo da exceção no span; o cancelamento propaga. A marca é
@@ -463,11 +505,91 @@ O span `bks.transaction.execute` leva o código e o canal, um evento `bks.error`
 autorização, o motivo que a porta deu. O motivo é a mensagem do erro que o autorizador devolve, com o
 usuário, o aprovador e o dispositivo trocados por `***`.
 
-Depois da chave, o núcleo monta o `BksTransactionContext` e para ali: a fábrica do envelope entra no
-próximo passo da construção. Até lá, o caminho que passa por todos os passos devolve `Infrastructure`
-`50002`.
+Depois da chave, o núcleo monta o `BksTransactionContext`, chama a fábrica do envelope com ele e confere
+o contrato da mensagem de `ToInputMessage`. A exceção da fábrica vira `50002`, como a das portas. A
+sessão resolve do seu escopo as portas da chave e do runner e o executor do código, e as entrega ao
+núcleo num `ExecutionPorts`.
 
 > *Decisão: a autorização vem antes do catálogo, sem tocar no banco, e recebe a identidade, o código e a máscara (ADR-053).*
+
+### O contrato da mensagem
+
+O `input_schema` da linha do catálogo descreve o payload que vai à `spt`, e o motor o confere em dois
+tempos, com o `NJsonSchema` no draft-07. Os dois vivem em `Internal/Contract/`, a única pasta que
+referencia o pacote; o `Newtonsoft.Json`, que ele traz, não aparece no código do motor.
+
+- **O batimento** compara o tipo do corpo da mensagem com o schema. Cada propriedade do schema tem de
+  existir no tipo, com tipo JSON compatível, e o tipo não pode ter propriedade a mais. O nome comparado é
+  o que o `JsonSerializerDefaults.Web` escreve, `[JsonPropertyName]` incluído, por comparação ordinal.
+  Qualquer divergência vira um `40004`, com a lista do que falta, do que sobra e do tipo que não bate.
+- **A validação da instância** roda a cada execução sobre o JSON que a mensagem vai levar. Cada violação
+  vira um `40005`.
+
+Schema que não se lê recusa com `Infrastructure` `50102`, nos dois tempos. O schema `{}` não declara
+propriedade nenhuma, e o batimento o trata ao pé da letra: o corpo com qualquer propriedade sobra.
+
+O batimento é memoizado no processo por código, versão e tipo do corpo. O tipo não muda entre execuções
+e a versão muda junto com o schema, então a resposta da primeira rodada vale para as seguintes; refazer a
+reflexão a cada chamada seria custo sem informação nova. A versão só serve de chave da memória. O texto do
+schema também é lido uma vez por conteúdo, pelo `SchemaReader`, e a validação da instância reaproveita
+o schema lido.
+
+`MessageContract` é o serviço registrado no contêiner que o núcleo chama. O batimento em si fica atrás de
+`IContractMatcher`, o ponto de troca que a suíte usa para contar as rodadas.
+
+> *Decisão: o contrato é conferido com `NJsonSchema`, no draft-07, e o `input_schema` descreve o payload da `spt` (ADR-053).*
+
+### A chave antes do `Execute`
+
+A `[20]` existe só no código com `uses_idempotency`. Ela consulta o desfecho da chave e, com o desfecho
+`0`, pede o estado 1. Qualquer outro desfecho recusa com `40008`, e a resposta `0` do pedido também: outra
+sessão chegou antes. As duas recusas vêm antes do `Validate`, e nada do negócio foi tocado.
+
+A chave fica em 1 enquanto a base conduz. Se a transação falha antes de a `spt` do `Execute` responder com
+sucesso, o núcleo conclui a chave em 3, com o primeiro erro, pela porta da chave. A falha depois desse
+ponto é da compensação: quem conclui a chave então é a etapa 2 do log, no `Cancel`.
+
+### A base única
+
+`BksTransactionalExecutor<TEnvelope, TValidation, TOut>` conduz `ValidateAsync`, `ApplyRuleAsync`,
+`ExecuteAsync` e `ConfirmAsync`, para gravação e para consulta. A condução é um membro `internal` da
+base, que o consumidor não vê nem sobrescreve. `BksExecutor<TEnvelope, TOut>` declara esse membro como
+`internal abstract`: só a base o implementa, e o registro do código o chama pelo tipo do envelope, que o
+núcleo não conhece.
+
+Cada action recebe o `BksSptCall<T>` que o `ActionGateway`, em `Internal/Pipeline/`, amarra a ela. O
+gateway conta as chamadas da action. A segunda não chega ao runner e falha a action com `50202`, qualquer
+que seja o retorno dela. A action transicionadora que devolve sucesso sem chamar vira `50201`. O
+`Validate` não transiciona e pode não chamar. O gateway guarda também o id que o `Execute` devolveu: ele
+vai no `p_transaction_id` do `Confirm` e no `TransactionId` do resultado, no código com `writes_log`.
+
+A saída da transação é a do `Confirm`; vazia, herda a do `Execute`, lida do resultado em memória. O
+retorno da `spt` com `p_status` diferente de `0` vira o erro que ela declarou no `p_error`, com a origem
+`SqlBusiness` ou `SqlTransaction`. O `p_error` ilegível, o `type` desconhecido e o `Execute` com log sem
+`transaction_id` viram `50106`.
+
+A mensagem de entrada é serializada uma vez: o mesmo JSON serve ao contrato, ao `Validate` e ao
+`Execute`.
+
+### A máscara e o `p_context` pelo catálogo
+
+A máscara, os estados e o `p_context` de cada chamada saem de um ponto só, `ActionMask.Compose`, em
+`Internal/Domain/`. O bit `16` entra pelo `writes_log` do catálogo, no `Execute`, no `Confirm` e no
+`Cancel`, e nunca no `Validate`. Os estados seguem a action:
+
+| Action | Máscara com log | Sem log | Esperado | Alvo |
+|---|---|---|---|---|
+| `Validate` | `1` | `1` | nulo | nulo |
+| `Execute` | `18` | `2` | nulo | `Executed` |
+| `Confirm` | `20` | `4` | `Executed` | `Confirmed` |
+| `Cancel` | `24` | `8` | `Executed` | `Cancelled` |
+
+Duas transicionadoras na mesma máscara recusam ali com `40006`, sem chamar a `spt`. O `p_context` é
+`{"bks": {"rule_in_spt": <valor da coluna>}}`, igual em toda chamada da transação. Com `rule_in_spt`, a
+base não chama o `ApplyRuleAsync`, e a `spt` aplica a regra. O ponto é puro, sem porta nem driver, e por
+isso mora em `Internal/Domain/`.
+
+> *Decisão: o bit `Register` segue o `writes_log` do catálogo, e a base é uma só (ADR-054).*
 
 ### O que a sessão guarda para a transação
 

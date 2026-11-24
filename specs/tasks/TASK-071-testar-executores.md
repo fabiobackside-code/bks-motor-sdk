@@ -11,7 +11,12 @@ relacionada: [ADR-006, ADR-039, ADR-040, ADR-053, ADR-054]
 **Método semântico alvo:** Apply — a `[20]` e o executor
 **Agente:** implementador
 **Dependências:** TASK-070
-**Status:** Pendente
+**Status:** Concluída em 2026-11-23, em vermelho: `total: 387 · falhou: 34 · ignorados: 0`, os 34 nos
+testes novos. Dois casos novos já passam, porque a TASK-070 cobriu a fábrica do envelope: a exceção dela
+vira `50002`, e o cancelamento dela propaga. O segundo bloco do cenário 58, o `Cancel`, fica vermelho até
+a TASK-078. O `NoteRow` do kit passou a levar o `input_schema` da nota com `text`, por decisão do autor. O
+ponto da máscara é `ActionMask.Compose(action, writesLog, ruleInSpt)`, em `Internal/Domain/`, e devolve
+`ActionShape`. Na saída vazia do `Confirm`, o cenário 28 usa `p_payload_out` nulo.
 
 ---
 
@@ -60,10 +65,10 @@ Os testes novos falham porque o núcleo para depois do contrato e não há monta
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste, em vermelho: 7, 15,
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste, em vermelho: 7, 15,
       26, 28, 34, 35, 42, 58, 59, 60 e 61; bordas `E5` e `E6`
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Os testes que já existiam seguem verdes
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

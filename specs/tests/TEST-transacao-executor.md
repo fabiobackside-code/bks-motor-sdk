@@ -6,7 +6,8 @@
   em 2026-11-21)
 - **Projeto:** bks-motor-sdk
 - **Status:** Reaprovado em 2026-11-22, com o executor único (ADR-054). Aprovado antes em 2026-11-17 e
-  revisto em 2026-11-21
+  revisto em 2026-11-21. Em 2026-11-24, o cenário 19 passou a violar valores, e não tipos, por escolha do
+  autor
 - **Criado:** 2026-11-17
 
 ---
@@ -304,11 +305,15 @@ And   o log e a nota não têm linha nova
 ### Cenário 19 — Payload fora do contrato — integração
 
 ```gherkin
-Given o input_schema da nota, draft-07, exigindo text string com minLength 1 e count inteiro
-When  a nota é executada com o payload {"text": "", "count": "x"}
+Given o input_schema da nota, draft-07, exigindo text string com minLength 1 e count inteiro com minimum 0
+And   o corpo da mensagem com text string e count int, que passa no batimento
+When  a nota é executada com o payload {"text": "", "count": -1}
 Then  o resultado tem dois erros Contract 40005, um por violação, e o Business padrão
 And   o log, a chave e a nota não têm linha nova
 ```
+
+As duas violações são de valor, e não de tipo. Um `count` `"x"` não chega ao schema: o batimento da
+regra 17 recusa antes, com `40004`, qualquer tipo C# que o carregue.
 
 **Critério de aceite coberto:** `CA-21`.
 

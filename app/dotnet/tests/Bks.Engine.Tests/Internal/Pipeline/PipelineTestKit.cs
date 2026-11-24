@@ -24,9 +24,20 @@ internal static class PipelineTestKit
 
     public static readonly NoteInput Hello = new("olá");
 
+    /// <summary>The note's input schema: the text, and nothing else.</summary>
+    public const string NoteInputSchema = """
+        {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": { "text": { "type": "string" } },
+          "required": ["text"],
+          "additionalProperties": false
+        }
+        """;
+
     /// <summary>The note's catalog row: log and idempotency on, the rule in the application.</summary>
     public static CatalogEntry NoteRow(bool writesLog = true, bool usesIdempotency = true, bool ruleInSpt = false) =>
-        new(Note, 1, "bks_sample.spt_sample_note", "{}", "{}", 30, writesLog, usesIdempotency, ruleInSpt);
+        new(Note, 1, "bks_sample.spt_sample_note", NoteInputSchema, "{}", 30, writesLog, usesIdempotency, ruleInSpt);
 
     /// <summary>A provider with the engine, the note and the doubles; the authorizer is replaced when given.</summary>
     public static ServiceProvider Build(
@@ -123,6 +134,12 @@ internal sealed class FakeKeyStore(PortLog log) : IIdempotencyStore
     }
 
     public Task<BksResult<int>> RequestAsync(BksTransactionContext context, CancellationToken ct)
+    {
+        log.KeyCalls++;
+        return Task.FromResult(BksResult<int>.Success(1));
+    }
+
+    public Task<BksResult<int>> FailAsync(BksTransactionContext context, BksError error, CancellationToken ct)
     {
         log.KeyCalls++;
         return Task.FromResult(BksResult<int>.Success(1));

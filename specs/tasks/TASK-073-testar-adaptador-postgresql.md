@@ -11,7 +11,13 @@ relacionada: [ADR-015, ADR-035, ADR-039, ADR-052, ADR-053, ADR-054]
 **Método semântico alvo:** Resolve e Apply no banco
 **Agente:** implementador
 **Dependências:** TASK-072 e TASK-061
-**Status:** Pendente
+**Status:** Concluída em 2026-11-23, em vermelho: `0 Aviso(s) · 0 Erro(s)`,
+`total: 406 · falhou: 20 · ignorados: 0`. Dezoito são os testes novos, que caem porque o `AddBksEngine` não
+registra as portas PostgreSQL; os outros dois são o `Cancel` do cenário 58, à espera da TASK-078. O teste
+de nome de banco em tipo público do cenário 9 já passa. Os testes chamam as portas pelo escopo da sessão,
+pelo membro `internal` `BksSession.Services`; a TASK-074 precisa servir a conexão da sessão às portas
+nesse escopo. O cenário 17 conta os comandos pelo `ActivitySource` do Npgsql. No cenário 39, a chave em 1
+prova que o `Cancel` não rodou, porque a etapa 2 do log a levaria a 3.
 
 ---
 
@@ -50,10 +56,10 @@ Os testes novos falham por falta das implementações PostgreSQL das três porta
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste, em vermelho: 9, 17,
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste, em vermelho: 9, 17,
       18, 38, 39, 40, 41, 43 e 44; borda `E8`
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Os testes que já existiam seguem verdes
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

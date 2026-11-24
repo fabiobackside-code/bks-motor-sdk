@@ -8,6 +8,8 @@ public sealed class BksActionMessage
 {
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
+    private string? _json;
+
     private BksActionMessage(object body) => Body = body;
 
     internal object Body { get; }
@@ -29,7 +31,7 @@ public sealed class BksActionMessage
         return new BksActionMessage(body);
     }
 
-    internal string ToJson() => JsonSerializer.Serialize(Body, Body.GetType(), Web);
+    internal string ToJson() => _json ??= JsonSerializer.Serialize(Body, Body.GetType(), Web);
 
     private static bool IsEnvelope(Type type)
     {

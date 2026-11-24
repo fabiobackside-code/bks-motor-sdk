@@ -11,8 +11,16 @@ relacionada: [ADR-006, ADR-039, ADR-040, ADR-053, ADR-054]
 **Método semântico alvo:** Hydrate a Finalize — a transação inteira
 **Agente:** implementador
 **Dependências:** TASK-074
-**Status:** Pendente
-
+**Status:** Concluída em 2026-11-24, na primeira tentativa do LOOP-4. Escritos o `EndToEndTestKit.cs`,
+`HappyPathTests.cs`, `QueryTransactionTests.cs` e `RuleParityTests.cs`. Build com `0 Aviso(s) · 0 Erro(s)`;
+testes com `total: 432 · falhou: 2`: os dois do `Cancel` do cenário 58, à espera da TASK-078.
+Os dezoito casos da task passam, porque as TASKs 068 a 074 ligaram as fases sem
+lacuna para eles. Duas divergências do TEST:
+- cenário 19: o batimento recusava `count` `"x"` com `40004` antes do schema, mesmo com a propriedade
+  `object`. Em 2026-11-24, por escolha do autor, o TEST passou a violar valores: `count` `int` com
+  `minimum` 0, enviado como `-1`, e `text` `""`. O cenário passa com os dois `40005`;
+- cenário 21: `{ não é json` não cabe na coluna `jsonb`; o teste grava o texto JSON `"{ não é json"` e
+  recebe o `50102`.
 ---
 
 ## Contexto
@@ -55,10 +63,10 @@ que já passam ficam registrados no Status desta task, com o motivo.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste: 10, 16, 19, 21, 23,
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste: 10, 16, 19, 21, 23,
       24, 25, 27, 33, 37 e 63; bordas `E1`, `E2`, `E3`, `E12`, `E15`, `E19` e `E20`
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Os testes que já existiam seguem verdes
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo
