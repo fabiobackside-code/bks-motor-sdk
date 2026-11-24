@@ -46,32 +46,46 @@ public abstract class BksTransactionalExecutor<TEnvelope, TValidation, TOut> : B
     internal sealed override async Task<BksResult<TOut>> RunAsync(
         TEnvelope envelope, BksActionMessage input, ActionGateway gateway, CancellationToken ct)
     {
-        var validated = await gateway.RunAsync<TValidation>(BksAction.Validate, input, query => ValidateAsync(envelope, query, ct));
-        if (!validated.IsSuccess)
+        try
         {
-            return BksResult<TOut>.Failure(validated.Errors);
-        }
-
-        if (!gateway.RuleInSpt)
-        {
-            var ruled = await ApplyRuleAsync(envelope, validated.Value!, ct);
+            var ruled = await RuledAsync(envelope, input, gateway, ct);
             if (!ruled.IsSuccess)
             {
                 return BksResult<TOut>.Failure(ruled.Errors);
             }
-        }
 
-        var executed = await gateway.RunAsync<TOut>(BksAction.Execute, input, persist => ExecuteAsync(envelope, persist, ct));
-        if (!executed.IsSuccess)
+            var execute = gateway.Bind<TOut>(BksAction.Execute, input);
+            var executed = execute.Checked(await ExecuteAsync(envelope, execute.Call, ct));
+            var result = executed.IsSuccess ? await ConfirmedAsync(envelope, executed, gateway, ct) : executed;
+            return result.IsSuccess ? result : await CompensateAsync(envelope, gateway, result, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested && gateway.ShouldCompensate(null))
         {
-            return executed;
+            await CompensateAsync(envelope, gateway, BksResult<TOut>.Failure(gateway.CancellationCause), ct);
+            throw;
         }
+    }
 
+    private async Task<BksResult<TValidation>> RuledAsync(
+        TEnvelope envelope, BksActionMessage input, ActionGateway gateway, CancellationToken ct)
+    {
+        var validate = gateway.Bind<TValidation>(BksAction.Validate, input);
+        var validated = validate.Checked(await ValidateAsync(envelope, validate.Call, ct));
+        return !validated.IsSuccess || gateway.RuleInSpt ? validated : await ApplyRuleAsync(envelope, validated.Value!, ct);
+    }
+
+    private async Task<BksResult<TOut>> ConfirmedAsync(
+        TEnvelope envelope, BksResult<TOut> executed, ActionGateway gateway, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
         var output = executed.Value!;
-        var confirmed = await gateway.RunAsync<TOut>(
-            BksAction.Confirm, envelope.ToConfirmMessage(output), persist => ConfirmAsync(envelope, output, persist, ct));
+        var confirm = gateway.Bind<TOut>(BksAction.Confirm, envelope.ToConfirmMessage(output));
+        var confirmed = confirm.Checked(await ConfirmAsync(envelope, output, confirm.Call, ct));
         return !confirmed.IsSuccess || confirmed.Value is not null ? confirmed : executed;
     }
+
+    private Task<BksResult<TOut>> CompensateAsync(TEnvelope envelope, ActionGateway gateway, BksResult<TOut> failure, CancellationToken ct) =>
+        gateway.CompensateAsync(failure, envelope.ToCancelMessage, (cause, persist, live) => CancelAsync(envelope, cause, persist, live), ct);
 
     /// <summary>Compensa chamando a <c>spt</c> com <c>Cancel</c>; recebe o primeiro erro da falha.</summary>
     protected virtual Task<BksResult<TOut>> CancelAsync(TEnvelope envelope, BksError cause, BksSptCall<TOut> persist, CancellationToken ct)

@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bks.Engine.Internal.Ports;
 using Bks.Engine.Sessions.Results;
+using Bks.Engine.Sessions.Transactions;
 using Npgsql;
 
 namespace Bks.Engine.Internal.Database.PostgreSql;
@@ -36,11 +37,25 @@ internal sealed class PostgreSqlSptRunner(ISessionConnection session) : ISptRunn
         }
     }
 
-    // spt_name chega validado como schema.nome em snake_case: só então entra no texto do CALL.
     private static NpgsqlCommand CommandOf(NpgsqlConnection connection, SptCall call)
     {
-        var command = new NpgsqlCommand($"""
-            CALL {call.SptName}(
+        var command = new NpgsqlCommand(CallTextOf(call.SptName), connection)
+        {
+            CommandTimeout = call.TimeoutSeconds,
+        };
+        AddContext(command, call.Context);
+        Add(command, "p_action", "smallint", (short)call.Action);
+        Add(command, "p_expected_status", "text", call.ExpectedStatus);
+        Add(command, "p_target_status", "text", call.TargetStatus);
+        Add(command, "p_transaction_id", "bigint", call.TransactionId);
+        Add(command, "p_context", "jsonb", call.ContextJson);
+        Add(command, "p_payload", "jsonb", call.PayloadJson);
+        return command;
+    }
+
+    // spt_name chega validado como schema.nome em snake_case: só então entra no texto do CALL.
+    private static string CallTextOf(string sptName) => $"""
+            CALL {sptName}(
                 p_tenant_id => @p_tenant_id, p_user_id => @p_user_id, p_approver_id => @p_approver_id,
                 p_channel => @p_channel, p_device_id => @p_device_id, p_transaction_code => @p_transaction_code,
                 p_idempotency_key => @p_idempotency_key, p_action => @p_action,
@@ -49,11 +64,10 @@ internal sealed class PostgreSqlSptRunner(ISessionConnection session) : ISptRunn
                 p_correlation_id => @p_correlation_id, p_trace_id => @p_trace_id, p_span_id => @p_span_id,
                 p_context => @p_context, p_payload => @p_payload,
                 p_payload_out => NULL, p_error => NULL, p_status => NULL)
-            """, connection)
-        {
-            CommandTimeout = call.TimeoutSeconds,
-        };
-        var context = call.Context;
+            """;
+
+    private static void AddContext(NpgsqlCommand command, BksTransactionContext context)
+    {
         Add(command, "p_tenant_id", "text", context.TenantId);
         Add(command, "p_user_id", "text", context.UserId);
         Add(command, "p_approver_id", "text", context.ApproverId);
@@ -61,17 +75,10 @@ internal sealed class PostgreSqlSptRunner(ISessionConnection session) : ISptRunn
         Add(command, "p_device_id", "text", context.DeviceId);
         Add(command, "p_transaction_code", "text", context.TransactionCode);
         Add(command, "p_idempotency_key", "text", context.IdempotencyKey);
-        Add(command, "p_action", "smallint", (short)call.Action);
-        Add(command, "p_expected_status", "text", call.ExpectedStatus);
-        Add(command, "p_target_status", "text", call.TargetStatus);
         Add(command, "p_reference_date", "date", context.ReferenceDate);
-        Add(command, "p_transaction_id", "bigint", call.TransactionId);
         Add(command, "p_correlation_id", "uuid", context.CorrelationId);
         Add(command, "p_trace_id", "text", context.TraceId);
         Add(command, "p_span_id", "text", context.SpanId);
-        Add(command, "p_context", "jsonb", call.ContextJson);
-        Add(command, "p_payload", "jsonb", call.PayloadJson);
-        return command;
     }
 
     private static void Add(NpgsqlCommand command, string name, string type, object? value) =>

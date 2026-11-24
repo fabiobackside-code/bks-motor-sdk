@@ -7,7 +7,27 @@
 
 ---
 
-## 2026-11-24 · TASKs 075 e 076 concluídas: o caminho feliz ponta a ponta
+## 2026-11-24 · TASK-082 concluída: o caminho da sessão ao runner em seis métodos
+
+O caminho caiu de 14 para 6 métodos do motor, sem mudar comportamento. As etapas anteriores ao executor
+rodam em sequência, o `PipelineStep` virou escopo, o `Bind` do gateway devolve a chamada amarrada com o
+`Checked`, e o `CommandOf` do runner foi partido. O `ARCHITECTURE.md` ganhou `### O caminho salto a
+salto`. A suíte fecha com `total: 454 · falhou: 0 · ignorados: 0`. Libera a TASK-083.
+
+### Consumo da sessão
+
+Acumulado da mesma sessão da entrada anterior, até o fim da TASK-082.
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 364 | 172.289 | 481.576 | 33.471.783 | 34.126.012 | US$ 25,8607 |
+| **TOTAL** | **364** | **172.289** | **481.576** | **33.471.783** | **34.126.012** | **US$ 25,8607** |
+
+Total do projeto no ledger: 730.738.617 tokens, US$ 555,7758, estimados.
+
+---
+
+## 2026-11-24 · TASKs 075 a 081 concluídas: caminho feliz, compensação e telemetria verdes
 
 Entraram `HappyPathTests.cs`, `QueryTransactionTests.cs` e `RuleParityTests.cs`, com os onze cenários e
 as sete bordas da task, contra o motor e a base reais. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
@@ -16,16 +36,35 @@ cenário 19: o batimento recusa com `40004` antes de o schema devolver os dois `
 
 O autor escolheu mudar o cenário 19 no `TEST`, que agora viola valores (`count` `-1` contra `minimum`
 0), em vez de abrir curinga para `object` no batimento. Com isso, a TASK-076 fechou sem mudar código de
-produção: `total: 432 · falhou: 2 · ignorados: 0`, os dois do cenário 58. A próxima é a TASK-077.
+produção: `total: 432 · falhou: 2 · ignorados: 0`, os dois do cenário 58.
+
+As TASKs 070 a 076 entraram no commit `33d3d92`, sem push. A TASK-077 escreveu os testes da compensação,
+do desfecho incerto e da corrida: `total: 444 · falhou: 13 · ignorados: 0`. Dos doze novos, onze estão
+em vermelho, como o critério manda: a base não chama o `Cancel`, o `50107` não existe, e quem perde a
+corrida recebe `50105` (SQLSTATE 23505) em vez de `40008`. A TASK-078 liga tudo isso.
+
+A TASK-078 ligou a compensação na primeira tentativa: `total: 444 · falhou: 0 · ignorados: 0`. A base
+passa toda falha da condução pelo `ActionGateway.CompensateAsync`, e a saída da `spt` é conferida contra o
+`output_schema`. A corrida vinha da `spx_idempotency`, que agora insere com `ON CONFLICT DO NOTHING` e
+devolve `p_rows = 0`, como a regra 26 manda.
+
+A TASK-079 escreveu o cenário 50 e pôs na lista aprovada nove constantes novas de `BksDiagnostics`:
+`total: 448 · falhou: 3 · ignorados: 0`, os dois casos de spans e a guarda de superfície, à espera da
+TASK-080. A TASK-080 abriu os spans internos pelo `PipelineStep`, a base interna de etapa, e a
+suíte voltou a `total: 448 · falhou: 0 · ignorados: 0`.
+
+A TASK-081 escreveu os testes das metas do parecer NQuantic: `total: 454 · falhou: 3 · ignorados: 0`. A
+pilha mostra 14 métodos entre a sessão e o runner, para um teto de 6, e o `CommandOf` do runner tem 36
+linhas. A TASK-082 corrige os dois e escreve a seção do caminho salto a salto.
 
 ### Consumo da sessão
 
 | Modelo | Input | Output | Cache write | Cache read | Total | Custo |
 |---|---:|---:|---:|---:|---:|---:|
-| claude-opus-5-5 | 84 | 27.734 | 165.589 | 4.390.995 | 4.584.402 | US$ 4,5452 |
-| **TOTAL** | **84** | **27.734** | **165.589** | **4.390.995** | **4.584.402** | **US$ 4,5452** |
+| claude-opus-5-5 | 296 | 131.927 | 349.776 | 28.874.644 | 29.356.643 | US$ 21,2347 |
+| **TOTAL** | **296** | **131.927** | **349.776** | **28.874.644** | **29.356.643** | **US$ 21,2347** |
 
-Acumulado do processo: **TOTAL GERAL: 672.155.344 tokens — US$ 513,4036**. Estimativa pela tabela local
+Acumulado do processo: **TOTAL GERAL: 696.927.585 tokens — US$ 530,0931**. Estimativa pela tabela local
 de preços, não a fatura.
 
 ---

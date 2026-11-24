@@ -11,7 +11,19 @@ relacionada: [ADR-025, ADR-048, ADR-053, ADR-054]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** TASK-078
-**Status:** Pendente
+**Status:** Concluída em 2026-11-24, na primeira tentativa do LOOP-4. Escrito `ExecutionTelemetryTests.cs`, e a
+lista aprovada ganhou nove constantes de `BksDiagnostics`: `Step20SpanName`, `Step40SpanName`,
+`CatalogResolveSpanName`, `IdempotencyCheckSpanName`, `SptExecSpanName`, `IdempotencyKeyTag`,
+`IdempotencyOutcomeTag`, `ProcedureTag` e `TransactionActionTag`. A FEAT fixa os valores, e os nomes
+seguem o padrão das constantes que já existem. Como as constantes ainda não existem no código, o teste usa
+os valores literais da regra 68. Build com `0 Aviso(s) · 0 Erro(s)`; testes com `total: 448 · falhou: 3 ·
+ignorados: 0`:
+- os dois casos de spans do cenário 50 falham porque só o `bks.transaction.execute` existe; o teste
+  conta só os spans do trace dele, sem os da abertura da sessão;
+- a guarda de superfície aprovada falha pelas nove constantes ausentes.
+
+Já passam o evento `bks.error` por erro, sem a sentinela em atributo ou evento, porque o span da operação
+os registra desde a TASK-068, e o caso sem ouvinte, porque o motor só cria `Activity` com ouvinte.
 
 ---
 
@@ -42,9 +54,9 @@ constantes ausentes.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste, em vermelho: 50
-- [ ] Os testes que já existiam seguem verdes, salvo a guarda que lê a lista alterada
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste, em vermelho: 50
+- [x] Os testes que já existiam seguem verdes, salvo a guarda que lê a lista alterada
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

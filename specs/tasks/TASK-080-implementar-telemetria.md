@@ -11,7 +11,11 @@ relacionada: [ADR-025, ADR-048, ADR-053, ADR-054]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** TASK-079
-**Status:** Pendente
+**Status:** Concluída em 2026-11-24, na primeira tentativa do LOOP-4. Build com `0 Aviso(s) · 0 Erro(s)`;
+testes com `total: 448 · falhou: 0 · ignorados: 0`. A base interna de etapa é o `PipelineStep`, em
+`Internal/Pipeline/`: abre o span, roda a etapa e o marca em erro na falha ou na exceção. Ela abre o
+`step.20`, o `step.40` e o `bks.catalog.resolve`. O `bks.idempotency.check` abre dentro do `step.20`, e o
+`bks.spt.exec`, no `ActionGateway`, no ponto em que a chamada chega ao runner.
 
 ---
 
@@ -43,12 +47,12 @@ Os testes da TASK-079 passam. A suíte inteira segue verde, com `ignorados: 0`.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes passando: 50
-- [ ] Sem regressões nos testes existentes
-- [ ] `PublicApi/Bks.Engine.publicapi.txt` bate com o código
-- [ ] README.md e ARCHITECTURE.md atualizados com o que esta task produziu
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] `writing_guard` sem achado no `README.md` e no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes passando: 50
+- [x] Sem regressões nos testes existentes
+- [x] `PublicApi/Bks.Engine.publicapi.txt` bate com o código
+- [x] README.md e ARCHITECTURE.md atualizados com o que esta task produziu
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] `writing_guard` sem achado no `README.md` e no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

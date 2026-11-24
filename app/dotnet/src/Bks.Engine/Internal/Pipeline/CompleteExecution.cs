@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Bks.Engine.Diagnostics;
 using Bks.Engine.Extensibility;
 using Bks.Engine.Hosting;
 using Bks.Engine.Internal.Contract;
@@ -22,49 +23,26 @@ internal sealed class CompleteExecution(
 {
     private const BksAction CompleteMask = BksAction.Validate | BksAction.Execute | BksAction.Confirm;
 
-    private const int TimeoutCode = 50104;
-
     public async Task<BksResult<TOut>> ExecuteAsync<TIn, TOut>(ExecutionRequest<TIn> request, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         using var activity = TransactionTelemetry.StartExecute(request.Code, request.Identity.Channel);
-        var result = await GuardedAsync<TIn, TOut>(request, ct);
-        if (!result.IsSuccess)
+        var admitted = Admit<TIn, TOut>(request);
+        if (!admitted.IsSuccess)
         {
-            result = WithReportable(result);
-            TransactionTelemetry.RecordFailure(activity, result.Errors);
-        }
-
-        return result;
-    }
-
-    private async Task<BksResult<TOut>> GuardedAsync<TIn, TOut>(ExecutionRequest<TIn> request, CancellationToken ct)
-    {
-        var registration = registry.Find(request.Code);
-        if (registration is null)
-        {
-            return BksResult<TOut>.Failure(TransactionErrors.NotRegistered(request.Code));
-        }
-
-        if (registration is not ITransactionBinding<TIn, TOut> binding
-            || registration.InputType != typeof(TIn) || registration.OutputType != typeof(TOut))
-        {
-            return BksResult<TOut>.Failure(TransactionErrors.TypesMismatch(request.Code));
-        }
-
-        if (!mark.TryEnter())
-        {
-            return BksResult<TOut>.Failure(TransactionErrors.ConcurrentUse());
+            return Reported(activity, BksResult<TOut>.Failure(admitted.Errors));
         }
 
         try
         {
-            return await EnterAsync(request, registration.ExecutorType, binding, ct);
+            var prepared = await PrepareAsync(request, admitted.Value!, ct);
+            var result = prepared.IsSuccess ? await RunExecutorAsync(prepared.Value!, ct) : BksResult<TOut>.Failure(prepared.Errors);
+            return Reported(activity, result);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             TransactionTelemetry.TagException(exception);
-            return BksResult<TOut>.Failure(TransactionErrors.Unexpected());
+            return Reported(activity, BksResult<TOut>.Failure(TransactionErrors.Unexpected()));
         }
         finally
         {
@@ -72,8 +50,50 @@ internal sealed class CompleteExecution(
         }
     }
 
-    private async Task<BksResult<TOut>> EnterAsync<TIn, TOut>(
-        ExecutionRequest<TIn> request, Type executorType, ITransactionBinding<TIn, TOut> binding, CancellationToken ct)
+    private BksResult<Admission<TIn, TOut>> Admit<TIn, TOut>(ExecutionRequest<TIn> request)
+    {
+        var registration = registry.Find(request.Code);
+        if (registration is null)
+        {
+            return BksResult<Admission<TIn, TOut>>.Failure(TransactionErrors.NotRegistered(request.Code));
+        }
+
+        if (registration is not ITransactionBinding<TIn, TOut> binding
+            || registration.InputType != typeof(TIn) || registration.OutputType != typeof(TOut))
+        {
+            return BksResult<Admission<TIn, TOut>>.Failure(TransactionErrors.TypesMismatch(request.Code));
+        }
+
+        return mark.TryEnter()
+            ? BksResult<Admission<TIn, TOut>>.Success(new Admission<TIn, TOut>(registration.ExecutorType, binding))
+            : BksResult<Admission<TIn, TOut>>.Failure(TransactionErrors.ConcurrentUse());
+    }
+
+    private async Task<BksResult<Prepared<TIn, TOut>>> PrepareAsync<TIn, TOut>(
+        ExecutionRequest<TIn> request, Admission<TIn, TOut> admission, CancellationToken ct)
+    {
+        var row = await AuthorizedRowAsync(request, ct);
+        if (!row.IsSuccess)
+        {
+            return BksResult<Prepared<TIn, TOut>>.Failure(row.Errors);
+        }
+
+        var context = ContextOf(request, row.Value!);
+        var envelope = admission.Binding.CreateEnvelope(new BksEnvelopeSeed(context, request.Code), request.Input);
+        var input = envelope.ToInputMessage();
+        var violations = contract.Check(row.Value!, input);
+        if (violations.Count > 0)
+        {
+            return BksResult<Prepared<TIn, TOut>>.Failure(violations);
+        }
+
+        var claimed = row.Value!.UsesIdempotency ? await ClaimKeyAsync(context, ct) : BksResult<bool>.Success(true);
+        return claimed.IsSuccess
+            ? BksResult<Prepared<TIn, TOut>>.Success(new Prepared<TIn, TOut>(admission, context, row.Value, envelope, input))
+            : BksResult<Prepared<TIn, TOut>>.Failure(claimed.Errors);
+    }
+
+    private async Task<BksResult<CatalogEntry>> AuthorizedRowAsync<TIn>(ExecutionRequest<TIn> request, CancellationToken ct)
     {
         var authorized = await ports.Authorizer.AuthorizeAsync(request.Identity, request.Code, CompleteMask, ct);
         if (!authorized.IsSuccess || !authorized.Value)
@@ -81,48 +101,42 @@ internal sealed class CompleteExecution(
             TransactionTelemetry.TagRefusal(
                 authorized.Error?.Message ?? string.Empty,
                 [request.Identity.Subject, request.Identity.ApproverId, request.Header.DeviceId]);
-            return BksResult<TOut>.Failure(TransactionErrors.NotAuthorized());
+            return BksResult<CatalogEntry>.Failure(TransactionErrors.NotAuthorized());
         }
 
-        var row = await ports.Catalog.ReadAsync(request.Code, ct);
-        if (!row.IsSuccess)
+        BksResult<CatalogEntry> row;
+        using (var step = PipelineStep.Open(BksDiagnostics.CatalogResolveSpanName, request.Code))
         {
-            return BksResult<TOut>.Failure(row.Errors);
+            row = step.Close(await ports.Catalog.ReadAsync(request.Code, ct));
         }
 
-        if (row.Value!.UsesIdempotency && string.IsNullOrWhiteSpace(request.IdempotencyKey))
-        {
-            return BksResult<TOut>.Failure(TransactionErrors.KeyRequired(request.Code));
-        }
-
-        var context = ContextOf(request, row.Value);
-        var envelope = binding.CreateEnvelope(new BksEnvelopeSeed(context, request.Code), request.Input);
-        var input = envelope.ToInputMessage();
-        var violations = contract.Check(row.Value, input);
-        if (violations.Count > 0)
-        {
-            return BksResult<TOut>.Failure(violations);
-        }
-
-        if (row.Value.UsesIdempotency)
-        {
-            var claimed = await ClaimKeyAsync(context, ct);
-            if (!claimed.IsSuccess)
-            {
-                return BksResult<TOut>.Failure(claimed.Errors);
-            }
-        }
-
-        return await RunExecutorAsync(context, row.Value, executorType, binding, envelope, input, ct);
+        return row.IsSuccess && row.Value!.UsesIdempotency && string.IsNullOrWhiteSpace(request.IdempotencyKey)
+            ? BksResult<CatalogEntry>.Failure(TransactionErrors.KeyRequired(request.Code))
+            : row;
     }
 
     private async Task<BksResult<bool>> ClaimKeyAsync(BksTransactionContext context, CancellationToken ct)
+    {
+        using var step = PipelineStep.Open(BksDiagnostics.Step20SpanName, context.TransactionCode);
+        using var activity = TransactionTelemetry.StartKeyCheck(context.IdempotencyKey);
+        var claimed = await ClaimAsync(context, activity, ct);
+        if (!claimed.IsSuccess)
+        {
+            TransactionTelemetry.MarkFailure(activity);
+        }
+
+        return step.Close(claimed);
+    }
+
+    private async Task<BksResult<bool>> ClaimAsync(BksTransactionContext context, Activity? activity, CancellationToken ct)
     {
         var outcome = await ports.Keys.ReadOutcomeAsync(context, ct);
         if (!outcome.IsSuccess)
         {
             return BksResult<bool>.Failure(outcome.Errors);
         }
+
+        activity?.SetTag(BksDiagnostics.IdempotencyOutcomeTag, outcome.Value);
 
         if (outcome.Value != 0)
         {
@@ -140,27 +154,23 @@ internal sealed class CompleteExecution(
             : BksResult<bool>.Success(true);
     }
 
-    private async Task<BksResult<TOut>> RunExecutorAsync<TIn, TOut>(
-        BksTransactionContext context,
-        CatalogEntry row,
-        Type executorType,
-        ITransactionBinding<TIn, TOut> binding,
-        BksTransactionEnvelope<TOut> envelope,
-        BksActionMessage input,
-        CancellationToken ct)
+    private async Task<BksResult<TOut>> RunExecutorAsync<TIn, TOut>(Prepared<TIn, TOut> prepared, CancellationToken ct)
     {
-        var gateway = new ActionGateway(context, row, ports.Runner);
-        var result = await binding.RunAsync(ports.ExecutorOf(executorType), envelope, input, gateway, ct);
+        var (context, row) = (prepared.Context, prepared.Row);
+        using var step = PipelineStep.Open(BksDiagnostics.Step40SpanName, context.TransactionCode);
+        var gateway = new ActionGateway(context, row, ports.Runner, contract, Reportable());
+        var executor = ports.ExecutorOf(prepared.Admission.ExecutorType);
+        var result = await prepared.Admission.Binding.RunAsync(executor, prepared.Envelope, prepared.Input, gateway, ct);
         if (!result.IsSuccess && row.UsesIdempotency && gateway.ExecutedTransactionId is null && !IsTimeout(result))
         {
             await ports.Keys.FailAsync(context, result.Errors[0], ct);
         }
 
-        return row.WritesLog && gateway.ExecutedTransactionId is { } id ? result with { TransactionId = id } : result;
+        return step.Close(row.WritesLog && gateway.ExecutedTransactionId is { } id ? result with { TransactionId = id } : result);
     }
 
     // Tempo esgotado deixa o desfecho em aberto: a chave fica em 1 para a apuração.
-    private static bool IsTimeout<TOut>(BksResult<TOut> result) => result.Errors[0].Code == TimeoutCode;
+    private static bool IsTimeout<TOut>(BksResult<TOut> result) => result.Errors[0].Code == ActionGateway.TimeoutCode;
 
     private BksTransactionContext ContextOf<TIn>(ExecutionRequest<TIn> request, CatalogEntry row) => new()
     {
@@ -178,11 +188,32 @@ internal sealed class CompleteExecution(
         Mode = BksExecutionMode.Complete,
     };
 
+    private BksResult<TOut> Reported<TOut>(Activity? activity, BksResult<TOut> result)
+    {
+        if (result.IsSuccess)
+        {
+            return result;
+        }
+
+        var reported = WithReportable(result);
+        TransactionTelemetry.RecordFailure(activity, reported.Errors);
+        return reported;
+    }
+
     private BksResult<TOut> WithReportable<TOut>(BksResult<TOut> failure) =>
         failure.Errors.Any(error => error.Type == BksErrorType.Business)
             ? failure
-            : BksResult<TOut>.Failure([.. failure.Errors, Reportable()]);
+            : BksResult<TOut>.Failure([.. failure.Errors, Reportable()]) with { TransactionId = failure.TransactionId };
 
     private BksError Reportable() =>
         new(BksErrorType.Business, BksErrorOrigin.Engine, options.DefaultFailureCode, options.DefaultFailureMessage);
+
+    private sealed record Admission<TIn, TOut>(Type ExecutorType, ITransactionBinding<TIn, TOut> Binding);
+
+    private sealed record Prepared<TIn, TOut>(
+        Admission<TIn, TOut> Admission,
+        BksTransactionContext Context,
+        CatalogEntry Row,
+        BksTransactionEnvelope<TOut> Envelope,
+        BksActionMessage Input);
 }

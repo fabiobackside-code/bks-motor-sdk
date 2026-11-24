@@ -11,7 +11,20 @@ relacionada: [ADR-039, ADR-041, ADR-053]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** TASK-081
-**Status:** Pendente
+**Status:** Concluída em 2026-11-24, na primeira tentativa do LOOP-4. Build com `0 Aviso(s) · 0 Erro(s)`;
+testes com `total: 454 · falhou: 0 · ignorados: 0`. O caminho caiu de 14 para 6 métodos do motor entre a
+sessão e o runner: `CompleteExecution.ExecuteAsync`, `CompleteExecution.RunExecutorAsync`,
+`TransactionRegistration.RunAsync`, `BksTransactionalExecutor.RunAsync`,
+`BksTransactionalExecutor.ExecuteAsync` e `ActionGateway.Bind`. O que mudou, sem mudar comportamento:
+- as etapas anteriores ao executor rodam em sequência, no `Admit` e no `PrepareAsync`, e não aninhadas;
+- o `PipelineStep` virou escopo descartável, `Open` e `Close`, no lugar do delegado;
+- o `ActionGateway.RunAsync` saiu: o `Bind` devolve um `ActionCall<T>`, e o `Checked` confere o uso da
+  chamada depois da action; o `CallAsync` entrou no lambda do `Bind`;
+- a base conduz no próprio `RunAsync`, com o `Validate` e a regra no `RuledAsync` e o `Confirm` no
+  `ConfirmedAsync`;
+- o `CommandOf` do runner foi partido em `CallTextOf` e `AddContext`.
+
+O `ARCHITECTURE.md` ganhou a seção `### O caminho salto a salto`; o `writing_guard` dá 0 achado.
 
 ---
 
@@ -38,11 +51,11 @@ Os testes da TASK-081 passam. A suíte inteira segue verde, com `ignorados: 0`.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes passando: 48 e 49
-- [ ] Sem regressões nos testes existentes
-- [ ] ARCHITECTURE.md atualizado com o que esta task produziu
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] `writing_guard` sem achado no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes passando: 48 e 49
+- [x] Sem regressões nos testes existentes
+- [x] ARCHITECTURE.md atualizado com o que esta task produziu
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] `writing_guard` sem achado no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

@@ -39,7 +39,14 @@ BEGIN
         END IF;
 
         INSERT INTO bks.idempotency (tenant_id, channel, idempotency_key, transaction_code, status, transaction_id)
-        VALUES (p_tenant_id, v_channel, p_idempotency_key, p_transaction_code, p_status, p_transaction_id);
+        VALUES (p_tenant_id, v_channel, p_idempotency_key, p_transaction_code, p_status, p_transaction_id)
+        ON CONFLICT ON CONSTRAINT pk_idempotency DO NOTHING;
+
+        -- Outra sessão gravou a chave entre a leitura e o INSERT: a corrida recusa como chave existente.
+        IF NOT FOUND THEN
+            p_rows := 0;
+            RETURN;
+        END IF;
     ELSIF v_current IN (2, 3) THEN
         RAISE EXCEPTION 'bks.spx_idempotency: p_status % numa chave já concluída com %', p_status, v_current
             USING ERRCODE = '22023';

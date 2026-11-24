@@ -11,7 +11,22 @@ relacionada: [ADR-039, ADR-041, ADR-053]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** TASK-080
-**Status:** Pendente
+**Status:** Concluída em 2026-11-24, na primeira tentativa do LOOP-4. Escritos `ExecutionPathTests.cs`,
+`MethodLengthTests.cs` e `Samples/MethodLengthSamples.cs`. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
+`total: 454 · falhou: 3 · ignorados: 0`. Os testes que já existiam seguem verdes. O que cada vermelho
+aponta para a TASK-082:
+- cenário 48: há 14 métodos do motor entre `BksSession.ExecuteAsync` e o runner, para um teto de 6:
+  `CompleteExecution.ExecuteAsync`, `GuardedAsync`, `EnterAsync`, `PipelineStep.RunAsync`, de novo
+  `EnterAsync`, `RunExecutorAsync`, `TransactionRegistration.RunAsync`, `BksTransactionalExecutor.RunAsync`,
+  `ConductAsync`, `ActionGateway.RunAsync`, de novo `ConductAsync`, `BksTransactionalExecutor.ExecuteAsync`,
+  `ActionGateway.Bind` e `CallAsync`;
+- cenário 48: o `ARCHITECTURE.md` não tem a seção `### O caminho salto a salto`;
+- cenário 49: o `PostgreSqlSptRunner.CommandOf` tem 36 linhas.
+
+Já passa a conferência de que o `RunAsync` do runner PostgreSQL chama o driver, `ExecuteReaderAsync`, nele
+mesmo. A pilha é lida com os métodos de máquina de estado e os lambdas resolvidos para o método de
+origem, e os repetidos em sequência contam uma vez. A tabela da seção do ARCHITECTURE é lida pelas linhas
+`| n | `Tipo.Método` | …`, da entrada `BksSession.ExecuteAsync` ao `PostgreSqlSptRunner.RunAsync`.
 
 ---
 
@@ -45,9 +60,9 @@ recusa o plantado; se algum método real passar de 30 linhas, o teste o nomeia, 
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste: 48 e 49
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes escritos como teste: 48 e 49
+- [x] Os testes que já existiam seguem verdes
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo

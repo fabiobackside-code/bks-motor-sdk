@@ -286,7 +286,33 @@ O `AddBksEngine` registra o adaptador PostgreSQL do catálogo, da chave e do run
 chega tipada: procedure inexistente é `Infrastructure` `50103`, tempo limite da `spt` esgotado é `50104`,
 e as demais falhas do banco, a conexão recusada inclusive, são `50105`, sem a mensagem do banco.
 
-A compensação pelo `Cancel`, quando algo falha depois do `Execute`, ainda não é conduzida.
+A saída da `spt` no `Execute` e no `Confirm` é conferida contra o `output_schema` do catálogo. A saída
+que viola o schema vira `Infrastructure` `50107`.
+
+### Compensação
+
+A base compensa sozinha. Quando algo falha depois de o `Execute` commitar, ela chama o `CancelAsync`, e o
+executor do consumidor não escreve `try` nem `catch` para isso. Vale em toda transação, consulta
+inclusive. Disparam a compensação:
+
+- a falha que o `ExecuteAsync` devolve depois de chamar a `spt`;
+- a saída do `Execute` fora do `output_schema`;
+- a recusa da `spt` no `Confirm`, ou a falha que o `ConfirmAsync` devolve.
+
+O `Cancel` leva a máscara `24` no código com `writes_log` e `8` no código sem, o `transaction_id` do
+`Execute` e a mensagem de `ToCancelMessage(cause)`, em que a causa é o primeiro erro da falha. A resposta
+continua sendo a falha que motivou a compensação, com o `TransactionId` quando houver. Se o `Cancel`
+falha, a coleção ganha um `Infrastructure` `50204`.
+
+A base não compensa em três casos:
+
+- a falha da própria `spt` do `Execute`, porque o `ROLLBACK` dela já desfez tudo;
+- o tempo esgotado no `Execute` ou no `Confirm`, porque o motor não sabe se a `spt` commitou. A resposta
+  é `50104`, e a chave fica em 1;
+- a saída do `Confirm` fora do `output_schema`, porque o `Confirm` já commitou. A resposta é `50107`.
+
+Quando a chamada é cancelada entre o `Execute` e o `Confirm`, a base chama o `CancelAsync` com um token
+que não está cancelado e depois deixa a `OperationCanceledException` seguir.
 
 ## Telemetria
 
@@ -296,6 +322,13 @@ emite o span `bks.session.open`, o filho `bks.session.secret` e o histograma
 `bks.session.open.duration`, com o desfecho `Success` ou `Failure`. Cada nome é uma constante de
 `BksDiagnostics`. Usuário, dispositivo, aprovador, credencial e segredo não entram em span nem em
 métrica.
+
+O trace de uma transação começa em `bks.transaction.execute`. Abaixo dele vêm `bks.catalog.resolve`, a
+leitura do catálogo, e `step.40`, o executor, com um `bks.spt.exec` por chamada de `spt`, a do `Cancel`
+inclusive. Cada `bks.spt.exec` traz a `spt` em `bks.procedure` e a action em `bks.transaction.action`. No
+código com idempotência, o trace ganha `step.20` e, dentro dele, `bks.idempotency.check`, com a chave e o
+desfecho que a consulta achou; no código sem idempotência, os dois não aparecem. O span que falha termina
+em erro. Payload, saída e senha não entram em span.
 
 ## As guardas de arquitetura
 

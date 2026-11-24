@@ -27,6 +27,9 @@ internal static class TransactionErrors
     public static BksError SecondCall(BksAction action) =>
         new(BksErrorType.Infrastructure, BksErrorOrigin.Engine, 50202, $"A ação {action} chamou a spt uma segunda vez.");
 
+    public static BksError CompensationFailed() =>
+        new(BksErrorType.Infrastructure, BksErrorOrigin.Engine, 50204, "A compensação falhou.");
+
     public static BksError ConcurrentUse() =>
         new(BksErrorType.Contract, BksErrorOrigin.Engine, 40009, "A sessão já tem uma execução em curso.");
 

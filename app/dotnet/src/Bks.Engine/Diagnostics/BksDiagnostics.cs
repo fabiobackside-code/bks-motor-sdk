@@ -50,4 +50,31 @@ public static class BksDiagnostics
 
     /// <summary>Tipo da exceção de uma falha inesperada; a mensagem não entra.</summary>
     public const string ExceptionTypeTag = "bks.exception.type";
+
+    /// <summary>Span da etapa de idempotência, só no código com idempotência.</summary>
+    public const string Step20SpanName = "step.20";
+
+    /// <summary>Span da etapa do executor.</summary>
+    public const string Step40SpanName = "step.40";
+
+    /// <summary>Span da leitura do catálogo.</summary>
+    public const string CatalogResolveSpanName = "bks.catalog.resolve";
+
+    /// <summary>Span da consulta e do registro da chave de idempotência.</summary>
+    public const string IdempotencyCheckSpanName = "bks.idempotency.check";
+
+    /// <summary>Span de cada chamada de <c>spt</c>, a do <c>Cancel</c> inclusive.</summary>
+    public const string SptExecSpanName = "bks.spt.exec";
+
+    /// <summary>Chave de idempotência, no span da chave.</summary>
+    public const string IdempotencyKeyTag = "bks.idempotency.key";
+
+    /// <summary>Desfecho que a consulta da chave achou, no span da chave.</summary>
+    public const string IdempotencyOutcomeTag = "bks.idempotency.outcome";
+
+    /// <summary>Nome da <c>spt</c> chamada.</summary>
+    public const string ProcedureTag = "bks.procedure";
+
+    /// <summary>Action da chamada da <c>spt</c>.</summary>
+    public const string TransactionActionTag = "bks.transaction.action";
 }

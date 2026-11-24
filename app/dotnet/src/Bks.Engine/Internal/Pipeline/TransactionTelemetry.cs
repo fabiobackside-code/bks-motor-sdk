@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using Bks.Engine.Diagnostics;
 using Bks.Engine.Sessions.Results;
+using Bks.Engine.Sessions.Transactions;
 
 namespace Bks.Engine.Internal.Pipeline;
 
@@ -19,6 +20,19 @@ internal static class TransactionTelemetry
             .SetTag(BksDiagnostics.ChannelTag, channel ?? string.Empty);
 
     /// <summary>Marca o motivo da recusa, com cada valor sensível trocado por <c>***</c>.</summary>
+    public static Activity? StartStep(string name, string code) =>
+        Source.StartActivity(name)?.SetTag(BksDiagnostics.TransactionCodeTag, code);
+
+    public static Activity? StartKeyCheck(string? key) =>
+        Source.StartActivity(BksDiagnostics.IdempotencyCheckSpanName)?.SetTag(BksDiagnostics.IdempotencyKeyTag, key);
+
+    public static Activity? StartSpt(string procedure, BksAction action) =>
+        Source.StartActivity(BksDiagnostics.SptExecSpanName)?
+            .SetTag(BksDiagnostics.ProcedureTag, procedure)
+            .SetTag(BksDiagnostics.TransactionActionTag, action.ToString());
+
+    public static void MarkFailure(Activity? activity) => activity?.SetStatus(ActivityStatusCode.Error);
+
     public static void TagRefusal(string reason, IEnumerable<string?> sensitive)
     {
         foreach (var value in sensitive)

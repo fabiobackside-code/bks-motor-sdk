@@ -34,6 +34,12 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
     public const string ReadsKey = "TEST.READS.KEY";
     public const string ParityApp = "SAMPLE.PARITY.APP";
     public const string ParitySpt = "SAMPLE.PARITY.SPT";
+    public const string Undo = "SAMPLE.NOTE.UNDO";
+    public const string ReadUndo = "SAMPLE.NOTE.READ.UNDO";
+    public const string ConfirmRefuses = "TEST.CONFIRM.REFUSES";
+    public const string CancelFails = "TEST.CANCEL.FAILS";
+    public const string ConfirmOutput = "TEST.CONFIRM.OUTPUT";
+    public const string SleepConfirm = "TEST.SLEEP.CONFIRM";
 
     public const string NoteSchema = PipelineTestKit.NoteInputSchema;
 
@@ -69,14 +75,23 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
         await WriteCatalogAsync(database, ReadsKey, "bks_test.spt_test_reads_key");
         await WriteCatalogAsync(database, ParityApp, "bks_test.spt_test_rule_parity");
         await WriteCatalogAsync(database, ParitySpt, "bks_test.spt_test_rule_parity", ruleInSpt: true);
+        await WriteCatalogAsync(database, Undo);
+        await WriteCatalogAsync(database, ReadUndo, "bks_sample.spt_sample_note_read", ReadSchema, false, false);
+        await WriteCatalogAsync(database, ConfirmRefuses, "bks_test.spt_test_confirm_refuses");
+        await WriteCatalogAsync(database, CancelFails, "bks_test.spt_test_cancel_fails");
+        await WriteCatalogAsync(database, ConfirmOutput, "bks_test.spt_test_confirm_output");
+        await WriteCatalogAsync(database, SleepConfirm, "bks_test.spt_test_sleep_confirm", timeoutSeconds: 1);
         return database;
     }
 
     /// <summary>The engine with every code of the convention, over the real ports wrapped by the recorder.</summary>
-    public ServiceProvider Engine(NpgsqlConnection database)
+    public ServiceProvider Engine(NpgsqlConnection database, string? applicationName = null)
     {
         var services = new ServiceCollection();
-        services.AddBksEngine(SessionTestKit.Options(new() { ["ConnectionString"] = _adapter.EngineConnectionString(database) }));
+        services.AddBksEngine(SessionTestKit.Options(new()
+        {
+            ["ConnectionString"] = _adapter.EngineConnectionString(database, applicationName),
+        }));
         Register(services);
         services.AddSingleton(Calls).AddSingleton(Parity);
         services.AddScoped<PostgreSqlSptRunner>();
@@ -112,14 +127,15 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
         string inputSchema = NoteSchema,
         bool writesLog = true,
         bool usesIdempotency = true,
-        bool ruleInSpt = false) =>
+        bool ruleInSpt = false,
+        int timeoutSeconds = 30) =>
         SqlTestKit.ExecuteAsync(database, $"""
             INSERT INTO bks.transaction_catalog
                 (transaction_code, version, spt_name, input_schema, output_schema, active, timeout_seconds,
                  writes_log, uses_idempotency, rule_in_spt)
             VALUES
                 ('{code}', 1, '{sptName}', '{inputSchema.Replace("'", "''", StringComparison.Ordinal)}'::jsonb, '{"{}"}'::jsonb,
-                 true, 30, {Bool(writesLog)}, {Bool(usesIdempotency)}, {Bool(ruleInSpt)})
+                 true, {timeoutSeconds}, {Bool(writesLog)}, {Bool(usesIdempotency)}, {Bool(ruleInSpt)})
             """);
 
     /// <summary>Replaces the input schema of the code.</summary>
@@ -129,8 +145,37 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
              WHERE transaction_code = '{code}'
             """);
 
+    /// <summary>Replaces the output schema of the code.</summary>
+    public static Task ReplaceOutputSchemaAsync(NpgsqlConnection database, string code, string outputSchema) =>
+        SqlTestKit.ExecuteAsync(database, $"""
+            UPDATE bks.transaction_catalog SET output_schema = '{outputSchema.Replace("'", "''", StringComparison.Ordinal)}'::jsonb
+             WHERE transaction_code = '{code}'
+            """);
+
     public static Task<long> CountAsync(NpgsqlConnection database, string table, string where = "true") =>
         SqlTestKit.ScalarAsync<long>(database, $"SELECT count(*) FROM {table} WHERE {where}");
+
+    /// <summary>The log row as status and the reversal mark: <c>P,R</c>, <c>C,-</c>, or <c>none</c> without a row.</summary>
+    public static Task<string> LogStateAsync(NpgsqlConnection database, long? transactionId) =>
+        SqlTestKit.ScalarAsync<string>(database, $"""
+            SELECT coalesce((SELECT status || CASE WHEN reversed_at IS NULL THEN ',-' ELSE ',R' END
+                               FROM bks.business_log WHERE transaction_id = {transactionId?.ToString() ?? "NULL"}), 'none')
+            """);
+
+    /// <summary>The key as status and the error code: <c>2,</c>, <c>3,62203</c>, or <c>none</c> without a row.</summary>
+    public static Task<string> KeyStateAsync(NpgsqlConnection database, string key) =>
+        SqlTestKit.ScalarAsync<string>(database, $"""
+            SELECT coalesce((SELECT status || ',' || coalesce(error ->> 'code', '')
+                               FROM bks.idempotency WHERE idempotency_key = '{key}'), 'none')
+            """);
+
+    /// <summary>The Cancel mask comes after the Execute mask in the recorded calls.</summary>
+    public static void AssertCancelAfterExecute(IReadOnlyList<int> masks, int execute, int cancel)
+    {
+        var index = masks.ToList().IndexOf(execute);
+        Assert.True(index >= 0, string.Join(",", masks));
+        Assert.Contains(cancel, masks.Skip(index + 1));
+    }
 
     public static string Errors<T>(BksResult<T> result) => string.Join("; ", result.Errors.Select(error => $"{error.Code} {error.Message}"));
 
@@ -149,6 +194,13 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
             .AddBksTransaction<NoteText, NoteEnvelope, Created>(ExecuteFails, NoteOf<ApprovingNote>)
             .AddBksTransaction<NoteText, NoteEnvelope, Created>(ParityApp, NoteOf<ParityAppNote>)
             .AddBksTransaction<NoteText, NoteEnvelope, Created>(ParitySpt, NoteOf<ParitySptNote>)
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(Undo, NoteOf<UndoingNote>)
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(ConfirmRefuses, NoteOf<ApprovingNote>)
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(CancelFails, NoteOf<ApprovingNote>)
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(ConfirmOutput, NoteOf<ApprovingNote>)
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(SleepConfirm, NoteOf<ApprovingNote>)
+            .AddBksTransaction<NoteId, ReadEnvelope, ReadNote>(ReadUndo, read => read
+                .Envelope((seed, input) => new ReadEnvelope(seed, input)).Executor<UndoingRead>())
             .AddBksTransaction<NoteText, KeyEnvelope, KeyStatus>(ReadsKey, key => key
                 .Envelope((seed, input) => new KeyEnvelope(seed, input)).Executor<KeyExecutor>())
             .AddBksTransaction<NoteId, ReadEnvelope, ReadNote>(Read, read => read
@@ -221,6 +273,30 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
             Task.FromResult(BksResult<Created>.Success(new Created(0)));
     }
 
+    public sealed class UndoingNote : BksTransactionalExecutor<NoteEnvelope, Created, Created>
+    {
+        protected override Task<BksResult<Created>> ApplyRuleAsync(NoteEnvelope envelope, Created validation, CancellationToken ct) =>
+            Task.FromResult(BksResult<Created>.Success(validation));
+
+        protected override async Task<BksResult<Created>> ExecuteAsync(NoteEnvelope envelope, BksSptCall<Created> persist, CancellationToken ct)
+        {
+            await persist(ct);
+            return BksResult<Created>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Engine, 62203, "recusa depois da spt"));
+        }
+    }
+
+    public sealed class UndoingRead : BksTransactionalExecutor<ReadEnvelope, ReadNote, ReadNote>
+    {
+        protected override Task<BksResult<ReadNote>> ApplyRuleAsync(ReadEnvelope envelope, ReadNote validation, CancellationToken ct) =>
+            Task.FromResult(BksResult<ReadNote>.Success(validation));
+
+        protected override async Task<BksResult<ReadNote>> ExecuteAsync(ReadEnvelope envelope, BksSptCall<ReadNote> persist, CancellationToken ct)
+        {
+            await persist(ct);
+            return BksResult<ReadNote>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Engine, 62203, "recusa depois da spt"));
+        }
+    }
+
     public sealed class CountedNote : BksTransactionalExecutor<CountedEnvelope, Created, Created>
     {
         protected override Task<BksResult<Created>> ApplyRuleAsync(CountedEnvelope envelope, Created validation, CancellationToken ct) =>
@@ -290,6 +366,12 @@ internal sealed class CallLog
 
     public int KeyCalls => Volatile.Read(ref _keyCalls);
 
+    /// <summary>Runs after each spt call returns, before the engine sees the outcome.</summary>
+    public Func<SptCall, Task>? AfterSpt { get; set; }
+
+    /// <summary>Runs after each read of the key's outcome, before the engine sees it.</summary>
+    public Func<Task>? AfterKeyRead { get; set; }
+
     public void Add(SptCall call)
     {
         lock (_calls)
@@ -319,19 +401,31 @@ internal sealed class ParityProbe
 
 internal sealed class RecordingSptRunner(ISptRunner inner, CallLog log) : ISptRunner
 {
-    public Task<BksResult<SptOutcome>> RunAsync(SptCall call, CancellationToken ct)
+    public async Task<BksResult<SptOutcome>> RunAsync(SptCall call, CancellationToken ct)
     {
         log.Add(call);
-        return inner.RunAsync(call, ct);
+        var outcome = await inner.RunAsync(call, ct);
+        if (log.AfterSpt is { } after)
+        {
+            await after(call);
+        }
+
+        return outcome;
     }
 }
 
 internal sealed class CountingKeyStore(IIdempotencyStore inner, CallLog log) : IIdempotencyStore
 {
-    public Task<BksResult<int>> ReadOutcomeAsync(BksTransactionContext context, CancellationToken ct)
+    public async Task<BksResult<int>> ReadOutcomeAsync(BksTransactionContext context, CancellationToken ct)
     {
         log.AddKeyCall();
-        return inner.ReadOutcomeAsync(context, ct);
+        var outcome = await inner.ReadOutcomeAsync(context, ct);
+        if (log.AfterKeyRead is { } after)
+        {
+            await after();
+        }
+
+        return outcome;
     }
 
     public Task<BksResult<int>> RequestAsync(BksTransactionContext context, CancellationToken ct)

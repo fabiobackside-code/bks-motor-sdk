@@ -545,6 +545,11 @@ A `[20]` existe só no código com `uses_idempotency`. Ela consulta o desfecho d
 `0`, pede o estado 1. Qualquer outro desfecho recusa com `40008`, e a resposta `0` do pedido também: outra
 sessão chegou antes. As duas recusas vêm antes do `Validate`, e nada do negócio foi tocado.
 
+A corrida também cai nessa resposta `0`. Duas sessões podem achar a chave ausente ao mesmo tempo, e as
+duas tentam o `INSERT`. A `spx_idempotency` insere com `ON CONFLICT DO NOTHING`, e a que chega depois
+recebe `p_rows = 0` em vez da violação de chave primária. A recusa da corrida é então a mesma `40008`,
+e não uma falha de banco.
+
 A chave fica em 1 enquanto a base conduz. Se a transação falha antes de a `spt` do `Execute` responder com
 sucesso, o núcleo conclui a chave em 3, com o primeiro erro, pela porta da chave. A falha depois desse
 ponto é da compensação: quem conclui a chave então é a etapa 2 do log, no `Cancel`.
@@ -570,6 +575,66 @@ retorno da `spt` com `p_status` diferente de `0` vira o erro que ela declarou no
 
 A mensagem de entrada é serializada uma vez: o mesmo JSON serve ao contrato, ao `Validate` e ao
 `Execute`.
+
+A saída da `spt` no `Execute` e no `Confirm` passa pelo `output_schema` do catálogo antes de virar o
+tipo da action. A conferência é do `MessageContract`, com o mesmo `SchemaReader` do `input_schema`; a
+violação vira um `50107` só, com as violações na mensagem. A saída vazia não é conferida.
+
+### A compensação
+
+A compensação é da base, e não do consumidor. A condução fica num bloco só, e toda falha que ela devolve
+passa pelo `ActionGateway.CompensateAsync`, que decide se chama o `Cancel`. O critério é o estado da
+transação no banco, que o gateway conhece pelas respostas da `spt`:
+
+| Situação | Compensa | Por quê |
+|---|---|---|
+| falha antes de a `spt` do `Execute` responder com sucesso | não | nada commitou, ou o `ROLLBACK` da `spt` já desfez |
+| falha depois do `Execute` commitado | sim | o efeito do `Execute` está no banco |
+| `50104`, no `Execute` ou no `Confirm` | não | o motor não sabe se a `spt` commitou; a 4c apura pelo log |
+| `50107` depois do `Confirm` commitado | não | não há o que desfazer |
+
+O `Cancel` sai pela mesma amarração das outras actions: máscara de `ActionMask.Compose`, `Executed` como
+esperado, `Cancelled` como alvo e o `transaction_id` do `Execute`. A causa é o primeiro erro da falha, e
+a mensagem é a de `ToCancelMessage(cause)`. A resposta é a falha original. O `Cancel` que falha, ou que
+lança, acrescenta o `50204`, e o log e a chave ficam como o banco os deixou.
+
+No código com log e idempotência, o motor não conclui a chave depois da compensação. Quem a conclui em 3
+é a etapa 2 do log, no bloco `Cancel` da `spt`, com o `error` da mensagem. Por isso a chave registra a
+causa, e não o `60999`.
+
+O cancelamento da chamada entre o `Execute` e o `Confirm` também compensa. A base confere o token logo
+depois do `Execute` e captura a `OperationCanceledException` enquanto a transação está executada e não
+confirmada. Ela chama o `Cancel` com um token vivo, porque o da chamada já está cancelado, e depois relança
+a exceção. A causa passada ao `CancelAsync` é o `Business` padrão das options: a especificação não tem código para o
+cancelamento, e a causa precisa ser um erro.
+
+O resultado com falha leva o `TransactionId` até a saída: o par reportável que o núcleo acrescenta
+preserva o id.
+
+### O caminho salto a salto
+
+Do `ExecuteAsync` da sessão ao driver são sete saltos, e cada um acrescenta alguma coisa à chamada:
+
+| Salto | Método | O que acrescenta |
+|---|---|---|
+| 1 | `BksSession.ExecuteAsync` | resolve do escopo as portas e o executor e monta o pedido |
+| 2 | `CompleteExecution.ExecuteAsync` | o span da operação, o registro, a marca de uso concorrente, a preparação e a exceção como `50002` |
+| 3 | `CompleteExecution.RunExecutorAsync` | o `step.40`, o gateway da transação, a chave em 3 e o `TransactionId` do resultado |
+| 4 | `TransactionRegistration.RunAsync` | os tipos do envelope e do executor, que o núcleo não conhece |
+| 5 | `BksTransactionalExecutor.RunAsync` | a ordem das actions e a compensação |
+| 6 | `BksTransactionalExecutor.ExecuteAsync` | o `Execute` do consumidor, quando ele sobrescreve |
+| 7 | `ActionGateway.Bind` | o uso único da chamada, a máscara, o `bks.spt.exec`, a resposta traduzida e a saída conferida |
+| 8 | `PostgreSqlSptRunner.RunAsync` | a conexão da sessão, o `CALL` e o driver |
+
+As etapas anteriores ao `Execute` rodam em sequência, e não aninhadas. Autorização, catálogo, chave,
+contexto e contrato ficam no `PrepareAsync`, que já retornou quando o executor começa. O `Validate` e a
+regra ficam no `RuledAsync`, e o `Confirm`, no `ConfirmedAsync`. Por isso nenhum deles aparece entre a
+sessão e o runner.
+
+O gateway não envolve a action. O `Bind` devolve a chamada amarrada, a base a entrega à action, e o
+`Checked` confere depois a resposta contra o uso: segunda chamada, `50202`; transição sem chamada,
+`50201`. O teste `ExecutionPathTests` captura a pilha no runner e exige este mesmo caminho, com no
+máximo seis métodos do motor entre a sessão e o runner.
 
 ### A máscara e o `p_context` pelo catálogo
 
@@ -639,6 +704,27 @@ nomes. A composição da telemetria completa a lista, nas convenções semântic
 
 > *Decisão: nomes públicos, `error.type` no evento e `Success`/`Failure` no desfecho, como no motor
 > NQuantic 3.x (ADR-048).*
+
+### Os spans da execução
+
+A execução abre um span por operação, todos na fonte `Bks.Engine` e com os nomes em `BksDiagnostics`:
+
+| Span | Onde abre | Atributos |
+|---|---|---|
+| `bks.transaction.execute` | o `ExecuteAsync` inteiro; recebe os eventos `bks.error` | `bks.transaction.code`, `bks.channel` |
+| `bks.catalog.resolve` | a leitura do catálogo | `bks.transaction.code` |
+| `step.20` | a `[20]`, só no código com idempotência | `bks.transaction.code` |
+| `bks.idempotency.check` | a consulta e o pedido da chave, dentro do `step.20` | `bks.idempotency.key`, `bks.idempotency.outcome` |
+| `step.40` | o executor, com a compensação | `bks.transaction.code` |
+| `bks.spt.exec` | cada chamada de `spt`, no `ActionGateway` | `bks.procedure`, `bks.transaction.action` |
+
+As etapas e a leitura do catálogo abrem o span pelo `PipelineStep`, a base interna de etapa, em
+`Internal/Pipeline/`. É um escopo descartável: abre o span no `Open`, recebe o resultado no `Close` e,
+no descarte, marca o span em erro quando a etapa falhou ou lançou antes de fechar. Como escopo, e não
+como delegado, ela não acrescenta método ao caminho da chamada. Os eventos `bks.error` ficam só no span da operação, para a coleção de erros aparecer uma vez no
+trace. O `bks.spt.exec` abre no ponto em que a chamada chega ao runner. A segunda chamada recusada não
+chega lá e por isso não abre span. O atributo leva o nome da `spt` e da action, nunca a mensagem nem a
+saída.
 
 ## 10. Esquema SQL
 
