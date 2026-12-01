@@ -1,6 +1,6 @@
 ---
 projeto: bks-motor-sdk
-version: 21
+version: 22
 status: rascunho
 atualizado: 2026-12-01
 fontes:
@@ -77,6 +77,8 @@ fontes:
   - decisions/ADR-056.md
   - decisions/ADR-057.md
   - decisions/ADR-058.md
+  - decisions/ADR-059.md
+  - decisions/ADR-060.md
   - specs/features/FEAT-guardas-de-arquitetura.md
   - specs/features/FEAT-composicao-e-sessao.md
   - specs/tests/TEST-guardas-de-arquitetura.md
@@ -95,36 +97,35 @@ fontes:
 Contexto canônico consolidado. Fonte para o `/prd` e, depois, o `/spec`.
 
 Este documento não introduz decisão: consolida o que já está fechado nas notas de
-`docs/input/notas/`, nos ADRs 001 a 058, nas três FEATs concluídas — `FEAT-guardas-de-arquitetura`,
+`docs/input/notas/`, nos ADRs 001 a 060, nas três FEATs concluídas — `FEAT-guardas-de-arquitetura`,
 `FEAT-composicao-e-sessao` e `FEAT-esquema-sql` — e na `FEAT-transacao-executor`, a 4a, concluída em
 2026-11-24. Onde a fonte é omissa, o ponto aparece em **Perguntas em aberto**, nunca preenchido por inferência.
 
 As mudanças de cada versão anterior estão no arquivo dela em `docs/history/`: a da v19 para a v20 — a 4a
-concluída e o ADR-055 —, em `docs/history/CONTEXT-v20-2026-12-01.md`; a da v18 para a v19 — a
+concluída e o ADR-055 —, em `docs/history/CONTEXT-v20-2026-12-01.md`; a da v20 para a v21 — os ADR-056 a
+058 —, em `docs/history/CONTEXT-v21-2026-12-01.md`; a da v18 para a v19 — a
 especificação da transação e os ADR-053 e 054 —, em `docs/history/CONTEXT-v19-2026-11-24.md`; a da v17 para a v18 —
 o esquema SQL concluído e o ADR-052 —, em `docs/history/CONTEXT-v18-2026-11-22.md`; a da v16 para a v17 — o
 esquema SQL e os ADR-049 a 051 —, em `docs/history/CONTEXT-v17-2026-11-17.md`; a da v15 para a v16, em
 `CONTEXT-v16-2026-11-16.md`; as anteriores, de `CONTEXT-v3` a `CONTEXT-v15`.
 
-## O que mudou desde v20
+## O que mudou desde v21
 
-A v21 absorve as três decisões que o autor fechou em 2026-12-01, antes da emenda da 4a. Elas respondem a
-pergunta em aberto da v20, fixam o código que o ADR-055 deixou a fixar e decidem os nomes públicos que a 4a
-criou sem regra da FEAT. Nenhuma muda código ainda: as três entram na emenda da 4a, antes da 4b.
+A v22 absorve as duas decisões que o autor fechou ao aprovar o backlog de melhoria até o 1.0.0, e registra
+que as divergências com as skills foram aplicadas no kit. Nenhuma das duas decisões muda código ainda: o
+`ADR-059` entra na emenda da 4a, e o porquê do `ADR-060` vai à documentação.
 
-| O que mudou | v20 | v21 | Fonte |
+| O que mudou | v21 | v22 | Fonte |
 |---|---|---|---|
-| fonte do erro declarado pela `spt` | pergunta em aberto: o `BksError` não recebe a fonte de fora, e o erro sai com a do tradutor | o `BksError` ganha um construtor `internal` que recebe a fonte; o tradutor do `p_error` passa o `source` da `spt` e, sem ele, fica a fonte do tradutor; o construtor público não muda | ADR-056; ADR-009 ajustado |
-| teste da regra 67 | nenhum | o erro da `spt` chega com o `source` dela no `BksError.Source` e no span | ADR-056 item 4 |
-| código da causa do `Cancel` no cancelamento da chamada | `Infrastructure`, de código a fixar | `50203`, origem `Engine`; a chave conclui em 3 com ele, e o log grava o mesmo código | ADR-057; ADR-055 completado |
-| `BksEnvelopeSeed(Context, Code)` e `BksTransactionEnvelope<TOut>.Context` | nomes da 4a sem regra na FEAT | ficam como estão e passam a constar da FEAT | ADR-058 item 1 |
-| criação da mensagem da action | `BksActionMessage.From(object)` | `From<T>(T body)`, com `T : notnull`; o corpo segue guardado como `object` num membro `internal` | ADR-058 itens 2 e 3 |
+| códigos de erro do motor | literais `int` nas fábricas internas; a tabela só no `ARCHITECTURE.md` | constantes públicas num tipo estático, um nome por código; fora os da `spt` e os do exemplo; o código novo da 4b em diante nasce na constante; nome, namespace e padrão fixados pela emenda da 4a | ADR-059; ADR-009 completado |
+| integridade entre a chave e a trilha | sem chave estrangeira e sem o porquê escrito | sem chave estrangeira, por decisão: a escrita fica sem o custo da integridade referencial; quem limpa remove a chave e a trilha dela na mesma transação de banco | ADR-060; ADR-016 completado |
+| divergências com as skills | dois aprendizados à espera de quem mantém as skills | aplicados: a `bks-dotnet-solutions` 3.1 ganhou o modo `motor`, no kit 1.3.0 e no `bks-harness`; a `nqsdk` foi reescrita para o NQ 4.0.0 | `outputs/run/divergencias-kit.md` |
 
-Nenhuma das três contradiz o material de `docs/input/`. O ADR-058 muda a lista aprovada da superfície
-antes da publicação, e por isso não sobe a major.
+Nenhuma das duas decisões contradiz o material de `docs/input/`. O `ADR-059` amplia a superfície antes da
+publicação, e por isso não sobe a major.
 
-**Contagem:** nenhuma pergunta em aberto. Divergências com skills: 3, sendo 2 aprendizados e 1 exceção,
-as mesmas da v20.
+**Contagem:** nenhuma pergunta em aberto. Divergências com skills: 1, a exceção do `IOptions<T>`; os dois
+aprendizados da v21 foram aplicados.
 
 ---
 
@@ -1317,6 +1318,12 @@ de uma transação que não chegou a estado terminal** — com o estado na chave
 em 4. Apagar essa chave permitiria executar a mesma transação duas vezes. O log de negócio é histórico
 permanente. [ADR-016, FEAT-esquema-sql CA-23]
 
+**A chave e a trilha não têm chave estrangeira**, e a segunda regra do serviço de retenção vem daí:
+**quem limpa remove a chave e a trilha dela na mesma transação de banco**, nunca uma sem a outra. Uma chave
+apagada sem a trilha, reusada depois, continuaria a sequência antiga, e a recuperação leria as duas trilhas
+misturadas. A chave estrangeira cobraria uma busca no índice da chave a cada escrita na trilha, em toda
+transação com idempotência. O porquê vai ao `ARCHITECTURE.md` e ao README de `app/sql/`. [ADR-060]
+
 **Ordem interna do template e geração do NSU:** [fechado em 2026-09-08]
 
 - o bloco de registro roda **antes** do `Execute` dentro da `spt`
@@ -1470,6 +1477,11 @@ e 16]:
 | `50203` | `Infrastructure` | chamada cancelada entre o `Execute` e o `Confirm`, causa do `Cancel` [ADR-057] |
 | `50204` | `Infrastructure` | a compensação falhou |
 | `70002` | `Security` | autorização negada, qualquer que seja o motivo |
+
+**Os códigos que o motor produz são constantes públicas**, num tipo estático do motor, um nome por
+código, usadas também pelas fábricas internas de erro. Ficam fora os códigos que a `spt` declara e os do
+exemplo. O código novo da 4b em diante nasce na constante, na task que o cria. Mudar o valor de uma
+constante depois do 1.0.0 sobe a major; acrescentar uma sobe a minor. [ADR-059]
 
 `[AUTOR]` **A faixa numérica é convenção de organização, não árbitro.** O `type` declarado pela
 `spt` manda; o motor não reescreve a classificação de quem ele chama. [COLECAO-DE-ERROS.md §10]
@@ -2132,6 +2144,8 @@ inexistente, `50103`, e os da ação sem chamada à `spt` e da segunda chamada, 
 | código do erro de `[50]` crítica que falhou | § Steps, § Faixas de código |
 | a causa `50203` do `Cancel` no cancelamento da chamada, no código, na tabela de códigos do `ARCHITECTURE.md` e no `VOCABULARIO.md` | § Escopo transacional e quem compensa, ADR-057 |
 | o construtor `internal` do `BksError` com a fonte declarada pela `spt`, e o teste da regra 67 | § Origem no código e resultado único, ADR-056 |
+| o tipo das constantes de código: nome, namespace, padrão de nome, lista aprovada e `VOCABULARIO.md` | § Faixas de código, ADR-059 item 4 |
+| o porquê da chave e da trilha sem chave estrangeira, e os dois porquês da TASK-053, no `ARCHITECTURE.md` e no README de `app/sql/` | § A chave de idempotência e a trilha, ADR-060 item 3 |
 | o valor `Application` no `BksErrorOrigin`, na lista aprovada e no `VOCABULARIO.md` | § Os dois eixos, ADR-055 item 2 |
 | a compensação da exceção do executor depois do `Execute` commitado | § Escopo transacional e quem compensa, ADR-054 item 3 |
 
@@ -2139,23 +2153,35 @@ inexistente, `50103`, e os da ação sem chamada à `spt` e da segunda chamada, 
 
 ## Divergências com skills
 
-Confronto desta versão: o que as colheitas do 3.0.0 ao 4.0.0 mudaram contra a
-`bks-dotnet-solutions` e a `nqsdk`.
+Confronto desta versão: a `bks-dotnet-solutions` 3.1, do kit 1.3.0 e do `bks-harness`, e a `nqsdk` 4.0.0,
+contra o projeto.
 
 | Skill | O que diz | O que o projeto concretizou | Classe |
 |---|---|---|---|
-| `nqsdk` | `Extensibility` traz `INqIdempotencyStore` e `INqActionRunner`; 46 tipos; métricas com `nq.modo` e `nq.desfecho`; o executor e o mapeador como bases a herdar | o NQ 3.0.0 tirou o runner e o store do público, tirou o mapeador, chegou a 40 tipos e trocou os nomes de telemetria pelas Semantic Conventions; o BKS segue o 3.0.0 | **aprendizado** — o frontmatter da skill diz `version: 3.2.0`, mas o corpo ainda descreve a 2.x: 46 tipos, o mapeador, `INqIdempotencyStore` e `INqActionRunner` públicos, a `[30]` de conta, as pastas antigas de `Internal/` e as métricas com `nq.modo`. Faltam também o tempo limite da 3.1.0, os códigos da 3.1.1, o bit Registrar pela `GravaLog` da 3.2.0 e,
-da 3.3.0, a `NqAccount.AccountTypeDescription` e a recusa `60166` do estorno confirmado; e, do 4.0.0, a base única de executor e as decisões de log,
-idempotência e regra na `spt` vindas do catálogo [ADR-054]. Fonte para quem mantém a skill: `app/dotnet/nq-sdk/CHANGELOG.md` e `ARCHITECTURE.md` do NQ, e `docs/input/notas/ADOCAO-NQUANTIC-V3-2.md` deste projeto |
-
 | `bks-dotnet-solutions` | `references/worker-patterns.md`: configuração por `IOptions<T>`, com `AddOptions<T>()` e `ValidateOnStart()` | o motor recebe `BksEngineOptions` pronta, `record` imutável, validada na hora pelo `AddBksEngine`, sem `IOptions<T>` | **exceção** — vale para biblioteca que recebe options imutáveis; a skill segue valendo para API e Worker. Registrada no ADR-047 |
-| `bks-dotnet-solutions` | `SKILL.md`, regras do modo TXC: 14, o adapter só chama `IBksSession.ExecuteAsync(code, input)`; 16, regra de negócio só no `ApplyRule`; 17, toda escrita é `BksTransactionalExecutor`, com `[20]`, e consulta é `BksQueryExecutor` | uma base só, `BksTransactionalExecutor`, para gravação e consulta; `ExecuteAsync(code, input, idempotencyKey, ct)`, com a chave opcional; o catálogo decide por código o log, a `[20]` e se a regra é do `ApplyRuleAsync` ou da `spt` | **aprendizado**, classificado pelo autor em 2026-11-22. Muda na skill: a regra 14 ganha a chave; a 16 admite a regra na `spt` quando o catálogo diz `rule_in_spt`; a 17 passa a uma base só, com a `[20]` pela coluna `uses_idempotency`. Fonte: `decisions/ADR-054.md` e `specs/features/FEAT-transacao-executor.md` |
+
+**Os dois aprendizados da v21 foram aplicados** em 2026-12-01 [`outputs/run/divergencias-kit.md`]:
+- **`bks-dotnet-solutions`:** as regras 14, 16 e 17 descrevem o modo `txc: "base"`, um pipeline local que
+  grava por repositório, e não o motor. Por escolha do autor, o modo `base` ficou como está, e a skill
+  ganhou o modo `motor`, com regras próprias, templates tirados da API de exemplo e caso de eval. As regras
+  do modo `motor` são as 42 a 49 no kit e as 43 a 50 no `bks-harness`.
+- **`nqsdk`:** reescrita para descrever o NQ 4.0.0, a partir da tag `v4.0.0` do NQuantic.
+
+O modo `motor` foi conferido contra o projeto e não diverge. Ele traz a chave opcional no `ExecuteAsync`,
+uma base de executor só, as três declarações do catálogo, a regra no `ApplyRuleAsync` ou na `spt`, a
+compensação da base e a origem `Application`.
+
+**Onde o motor diverge e a skill está certa.** Duas regras de recurso da `bks-dotnet-solutions` o motor
+ainda não cumpre, e o backlog aprovado já as corrige antes da 4b. Não são aprendizado nem exceção: são
+defeitos com ação marcada.
+- **Regra 21:** proíbe bloqueio síncrono, e o `SchemaReader` bloqueia.
+- **Regra 23:** pede `ConfigureAwait(false)` em todo `await` de biblioteca, e nenhum `await` do motor o usa.
+
+[`outputs/maintainability/backlog-1.0.0.md`, ações C3 e C4]
 
 No resto a `bks-dotnet-solutions` não diverge: pipeline explícito, sem MediatR, Result Pattern e TXC
-por parâmetro continuam como ela prescreve. O kit 1.2.0, de 2026-11-27, acrescentou a
-`references/stored-procedures.md` a regra de não abrir `Activity` à mão no repositório, porque o span vem
-da etapa que o chama. O motor já segue: o `bks.spt.exec` abre no `ActionGateway`, e o adaptador PostgreSQL
-não abre span. O executor obrigatório é a forma do `ProcessingStep` dela.
+por parâmetro continuam como ela prescreve. O `bks.spt.exec` abre no `ActionGateway`, e o adaptador
+PostgreSQL não abre span, como pede a `references/stored-procedures.md`.
 
 ---
 
@@ -2223,7 +2249,7 @@ não abre span. O executor obrigatório é a forma do `ProcessingStep` dela.
    escolha, não erro. O que a v4 adotou vale pelos ADR-014 a 018; o que a v6 adotou, pelos ADR-019 a
    021; o que a v7 adotou, pelos ADR-023 a 026; o que a v9 adotou, pelos ADR-028 a 030; o que a v13 adotou do 3.0.0, pelos ADR-039, 040 e 042 a 044; o que a v14 fixou na forma da sessão e do exemplo, pelos ADR-046 e 047; o que a v15 alinhou ao NQ 3.x, pelo ADR-048; o que a v17 alinhou ao esquema e ao NQ 3.2.0, pelos ADR-049 e 050; o que a v19 adotou do 4.0.0, pelo
    ADR-054; o que a v20 fechou depois da 4a, pelo ADR-055; o que a v21 fechou antes da emenda da 4a, pelos
-   ADR-056 a 058. Nada vale
+   ADR-056 a 058; o que a v22 fechou com o backlog de melhoria, pelos ADR-059 e 060. Nada vale
    por vir do NQuantic
 4. **pesquisa técnica** — insumo
 

@@ -4,7 +4,7 @@
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
 > Última atualização: 2026-12-01, T-00 a T-07 do plano de fechamento: ADR-056 a 060, CONTEXT v21, PRD
-> v13, pareceres com o repertório BKS 1.0.0, backlog aprovado e o kit 1.3.0; próximo passo, o canonize v22
+> v13, pareceres com o repertório BKS 1.0.0, backlog aprovado, o kit 1.3.0 e o CONTEXT v22; próximo passo, o PRD v14
 
 ---
 
@@ -82,7 +82,7 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | **v21**, rascunho, de 2026-12-01; absorve os `ADR-056` a `058`; nenhuma pergunta em aberto; **defasado** pelos `ADR-059` e `060` |
+| CONTEXT | **v22**, rascunho, de 2026-12-01; absorve os `ADR-056` a `060` e as divergências aplicadas no kit; nenhuma pergunta em aberto |
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, 27 tarefas em seis fases; T-00 a T-07 concluídas |
 | PRD (documento de requisitos do produto) | **v13**, rascunho, de 2026-12-01, sobre o CONTEXT v21; o recorte em FEATs da v12, com a 4a concluída e a emenda dela antes da 4b |
 | FEAT das guardas | **concluída**: TASKs 001 a 028 |
@@ -96,11 +96,10 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 
 ## O que trava
 
-### O canônico está defasado
+### O PRD está uma versão de CONTEXT atrás
 
-O CONTEXT v21 é anterior aos `ADR-059` e `ADR-060` e às marcas que eles gravaram nos `ADR-009` e `ADR-016`.
-O `/bks:canonize` destrava, gerando a v22, e depois o `/bks:prd` gera a v14. A spec da emenda da 4a, a
-T-08, cita o canônico e vem depois dos dois.
+O PRD v13 foi escrito sobre o CONTEXT v21 e não tem os `ADR-059` e `060`. O `/bks:prd` destrava, gerando
+a v14. A spec da emenda da 4a, a T-08, vem depois.
 
 ### Revisão do canônico e do PRD
 
@@ -205,7 +204,7 @@ extensão de arquivo de chave. Para passar código assim, use um script num arqu
 O caminho até o 1.0.0 está em `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, § 5, com o prompt
 de cada tarefa em § 4.
 
-1. **`/bks:canonize`**, para gerar o CONTEXT v22 com os `ADR-059` e `060`; depois **`/bks:prd`**, para gerar o PRD v14.
+1. **`/bks:prd`**, para gerar o PRD v14 sobre o CONTEXT v22.
 2. **Revisão do CONTEXT e do PRD pelo autor.**
 3. **T-08 e T-09**: a emenda da 4a especificada, com o backlog na coluna "antes da 4b", e implementada pelo
    LOOP-4.
@@ -334,10 +333,10 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 
 | O que | Onde |
 |---|---|
-| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v21, rascunho**, em dia; critério em `docs/prompts/prompt-canonize-2026-12-01.md` |
+| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v22, rascunho**, em dia; critério em `docs/prompts/prompt-canonize-2026-12-01b.md` |
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md` |
 | PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v13, rascunho**, sobre o CONTEXT v21 |
-| Versões anteriores | `docs/history/` — CONTEXT v1 a v20, PRD v1 e v3 a v11, FEATs de guardas v1 |
+| Versões anteriores | `docs/history/` — CONTEXT v1 a v21, PRD v1 e v3 a v11, FEATs de guardas v1 |
 | Specs | `specs/features/FEAT-guardas-de-arquitetura.md` e `specs/features/FEAT-composicao-e-sessao.md` — **concluídas**; os dois `TEST` aprovados. `specs/features/FEAT-esquema-sql.md` — **concluída**; o `TEST` aprovado, com 21 cenários e 14 bordas |
 | Documentos normativos | `docs/canonical/PACOTES.md` (sem o cache distribuído; DI, `Npgsql` e `Testcontainers.PostgreSql` com versão) e `docs/canonical/VOCABULARIO.md` (34 tipos, 28 `entregue`) |
 | Código | `app/dotnet/` — solution, API de exemplo em `samples/Bks.Engine.Sample.Api/`, `Bks.Engine` com a composição em `Hosting/` e `Diagnostics/`, o resultado em `Sessions/Results/`, a sessão em `Sessions/`, as portas em `Extensibility/`, a abertura em `Internal/Session/`, as portas internas em `Internal/Ports/` e a política do PostgreSQL em `Internal/Database/PostgreSql/`, e `Internal/` no layout do 3.0.0; `Bks.Engine.Tests` com o leitor de documentos, as guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, baseline de pacotes, orçamento de comentário e vocabulário |
@@ -345,7 +344,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | Tasks | `specs/tasks/TASK-001` a `TASK-087` — concluídas da 4a pendentes; índice em `INDEX-transacao-executor.md` |
 | Decisões | `decisions/ADR-001.md` a `ADR-060.md` |
 | Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
-| Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-12-01.md` |
+| Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-12-01b.md` |
 | Pareceres de manutenibilidade | `outputs/maintainability/`, de 2026-11-24 e de 2026-12-01, e o `backlog-1.0.0.md`; critério em `docs/prompts/prompt-maintainability-2026-12-01.md`, e os scripts de medição em `docs/prompts/maintainability-tools/` |
 | Fundamentação | `outputs/references/bks-motor-sdk_fundamentacao_v2_2026-12-01.html` e o catálogo JSON ao lado; a v1 segue na mesma pasta |
 | Divergências entre o kit e o motor | `outputs/run/divergencias-kit.md`, aplicadas |
