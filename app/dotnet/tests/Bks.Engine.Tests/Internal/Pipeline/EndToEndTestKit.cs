@@ -40,6 +40,10 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
     public const string CancelFails = "TEST.CANCEL.FAILS";
     public const string ConfirmOutput = "TEST.CONFIRM.OUTPUT";
     public const string SleepConfirm = "TEST.SLEEP.CONFIRM";
+    public const string ThrowsAfterExecute = "TEST.EXECUTE.THROWS";
+    public const string ThrowsBeforeConfirm = "TEST.CONFIRM.THROWS";
+    public const string ReadThrows = "TEST.READ.THROWS";
+    public const string CancelFailsThrows = "TEST.CANCEL.FAILS.THROWS";
 
     public const string NoteSchema = PipelineTestKit.NoteInputSchema;
 
@@ -81,17 +85,22 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
         await WriteCatalogAsync(database, CancelFails, "bks_test.spt_test_cancel_fails");
         await WriteCatalogAsync(database, ConfirmOutput, "bks_test.spt_test_confirm_output");
         await WriteCatalogAsync(database, SleepConfirm, "bks_test.spt_test_sleep_confirm", timeoutSeconds: 1);
+        await WriteCatalogAsync(database, ThrowsAfterExecute);
+        await WriteCatalogAsync(database, ThrowsBeforeConfirm);
+        await WriteCatalogAsync(database, ReadThrows, "bks_sample.spt_sample_note_read", ReadSchema, false, false);
+        await WriteCatalogAsync(database, CancelFailsThrows, "bks_test.spt_test_cancel_fails");
         return database;
     }
 
     /// <summary>The engine with every code of the convention, over the real ports wrapped by the recorder.</summary>
-    public ServiceProvider Engine(NpgsqlConnection database, string? applicationName = null)
+    public ServiceProvider Engine(NpgsqlConnection database, string? applicationName = null, int? defaultFailureCode = null)
     {
         var services = new ServiceCollection();
-        services.AddBksEngine(SessionTestKit.Options(new()
+        var options = SessionTestKit.Options(new()
         {
             ["ConnectionString"] = _adapter.EngineConnectionString(database, applicationName),
-        }));
+        });
+        services.AddBksEngine(defaultFailureCode is { } code ? options with { DefaultFailureCode = code } : options);
         Register(services);
         services.AddSingleton(Calls).AddSingleton(Parity);
         services.AddScoped<PostgreSqlSptRunner>();
@@ -101,19 +110,30 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
         return services.BuildServiceProvider();
     }
 
+    /// <summary>Cancels the token of the call right after the Execute's spt returns.</summary>
+    public void CancelAfterExecute(CancellationTokenSource call) =>
+        Calls.AfterSpt = async spt =>
+        {
+            if ((spt.Action & (int)BksAction.Execute) != 0)
+            {
+                await call.CancelAsync();
+            }
+        };
+
     /// <summary>Opens a session with the given header, or the convention's, and runs one code.</summary>
     public static async Task<BksResult<TOut>> RunAsync<TIn, TOut>(
-        ServiceProvider engine, string code, TIn input, string? key, BksRequestHeader? header = null)
+        ServiceProvider engine, string code, TIn input, string? key, BksRequestHeader? header = null, CancellationToken? ct = null)
     {
         var opened = await SessionTestKit.OpenAsync(engine, header);
         Assert.True(opened.IsSuccess, string.Join("; ", opened.Errors.Select(error => $"{error.Code} {error.Message}")));
         await using var session = opened.Value!;
-        return await session.ExecuteAsync<TIn, TOut>(code, input, key, TestContext.Current.CancellationToken);
+        return await session.ExecuteAsync<TIn, TOut>(code, input, key, ct ?? TestContext.Current.CancellationToken);
     }
 
     /// <summary>Runs the note with the text.</summary>
-    public static Task<BksResult<Created>> NoteAsync(ServiceProvider engine, string text, string? key, string code = Note) =>
-        RunAsync<NoteText, Created>(engine, code, new NoteText(text), key);
+    public static Task<BksResult<Created>> NoteAsync(
+        ServiceProvider engine, string text, string? key, string code = Note, CancellationToken? ct = null) =>
+        RunAsync<NoteText, Created>(engine, code, new NoteText(text), key, ct: ct);
 
     /// <summary>Runs the read of the note for the transaction.</summary>
     public static Task<BksResult<ReadNote>> ReadAsync(ServiceProvider engine, long transactionId, string? key, string code = Read) =>
@@ -169,6 +189,13 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
                                FROM bks.idempotency WHERE idempotency_key = '{key}'), 'none')
             """);
 
+    /// <summary>The log's <c>info_cancel -> 'input' -> 'error' ->> 'code'</c>, or <c>none</c> without a row.</summary>
+    public static Task<string> CancelCauseCodeAsync(NpgsqlConnection database, long? transactionId) =>
+        SqlTestKit.ScalarAsync<string>(database, $"""
+            SELECT coalesce((SELECT info_cancel -> 'input' -> 'error' ->> 'code'
+                               FROM bks.business_log WHERE transaction_id = {transactionId?.ToString() ?? "NULL"}), 'none')
+            """);
+
     /// <summary>The Cancel mask comes after the Execute mask in the recorded calls.</summary>
     public static void AssertCancelAfterExecute(IReadOnlyList<int> masks, int execute, int cancel)
     {
@@ -199,6 +226,11 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
             .AddBksTransaction<NoteText, NoteEnvelope, Created>(CancelFails, NoteOf<ApprovingNote>)
             .AddBksTransaction<NoteText, NoteEnvelope, Created>(ConfirmOutput, NoteOf<ApprovingNote>)
             .AddBksTransaction<NoteText, NoteEnvelope, Created>(SleepConfirm, NoteOf<ApprovingNote>)
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(ThrowsAfterExecute, NoteOf<ThrowingAfterExecute>)
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(ThrowsBeforeConfirm, NoteOf<ThrowingBeforeConfirm>)
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(CancelFailsThrows, NoteOf<ThrowingBeforeConfirm>)
+            .AddBksTransaction<NoteId, ReadEnvelope, ReadNote>(ReadThrows, read => read
+                .Envelope((seed, input) => new ReadEnvelope(seed, input)).Executor<ThrowingRead>())
             .AddBksTransaction<NoteId, ReadEnvelope, ReadNote>(ReadUndo, read => read
                 .Envelope((seed, input) => new ReadEnvelope(seed, input)).Executor<UndoingRead>())
             .AddBksTransaction<NoteText, KeyEnvelope, KeyStatus>(ReadsKey, key => key
@@ -294,6 +326,40 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
         {
             await persist(ct);
             return BksResult<ReadNote>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Engine, 62903, "recusa depois da spt"));
+        }
+    }
+
+    public sealed class ThrowingAfterExecute : BksTransactionalExecutor<NoteEnvelope, Created, Created>
+    {
+        protected override Task<BksResult<Created>> ApplyRuleAsync(NoteEnvelope envelope, Created validation, CancellationToken ct) =>
+            Task.FromResult(BksResult<Created>.Success(validation));
+
+        protected override async Task<BksResult<Created>> ExecuteAsync(NoteEnvelope envelope, BksSptCall<Created> persist, CancellationToken ct)
+        {
+            await persist(ct);
+            throw new InvalidOperationException("falha do executor depois da spt do Execute");
+        }
+    }
+
+    public sealed class ThrowingBeforeConfirm : BksTransactionalExecutor<NoteEnvelope, Created, Created>
+    {
+        protected override Task<BksResult<Created>> ApplyRuleAsync(NoteEnvelope envelope, Created validation, CancellationToken ct) =>
+            Task.FromResult(BksResult<Created>.Success(validation));
+
+        protected override Task<BksResult<Created>> ConfirmAsync(
+            NoteEnvelope envelope, Created output, BksSptCall<Created> persist, CancellationToken ct) =>
+            throw new InvalidOperationException("falha do executor antes da spt do Confirm");
+    }
+
+    public sealed class ThrowingRead : BksTransactionalExecutor<ReadEnvelope, ReadNote, ReadNote>
+    {
+        protected override Task<BksResult<ReadNote>> ApplyRuleAsync(ReadEnvelope envelope, ReadNote validation, CancellationToken ct) =>
+            Task.FromResult(BksResult<ReadNote>.Success(validation));
+
+        protected override async Task<BksResult<ReadNote>> ExecuteAsync(ReadEnvelope envelope, BksSptCall<ReadNote> persist, CancellationToken ct)
+        {
+            await persist(ct);
+            throw new InvalidOperationException("falha do executor depois da spt da consulta");
         }
     }
 

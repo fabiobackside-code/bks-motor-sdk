@@ -12,7 +12,16 @@ relacionada: [ADR-053, ADR-054, ADR-055, ADR-057]
 **Método semântico alvo:** Apply — `CancelAsync`
 **Agente:** implementador
 **Dependências:** TASK-090
-**Status:** Pendente
+**Status:** Concluída em 2026-12-01, na primeira tentativa do LOOP-4. O kit ganhou quatro códigos com
+executores que lançam, o gancho `CancelAfterExecute`, o `DefaultFailureCode` por teste e a leitura do
+`info_cancel`. Build com `0 Aviso(s) · 0 Erro(s)`; testes com `total: 552 · falhou: 7 · ignorados: 0`, todos
+os 7 novos ou ampliados:
+- cenário 67, casos a e b, e a borda `E21`: o `Cancel` não é chamado;
+- borda `E22`: o segundo erro é o `Business` padrão, e não o `50204`;
+- cenário 69, a borda `E23` e o `UncertainOutcomeTests` ampliado: a causa sai como `Business` padrão
+  (`60999`, ou `60777` nas options), e não `Infrastructure` `50203`.
+
+O cenário 68 já passa: a exceção depois do commit do `Confirm` não chama o `Cancel`.
 
 ---
 
@@ -40,10 +49,10 @@ Os testes novos falham: a exceção depois do `Execute` não chama o `Cancel`, e
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes: 67, 68 e 69; bordas `E21`, `E22` e `E23`
-- [ ] Os testes que já existiam seguem verdes; os novos falham pelo motivo previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes: 67, 68 e 69; bordas `E21`, `E22` e `E23`
+- [x] Os testes que já existiam seguem verdes; os novos falham pelo motivo previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

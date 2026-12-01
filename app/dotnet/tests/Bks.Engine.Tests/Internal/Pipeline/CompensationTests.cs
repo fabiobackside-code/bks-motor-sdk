@@ -1,3 +1,6 @@
+using System;
+using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Bks.Engine.Sessions.Results;
 using Bks.Engine.Tests.Sql;
@@ -105,6 +108,97 @@ public sealed class CompensationTests(PostgreSqlFixture fixture)
         AssertOnly(result, 62903);
         Assert.Null(result.TransactionId);
         Assert.Equal(before, await LogAndKeyAsync(database));
+    }
+
+    [Theory]
+    [InlineData(ThrowsAfterExecute, "k-67-a")]
+    [InlineData(ThrowsBeforeConfirm, "k-67-b")]
+    public async Task ExceptionAfterTheExecute_CompensatesWith50002(string code, string key)
+    {
+        await using var database = await _kit.CreateDatabaseAsync();
+        using var engine = _kit.Engine(database);
+
+        var result = await NoteAsync(engine, "olá", key, code);
+
+        AssertCancelAfterExecute(_kit.Calls.Masks, 18, 24);
+        PipelineTestKit.AssertFailure(result, BksErrorType.Infrastructure, BksErrorCodes.UnexpectedExecutionFailure);
+        Assert.Equal(BksErrorOrigin.Engine, result.Errors[0].Origin);
+        Assert.NotNull(result.TransactionId);
+        Assert.Equal($"3,{BksErrorCodes.UnexpectedExecutionFailure}", await KeyStateAsync(database, key));
+        Assert.Equal("P,R", await LogStateAsync(database, result.TransactionId));
+    }
+
+    [Fact]
+    public async Task QueryExceptionAfterTheSpt_CompensatesWithMask8_WithoutLogNorKey()
+    {
+        await using var database = await _kit.CreateDatabaseAsync();
+        using var engine = _kit.Engine(database);
+        var created = await NoteAsync(engine, "olá", "k-e21");
+        Assert.True(created.IsSuccess, Errors(created));
+        var before = await LogAndKeyAsync(database);
+        _kit.Calls.Clear();
+
+        var result = await ReadAsync(engine, created.TransactionId!.Value, null, ReadThrows);
+
+        AssertCancelAfterExecute(_kit.Calls.Masks, 2, 8);
+        PipelineTestKit.AssertFailure(result, BksErrorType.Infrastructure, BksErrorCodes.UnexpectedExecutionFailure);
+        Assert.Equal(before, await LogAndKeyAsync(database));
+    }
+
+    [Fact]
+    public async Task FailingCancelAfterAnException_Returns50002Then50204()
+    {
+        await using var database = await _kit.CreateDatabaseAsync();
+        using var engine = _kit.Engine(database);
+
+        var result = await NoteAsync(engine, "olá", "k-e22", CancelFailsThrows);
+
+        Assert.True(result.Errors.Count >= 2, Errors(result));
+        Assert.Equal(BksErrorCodes.UnexpectedExecutionFailure, result.Errors[0].Code);
+        Assert.Equal(BksErrorCodes.CompensationFailed, result.Errors[1].Code);
+    }
+
+    [Fact]
+    public async Task CallCancelledBetweenExecuteAndConfirm_CausesTheCancelWith50203()
+    {
+        await using var database = await _kit.CreateDatabaseAsync();
+        using var engine = _kit.Engine(database, defaultFailureCode: 60777);
+        using var call = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        _kit.CancelAfterExecute(call);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => NoteAsync(engine, "olá", "k-69", ct: call.Token));
+
+        var cancel = Assert.Single(_kit.Calls.Spt, spt => spt.Action == 24);
+        AssertCause(cancel, "Infrastructure", BksErrorCodes.CallCancelledBeforeConfirm);
+        Assert.Equal($"3,{BksErrorCodes.CallCancelledBeforeConfirm}", await KeyStateAsync(database, "k-69"));
+        Assert.Equal($"{BksErrorCodes.CallCancelledBeforeConfirm}", await CancelCauseCodeAsync(database, cancel.TransactionId));
+        Assert.Equal(0L, await SqlTestKit.ScalarAsync<long>(database, """
+            SELECT (SELECT count(*) FROM bks.business_log l WHERE l::text ~ '60777|60999')
+                 + (SELECT count(*) FROM bks.idempotency i WHERE i::text ~ '60777|60999')
+            """));
+    }
+
+    [Fact]
+    public async Task CallCancelledWithoutIdempotency_LogsThe50203_WithoutKey()
+    {
+        await using var database = await _kit.CreateDatabaseAsync();
+        using var engine = _kit.Engine(database);
+        using var call = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        _kit.CancelAfterExecute(call);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => NoteAsync(engine, "olá", null, NoKey, call.Token));
+
+        var cancel = Assert.Single(_kit.Calls.Spt, spt => spt.Action == 24);
+        AssertCause(cancel, "Infrastructure", BksErrorCodes.CallCancelledBeforeConfirm);
+        Assert.Equal("P,R", await LogStateAsync(database, cancel.TransactionId));
+        Assert.Equal($"{BksErrorCodes.CallCancelledBeforeConfirm}", await CancelCauseCodeAsync(database, cancel.TransactionId));
+        Assert.Equal(0L, await CountAsync(database, "bks.idempotency"));
+    }
+
+    private static void AssertCause(Bks.Engine.Internal.Ports.SptCall cancel, string type, int code)
+    {
+        var error = System.Text.Json.Nodes.JsonNode.Parse(cancel.PayloadJson)!["error"]!;
+        Assert.Equal((type, code), (error["type"]!.GetValue<string>(), error["code"]!.GetValue<int>()));
     }
 
     private static void AssertFirst<T>(BksResult<T> result, BksErrorType type, int code)

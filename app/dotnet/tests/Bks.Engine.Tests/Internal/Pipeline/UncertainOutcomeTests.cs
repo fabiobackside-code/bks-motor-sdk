@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using Bks.Engine.Hosting;
 using Bks.Engine.Internal.Ports;
 using Bks.Engine.Sessions.Results;
 using Bks.Engine.Sessions.Transactions;
@@ -32,7 +34,24 @@ public sealed class UncertainOutcomeTests(PostgreSqlFixture fixture)
             PipelineTestKit.ExecuteAsync<PipelineTestKit.NoteOutput>(provider, null, ct: cancellation.Token));
 
         AssertCancelAfterExecute(runner.Calls.Select(call => call.Action).ToList(), 18, 24);
-        Assert.False(runner.Calls.Last(call => call.Action == 24).Cancelled);
+        var cancel = runner.Calls.Last(call => call.Action == 24);
+        Assert.False(cancel.Cancelled);
+        var cause = JsonNode.Parse(cancel.Payload)!["error"]!;
+        Assert.Equal(("Infrastructure", BksErrorCodes.CallCancelledBeforeConfirm), (cause["type"]!.GetValue<string>(), cause["code"]!.GetValue<int>()));
+    }
+
+    [Fact]
+    public async Task ExceptionAfterTheCommittedConfirm_DoesNotCompensate()
+    {
+        var runner = new RecordingRunner();
+        using var provider = ExecutorTestKit.Build(runner, configure: services => services
+            .AddBksTransaction<PipelineTestKit.NoteInput, PipelineTestKit.NoteEnvelope, PipelineTestKit.NoteOutput>(ThrowsAfterConfirm, note => note
+                .Envelope((seed, input) => new PipelineTestKit.NoteEnvelope(seed, input)).Executor<ThrowingAfterConfirm>()));
+
+        await PipelineTestKit.ExecuteAsync<PipelineTestKit.NoteOutput>(provider, "k-68", ThrowsAfterConfirm);
+
+        Assert.Equal(1, runner.CountOf(BksAction.Confirm));
+        Assert.DoesNotContain(runner.Masks, mask => mask is 24 or 8);
     }
 
     [Fact]
@@ -84,7 +103,25 @@ public sealed class UncertainOutcomeTests(PostgreSqlFixture fixture)
         Assert.Equal("1,", await KeyStateAsync(database, "k-e9"));
     }
 
-    private sealed record ObservedCall(int Action, bool Cancelled);
+    private const string ThrowsAfterConfirm = "TEST.CONFIRM.THROWS.AFTER";
+
+    private sealed record ObservedCall(int Action, bool Cancelled, string Payload);
+
+    private sealed class ThrowingAfterConfirm
+        : BksTransactionalExecutor<PipelineTestKit.NoteEnvelope, PipelineTestKit.NoteOutput, PipelineTestKit.NoteOutput>
+    {
+        protected override Task<BksResult<PipelineTestKit.NoteOutput>> ApplyRuleAsync(
+            PipelineTestKit.NoteEnvelope envelope, PipelineTestKit.NoteOutput validation, CancellationToken ct) =>
+            Task.FromResult(BksResult<PipelineTestKit.NoteOutput>.Success(validation));
+
+        protected override async Task<BksResult<PipelineTestKit.NoteOutput>> ConfirmAsync(
+            PipelineTestKit.NoteEnvelope envelope, PipelineTestKit.NoteOutput output,
+            BksSptCall<PipelineTestKit.NoteOutput> persist, CancellationToken ct)
+        {
+            await persist(ct);
+            throw new InvalidOperationException("falha do executor depois da spt do Confirm");
+        }
+    }
 
     private sealed class CancellingRunner(CancellationTokenSource cancellation) : ISptRunner
     {
@@ -105,7 +142,7 @@ public sealed class UncertainOutcomeTests(PostgreSqlFixture fixture)
         {
             lock (_calls)
             {
-                _calls.Add(new ObservedCall(call.Action, ct.IsCancellationRequested));
+                _calls.Add(new ObservedCall(call.Action, ct.IsCancellationRequested, call.PayloadJson));
             }
 
             if (RecordingRunner.Has(call, BksAction.Execute))
