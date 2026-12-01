@@ -44,6 +44,7 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
     public const string ThrowsBeforeConfirm = "TEST.CONFIRM.THROWS";
     public const string ReadThrows = "TEST.READ.THROWS";
     public const string CancelFailsThrows = "TEST.CANCEL.FAILS.THROWS";
+    public const string Source = "TEST.SOURCE";
 
     public const string NoteSchema = PipelineTestKit.NoteInputSchema;
 
@@ -229,6 +230,8 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
             .AddBksTransaction<NoteText, NoteEnvelope, Created>(ThrowsAfterExecute, NoteOf<ThrowingAfterExecute>)
             .AddBksTransaction<NoteText, NoteEnvelope, Created>(ThrowsBeforeConfirm, NoteOf<ThrowingBeforeConfirm>)
             .AddBksTransaction<NoteText, NoteEnvelope, Created>(CancelFailsThrows, NoteOf<ThrowingBeforeConfirm>)
+            .AddBksTransaction<SourcedText, SourcedEnvelope, Created>(Source, sourced => sourced
+                .Envelope((seed, input) => new SourcedEnvelope(seed, input)).Executor<SourcedNote>())
             .AddBksTransaction<NoteId, ReadEnvelope, ReadNote>(ReadThrows, read => read
                 .Envelope((seed, input) => new ReadEnvelope(seed, input)).Executor<ThrowingRead>())
             .AddBksTransaction<NoteId, ReadEnvelope, ReadNote>(ReadUndo, read => read
@@ -248,6 +251,19 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
     public sealed record NoteText(string Text);
 
     public sealed record NoteId(long TransactionId);
+
+    public sealed record SourcedText(string Text, string? Source);
+
+    public sealed class SourcedEnvelope(BksEnvelopeSeed seed, SourcedText input) : BksTransactionEnvelope<Created>(seed)
+    {
+        public override BksActionMessage ToInputMessage() => BksActionMessage.From(input);
+    }
+
+    public sealed class SourcedNote : BksTransactionalExecutor<SourcedEnvelope, Created, Created>
+    {
+        protected override Task<BksResult<Created>> ApplyRuleAsync(SourcedEnvelope envelope, Created validation, CancellationToken ct) =>
+            Task.FromResult(BksResult<Created>.Success(validation));
+    }
 
     public sealed record Created([property: JsonPropertyName("transaction_id")] long TransactionId);
 

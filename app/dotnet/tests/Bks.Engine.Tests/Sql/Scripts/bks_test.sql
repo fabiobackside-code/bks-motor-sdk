@@ -1388,3 +1388,129 @@ BEGIN
     COMMIT;
 END;
 $$;
+
+-- Recusa no Execute com Business 62930 e o source que o payload traz; sem source string, o erro sai sem ele.
+CREATE OR REPLACE PROCEDURE bks_test.spt_test_source(
+    p_tenant_id          text,
+    p_user_id            text,
+    p_approver_id        text,
+    p_channel            text,
+    p_device_id          text,
+    p_transaction_code   text,
+    p_idempotency_key    text,
+    p_action             smallint,
+    p_expected_status    text,
+    p_target_status      text,
+    p_reference_date     date,
+    INOUT p_transaction_id bigint,
+    p_correlation_id     uuid,
+    p_trace_id           text,
+    p_span_id            text,
+    p_context            jsonb,
+    p_payload            jsonb,
+    INOUT p_payload_out  jsonb,
+    INOUT p_error        jsonb,
+    INOUT p_status       integer)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    c_validate   constant smallint := 1;
+    c_execute    constant smallint := 2;
+    c_confirm    constant smallint := 4;
+    c_cancel     constant smallint := 8;
+    c_register   constant smallint := 16;
+    c_persists   constant boolean  := true;
+    c_source     constant text     := 'bks_test.spt_test_source';
+    v_transition integer := p_action & (c_execute | c_confirm | c_cancel);
+    v_register   boolean := (p_action & c_register) <> 0 AND v_transition <> 0;
+    v_rows       integer;
+    v_text       text := p_payload ->> 'text';
+BEGIN
+    p_status := 0;
+    p_error := NULL;
+    p_payload_out := NULL;
+
+    -- [bloco] Validate
+    IF (p_action & c_validate) <> 0 THEN
+        IF coalesce(v_text, '') = '' THEN
+            p_status := 60100;
+            p_error := jsonb_build_object('type', 'Business', 'code', 60100,
+                'message', 'A nota precisa de texto.', 'source', c_source);
+            RETURN;
+        END IF;
+        IF v_transition = 0 THEN
+            RETURN;
+        END IF;
+    END IF;
+
+    -- [bloco] Guarda do registro
+    IF c_persists AND v_transition <> 0 AND (p_action & c_register) = 0 THEN
+        p_status := 50600;
+        p_error := jsonb_build_object('type', 'Infrastructure', 'code', 50600,
+            'message', 'A transação persiste, mas a chamada não traz o registro.', 'source', c_source);
+        RETURN;
+    END IF;
+
+    IF v_transition = 0 THEN
+        RETURN;
+    END IF;
+
+    BEGIN
+        -- [bloco] Registro, etapa 1
+        IF v_register THEN
+            CALL bks.spx_log_transaction(
+                p_stage => 1::smallint, p_action => p_action, p_tenant_id => p_tenant_id, p_channel => p_channel,
+                p_idempotency_key => p_idempotency_key, p_user_id => p_user_id, p_device_id => p_device_id,
+                p_transaction_code => p_transaction_code, p_approver_id => p_approver_id,
+                p_reference_date => p_reference_date, p_context => p_context, p_input => p_payload,
+                p_transaction_id => p_transaction_id, p_rows => v_rows);
+            IF v_rows = 0 THEN
+                RETURN;
+            END IF;
+        END IF;
+
+        -- [bloco] Execute
+        IF v_transition = c_execute THEN
+            p_status := 62930;
+            p_error := jsonb_build_object('type', 'Business', 'code', 62930, 'message', 'O Execute recusou.')
+                || CASE WHEN jsonb_typeof(p_payload -> 'source') = 'string'
+                        THEN jsonb_build_object('source', p_payload ->> 'source') ELSE '{}'::jsonb END;
+            RAISE EXCEPTION 'recusa 62930';
+        END IF;
+
+        -- [bloco] Confirm
+        IF v_transition = c_confirm THEN
+            UPDATE bks_sample.note SET confirmed = true
+            WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
+        END IF;
+
+        -- [bloco] Cancel
+        IF v_transition = c_cancel THEN
+            DELETE FROM bks_sample.note
+            WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
+        END IF;
+
+        -- [bloco] Registro, etapa 2
+        IF v_register THEN
+            CALL bks.spx_log_transaction(
+                p_stage => 2::smallint, p_action => p_action, p_tenant_id => p_tenant_id, p_channel => p_channel,
+                p_idempotency_key => p_idempotency_key, p_user_id => p_user_id, p_device_id => p_device_id,
+                p_transaction_code => p_transaction_code, p_output => p_payload_out,
+                p_error => CASE WHEN v_transition = c_cancel THEN coalesce(p_payload -> 'error', p_error) ELSE p_error END,
+                p_transaction_id => p_transaction_id, p_rows => v_rows);
+        END IF;
+    EXCEPTION
+        WHEN OTHERS THEN
+            IF p_status = 0 THEN
+                p_status := 50500;
+                p_error := jsonb_build_object('type', 'Infrastructure', 'code', 50500,
+                    'message', 'A spt falhou de forma inesperada.', 'source', c_source, 'sqlstate', SQLSTATE);
+            END IF;
+            p_payload_out := NULL;
+            RETURN;
+    END;
+
+    -- [bloco] COMMIT
+    COMMIT;
+END;
+$$;

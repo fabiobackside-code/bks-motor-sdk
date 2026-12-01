@@ -12,7 +12,20 @@ relacionada: [ADR-038, ADR-055, ADR-056, ADR-058]
 **Método semântico alvo:** Apply — `BksError` e `BksActionMessage`
 **Agente:** implementador
 **Dependências:** TASK-090
-**Status:** Pendente
+**Status:** Concluída em 2026-12-01, na primeira tentativa do LOOP-4. Nova `spt_test_source` no `bks_test`,
+que recusa no `Execute` com `62930` e o `source` do payload; o teste de fumaça passou a contar 12 procedures.
+A linha de catálogo dela é gravada pelo próprio teste, como nas demais `spt` de teste. Os testes leem
+`Application` por `Enum.TryParse` e pelo valor `5`, e a suíte compila sem o membro. A lista aprovada já
+traz `Application` e `From<T>`, sem o `From(object)`. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
+`total: 565 · falhou: 5 · ignorados: 0`, todos previstos:
+- cenário 70: `Application` não existe, e quatro dublês e o `StudentExecutor` usam a origem `Engine`;
+- cenário 71, com `source` preenchido: a fonte sai `SptReply.ErrorOf`;
+- cenário 73: o `From(object)` ainda está na superfície;
+- cenário 88: a guarda de superfície aprovada acusa `Application` e `From<T>`.
+
+Já passam o cenário 72, os casos de corpo e de `ToConfirmMessage` do 73, o 71 sem `source`, e as bordas
+`E24`, `E25` e `E26`; a `E26` usa a origem `(BksErrorOrigin)5`. O vocabulário fica com a TASK-094, junto
+do `VOCABULARIO.md`, e as notas de redação com a TASK-104.
 
 ---
 
@@ -43,10 +56,10 @@ Os testes novos falham: `Application` não existe, a fonte sai como `SptReply.Er
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes: 70, 71, 72, 73 e a parte de superfície do 88; bordas `E24`, `E25` e `E26`
-- [ ] Os testes que já existiam seguem verdes; os novos falham pelo motivo previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes: 70, 71, 72, 73 e a parte de superfície do 88; bordas `E24`, `E25` e `E26`
+- [x] Os testes que já existiam seguem verdes; os novos falham pelo motivo previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

@@ -1,5 +1,11 @@
 using System;
+using System.Linq;
+using System.Reflection;
+using Bks.Engine.Internal.Contract;
+using Bks.Engine.Sessions.Results;
 using Bks.Engine.Sessions.Transactions;
+using Bks.Engine.Tests.Internal.Pipeline;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Bks.Engine.Tests.Sessions.Transactions;
@@ -20,6 +26,61 @@ public sealed class ActionMessageTests
         Assert.Throws<ArgumentException>(() => BksActionMessage.From(envelope));
     }
 
+    [Fact]
+    public void From_KeepsARecordBody()
+    {
+        var body = new NoteBody("olá");
+
+        Assert.Same(body, BksActionMessage.From(body).Body);
+    }
+
+    [Fact]
+    public void Surface_HasNoObjectParameter_AndFromIsGenericNotNull()
+    {
+        var methods = typeof(BksActionMessage).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly);
+
+        Assert.DoesNotContain(methods, method => method.GetParameters().Any(parameter => parameter.ParameterType == typeof(object)));
+        var from = Assert.Single(methods, method => method.Name == nameof(BksActionMessage.From));
+        Assert.True(from.IsGenericMethodDefinition, "From não é genérico");
+        Assert.Equal((byte?)1, NullableAnnotation(from.GetGenericArguments()[0], from));
+    }
+
+    [Fact]
+    public void DefaultConfirmMessage_OverAnUnconstrainedOutput_CarriesTheOutput()
+    {
+        var output = new NoteOutput(41);
+        var envelope = new OpenEnvelope<NoteOutput>(new BksEnvelopeSeed(NoteContext(), "SAMPLE.NOTE"));
+
+        Assert.Same(output, envelope.ToConfirmMessage(output).Body);
+    }
+
+    [Fact]
+    public void From_KeepsAValueBody_AndTheMatchRefusesItAgainstAnObjectSchema()
+    {
+        var message = BksActionMessage.From(42);
+        using var provider = PipelineTestKit.Build(new PortLog());
+        using var scope = provider.CreateScope();
+
+        var errors = scope.ServiceProvider.GetRequiredService<MessageContract>().Check(PipelineTestKit.NoteRow(), message);
+
+        Assert.Equal(42, message.Body);
+        Assert.Contains(errors, error => error.Code == BksErrorCodes.BodyTypeMismatch);
+    }
+
+    // O compilador marca notnull com o byte 1 no parâmetro ou, na falta dele, no contexto do método ou do tipo.
+    private static byte? NullableAnnotation(Type parameter, MethodInfo method) =>
+        Flag(parameter.CustomAttributes, "NullableAttribute")
+        ?? Flag(method.CustomAttributes, "NullableContextAttribute")
+        ?? Flag(method.DeclaringType!.CustomAttributes, "NullableContextAttribute");
+
+    private static byte? Flag(System.Collections.Generic.IEnumerable<CustomAttributeData> attributes, string name) =>
+        attributes.FirstOrDefault(attribute => attribute.AttributeType.Name == name)?.ConstructorArguments[0].Value switch
+        {
+            byte value => value,
+            System.Collections.ObjectModel.ReadOnlyCollection<CustomAttributeTypedArgument> values => (byte)values[0].Value!,
+            _ => null,
+        };
+
     private static BksTransactionContext NoteContext() => new()
     {
         TenantId = "acme",
@@ -37,6 +98,13 @@ public sealed class ActionMessageTests
     };
 
     private sealed record NoteOutput(long TransactionId);
+
+    private sealed record NoteBody(string Text);
+
+    private sealed class OpenEnvelope<TOut>(BksEnvelopeSeed seed) : BksTransactionEnvelope<TOut>(seed)
+    {
+        public override BksActionMessage ToInputMessage() => BksActionMessage.From(new NoteBody("olá"));
+    }
 
     private sealed class NoteEnvelope(BksEnvelopeSeed seed, string text) : BksTransactionEnvelope<NoteOutput>(seed)
     {

@@ -22,7 +22,7 @@ public sealed class TestProcedureSmokeTests(PostgreSqlFixture fixture)
 
         await SqlTestKit.ApplyTestProceduresAsync(connection);
 
-        Assert.Equal(11L, await SqlTestKit.ScalarAsync<long>(connection, """
+        Assert.Equal(12L, await SqlTestKit.ScalarAsync<long>(connection, """
             SELECT count(*) FROM pg_proc AS p JOIN pg_namespace AS n ON n.oid = p.pronamespace
             WHERE n.nspname = 'bks_test' AND p.prokind = 'p'
             """));

@@ -59,6 +59,7 @@ F:Bks.Engine.Sessions.Results.BksErrorCodes.TransitionWithoutSptCall
 F:Bks.Engine.Sessions.Results.BksErrorCodes.TwoTransitionsInMask
 F:Bks.Engine.Sessions.Results.BksErrorCodes.UnexpectedExecutionFailure
 F:Bks.Engine.Sessions.Results.BksErrorCodes.UnexpectedSessionFailure
+F:Bks.Engine.Sessions.Results.BksErrorOrigin.Application
 F:Bks.Engine.Sessions.Results.BksErrorOrigin.Engine
 F:Bks.Engine.Sessions.Results.BksErrorOrigin.Network
 F:Bks.Engine.Sessions.Results.BksErrorOrigin.SqlBusiness
@@ -99,7 +100,7 @@ M:Bks.Engine.Sessions.Results.BksError.#ctor(Bks.Engine.Sessions.Results.BksErro
 M:Bks.Engine.Sessions.Results.BksResult`1.Failure(Bks.Engine.Sessions.Results.BksError)
 M:Bks.Engine.Sessions.Results.BksResult`1.Failure(System.Collections.Generic.IReadOnlyList{Bks.Engine.Sessions.Results.BksError})
 M:Bks.Engine.Sessions.Results.BksResult`1.Success(`0)
-M:Bks.Engine.Sessions.Transactions.BksActionMessage.From(System.Object)
+M:Bks.Engine.Sessions.Transactions.BksActionMessage.From``1(``0)
 M:Bks.Engine.Sessions.Transactions.BksEnvelopeSeed.#ctor(Bks.Engine.Sessions.Transactions.BksTransactionContext,System.String)
 M:Bks.Engine.Sessions.Transactions.BksTransactionContext.#ctor
 M:Bks.Engine.Sessions.Transactions.BksTransactionEnvelope`1.#ctor(Bks.Engine.Sessions.Transactions.BksEnvelopeSeed)
