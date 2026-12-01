@@ -28,7 +28,7 @@ internal sealed partial class PostgreSqlCatalogReader(ISessionConnection session
             return BksResult<CatalogEntry>.Failure(connection.Errors);
         }
 
-        var npgsql = ((PostgreSqlConnection)connection.Value!).Npgsql;
+        var npgsql = PostgreSqlConnection.Of(connection.Value!).Npgsql;
         CatalogEntry? row;
         try
         {
@@ -42,10 +42,8 @@ internal sealed partial class PostgreSqlCatalogReader(ISessionConnection session
 
         return row switch
         {
-            null => BksResult<CatalogEntry>.Failure(new BksError(
-                BksErrorType.Infrastructure, BksErrorOrigin.Engine, 50101, $"A transação {transactionCode} não tem linha ativa no catálogo.")),
-            _ when !SptName().IsMatch(row.SptName) => BksResult<CatalogEntry>.Failure(new BksError(
-                BksErrorType.Infrastructure, BksErrorOrigin.Engine, 50102, $"O spt_name de {transactionCode} está fora do formato schema.nome.")),
+            null => BksResult<CatalogEntry>.Failure(PostgreSqlErrors.CatalogEntryNotFound(transactionCode)),
+            _ when !SptName().IsMatch(row.SptName) => BksResult<CatalogEntry>.Failure(PostgreSqlErrors.SptNameOutOfFormat(transactionCode)),
             _ => BksResult<CatalogEntry>.Success(row),
         };
     }

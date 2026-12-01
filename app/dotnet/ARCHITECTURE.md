@@ -243,6 +243,7 @@ O dicionário normativo é `docs/canonical/VOCABULARIO.md`. Os tipos entregues a
 | `BksError` | `Sessions.Results` | natureza, origem, código, mensagem e fonte |
 | `BksErrorType` | `Sessions.Results` | natureza do erro |
 | `BksErrorOrigin` | `Sessions.Results` | origem do erro |
+| `BksErrorCodes` | `Sessions.Results` | os códigos do motor como constantes, pelo significado |
 | `IBksSecretProvider` | `Extensibility` | porta de segredo |
 | `BksSecret` | `Extensibility` | segredo que não se revela no texto |
 | `IBksSessionFactory` | `Sessions` | abre a sessão |

@@ -12,7 +12,12 @@ relacionada: [ADR-009, ADR-059]
 **Método semântico alvo:** Apply — `BksErrorCodes`
 **Agente:** implementador
 **Dependências:** TASK-089
-**Status:** Pendente
+**Status:** Concluída em 2026-12-01, na primeira tentativa do LOOP-4. Criado `BksErrorCodes`, com as 35
+constantes; as fábricas usam as constantes. Os literais do leitor do catálogo viraram as fábricas
+`PostgreSqlErrors.CatalogEntryNotFound` e `SptNameOutOfFormat`. Em `ActionMask` e `InMemorySecretProvider`,
+o literal deu lugar à constante, no mesmo ponto: a máscara não tem fábrica própria e a mensagem do segredo
+leva o nome. As constantes locais do `ActionGateway` saíram. `PostgreSqlConnection.Of` substitui os três
+casts. Build com `0 Aviso(s) · 0 Erro(s)`; testes com `total: 545 · falhou: 0 · ignorados: 0`.
 
 ---
 
@@ -42,10 +47,10 @@ Os cenários 74, 76 e 77 passam; o 75 passa, salvo o `50203`, que ninguém produ
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes: 74, 75 (sem o `50203`), 76 e 77
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes: 74, 75 (sem o `50203`), 76 e 77
+- [x] Os testes que já existiam seguem verdes
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

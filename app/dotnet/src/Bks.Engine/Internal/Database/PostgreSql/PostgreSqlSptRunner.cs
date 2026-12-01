@@ -20,7 +20,7 @@ internal sealed class PostgreSqlSptRunner(ISessionConnection session) : ISptRunn
             return BksResult<SptOutcome>.Failure(connection.Errors);
         }
 
-        await using var command = CommandOf(((PostgreSqlConnection)connection.Value!).Npgsql, call);
+        await using var command = CommandOf(PostgreSqlConnection.Of(connection.Value!).Npgsql, call);
         try
         {
             await using var reader = await command.ExecuteReaderAsync(ct);

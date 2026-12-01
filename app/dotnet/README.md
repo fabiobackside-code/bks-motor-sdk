@@ -74,7 +74,7 @@ builder.Services.AddBksEngine(options);
 | `ConnectionSecretName` | `"ConnectionString"` |
 | `Secrets` | vazio |
 | `DefaultFailureMessage` | `"Transação não concluída"` |
-| `DefaultFailureCode` | `60999`, entre 60000 e 69999 |
+| `DefaultFailureCode` | `60999` (`BksErrorCodes.TransactionNotCompleted`), entre 60000 e 69999 |
 
 Option inválida, ou uma segunda chamada de `AddBksEngine`, lança `BksCompositionException` na subida. A
 composição não abre conexão nem cria provider de telemetria.

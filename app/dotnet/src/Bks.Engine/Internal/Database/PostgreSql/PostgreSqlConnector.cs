@@ -33,5 +33,10 @@ internal sealed class PostgreSqlConnection(NpgsqlConnection connection) : IDatab
 {
     public NpgsqlConnection Npgsql { get; } = connection;
 
+    /// <summary>A conexão Npgsql por trás da porta; conexão de outro tipo é defeito de composição.</summary>
+    public static PostgreSqlConnection Of(IDatabaseConnection connection) =>
+        connection as PostgreSqlConnection
+        ?? throw new InvalidOperationException($"O adaptador PostgreSQL recebeu uma conexão {connection?.GetType().Name ?? "nula"}.");
+
     public ValueTask DisposeAsync() => Npgsql.DisposeAsync();
 }

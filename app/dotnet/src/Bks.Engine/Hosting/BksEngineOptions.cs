@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using Bks.Engine.Sessions.Results;
 
 namespace Bks.Engine.Hosting;
 
@@ -31,5 +32,5 @@ public sealed record BksEngineOptions
     public string DefaultFailureMessage { get; init; } = "Transação não concluída";
 
     /// <summary>Código do erro reportável que acompanha toda falha, entre 60000 e 69999.</summary>
-    public int DefaultFailureCode { get; init; } = 60999;
+    public int DefaultFailureCode { get; init; } = BksErrorCodes.TransactionNotCompleted;
 }

@@ -19,22 +19,30 @@ internal static class PostgreSqlErrors
     public static BksError Of(Exception exception, string? sptName = null) => exception switch
     {
         PostgresException { SqlState: UndefinedFunction } => new(
-            BksErrorType.Infrastructure, BksErrorOrigin.SqlRuntime, 50103, $"A spt {sptName} não existe no banco."),
+            BksErrorType.Infrastructure, BksErrorOrigin.SqlRuntime, BksErrorCodes.SptNotFound, $"A spt {sptName} não existe no banco."),
         PostgresException { SqlState: QueryCanceled } => Timeout(BksErrorOrigin.SqlRuntime),
         PostgresException postgres => new(
-            BksErrorType.Infrastructure, BksErrorOrigin.SqlRuntime, 50105, $"Falha do banco sem envelope, SQLSTATE {postgres.SqlState}."),
+            BksErrorType.Infrastructure, BksErrorOrigin.SqlRuntime, BksErrorCodes.DatabaseFailure, $"Falha do banco sem envelope, SQLSTATE {postgres.SqlState}."),
         _ when IsTimeout(exception) => Timeout(BksErrorOrigin.Network),
-        _ => new(BksErrorType.Infrastructure, BksErrorOrigin.Network, 50105, "Falha de conexão com o banco."),
+        _ => new(BksErrorType.Infrastructure, BksErrorOrigin.Network, BksErrorCodes.DatabaseFailure, "Falha de conexão com o banco."),
     };
 
     /// <summary>A conexão que não abre: sempre <c>50105</c>; o tempo esgotado na abertura é rede, não <c>spt</c>.</summary>
     public static BksError Unreachable(Exception exception) => exception is PostgresException postgres
-        ? new(BksErrorType.Infrastructure, BksErrorOrigin.SqlRuntime, 50105, $"Falha do banco sem envelope, SQLSTATE {postgres.SqlState}.")
-        : new(BksErrorType.Infrastructure, BksErrorOrigin.Network, 50105, "Falha de conexão com o banco.");
+        ? new(BksErrorType.Infrastructure, BksErrorOrigin.SqlRuntime, BksErrorCodes.DatabaseFailure, $"Falha do banco sem envelope, SQLSTATE {postgres.SqlState}.")
+        : new(BksErrorType.Infrastructure, BksErrorOrigin.Network, BksErrorCodes.DatabaseFailure, "Falha de conexão com o banco.");
+
+    /// <summary>O código sem linha ativa no catálogo.</summary>
+    public static BksError CatalogEntryNotFound(string transactionCode) =>
+        new(BksErrorType.Infrastructure, BksErrorOrigin.Engine, BksErrorCodes.CatalogEntryNotFound, $"A transação {transactionCode} não tem linha ativa no catálogo.");
+
+    /// <summary>O <c>spt_name</c> do catálogo fora do formato <c>schema.nome</c>.</summary>
+    public static BksError SptNameOutOfFormat(string transactionCode) =>
+        new(BksErrorType.Infrastructure, BksErrorOrigin.Engine, BksErrorCodes.CatalogEntryUnreadable, $"O spt_name de {transactionCode} está fora do formato schema.nome.");
 
     private static bool IsTimeout(Exception exception) =>
         exception is TimeoutException || exception.InnerException is TimeoutException;
 
     private static BksError Timeout(BksErrorOrigin origin) =>
-        new(BksErrorType.Infrastructure, origin, 50104, "O tempo limite da spt se esgotou.");
+        new(BksErrorType.Infrastructure, origin, BksErrorCodes.SptTimeout, "O tempo limite da spt se esgotou.");
 }

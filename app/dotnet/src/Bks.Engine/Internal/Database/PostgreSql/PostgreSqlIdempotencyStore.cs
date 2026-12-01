@@ -61,7 +61,7 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
         };
         try
         {
-            var value = await ((PostgreSqlConnection)connection.Value!).Npgsql.ExecuteScalarAsync<int?>(
+            var value = await PostgreSqlConnection.Of(connection.Value!).Npgsql.ExecuteScalarAsync<int?>(
                 new CommandDefinition(sql, parameters, cancellationToken: ct));
             return BksResult<int>.Success(value ?? 0);
         }

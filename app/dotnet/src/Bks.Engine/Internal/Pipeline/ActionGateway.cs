@@ -14,11 +14,6 @@ namespace Bks.Engine.Internal.Pipeline;
 internal sealed class ActionGateway(
     BksTransactionContext context, CatalogEntry row, ISptRunner runner, MessageContract contract, BksError cancellationCause)
 {
-    /// <summary>Tempo limite da <c>spt</c>: o desfecho fica em aberto e não compensa.</summary>
-    public const int TimeoutCode = 50104;
-
-    private const int OutputViolationCode = 50107;
-
     private bool _confirmed;
 
     /// <summary>Verdadeiro quando a regra mora na <c>spt</c> e a base não chama o <c>ApplyRuleAsync</c>.</summary>
@@ -33,8 +28,8 @@ internal sealed class ActionGateway(
     /// <summary>Verdadeiro quando a falha pede o <c>Cancel</c>: depois do <c>Execute</c> commitado, sem tempo esgotado.</summary>
     public bool ShouldCompensate(BksError? cause) =>
         ExecutedTransactionId is not null
-        && cause?.Code != TimeoutCode
-        && !(_confirmed && (cause is null || cause.Code == OutputViolationCode));
+        && cause?.Code != BksErrorCodes.SptTimeout
+        && !(_confirmed && (cause is null || cause.Code == BksErrorCodes.OutputViolatesOutputSchema));
 
     /// <summary>Chama o <c>Cancel</c> quando a falha pede, com token vivo, e devolve a falha, mais o <c>50204</c> se ele falhar.</summary>
     public async Task<BksResult<T>> CompensateAsync<T>(

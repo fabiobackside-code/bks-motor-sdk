@@ -7,6 +7,15 @@
 
 ---
 
+## 2026-12-01 · TASKs 089 e 090: as constantes de código
+
+A TASK-089 escreveu em vermelho os testes de `BksErrorCodes`, do número de código solto e de
+`PostgreSqlConnection.Of`. A TASK-090 criou o tipo com as 35 constantes, levou as fábricas a elas e trocou os
+casts pelo `Of`: `dotnet build` com `0 Aviso(s) · 0 Erro(s)` e `dotnet test` com
+`total: 545 · falhou: 0 · ignorados: 0`. Segue a TASK-091.
+
+---
+
 ## 2026-12-01 · CONTEXT v23 e a TASK-088, primeira da emenda
 
 O canonize levou ao CONTEXT v23 o que a emenda da 4a fixou, sem pergunta em aberto. A TASK-088 moveu os

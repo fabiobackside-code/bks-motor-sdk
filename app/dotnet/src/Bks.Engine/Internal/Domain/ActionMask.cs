@@ -17,7 +17,7 @@ internal static class ActionMask
         if (BitOperations.PopCount((uint)(action & Transitioners)) > 1)
         {
             return BksResult<ActionShape>.Failure(
-                new BksError(BksErrorType.Contract, BksErrorOrigin.Engine, 40006, "A máscara tem duas actions transicionadoras."));
+                new BksError(BksErrorType.Contract, BksErrorOrigin.Engine, BksErrorCodes.TwoTransitionsInMask, "A máscara tem duas actions transicionadoras."));
         }
 
         var transitions = (action & Transitioners) != 0;

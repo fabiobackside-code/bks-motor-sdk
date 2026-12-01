@@ -170,7 +170,7 @@ internal sealed class CompleteExecution(
     }
 
     // Tempo esgotado deixa o desfecho em aberto: a chave fica em 1 para a apuração.
-    private static bool IsTimeout<TOut>(BksResult<TOut> result) => result.Errors[0].Code == ActionGateway.TimeoutCode;
+    private static bool IsTimeout<TOut>(BksResult<TOut> result) => result.Errors[0].Code == BksErrorCodes.SptTimeout;
 
     private BksTransactionContext ContextOf<TIn>(ExecutionRequest<TIn> request, CatalogEntry row) => new()
     {
