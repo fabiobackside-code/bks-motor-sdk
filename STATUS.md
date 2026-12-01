@@ -85,7 +85,7 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | **v22**, rascunho, de 2026-12-01; absorve os `ADR-056` a `060` e as divergências aplicadas no kit; nenhuma pergunta em aberto |
+| CONTEXT | **v23**, rascunho, de 2026-12-01; absorve a emenda da 4a aprovada; nenhuma pergunta em aberto |
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, 27 tarefas em seis fases; T-00 a T-08 concluídas |
 | PRD (documento de requisitos do produto) | **v14**, rascunho, de 2026-12-01, sobre o CONTEXT v22; ganha `RN50`, as constantes de código, e `NF38`, o recurso assíncrono; o recorte em FEATs não muda |
 | FEAT das guardas | **concluída**: TASKs 001 a 028 |
@@ -100,15 +100,6 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 
 ## O que trava
 
-### O canônico está atrás da emenda da 4a
-
-O CONTEXT v22 não tem o que a especificação da emenda fixou em 2026-12-01: os 35 nomes do
-`BksErrorCodes`, que incluem os códigos do SQL do motor; a fonte da `spt` por fábrica `internal`, e não
-por construtor; o `50203` no `info_cancel` do log, sem coluna nova; a `CatalogEntry` em `Internal/Domain/`;
-e o `From<T>` com a fábrica não genérica do `ToConfirmMessage`. São mais novos que o canônico a
-`FEAT-transacao-executor.md`, o `TEST-transacao-executor.md`, o `INDEX-correcoes-4a.md` e as TASKs 088 a
-105. Quem destrava é o `/bks:canonize`; não bloqueia a T-09, que segue a FEAT aprovada.
-
 ### A emenda da 4a, a implementar
 
 A FEAT emendada corrige os três comportamentos da 4a diferentes das decisões e aplica a coluna "antes da
@@ -119,7 +110,7 @@ LOOP-4, na ordem do índice, com o Docker no ar.
 
 ### Revisão do canônico e do PRD
 
-O CONTEXT v22 e o PRD v14 estão em rascunho, à espera da revisão do autor.
+O CONTEXT v23 e o PRD v14 estão em rascunho, à espera da revisão do autor.
 
 ### Parecer de manutenibilidade: as três aplicações em Atenção
 
@@ -198,8 +189,7 @@ de cada tarefa em § 4.
 1. **T-09**: numa sessão nova na raiz do repositório, com o Docker no ar, `/bks:loop` sobre a TASK-088 e
    depois uma task por vez, na ordem de `specs/tasks/INDEX-correcoes-4a.md`, mostrando build e testes ao
    fim de cada uma.
-2. **`/bks:canonize`**, para levar ao CONTEXT o que a emenda fixou; pode rodar antes ou depois da T-09.
-3. **T-10 a T-15**: as FEATs 4b, 4c, 4d e a de telemetria. Só com elas, a revisão, a publicação e a
+2. **T-10 a T-15**: as FEATs 4b, 4c, 4d e a de telemetria. Só com elas, a revisão, a publicação e a
    avaliação final de 85 ou mais, sai o 1.0.0.
 
 **Depois do 1.0.0:** SQL Server, como minor, pelos `ADR-035` e `ADR-041`.
