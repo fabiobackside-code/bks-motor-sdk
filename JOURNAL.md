@@ -22,8 +22,8 @@ próximo passo é o canonize v22.
 | claude-opus-5-5 | 330 | 155.738 | 419.592 | 43.137.740 | 43.713.400 | US$ 29,6599 |
 | **TOTAL** | **330** | **155.738** | **419.592** | **43.137.740** | **43.713.400** | **US$ 29,6599** |
 
-Acumulado da sessão, desde o `/clear` da manhã. Os seis agentes, três pareceres, a fundamentação e a
-`nqsdk`, somaram 1.248.474 tokens, fora desta conta. Total do projeto no ledger: 825.000.601 tokens,
+Acumulado da sessão, desde o `/clear` da manhã. Os cinco agentes, três pareceres, a fundamentação e a
+`nqsdk`, somaram 1.248.487 tokens, fora desta conta. Total do projeto no ledger: 825.000.601 tokens,
 US$ 618,6979, estimados.
 
 ---
