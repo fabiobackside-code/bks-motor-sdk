@@ -12,7 +12,17 @@ relacionada: [ADR-009, ADR-059]
 **Método semântico alvo:** Apply — `BksErrorCodes`
 **Agente:** implementador
 **Dependências:** TASK-088
-**Status:** Pendente
+**Status:** Concluída em 2026-12-01, na primeira tentativa do LOOP-4. Escritos `BksErrorCodesTests`,
+`ErrorCodeLiteralDetector` com `ErrorCodeLiteralTests` e `PostgreSqlConnectionTests`; o inventário de guardas
+passou a 11 detectores. Os testes leem `BksErrorCodes` e `PostgreSqlConnection.Of` por reflexão, e a suíte
+compila sem a casca do tipo. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
+`total: 545 · falhou: 75 · ignorados: 0`, todos os 75 novos:
+- 72 de `BksErrorCodesTests`: o tipo não existe;
+- 2 de `PostgreSqlConnectionTests`: o `Of` não existe, e três arquivos fazem o cast direto;
+- 1 de `ErrorCodeLiteralTests`, o `NoViolation`: as fábricas e o `ActionGateway` têm literais.
+
+O detector ignora os limites de faixa, como o `60000` e o `69999` da validação de `DefaultFailureCode`:
+são faixa, não código. Os outros testes do detector já passam.
 
 ---
 
@@ -39,10 +49,10 @@ Os testes novos falham porque `BksErrorCodes` e `PostgreSqlConnection.Of` não e
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes: 74, 75, 76 e 77
-- [ ] Os testes que já existiam seguem verdes; os novos falham pelo motivo previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes: 74, 75, 76 e 77
+- [x] Os testes que já existiam seguem verdes; os novos falham pelo motivo previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
