@@ -316,7 +316,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 
 | O que | Onde |
 |---|---|
-| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v22, rascunho**, em dia; critério em `docs/prompts/prompt-canonize-2026-12-01b.md` |
+| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v23, rascunho**, em dia; critério em `docs/prompts/prompt-canonize-2026-12-01c.md` |
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md` |
 | PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v13, rascunho**, sobre o CONTEXT v21 |
 | Versões anteriores | `docs/history/` — CONTEXT v1 a v21, PRD v1 e v3 a v12, FEATs de guardas v1 |
@@ -327,7 +327,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | Tasks | `specs/tasks/TASK-001` a `TASK-087` — concluídas da 4a pendentes; índice em `INDEX-transacao-executor.md` |
 | Decisões | `decisions/ADR-001.md` a `ADR-060.md` |
 | Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
-| Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-12-01b.md` |
+| Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-12-01c.md` |
 | Pareceres de manutenibilidade | `outputs/maintainability/`, de 2026-11-24 e de 2026-12-01, e o `backlog-1.0.0.md`; critério em `docs/prompts/prompt-maintainability-2026-12-01.md`, e os scripts de medição em `docs/prompts/maintainability-tools/` |
 | Fundamentação | `outputs/references/bks-motor-sdk_fundamentacao_v2_2026-12-01.html` e o catálogo JSON ao lado; a v1 segue na mesma pasta |
 | Divergências entre o kit e o motor | `outputs/run/divergencias-kit.md`, aplicadas |
