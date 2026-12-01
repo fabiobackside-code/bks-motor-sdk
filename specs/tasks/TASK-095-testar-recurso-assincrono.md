@@ -12,7 +12,16 @@ relacionada: [ADR-053]
 **Método semântico alvo:** Apply — leitura do schema
 **Agente:** implementador
 **Dependências:** TASK-094
-**Status:** Pendente
+**Status:** Concluída em 2026-12-01, na primeira tentativa do LOOP-4. Criados `SchemaReaderTests`,
+`ConfigureAwaitDetector` com `ConfigureAwaitTests` e `TransactionRegistrationTests`; o inventário de guardas
+passou a 12 detectores. O teste do span filtra pelo `TraceId` de uma atividade do próprio teste, porque o
+`ActivityListener` é global e capta spans dos testes em paralelo. Os testes leem `ReadAsync` por reflexão.
+Build com `0 Aviso(s) · 0 Erro(s)`; testes com `total: 581 · falhou: 6 · ignorados: 0`, todos previstos:
+- cenário 78: o `GetAwaiter().GetResult()` do `SchemaReader`; o schema ilegível sem `bks.exception.type`; o
+  `ReadAsync` que não existe, no teste do token cancelado;
+- cenário 79: os `await` do motor sem `ConfigureAwait(false)`;
+- cenário 80: o `in` de `ITransactionBinding`;
+- borda `E27`: falha também, porque lê pelo `ReadAsync`, que não existe; não passa antes da TASK-096.
 
 ---
 
@@ -39,10 +48,10 @@ Os testes novos falham pelos motivos do contexto. A `E27` pode já passar; o Sta
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes: 78, 79 e 80; borda `E27`
-- [ ] Os testes que já existiam seguem verdes; os novos falham pelo motivo previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes: 78, 79 e 80; borda `E27`
+- [x] Os testes que já existiam seguem verdes; os novos falham pelo motivo previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

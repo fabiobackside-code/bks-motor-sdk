@@ -7,6 +7,18 @@
 
 ---
 
+## 2026-12-01 · TASK-095: o recurso assíncrono em vermelho
+
+A TASK-095 escreveu os cenários 78 a 80 e a borda `E27`, com a guarda nova de `ConfigureAwait(false)`, a
+décima segunda do inventário: `dotnet build` com `0 Aviso(s) · 0 Erro(s)` e `dotnet test` com
+`total: 581 · falhou: 6 · ignorados: 0`, os 6 previstos. A sessão parou aqui; segue a TASK-096.
+
+| Sessão | Modelo | Mensagens | Saída | Leitura de cache | Custo estimado |
+|---|---|---:|---:|---:|---:|
+| `a1d3952f` | claude-opus-5-5 | 216 | 214.210 | 45.027.437 | US$ 33,61 |
+
+---
+
 ## 2026-12-01 · TASKs 093 e 094: origem `Application`, fonte da `spt` e `From<T>`
 
 A TASK-093 escreveu em vermelho os cenários 70 a 73 e a parte de superfície do 88, com a `spt_test_source`

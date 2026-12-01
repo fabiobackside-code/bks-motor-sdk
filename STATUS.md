@@ -3,8 +3,8 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-01, T-08 do plano de fechamento: PRD v14 e a emenda da 4a especificada e
-> aprovada, com FEAT, TEST, índice e as TASKs 088 a 105; próximo passo, a T-09, o LOOP-4 da emenda
+> Última atualização: 2026-12-01, T-09 do plano de fechamento em curso: TASKs 088 a 095 da emenda da 4a
+> concluídas; a 095 deixa 6 testes vermelhos previstos; próximo passo, a TASK-096
 
 ---
 
@@ -23,8 +23,37 @@ código dela foi escrito ainda.
 
 ## Fase atual
 
-**Emenda da 4a em implementação: TASKs 088 a 094 concluídas em 2026-12-01, com a suíte verde
-(565 testes); faltam as TASKs 095 a 105.** Antes dela, a
+**Emenda da 4a em implementação: TASKs 088 a 095 concluídas em 2026-12-01; a 095 deixa 6 testes
+vermelhos previstos (581 no total), que a 096 fecha; faltam as TASKs 096 a 105.**
+
+### Emenda da 4a: o concluído e o que vem
+
+Concluído, com build `0 Aviso(s) · 0 Erro(s)` em cada task:
+
+| TASK | Entrega | Testes ao fim |
+|---|---|---|
+| 088 | códigos de teste em `629xx` e a guarda da faixa do exemplo | 459 · 0 falhas |
+| 089 | testes das constantes, do número solto e do `PostgreSqlConnection.Of`, em vermelho | 545 · 75 previstas |
+| 090 | `BksErrorCodes` com 35 constantes, fábricas nas constantes, `Of` no lugar dos casts | 545 · 0 |
+| 091 | testes da exceção que compensa e do `50203`, em vermelho | 552 · 7 previstas |
+| 092 | exceção depois do `Execute` compensa com `50002`; cancelamento causa `50203` | 553 · 0 |
+| 093 | testes da origem `Application`, da fonte da `spt` e do `From<T>`, em vermelho | 565 · 5 previstas |
+| 094 | `Application = 5`, `BksError.Declared` com a fonte da `spt`, `From<T>` | 565 · 0 |
+| 095 | testes do schema assíncrono, da guarda de `ConfigureAwait` e da variância, em vermelho | 581 · 6 previstas |
+
+O que vem, na ordem do índice:
+
+| TASK | O que faz |
+|---|---|
+| 096 | `SchemaReader.ReadAsync` sem bloqueio, `ConfigureAwait(false)` em todo `await` do motor, `ITransactionBinding` sem `in` |
+| 097 e 098 | forma interna: `ActionMask.Compose` e `SptReply.Translate` pela `CatalogEntry`, que vai a `Internal/Domain/`; compensação em sequência; a parte de JSON da C12. A 098 ajusta o `BksErrorCodesTests`, que chama `ActionMask.Compose` com os `bool` |
+| 099 e 100 | SQL do motor, S1 a S5 |
+| 101 e 102 | API de exemplo, A1 a A9 |
+| 103 | comentários da suíte em português |
+| 104 | documentação da emenda: tabela de códigos no `ARCHITECTURE.md`, notas de redação dos `ADR-056` e `057`, `README`s do `app/sql/` |
+| 105 | validação de ponta a ponta |
+
+Depois da emenda: T-10 a T-15, as FEATs 4b, 4c, 4d e a de telemetria, até o 1.0.0. Antes dela, a
 **implementação da 4a, `FEAT-transacao-executor`: TASKs 059 a 087, todas as 29 concluídas.** Verificações de
 2026-11-23 e 2026-11-24, com o Docker no ar:
 
@@ -109,6 +138,11 @@ do SQL. A extração da `[20]` do `CompleteExecution` e a `IInFlightMark` ficara
 autor nesta sessão; o checklist da T-08 no plano foi corrigido para isso. As TASKs 088 a 105 rodam pelo
 LOOP-4, na ordem do índice, com o Docker no ar.
 
+### Canônico e TASKs da emenda
+
+Os arquivos `specs/tasks/TASK-088` a `095` são mais novos que o CONTEXT v23, mas só pelo Status de
+conclusão: nenhuma decisão nova. O `/bks:canonize` pode esperar o fim da emenda, na TASK-105.
+
 ### Revisão do canônico e do PRD
 
 O CONTEXT v23 e o PRD v14 estão em rascunho, à espera da revisão do autor.
@@ -187,14 +221,14 @@ extensão de arquivo de chave. Para passar código assim, use um script num arqu
 O caminho até o 1.0.0 está em `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, § 5, com o prompt
 de cada tarefa em § 4.
 
-1. **T-09**: com o Docker no ar, `/bks:loop` sobre a TASK-095 e depois uma task por vez, na ordem de `specs/tasks/INDEX-correcoes-4a.md`, mostrando build e testes ao
+1. **T-09**: com o Docker no ar, `/bks:loop` sobre a TASK-096 e depois uma task por vez, na ordem de `specs/tasks/INDEX-correcoes-4a.md`, mostrando build e testes ao
    fim de cada uma.
 2. **T-10 a T-15**: as FEATs 4b, 4c, 4d e a de telemetria. Só com elas, a revisão, a publicação e a
    avaliação final de 85 ou mais, sai o 1.0.0.
 
 **Depois do 1.0.0:** SQL Server, como minor, pelos `ADR-035` e `ADR-041`.
 
-**Git:** o trabalho de 2026-12-01 até a T-08 está commitado no `master` local, no commit do `/bks:save` desta sessão. Nada foi enviado ao `origin`, que
+**Git:** o trabalho de 2026-12-01, da T-08 à TASK-095, está commitado no `master` local, um commit por task. Nada foi enviado ao `origin`, que
 segue vazio. O branch local é `master`. O `outputs/run/status-canvas.md`, um espelho gerado e desatualizado
 do STATUS, segue sem rastreio, à espera de decisão do autor.
 
@@ -214,6 +248,9 @@ notas de redação, nos `ADR-056` e `057`, entram na TASK-104.
 | O `ToConfirmMessage` padrão usa fábrica `internal` não genérica, sem restringir o `TOut` | FEAT, regra 89 |
 | O `BksErrorCodes` fica em `Sessions.Results`, com nomes pelo significado e os códigos do SQL do motor | FEAT, regra 90 |
 | A `CatalogEntry` passa a `Internal/Domain/` | FEAT, regra 96 |
+| Os erros do leitor do catálogo viram fábricas em `PostgreSqlErrors`; `ActionMask` e o provedor de segredo usam a constante no ponto | TASK-090, Status |
+| `BksError.Source` ganha `private init`, para a fábrica `Declared` gravar a fonte | TASK-094, Status |
+| O teste de span filtra pelo `TraceId` do próprio teste: o `ActivityListener` é global | TASK-095, Status |
 
 As decisões de implementação da 4a, registradas aqui até 2026-11-24, estão na tabela desta seção no
 `STATUS.md` do commit `23d1ffc`; as que dão forma ao código estão também no `app/dotnet/ARCHITECTURE.md`.

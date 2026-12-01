@@ -12,7 +12,7 @@ namespace Bks.Engine.Tests.Architecture;
 public sealed class GuardInventoryTests
 {
     private const string ArchitectureNamespace = "Bks.Engine.Tests.Architecture";
-    private const int GuardCount = 11;
+    private const int GuardCount = 12;
     private const int MinimumArchitectureTests = 30;
 
     private static readonly string[] RequiredPrefixes = ["NoViolation", "DetectsPlanted", "AcceptsLegitimate"];
@@ -28,7 +28,7 @@ public sealed class GuardInventoryTests
         .Where(method => method.GetCustomAttribute<FactAttribute>() is not null);
 
     [Fact]
-    public void Inventory_HasElevenDetectors()
+    public void Inventory_HasTwelveDetectors()
     {
         Assert.Equal(GuardCount, Detectors.Count);
     }
