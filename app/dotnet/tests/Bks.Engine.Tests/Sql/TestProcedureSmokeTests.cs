@@ -42,7 +42,7 @@ public sealed class TestProcedureSmokeTests(PostgreSqlFixture fixture)
     }
 
     [Theory]
-    [InlineData("bks_test.spt_test_execute_fails", 62202, "Business")]
+    [InlineData("bks_test.spt_test_execute_fails", 62902, "Business")]
     [InlineData("bks_test.spt_test_business_59000", 59000, "Business")]
     [InlineData("bks_test.spt_test_raise", 50500, "Infrastructure")]
     public async Task Execute_ReturnsTheStatus_OfTheProcedure(string procedure, int status, string type)
@@ -66,8 +66,8 @@ public sealed class TestProcedureSmokeTests(PostgreSqlFixture fixture)
     }
 
     [Theory]
-    [InlineData("bks_test.spt_test_confirm_refuses", 62204)]
-    [InlineData("bks_test.spt_test_cancel_fails", 62204)]
+    [InlineData("bks_test.spt_test_confirm_refuses", 62904)]
+    [InlineData("bks_test.spt_test_cancel_fails", 62904)]
     [InlineData("bks_test.spt_test_no_confirm_block", 0)]
     [InlineData("bks_test.spt_test_sleep_confirm", 0)]
     public async Task Confirm_ReturnsTheStatus_OfTheProcedure(string procedure, int status)
@@ -106,7 +106,7 @@ public sealed class TestProcedureSmokeTests(PostgreSqlFixture fixture)
     }
 
     [Theory]
-    [InlineData("""{"bks": {"rule_in_spt": true}}""", 62207)]
+    [InlineData("""{"bks": {"rule_in_spt": true}}""", 62907)]
     [InlineData("""{"bks": {"rule_in_spt": false}}""", 0)]
     [InlineData("{}", 0)]
     [InlineData(null, 0)]

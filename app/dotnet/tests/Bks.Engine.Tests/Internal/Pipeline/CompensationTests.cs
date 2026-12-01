@@ -57,8 +57,8 @@ public sealed class CompensationTests(PostgreSqlFixture fixture)
         Assert.NotNull(result.TransactionId);
         Assert.Equal("P,R", await LogStateAsync(database, result.TransactionId));
         Assert.Equal(0L, await CountAsync(database, "bks_sample.note"));
-        Assert.Equal("3,62203", await KeyStateAsync(database, "k-29"));
-        AssertOnly(result, 62203);
+        Assert.Equal("3,62903", await KeyStateAsync(database, "k-29"));
+        AssertOnly(result, 62903);
     }
 
     [Fact]
@@ -70,8 +70,8 @@ public sealed class CompensationTests(PostgreSqlFixture fixture)
         var result = await NoteAsync(engine, "olá", "k-30", ConfirmRefuses);
 
         Assert.Contains(24, _kit.Calls.Masks);
-        Assert.Equal("3,62204", await KeyStateAsync(database, "k-30"));
-        AssertFirst(result, BksErrorType.Business, 62204);
+        Assert.Equal("3,62904", await KeyStateAsync(database, "k-30"));
+        AssertFirst(result, BksErrorType.Business, 62904);
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public sealed class CompensationTests(PostgreSqlFixture fixture)
         var result = await NoteAsync(engine, "olá", "k-31", CancelFails);
 
         Assert.True(result.Errors.Count >= 2, Errors(result));
-        Assert.Equal((BksErrorType.Business, 62204), (result.Errors[0].Type, result.Errors[0].Code));
+        Assert.Equal((BksErrorType.Business, 62904), (result.Errors[0].Type, result.Errors[0].Code));
         Assert.Equal((BksErrorType.Infrastructure, 50204), (result.Errors[1].Type, result.Errors[1].Code));
         Assert.Equal("P,-", await LogStateAsync(database, result.TransactionId));
         Assert.Equal("1,", await KeyStateAsync(database, "k-31"));
@@ -102,7 +102,7 @@ public sealed class CompensationTests(PostgreSqlFixture fixture)
         var result = await ReadAsync(engine, created.TransactionId!.Value, null, ReadUndo);
 
         AssertCancelAfterExecute(_kit.Calls.Masks, 2, 8);
-        AssertOnly(result, 62203);
+        AssertOnly(result, 62903);
         Assert.Null(result.TransactionId);
         Assert.Equal(before, await LogAndKeyAsync(database));
     }

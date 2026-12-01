@@ -7,6 +7,15 @@
 
 ---
 
+## 2026-12-01 · CONTEXT v23 e a TASK-088, primeira da emenda
+
+O canonize levou ao CONTEXT v23 o que a emenda da 4a fixou, sem pergunta em aberto. A TASK-088 moveu os
+códigos de teste de `622xx` para `629xx` e ganhou a guarda do cenário 94, na primeira tentativa:
+`dotnet build` com `0 Aviso(s) · 0 Erro(s)` e `dotnet test` com `total: 459 · falhou: 0 · ignorados: 0`.
+Segue a TASK-089.
+
+---
+
 ## 2026-12-01 · Emenda da 4a especificada: FEAT, TEST e as TASKs 088 a 105
 
 O PRD foi à v14, sobre o CONTEXT v22, com as constantes de código e o recurso assíncrono. A T-08 especificou

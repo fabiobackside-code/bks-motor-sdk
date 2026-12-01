@@ -162,7 +162,7 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
                                FROM bks.business_log WHERE transaction_id = {transactionId?.ToString() ?? "NULL"}), 'none')
             """);
 
-    /// <summary>The key as status and the error code: <c>2,</c>, <c>3,62203</c>, or <c>none</c> without a row.</summary>
+    /// <summary>The key as status and the error code: <c>2,</c>, <c>3,62903</c>, or <c>none</c> without a row.</summary>
     public static Task<string> KeyStateAsync(NpgsqlConnection database, string key) =>
         SqlTestKit.ScalarAsync<string>(database, $"""
             SELECT coalesce((SELECT status || ',' || coalesce(error ->> 'code', '')
@@ -261,7 +261,7 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
     public sealed class RefusingNote : BksTransactionalExecutor<NoteEnvelope, Created, Created>
     {
         protected override Task<BksResult<Created>> ApplyRuleAsync(NoteEnvelope envelope, Created validation, CancellationToken ct) =>
-            Task.FromResult(BksResult<Created>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Engine, 62201, "recusa da regra")));
+            Task.FromResult(BksResult<Created>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Engine, 62901, "recusa da regra")));
     }
 
     public sealed class NoCallNote : BksTransactionalExecutor<NoteEnvelope, Created, Created>
@@ -281,7 +281,7 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
         protected override async Task<BksResult<Created>> ExecuteAsync(NoteEnvelope envelope, BksSptCall<Created> persist, CancellationToken ct)
         {
             await persist(ct);
-            return BksResult<Created>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Engine, 62203, "recusa depois da spt"));
+            return BksResult<Created>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Engine, 62903, "recusa depois da spt"));
         }
     }
 
@@ -293,7 +293,7 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
         protected override async Task<BksResult<ReadNote>> ExecuteAsync(ReadEnvelope envelope, BksSptCall<ReadNote> persist, CancellationToken ct)
         {
             await persist(ct);
-            return BksResult<ReadNote>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Engine, 62203, "recusa depois da spt"));
+            return BksResult<ReadNote>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Engine, 62903, "recusa depois da spt"));
         }
     }
 
@@ -308,8 +308,8 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
         protected override Task<BksResult<Created>> ApplyRuleAsync(NoteEnvelope envelope, Created validation, CancellationToken ct) =>
             Task.FromResult(envelope.Text switch
             {
-                "recusar" => BksResult<Created>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Engine, 62207, "recusa da regra")),
-                "recusar-no-execute" => BksResult<Created>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Engine, 62208, "recusa da regra")),
+                "recusar" => BksResult<Created>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Engine, 62907, "recusa da regra")),
+                "recusar-no-execute" => BksResult<Created>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Engine, 62908, "recusa da regra")),
                 _ => BksResult<Created>.Success(validation),
             });
     }

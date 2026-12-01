@@ -12,7 +12,10 @@ relacionada: [ADR-054]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** nenhuma
-**Status:** Pendente
+**Status:** Concluída em 2026-12-01, na primeira tentativa do LOOP-4. Os códigos `622xx` de teste
+passaram a `629xx` em nove arquivos: `bks_test.sql` e oito da suíte; nenhum era código da API de exemplo.
+O `TestCodeRangeTests` cobre o cenário 94. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
+`total: 459 · falhou: 0 · ignorados: 0`.
 
 ---
 
@@ -38,10 +41,10 @@ O cenário 94 passa, e a suíte inteira segue verde: a troca não muda comportam
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes: 94
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes: 94
+- [x] Os testes que já existiam seguem verdes
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

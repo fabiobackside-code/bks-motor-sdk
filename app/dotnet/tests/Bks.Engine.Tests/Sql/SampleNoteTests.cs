@@ -116,7 +116,7 @@ public sealed class SampleNoteTests(PostgreSqlFixture fixture)
     }
 
     [Theory]
-    [InlineData("""{"compensation": true, "error": {"type": "Business", "code": 62205, "message": "m", "source": "s"}}""", 62205)]
+    [InlineData("""{"compensation": true, "error": {"type": "Business", "code": 62905, "message": "m", "source": "s"}}""", 62905)]
     [InlineData("""{"compensation": true}""", 60999)]
     public async Task Cancel_ConcludesTheKey_WithThePayloadError_WhenPresent(string payload, int code)
     {

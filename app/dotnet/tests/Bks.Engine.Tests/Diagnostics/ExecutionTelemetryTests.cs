@@ -109,7 +109,7 @@ public sealed class ExecutionTelemetryTests
 
     private static SptOutcome RefuseTheExecute(SptCall call) =>
         RecordingRunner.Has(call, BksAction.Execute)
-            ? new SptOutcome(62206, null, """{"type":"Business","code":62206,"message":"recusa do Execute"}""", 0)
+            ? new SptOutcome(62906, null, """{"type":"Business","code":62906,"message":"recusa do Execute"}""", 0)
             : RecordingRunner.Ok(call);
 
     private static async Task<BksResult<NoteOutput>> RunWithTextAsync(ServiceProvider provider, string text)

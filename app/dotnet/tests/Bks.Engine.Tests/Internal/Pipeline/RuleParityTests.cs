@@ -29,8 +29,8 @@ public sealed class RuleParityTests(PostgreSqlFixture fixture)
     }
 
     [Theory]
-    [InlineData("recusar", 62207)]
-    [InlineData("recusar-no-execute", 62208)]
+    [InlineData("recusar", 62907)]
+    [InlineData("recusar-no-execute", 62908)]
     public async Task Refused_FailsTheKeyTheSameWayInBothModes(string text, int code)
     {
         await using var database = await _kit.CreateDatabaseAsync();

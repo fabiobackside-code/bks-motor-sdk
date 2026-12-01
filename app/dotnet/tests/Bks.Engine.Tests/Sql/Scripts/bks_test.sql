@@ -129,7 +129,7 @@ BEGIN
 END;
 $$;
 
--- Recusa no Execute com Business 62202.
+-- Recusa no Execute com Business 62902.
 CREATE OR REPLACE PROCEDURE bks_test.spt_test_execute_fails(
     p_tenant_id          text,
     p_user_id            text,
@@ -211,10 +211,10 @@ BEGIN
 
         -- [bloco] Execute
         IF v_transition = c_execute THEN
-            p_status := 62202;
-            p_error := jsonb_build_object('type', 'Business', 'code', 62202,
+            p_status := 62902;
+            p_error := jsonb_build_object('type', 'Business', 'code', 62902,
                 'message', 'O Execute recusou.', 'source', c_source);
-            RAISE EXCEPTION 'recusa 62202';
+            RAISE EXCEPTION 'recusa 62902';
         END IF;
 
         -- [bloco] Confirm
@@ -254,7 +254,7 @@ BEGIN
 END;
 $$;
 
--- Recusa no Confirm com Business 62204.
+-- Recusa no Confirm com Business 62904.
 CREATE OR REPLACE PROCEDURE bks_test.spt_test_confirm_refuses(
     p_tenant_id          text,
     p_user_id            text,
@@ -343,10 +343,10 @@ BEGIN
 
         -- [bloco] Confirm
         IF v_transition = c_confirm THEN
-            p_status := 62204;
-            p_error := jsonb_build_object('type', 'Business', 'code', 62204,
+            p_status := 62904;
+            p_error := jsonb_build_object('type', 'Business', 'code', 62904,
                 'message', 'O Confirm recusou.', 'source', c_source);
-            RAISE EXCEPTION 'recusa 62204';
+            RAISE EXCEPTION 'recusa 62904';
         END IF;
 
         -- [bloco] Cancel
@@ -380,7 +380,7 @@ BEGIN
 END;
 $$;
 
--- Recusa no Confirm com Business 62204 e falha no Cancel sem preencher p_status.
+-- Recusa no Confirm com Business 62904 e falha no Cancel sem preencher p_status.
 CREATE OR REPLACE PROCEDURE bks_test.spt_test_cancel_fails(
     p_tenant_id          text,
     p_user_id            text,
@@ -469,10 +469,10 @@ BEGIN
 
         -- [bloco] Confirm
         IF v_transition = c_confirm THEN
-            p_status := 62204;
-            p_error := jsonb_build_object('type', 'Business', 'code', 62204,
+            p_status := 62904;
+            p_error := jsonb_build_object('type', 'Business', 'code', 62904,
                 'message', 'O Confirm recusou.', 'source', c_source);
-            RAISE EXCEPTION 'recusa 62204';
+            RAISE EXCEPTION 'recusa 62904';
         END IF;
 
         -- [bloco] Cancel
@@ -1302,8 +1302,8 @@ BEGIN
         END IF;
         -- Ponto de regra: só age com v_rule_in_spt, lido de p_context -> 'bks' ->> 'rule_in_spt'.
         IF v_rule_in_spt AND v_text = 'recusar' THEN
-            p_status := 62207;
-            p_error := jsonb_build_object('type', 'Business', 'code', 62207,
+            p_status := 62907;
+            p_error := jsonb_build_object('type', 'Business', 'code', 62907,
                 'message', 'A regra na spt recusou no Validate.', 'source', c_source);
             RETURN;
         END IF;
@@ -1342,10 +1342,10 @@ BEGIN
         IF v_transition = c_execute THEN
             -- Ponto de regra: só age com v_rule_in_spt, lido de p_context -> 'bks' ->> 'rule_in_spt'.
             IF v_rule_in_spt AND v_text = 'recusar-no-execute' THEN
-                p_status := 62208;
-                p_error := jsonb_build_object('type', 'Business', 'code', 62208,
+                p_status := 62908;
+                p_error := jsonb_build_object('type', 'Business', 'code', 62908,
                     'message', 'A regra na spt recusou no Execute.', 'source', c_source);
-                RAISE EXCEPTION 'recusa 62208';
+                RAISE EXCEPTION 'recusa 62908';
             END IF;
             INSERT INTO bks_sample.note (tenant_id, transaction_id, text)
             VALUES (p_tenant_id, p_transaction_id, v_text);

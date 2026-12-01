@@ -127,9 +127,9 @@ public sealed class HappyPathTests(PostgreSqlFixture fixture)
     }
 
     [Theory]
-    [InlineData(RefusingRule, "olá", 62201)]
+    [InlineData(RefusingRule, "olá", 62901)]
     [InlineData(Note, "", 60100)]
-    [InlineData(ExecuteFails, "olá", 62202)]
+    [InlineData(ExecuteFails, "olá", 62902)]
     public async Task FailureBeforeTheExecuteCommit_FailsTheKey_WithoutLogNorCancel(string code, string text, int error)
     {
         await using var database = await _kit.CreateDatabaseAsync();
