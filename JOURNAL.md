@@ -7,6 +7,26 @@
 
 ---
 
+## 2026-12-01 · CONTEXT v22: o canônico em dia com o backlog e o kit
+
+O canonize absorveu os `ADR-059` e `ADR-060` e registrou como aplicadas as duas divergências com as skills.
+Na § Divergências com skills resta só a exceção do `IOptions<T>`. O kit 1.3.0 e o `bks-harness` estão
+consistentes no modo `motor`. Ficam com o autor três coisas: o merge na `main` e o push do kit, o eval e o
+push do harness. O próximo passo é o PRD v14, e depois a spec da emenda da 4a.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 354 | 166.561 | 438.290 | 47.766.018 | 48.371.223 | US$ 32,4317 |
+| **TOTAL** | **354** | **166.561** | **438.290** | **47.766.018** | **48.371.223** | **US$ 32,4317** |
+
+Acumulado da sessão, desde o `/clear` da manhã. Os cinco agentes somaram 1.248.487 tokens, fora desta
+conta. Total do projeto no ledger: 869.693.910 tokens, US$ 647,6108, estimados. O relatório soma os
+checkpoints da mesma sessão, e por isso o total do projeto conta esta sessão mais de uma vez.
+
+---
+
 ## 2026-12-01 · Régua nova, backlog aprovado e o modo motor no kit
 
 Com o repertório BKS 1.0.0, os pareceres deram 58,5, 65,0 e 64,5 sobre o mesmo código de 24/11. O backlog
@@ -17,14 +37,7 @@ próximo passo é o canonize v22.
 
 ### Consumo da sessão
 
-| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
-|---|---:|---:|---:|---:|---:|---:|
-| claude-opus-5-5 | 330 | 155.738 | 419.592 | 43.137.740 | 43.713.400 | US$ 29,6599 |
-| **TOTAL** | **330** | **155.738** | **419.592** | **43.137.740** | **43.713.400** | **US$ 29,6599** |
-
-Acumulado da sessão, desde o `/clear` da manhã. Os cinco agentes, três pareceres, a fundamentação e a
-`nqsdk`, somaram 1.248.487 tokens, fora desta conta. Total do projeto no ledger: 825.000.601 tokens,
-US$ 618,6979, estimados.
+A medição é cumulativa na mesma sessão e está na entrada seguinte, do mesmo dia.
 
 ---
 
