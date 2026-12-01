@@ -1,21 +1,21 @@
 ---
 projeto: bks-motor-sdk
-version: 12
-baseado_em: docs/canonical/CONTEXT.md (v19)
+version: 13
+baseado_em: docs/canonical/CONTEXT.md (v21)
 status: rascunho
-atualizado: 2026-11-22
+atualizado: 2026-12-01
 ---
 
 # PRD (documento de requisitos do produto) — bks-motor-sdk
 
 **Status:** Rascunho
-**Versão:** 12
+**Versão:** 13
 **Owner:** Fabio (autor)
 **Criado:** 2026-09-09
-**Atualizado:** 2026-11-22
+**Atualizado:** 2026-12-01
 
 > **Documento único.** §5 traz o comportamento; §5b, a forma .NET. Todo requisito rastreia para uma
-> seção do `docs/canonical/CONTEXT.md` (v19) ou para um ADR, citado nas tabelas de rastreio. Onde o contexto é omisso, o ponto aparece
+> seção do `docs/canonical/CONTEXT.md` (v21) ou para um ADR, citado nas tabelas de rastreio. Onde o contexto é omisso, o ponto aparece
 > em §12 — nunca preenchido por inferência.
 >
 > **Numeração.** Os códigos são R (requisito funcional), RN (forma .NET), NF (não funcional), A
@@ -24,33 +24,28 @@ atualizado: 2026-11-22
 
 ---
 
-## 0. O que mudou desde a v11
+## 0. O que mudou desde a v12
 
-A v11 nasceu do CONTEXT v17. O canônico foi à v19 com três decisões. O ADR-052 fechou o contrato das
-rotinas e da `spt`. O ADR-053 partiu a transação em quatro FEATs e fechou o contrato do executor. O
-ADR-054 adotou o executor único do NQuantic 4.0.0 e passou ao catálogo a decisão sobre log, idempotência
-e onde mora a regra. [CONTEXT §O que mudou desde v18; `docs/history/CONTEXT-v18-2026-11-22.md`]
+A v12 nasceu do CONTEXT v19. O canônico foi à v21 em duas consolidações. A v20 absorveu a 4a concluída e o
+ADR-055. A v21 absorveu os ADR-056 a 058, que o autor fechou antes da emenda da 4a. Nada muda o recorte em
+FEATs. As decisões novas corrigem a 4a numa emenda da FEAT dela, antes da 4b.
+[CONTEXT §O que mudou desde v20; `docs/history/CONTEXT-v20-2026-12-01.md`]
 
 <!-- bks-escrita: ignorar -->
 
-| Eixo | v11 | v12 | Requisito | Fonte |
+| Eixo | v12 | v13 | Requisito | Fonte |
 |---|---|---|---|---|
-| Executor | duas bases, transacional e direto | **uma base**, para gravação e consulta; toda transação percorre validar, regra, executar e confirmar | R107 revogado, R127, R108, R109, RN20 | ADR-054 |
-| Catálogo | o tipo do executor decidia log e `[20]` | **três declarações por código**: grava log, usa idempotência, regra na `spt`; sem padrão; idempotência exige log | R18, R30, R38, R104, R128 | ADR-054 |
-| Regra na `spt` | só quando a guarda precisa do dado sob lock | **por código**: o motor não chama a regra da aplicação e informa a `spt` pelo contexto de domínio | R36, R129, R126 | ADR-054 |
-| Chave de idempotência | obrigatória, com fallback gerado | **opcional**, exigida só no código com idempotência, depois do catálogo; o motor não gera | R6 revogado, R124 | ADR-053, ADR-054 |
-| Log | chave obrigatória | **aceita linha sem chave**, no código com log e sem idempotência | R132, R54 | ADR-054 |
-| Chave em andamento | a `[20]` só consultava | a `[20]` grava a chave pendente antes do executar; a corrida vira recusa de contrato; falha antes do commit e tempo limite têm destino fixo | R131, R37, R74 | ADR-053 |
-| Compensação | na F3 | **na 4a**, com o erro da causa levado à chave pela `spt` | R85, R62, §9 | ADR-053 |
-| Autorização | recebia o contexto da transação | recebe identidade, código e máscara; **antes do catálogo**, sem tocar no banco | R9, RN17, cenário 1 | ADR-053 |
-| Contrato | `JsonSchema.Net`, draft 2020-12 | `NJsonSchema`, draft-07; o contrato de saída confere a saída da `spt` | R20, RN5, RN19 | ADR-053 |
-| Códigos | artefato do release | os da 4a fixados | R116, R133, R79 | FEAT-transacao-executor |
-| Recorte | a FEAT de transação a especificar; esquema SQL aprovado | esquema SQL **concluído**; transação em **quatro FEATs**, a 4a aprovada e em implementação | §9 | ADR-053, `STATUS.md` |
-| Consulta | executor direto, cenário 19 | transação completa sem log nem idempotência, cenário 22 | cenário 19 revogado, cenários 22 a 24 | ADR-054 |
+| Estado da 4a | aprovada, em implementação | **concluída** em 2026-11-24, TASKs 059 a 087; emenda antes da 4b | §9 | FEAT-transacao-executor, CONTEXT §O que mudou desde v20 |
+| Origem do erro | motor, runtime SQL, transação SQL, negócio SQL, rede | ganha **aplicação**, para o erro que o código do consumidor produz | R70, RN9 | ADR-055 item 2 |
+| Causa do cancelar no cancelamento da chamada | não fixada | erro de infraestrutura **`50203`**, origem motor; a chave conclui com ele, e o log grava o mesmo código | R85, R133 | ADR-055 item 1, ADR-057 |
+| Fonte do erro que a `spt` declara | a do compilador, sempre | o erro traduzido leva o `source` declarado pela `spt`, por construtor interno; sem ele, a fonte do tradutor | R77, RN22 | ADR-056 |
+| Criação da mensagem | `BksActionMessage.From(body)` sobre `object` | `From<T>(T body)` com `T : notnull`; sem `object` na superfície | RN43 | ADR-058 itens 2 e 3 |
+| Semente e contexto do envelope | só o nome da semente | `BksEnvelopeSeed(Context, Code)` e `BksTransactionEnvelope<TOut>.Context` fixados | RN48 | ADR-058 item 1 |
+| API de exemplo | seis transações a entregar na 4a | entregues, com rotas, códigos de recusa e carga | RN49 | CONTEXT §A API de exemplo |
 
 <!-- /bks-escrita -->
 
-A v11 está em `docs/history/PRD-v11-2026-11-22.md`, com o que mudou desde a v10.
+A v12 está em `docs/history/PRD-v12-2026-12-01.md`, com o que mudou desde a v11.
 
 ---
 
@@ -350,19 +345,19 @@ motor atravessa as duas pontas.
 
 | # | Requisito | Prio | Fonte no CONTEXT |
 |---|---|---|---|
-| R70 | O erro carrega **dois eixos**: a natureza (contrato, infraestrutura, negócio, segurança) e a origem (motor, runtime SQL, transação SQL, negócio SQL, rede), mais código, mensagem e fonte. **Não há campo de exposição.** | P0 | §Os dois eixos |
+| R70 | O erro carrega **dois eixos**: a natureza (contrato, infraestrutura, negócio, segurança) e a origem (motor, runtime SQL, transação SQL, negócio SQL, rede, aplicação), mais código, mensagem e fonte. A origem **aplicação** é a do erro que o código do consumidor produz, como a recusa da regra; **motor** fica para o que o próprio motor recusa. **Não há campo de exposição.** | P0 | §Os dois eixos, ADR-055 |
 | R71 | As faixas são 40000–49999 contrato, 50000–59999 infraestrutura, 60000–69999 negócio, 70000–79999 segurança. O motor gera erro de negócio nas recusas de decisão. A faixa é **convenção, não árbitro**: a natureza declarada pela `spt` manda. | P0 | §Faixas de código |
 | R72 | O resultado carrega **coleção** de erros, e **nenhum erro de negócio escapa como exceção**. O primeiro da coleção permanece acessível. | P0 | §Os dois eixos |
 | R73 | Erro que chega **sem envelope** é sempre de infraestrutura. O motor nunca infere negócio de falha não declarada. | P0 | §Exceção sem envelope |
 | R74 | Timeout na execução **não dispara cancelamento**: o estado vira "execução desconhecida" e só sai por recuperação, sob decisão explícita do consumidor. O timeout no confirmar segue a mesma regra. | P0 | §Exceção sem envelope, ADR-053 |
 | R75 | O erro de sistema entra em par: o técnico, com dados reais, e um de negócio padrão reportável. **O par vale em toda saída pública** — abertura da sessão, execução, pendente, avaliação, confirmar e cancelar da pendente e decisão repetida —, salvo quando a falha já traz erro de negócio. Os erros da falha são registrados no span da operação pública. A mensagem padrão é fixa e sobrescrevível pela configuração. | P0 | §O par técnico + reportável, ADR-023 |
 | R76 | O motor devolve sempre a **coleção neutra**: não há modo de erro configurável nem mapeamento de status HTTP. | P0 | §Formato de saída |
-| R77 | A fonte do erro produzido pelo motor é preenchida pelo compilador ou runtime, vai como evento no span e **nunca ao cliente**. | P0 | §Origem no código |
+| R77 | A fonte do erro produzido pelo motor é preenchida pelo compilador ou runtime, vai como evento no span e **nunca ao cliente**. **O erro que a `spt` declara leva o `source` dela**; sem `source`, fica a fonte de quem traduz o retorno. O consumidor não fixa a fonte. | P0 | §Origem no código, ADR-056 |
 | R78 | Há um só tipo de resultado: os erros de segurança entram na mesma coleção. | P0 | §Origem no código |
 | R79 | Identidade recusada e autorização negada são de segurança, esta com o código `70002`; segredo indisponível e falha de cifra, de infraestrutura. **Um código por capacidade**: o motivo real vai só para a auditoria. | P0 | §Origem no código, ADR-017, FEAT-transacao-executor |
 | R95 | **Falha inesperada nunca chega crua ao cliente.** Se a fábrica do envelope, o executor ou uma etapa — a `[50]` inclusive — lançam exceção, o motor captura e devolve falha de infraestrutura com o par de R75. Vale no pipeline e na decisão da pendente. O cancelamento da chamada continua propagando. **Exceção declarada:** o efeito posterior à `spt` do confirmar ou do cancelar não muda o resultado (R102). | P0 | §Exceção sem envelope, ADR-023, ADR-039 |
 | R116 | Cada um destes tem **código próprio**: procedure declarada no catálogo que não existe no banco (`50103`); reidratação que devolve nulo; ação transicionadora que devolve sucesso sem chamar a `spt` (`50201`); segunda chamada à `spt` na mesma ação (`50202`); cache de idempotência crítico que falhou; modo pendente sem log. Os sem número nascem nas FEATs 4b e 4c. | P0 | §Faixas de código, §Perguntas em aberto/Artefatos pendentes, ADR-053, ADR-054 |
-| R133 | **Os códigos da 4a** são os do CONTEXT §Faixas de código: `40002` a `40009` de contrato, entre eles a chave ausente no código com idempotência (`40007`), a chave já registrada (`40008`) e o uso concorrente da sessão (`40009`); `50002`, `50101` a `50107`, `50201`, `50202` e `50204` de infraestrutura, entre eles a saída fora do contrato (`50107`) e a compensação que falhou (`50204`); e `70002` de segurança. | P0 | §Faixas de código, FEAT-transacao-executor |
+| R133 | **Os códigos da 4a** são os do CONTEXT §Faixas de código: `40002` a `40009` de contrato, entre eles a chave ausente no código com idempotência (`40007`), a chave já registrada (`40008`) e o uso concorrente da sessão (`40009`); `50002`, `50101` a `50107` e `50201` a `50204` de infraestrutura, entre eles a saída fora do contrato (`50107`), a chamada cancelada entre o executar e o confirmar (`50203`, pela emenda da 4a) e a compensação que falhou (`50204`); e `70002` de segurança. | P0 | §Faixas de código, FEAT-transacao-executor, ADR-057 |
 
 ### Recuperação, estorno e escopo transacional
 
@@ -373,7 +368,7 @@ motor atravessa as duas pontas.
 | R82 | Os passos devolvidos trazem só metadados — ação, tempos e erro —, **nunca payload nem resultado**. Vêm da trilha da chave, em ordem; chamada que não mudou o estado não aparece. | P0 | §Recuperação e estorno, ADR-051 |
 | R83 | Estorno de transação confirmada é **transação nova**, com identidade própria e `spt` própria, que executa referenciando a original e a marca estornada. O cancelar com o estado esperado forçado fica para o estorno automático (R94). | P0 | §Recuperação e estorno, ADR-049 |
 | R84 | A `spt` controla o próprio escopo transacional; **o motor não controla transação de banco**. A base do executor dispara a compensação; a única ação do motor sobre uma transação já confirmada é o estorno automático da `[50]` crítica (R94). | P0 | §Escopo transacional, ADR-030, ADR-039 |
-| R85 | O erro que motivou a compensação vai no cancelar, dentro do payload, sem parâmetro novo e com a marca de que é compensação. O bloco de cancelar passa esse erro à etapa 2 do registro, que o grava na chave. A base compensa também quando a execução é cancelada entre o executar e o confirmar, antes de propagar o cancelamento. | P0 | §Escopo transacional, §Estrutura dos blocos, ADR-053 |
+| R85 | O erro que motivou a compensação vai no cancelar, dentro do payload, sem parâmetro novo e com a marca de que é compensação. O bloco de cancelar passa esse erro à etapa 2 do registro, que o grava na chave. A base compensa também quando o executor lança exceção depois do executar commitado, antes do confirmar, e quando a execução é cancelada entre o executar e o confirmar, antes de propagar o cancelamento; no cancelamento, a causa é o erro de infraestrutura `50203`, com que a chave conclui e o log grava. | P0 | §Escopo transacional, §Estrutura dos blocos, ADR-053, ADR-054 item 3, ADR-055 item 1, ADR-057 |
 | R86 | O template de `spt` e o README explicam o bloco de cancelar e a marca de compensação. **O envolver-e-cancelar deixou de ser contrato de uso da aplicação.** | P0 | §Escopo transacional, ADR-039 |
 | R97 | **A marca de estorno na original entra no executar do estorno**, e o cancelar do estorno a desfaz. A marca só pega original confirmada e não estornada; o desfazer só pega a original marcada por aquele estorno. "Estornada" segue terminal. A regra de quando estornar é da `spt` de estorno; o motor fixa o contrato da rotina de marca. | P0 | §Recuperação e estorno, ADR-026, ADR-049 |
 | R98 | **Estorno cancelado não é apagado** do log. A unicidade "um estorno por original" vale só para o estorno ativo, por índice único parcial; a original pode ser estornada de novo depois de um estorno cancelado. | P0 | §Recuperação e estorno, ADR-026 |
@@ -428,15 +423,15 @@ que a forma realiza.
 | RN7 | A sessão é `IBksSession : IAsyncDisposable`, aberta por `IBksSessionFactory.OpenAsync`, que devolve `BksResult<IBksSession>`; o consumidor a usa com `await using`. As rotas são `ExecuteAsync`, `ExecutePendingAsync`, `EvaluateAsync`, `ConfirmPendingAsync` e `CancelPendingAsync`. A execução é `ExecuteAsync<TIn, TOut>(string code, TIn input, string? idempotencyKey, CancellationToken ct)`. **`BksSessionScope` não existe.** | R2, R23, R112–R114, R124 | §Sessão e configuração, §Modos de execução, ADR-039, ADR-042, ADR-053 |
 | RN42 | A pendente é identificada por `BksPendingKey(TransactionId, TransactionCode)`, em `Bks.Engine.Sessions`. O modo é `BksExecutionMode`, em `Bks.Engine.Sessions.Transactions`, com `Complete` como valor zero. | R113, R114 | §Modos de execução, ADR-042 |
 | RN8 | O resultado é `BksResult<T>`, com `IReadOnlyList<BksError> Errors` e o indicador de sucesso. `Error` é o primeiro da lista. **Não há `IsReplay`.** | R72, R67 | §O transporte do resultado, §Replay, ADR-048 |
-| RN9 | `BksError` é `record (BksErrorType Type, BksErrorOrigin Origin, int Code, string Message, string Source)`. `BksErrorType` tem `Contract`, `Infrastructure`, `Business` e `Security`. `BksErrorOrigin` fica em `Bks.Engine.Sessions.Results`. | R70, R71 | §Os dois eixos, ADR-038 |
+| RN9 | `BksError` é `record (BksErrorType Type, BksErrorOrigin Origin, int Code, string Message, string Source)`. `BksErrorType` tem `Contract`, `Infrastructure`, `Business` e `Security`. `BksErrorOrigin` fica em `Bks.Engine.Sessions.Results` e tem `Engine`, `SqlRuntime`, `SqlTransaction`, `SqlBusiness`, `Network` e `Application`. | R70, R71 | §Os dois eixos, ADR-038, ADR-055 |
 | RN10 | `BksAction` é `[Flags] enum` com `Validate = 1`, `Execute = 2`, `Confirm = 4`, `Cancel = 8`. O bit `16` não existe no enum. | R38 | §Valores e combinação |
 | RN11 | O estado é `BksStatus`, `enum` com os oito valores, em `Bks.Engine.Sessions.Transactions`. | R42 | §Ciclo de vida, ADR-038 |
 | RN12 | O estado devolvido pela recuperação é um `record` com `AllowedActions` e `Steps` como `IReadOnlyList<>` e o cabeçalho da execução. Os passos vêm da função de leitura da trilha. | R80–R82 | §Recuperação e estorno, ADR-051 |
 | RN13 | `BksIdentity` tem construtor público: um adaptador externo a constrói. | R13 | §Segurança |
 | RN14 | O TXC é `BksTransactionContext`, `record` passado por parâmetro, somente leitura para o consumidor e sem retorno da `spt`. **Sem `AsyncLocal`.** | R7 | §TXC e composição, ADR-053 |
-| RN48 | O envelope deriva de `BksTransactionEnvelope<TOut>` e nasce de `BksEnvelopeSeed`; a chamada à `spt` que cada ação recebe é o `delegate` `BksSptCall<T>`. | R109, R111 | §Ações no envelope e runner interno, ADR-053 |
+| RN48 | O envelope deriva de `BksTransactionEnvelope<TOut>`, que expõe o contexto em `Context`, e nasce de `BksEnvelopeSeed(Context, Code)`; a chamada à `spt` que cada ação recebe é o `delegate` `BksSptCall<T>`. | R109, R111 | §Ações no envelope e runner interno, §TXC e composição, ADR-053, ADR-058 |
 | RN15 | Objetos imutáveis são `record`. Sem `dynamic` e sem `object` sem justificativa. | NF30 | CLAUDE.md, ADR-041 |
-| RN43 | `ToInputMessage`, `ToConfirmMessage` e `ToCancelMessage` do envelope devolvem **`BksActionMessage`**, selado, criado por `BksActionMessage.From(body)`; `From` recusa `string` e o próprio envelope. | R21 | §Ações no envelope e runner interno, ADR-039 |
+| RN43 | `ToInputMessage`, `ToConfirmMessage` e `ToCancelMessage` do envelope devolvem **`BksActionMessage`**, selado, criado por `BksActionMessage.From<T>(T body)`, com `T : notnull`; `From` recusa `string` e o próprio envelope. O corpo fica guardado como `object` só num membro `internal`, para o batimento contra o contrato. | R21, NF30 | §Ações no envelope e runner interno, ADR-039, ADR-058 |
 
 ### Infraestrutura e ciclo de vida
 
@@ -450,7 +445,7 @@ que a forma realiza.
 | RN19 | A conferência de contrato usa `NJsonSchema` 11.6.1, confinado a `Internal/Contract/`, com os schemas em draft-07 e o batimento testado contra o serializador do motor. O pacote traz o `Newtonsoft.Json` por transitividade. | R20, NF32 | §Contrato permanente, ADR-053 |
 | RN20 | Uma base de executor: `BksTransactionalExecutor<TEnvelope, TValidation, TOut>`, sobre a âncora `BksExecutor<TEnvelope, TOut>`, com construtor `private protected`. **`BksDirectExecutor` não existe.** `ValidateAsync`, `ExecuteAsync`, `ConfirmAsync` e `CancelAsync` são `virtual` e recebem um `BksSptCall<T>` amarrado à action; **só `ApplyRuleAsync` é `abstract`**, e o motor não o chama no código com a regra na `spt`. `OnConfirmedAsync` e `OnCancelledAsync` **não existem**. | R102, R108–R110, R127, R129 | §O executor, ADR-039, ADR-054 |
 | RN21 | As bases públicas de etapa são `BksValidationStep<TIn>` (`[10]`) e `BksPostProcessingStep<TEnvelope, TOut>` (`[50]`), com ordem e actions fixas nelas. A base genérica `BksStep<TSubject>`, que abre o span `step.{Order}`, mede e marca o erro, é **interna**. | R30, R32, R35 | §Steps, ADR-044 |
-| RN22 | A origem do erro é preenchida por `CallerMemberName` e `CallerFilePath`. | R77 | §Origem no código |
+| RN22 | A fonte do erro é preenchida por `CallerMemberName` e `CallerFilePath` no construtor público de `BksError`, que não muda. Um construtor `internal` recebe a fonte pronta; só o tradutor do retorno da `spt` o usa, com o `source` declarado. | R77 | §Origem no código, ADR-056 |
 | RN23 | Tracing por `ActivitySource`, e métricas por `System.Diagnostics.Metrics`. `Bks.Engine.Diagnostics` expõe, como constantes públicas de `BksDiagnostics`, o nome da fonte, do medidor, dos spans, dos instrumentos e dos atributos. O erro vai ao span como evento com `error.type`, `bks.error.code` e `bks.error.source`; o desfecho da métrica é `Success` ou `Failure`. | R87, R90, R100, R117 | §Telemetria, ADR-048 |
 | RN24 | `AddBksEngine` declara a fonte e o medidor pelo registro do OpenTelemetry, sem criar provider. `AddBksEngineTelemetry`, encadeado nele, compõe a telemetria com `ServiceName`, `Tracing` e `Metrics` acrescentados pelo cliente, e registra `bks.tenant.id` como atributo de recurso. | R88, R89, R117 | §Telemetria, ADR-020, ADR-039 |
 | RN25 | Pacotes do OpenTelemetry no `Bks.Engine`: `OpenTelemetry.Api.ProviderBuilderExtensions`, `OpenTelemetry.Extensions.Hosting` e `OpenTelemetry.Exporter.OpenTelemetryProtocol`, `1.19.1`. As instrumentações de HTTP e SQL são do cliente. | R89, NF11 | §Pacotes, ADR-020 |
@@ -479,6 +474,7 @@ que a forma realiza.
 | # | Requisito | Liga a | Fonte |
 |---|---|---|---|
 | RN40 | `app/dotnet/samples/Bks.Engine.Sample.Api`, Minimal API na solution, **só para teste manual**, com as chamadas num `.http` versionado. Usa só a superfície pública, por referência de projeto e sem `InternalsVisibleTo`; `IsPackable` falso; nenhum `PackageReference`. **Mostra o uso ideal**, sem comentário, nome ou rota que diga que algo mudou. Traz no mínimo: uma transação que grava só com os corpos padrão e a regra; uma com efeito depois da `spt` no confirmar; uma com reidratação; uma consulta sem log nem idempotência; uma com a regra na `spt`; o reenvio da mesma chave; a avaliação recusando entrada inválida; um cache em memória, desligado por padrão. **Três domínios** — carteira, academia e clínica —, com o SQL de domínio próprio em `sql/`. **Toda recusa devolve `422`** com a coleção inteira de erros — código, natureza e mensagem, na ordem do motor —, e a fonte do erro vai só ao log. É item de DoD de toda FEAT que toca a superfície de uso. | NF25, R118 | §A API de exemplo, ADR-037, ADR-041, ADR-046, ADR-048, ADR-054 |
+| RN49 | **A 4a entrega seis das nove transações**, um `POST` por transação: `/wallet/password/validate`, `/wallet/balance`, `/gym/students`, `/gym/workout`, `/clinic/doctors` e `/clinic/schedule`. Só as duas que gravam leem o `Idempotency-Key`. As recusas são da faixa de negócio do exemplo: `62101` para senha inválida ou conta inexistente, sem dizer qual; `62102`, `62201` (aluno abaixo de 14 anos, na regra da aplicação), `62202`, `62203`, `62301` (médico já cadastrado, na regra da `spt`) e `62302`. O `sql/` traz schemas, `spt`, catálogo e carga no tenant `demo`. | RN40 | §A API de exemplo |
 
 ## 6. Requisitos não-funcionais
 
@@ -759,7 +755,7 @@ pelos seus cenários:
 | 1 | guardas de arquitetura | as sete guardas | **concluída**: TASKs 001 a 028 |
 | 2 | composição e sessão | options, chave de banco, recusa de composição, sessão, cabeçalho, segredo e política de conexão, identidade, data de referência, telemetria da sessão, API de exemplo com os três domínios | **concluída**: TASKs 029 a 042 |
 | 3 | esquema SQL | DDL, `spx`, `fcn`, template, demonstração, verificação, `migrations/` | **concluída**: TASKs 043 a 058 |
-| 4a | executor, caminho feliz e compensação | registro tipado, autorização, catálogo com as três declarações, contrato, `[20]` que só consulta e registra, executor de base única, compensação, adaptador PostgreSQL, spans da execução, seis transações da API de exemplo | **aprovada** em 2026-11-22; TASK-059 concluída, 060 a 087 pendentes |
+| 4a | executor, caminho feliz e compensação | registro tipado, autorização, catálogo com as três declarações, contrato, `[20]` que só consulta e registra, executor de base única, compensação, adaptador PostgreSQL, spans da execução, seis transações da API de exemplo | **concluída** em 2026-11-24: TASKs 059 a 087; **emenda** antes da 4b, com a compensação da exceção depois do executar, a causa `50203`, a origem `Application`, a fonte da `spt` e o `From<T>` |
 | 4b | idempotência, replay e cache | replay pela `[20]`, cache só lido, crítico e não crítico, suíte de conformidade | a especificar |
 | 4c | recuperação, pendente, decisão e estorno | modo pendente, as duas decisões, reidratação, decisão repetida, estorno, recuperação e estorno de linha sem chave | a especificar |
 | 4d | etapas opcionais e avaliação | `[10]`, `[50]` crítica e não crítica, avaliação | a especificar |
@@ -771,6 +767,13 @@ pelos seus cenários:
 **A transação sai em quatro FEATs**, na ordem 4a, 4b, 4c e 4d, decidida pelo autor ao especificar a
 primeira. A 4a cobre o marco `F1` com a compensação que era do `F3`; a 4b, o `F2`; a 4c, o resto do `F3`;
 a 4d, parte do `F4`. [ADR-053, CONTEXT §O que mudou desde v18]
+
+**A emenda da 4a** corrige, antes da 4b, o que a 4a entregou diferente das decisões fechadas: a exceção do
+executor depois do executar commitado, que não compensa; a causa do cancelamento, que sai como o negócio
+padrão; a origem da recusa da aplicação, que sai como motor. Leva também as duas decisões que vieram
+depois: a fonte declarada pela `spt` e o `From` genérico. É emenda da FEAT da 4a, com o `TEST` e as TASKs
+dela, e não uma FEAT nova. [CONTEXT §Escopo transacional e quem compensa, §Os dois eixos, §Origem no
+código, §Ações no envelope; ADR-054 item 3, ADR-055 a 058]
 
 ## 10. Critérios de aceite
 
@@ -868,7 +871,11 @@ Critérios de comportamento, seguidos dos de forma .NET e dos de release.
       com `OperationCanceledException`, a exceção propaga.
 - [ ] Um `ConfirmAsync` que lança depois da `spt` devolve `BksResult` de sucesso, e a exceção aparece no
       span.
-- [ ] `BksActionMessage.From` recusa `string` e o próprio envelope.
+- [ ] `BksActionMessage.From<T>` recusa `string` e o próprio envelope, e nenhum membro público da mensagem recebe `object`.
+- [ ] O erro que a `spt` declara chega com o `source` dela em `BksError.Source` e no span.
+- [ ] A chamada cancelada entre o executar e o confirmar chama o cancelar com a causa `50203`, conclui a
+      chave com ele e propaga o cancelamento.
+- [ ] A recusa da regra da aplicação sai com a origem `Application`.
 - [ ] A lista aprovada em `PublicApi/` bate com a superfície, e todo membro público tem documentação XML.
 - [ ] A árvore de `tests/` espelha a de `src/`.
 - [ ] Todo adaptador, toda `spx` e toda `fcn` têm teste de integração com PostgreSQL por Testcontainers.
@@ -919,8 +926,8 @@ O risco `A3` da v9 (empacotamento em aberto) fechou com a publicação decidida 
 
 ## 12. Questões em aberto
 
-**Nenhuma pergunta em aberto.** O CONTEXT v19 não tem nenhuma; as três que surgiram na consolidação, o
-autor respondeu em 2026-11-22. [CONTEXT §Perguntas em aberto]
+**Nenhuma pergunta em aberto.** O CONTEXT v21 não tem nenhuma. A da v20, sobre a fonte do erro que a
+`spt` declara, o autor respondeu em 2026-12-01 pelo ADR-056. [CONTEXT §Perguntas em aberto]
 
 Os ajustes que a v10 listava aqui fecharam: as TASKs 006 e 007 saíram ajustadas na FEAT das guardas,
 concluída, e os três trechos de redação antiga do CONTEXT foram corrigidos até a v17.
@@ -936,7 +943,10 @@ Não são perguntas: as decisões que os governam estão fechadas. [CONTEXT §Pe
 - suíte de conformidade do cache e o cache em memória da API de exemplo;
 - pipeline de publicação: tag, `pack`, registro e anexo dos scripts;
 - versão de `Microsoft.Extensions.Options`;
-- número de dias e divisão do treinamento, na FEAT de documentação.
+- número de dias e divisão do treinamento, na FEAT de documentação;
+- na emenda da 4a: o `50203` no código, no `ARCHITECTURE.md` e no `VOCABULARIO.md`; o valor `Application`
+  na lista aprovada e no `VOCABULARIO.md`; o construtor interno do `BksError`; o `From<T>` na lista aprovada;
+  os nomes da semente e do contexto do envelope na FEAT e no `VOCABULARIO.md`.
 
 Saíram da lista, porque a composição e a sessão os fixaram: a forma dos segredos nas options, o nome da
 propriedade de `BksDatabase`, o destino de `UserId?` e o nome da porta de segredo. Saíram também, fixados
@@ -947,9 +957,9 @@ nomes do envelope e da semente e a versão do pacote de JSON Schema.
 
 ## 13. Fontes
 
-- `docs/canonical/CONTEXT.md` (**v19**): fonte de todos os requisitos
+- `docs/canonical/CONTEXT.md` (**v21**): fonte de todos os requisitos
 - `docs/canonical/VOCABULARIO.md` e `docs/canonical/PACOTES.md`: os documentos normativos
-- `decisions/ADR-001` a `ADR-054`. Em especial:
+- `decisions/ADR-001` a `ADR-058`. Em especial:
   - 038: prefixo `IBks`
   - 039: executor obrigatório, registro tipado, sessão e runner interno
   - 040: idempotência no banco e cache só lido; parcialmente superseded pelo 054
@@ -967,9 +977,13 @@ nomes do envelope e da semente e a versão do pacote de JSON Schema.
   - 052: o contrato das rotinas e da `spt`
   - 053: a transação em quatro FEATs e o contrato do executor
   - 054: executor único; o catálogo decide log, idempotência e onde mora a regra
+  - 055: a causa do cancelamento é de infraestrutura, e o erro da aplicação tem origem `Application`
+  - 056: o erro da `spt` leva a fonte que ela declarou, por construtor interno
+  - 057: o cancelamento da chamada tem o código `50203`
+  - 058: os nomes da mensagem e da semente ficam; o `From` passa a genérico
 - `specs/features/FEAT-guardas-de-arquitetura.md`, `FEAT-composicao-e-sessao.md` e `FEAT-esquema-sql.md`
-  (concluídas) e `FEAT-transacao-executor.md` (aprovada)
+  (concluídas) e `FEAT-transacao-executor.md` (concluída, com emenda a especificar)
 - `CLAUDE.md` do repositório e o perfil global: `NF12`, `NF13`, `RN1`, `RN15`, `RN27`, `RN29`, `RN30`
-- `docs/history/PRD-v11-2026-11-22.md` e as anteriores: o que esta versão substitui
+- `docs/history/PRD-v12-2026-12-01.md` e as anteriores: o que esta versão substitui
 
 > O `/spec` cita apenas `docs/canonical/` e `decisions/`.

@@ -1,10 +1,17 @@
 {
   "solucao": "bks-motor-sdk",
-  "versao_atual": 1,
-  "arquivo_atual": "bks-motor-sdk_fundamentacao_v1_2026-11-24.html",
+  "versao_atual": 2,
+  "arquivo_atual": "bks-motor-sdk_fundamentacao_v2_2026-12-01.html",
   "codigo": {
-    "commit": "df61e50",
-    "branch": "master"
+    "commit": "23d1ffc",
+    "branch": "master",
+    "codigo_avaliado_em": "df61e50",
+    "arvores": {
+      "bks-engine": "8cb3453",
+      "bks-engine-sample-api": "f1431c3",
+      "bks-sql": "76d5e25"
+    },
+    "nota": "árvores das três aplicações idênticas às da v1; estado de aplicação reaproveitado"
   },
   "projetos": [
     {
@@ -12,21 +19,24 @@
       "nome": "Bks.Engine",
       "tipo": "componente",
       "raiz": "app/dotnet/src/Bks.Engine/",
-      "ultima_verificacao": "2026-11-24"
+      "ultima_verificacao": "2026-12-01",
+      "arvore": "8cb3453"
     },
     {
       "id": "bks-engine-sample-api",
       "nome": "Bks.Engine.Sample.Api",
       "tipo": "api",
       "raiz": "app/dotnet/samples/Bks.Engine.Sample.Api/",
-      "ultima_verificacao": "2026-11-24"
+      "ultima_verificacao": "2026-12-01",
+      "arvore": "f1431c3"
     },
     {
       "id": "bks-sql",
       "nome": "bks-sql (PostgreSQL)",
       "tipo": "sql",
       "raiz": "app/sql/",
-      "ultima_verificacao": "2026-11-24"
+      "ultima_verificacao": "2026-12-01",
+      "arvore": "76d5e25"
     }
   ],
   "fora_desta_versao": [],
@@ -97,7 +107,17 @@
         "bks-engine/Sessions/Results/",
         "bks-engine/Internal/Pipeline/CompleteExecution.cs"
       ],
-      "desde": 1
+      "desde": 1,
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Ajustes posteriores registrados: D21 (ADR-055) e D24 (ADR-056)."
+        }
+      ],
+      "adr_ajustes": [
+        "ADR-055",
+        "ADR-056"
+      ]
     },
     {
       "id": "D04",
@@ -485,21 +505,34 @@
     },
     {
       "id": "D21",
-      "titulo": "A causa do cancelamento é Infrastructure, e o erro da aplicação tem origem própria",
+      "titulo": "A causa do cancelamento é Infrastructure 50203, e o erro da aplicação tem origem própria",
       "status": "vigente",
       "substituida_por": null,
       "origem": "ADR",
       "adr": [
-        "ADR-055"
+        "ADR-055",
+        "ADR-057"
       ],
       "conceitos": [
         "origem-application",
-        "classificacao-erro"
+        "classificacao-erro",
+        "cancelamento-timeout",
+        "compensacao"
       ],
       "onde": [
-        "bks-engine/Sessions/Results/BksErrorOrigin.cs (ainda sem Application)"
+        "bks-engine/Sessions/Results/BksErrorOrigin.cs (ainda sem Application)",
+        "bks-engine/Internal/Pipeline/CompleteExecution.cs (a causa ainda é o Reportable() das options)",
+        "bks-engine/Sessions/Transactions/BksTransactionalExecutor.cs"
       ],
-      "desde": 1
+      "desde": 1,
+      "aplicacao_no_codigo": "declarada e não aplicada",
+      "nota": "entra na emenda da 4a, antes da 4b",
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Completada pelo ADR-057: código 50203, origem Engine; chave concluída em 3 com ele e o mesmo código no log."
+        }
+      ]
     },
     {
       "id": "D22",
@@ -540,6 +573,56 @@
         "tests/Bks.Engine.Tests/Architecture/CommentBudgetTests.cs"
       ],
       "desde": 1
+    },
+    {
+      "id": "D24",
+      "titulo": "O erro da spt leva a fonte que ela declarou, por um construtor interno",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-056"
+      ],
+      "ajusta": "D03",
+      "conceitos": [
+        "classificacao-erro",
+        "ocultacao-informacao",
+        "superficie-aprovada",
+        "opentelemetry"
+      ],
+      "onde": [
+        "bks-engine/Internal/Pipeline/SptReply.cs (ErrorOf, ainda pelo construtor público)",
+        "bks-engine/Sessions/Results/BksError.cs"
+      ],
+      "aplicacao_no_codigo": "declarada e não aplicada",
+      "nota": "entra na emenda da 4a, antes da 4b",
+      "desde": 2,
+      "alteracoes": []
+    },
+    {
+      "id": "D25",
+      "titulo": "Os nomes públicos da mensagem e da semente ficam; o From passa a ser genérico",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-058"
+      ],
+      "conceitos": [
+        "tipagem-forte",
+        "superficie-aprovada",
+        "semver",
+        "linguagem-ubiqua"
+      ],
+      "onde": [
+        "bks-engine/Sessions/Transactions/BksActionMessage.cs (ainda From(object))",
+        "bks-engine/Sessions/Transactions/BksEnvelopeSeed.cs",
+        "tests/Bks.Engine.Tests/PublicApi/Bks.Engine.publicapi.txt"
+      ],
+      "aplicacao_no_codigo": "declarada e não aplicada",
+      "nota": "entra na emenda da 4a, antes da 4b",
+      "desde": 2,
+      "alteracoes": []
     }
   ],
   "conceitos": [
@@ -558,11 +641,17 @@
       ],
       "decisoes": [
         "D08",
-        "D11"
+        "D11",
+        "D24"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Construtor internal do BksError (D24) sem abrir a superfície."
+        }
+      ]
     },
     {
       "id": "valor-nomeado",
@@ -620,7 +709,7 @@
         "bks-engine-sample-api": "aplicado",
         "bks-sql": "aplicado"
       },
-      "nivel": "base",
+      "nivel": "intermediario",
       "referencias": [
         "Michael Nygard. “Documenting Architecture Decisions” (artigo, 2011).",
         "Vault: knowledge/wiki/architecture/architecture-decision-records.md."
@@ -630,7 +719,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Nível base → intermediario pelo repertório BKS 1.0.0: K-79 é RECONHECE: o pleno lê e segue o ADR; escreve com revisão."
+        }
+      ]
     },
     {
       "id": "linguagem-ubiqua",
@@ -647,11 +741,17 @@
         "docs/canonical/CONTEXT.md v20 e docs/canonical/VOCABULARIO.md."
       ],
       "decisoes": [
-        "D11"
+        "D11",
+        "D25"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Nomes da semente e do contexto do envelope fixados na FEAT (D25)."
+        }
+      ]
     },
     {
       "id": "ddd-tatico",
@@ -698,7 +798,7 @@
       "aplicacao": {
         "bks-engine": "parcial"
       },
-      "nivel": "base",
+      "nivel": "intermediario",
       "referencias": [
         "Vault: knowledge/wiki/sdd/definicoes-pipeline.md.",
         "docs/canonical/CONTEXT.md v20 e docs/canonical/VOCABULARIO.md.",
@@ -709,7 +809,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Nível base → intermediario pelo repertório BKS 1.0.0: K-15 (base do pipeline com etapas de ordem fixa e o número da etapa como nome do span) é RECONHECE para quem herda e preenche."
+        }
+      ]
     },
     {
       "id": "pipeline-orchestrator",
@@ -786,11 +891,17 @@
       ],
       "decisoes": [
         "D03",
-        "D21"
+        "D21",
+        "D24"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Fonte declarada pela spt (D24) e causa 50203 (D21), decididas e não aplicadas."
+        }
+      ]
     },
     {
       "id": "origem-application",
@@ -800,7 +911,7 @@
         "bks-engine": "declarado",
         "bks-engine-sample-api": "declarado"
       },
-      "nivel": "base",
+      "nivel": "intermediario",
       "referencias": [
         "ADRs do projeto em decisions/ (citados por número em cada conceito)."
       ],
@@ -809,7 +920,16 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Nível base → intermediario pelo repertório BKS 1.0.0: K-25 põe os eixos natureza × origem em RECONHECE, como já estava o conceito-mãe, o erro em dois eixos."
+        },
+        {
+          "versao": 2,
+          "descricao": "D21 completada pelo ADR-057; continua declarada e não aplicada."
+        }
+      ]
     },
     {
       "id": "encadeamento-guardas",
@@ -837,7 +957,7 @@
       "aplicacao": {
         "bks-engine-sample-api": "aplicado"
       },
-      "nivel": "base",
+      "nivel": "intermediario",
       "referencias": [
         "Jimmy Bogard. “Vertical Slice Architecture” (artigo)."
       ],
@@ -846,7 +966,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Nível base → intermediario pelo repertório BKS 1.0.0: K-06 (organização por contexto de domínio) é RECONHECE em .NET."
+        }
+      ]
     },
     {
       "id": "template-method",
@@ -856,7 +981,7 @@
         "bks-engine": "aplicado",
         "bks-engine-sample-api": "aplicado"
       },
-      "nivel": "base",
+      "nivel": "intermediario",
       "referencias": [
         "Erich Gamma, Richard Helm, Ralph Johnson e John Vlissides. Design Patterns. Addison-Wesley, 1994 — Template Method, Builder, Factory Method, Adapter."
       ],
@@ -866,7 +991,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Nível base → intermediario pelo repertório BKS 1.0.0: o executor é base genérica com vários parâmetros de tipo; herdá-la e preencher os tipos é RECONHECE (K-15 e repertório da stack .NET)."
+        }
+      ]
     },
     {
       "id": "hierarquia-fechada",
@@ -875,7 +1005,7 @@
       "aplicacao": {
         "bks-engine": "aplicado"
       },
-      "nivel": "intermediario",
+      "nivel": "avancado",
       "referencias": [
         "Microsoft Learn — C# access modifiers: private protected.",
         "Krzysztof Cwalina, Jeremy Barton e Brad Abrams. Framework Design Guidelines, 3ª ed. Addison-Wesley, 2020 — extensibilidade, selagem, enums de flags."
@@ -886,7 +1016,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Nível intermediario → avancado pelo repertório BKS 1.0.0: K-15 separa os papéis: herdar a base e preencher os tipos é RECONHECE, escrever a base genérica selada é SÊNIOR, aceito só no componente que a publica; este conceito é o papel de quem escreve a base no motor."
+        }
+      ]
     },
     {
       "id": "builder",
@@ -1016,7 +1151,7 @@
         "bks-engine-sample-api": "aplicado",
         "bks-sql": "aplicado"
       },
-      "nivel": "base",
+      "nivel": "intermediario",
       "referencias": [
         "PostgreSQL — documentação oficial: CREATE PROCEDURE, CALL e “Transaction Management” em PL/pgSQL.",
         "ADRs do projeto em decisions/ (citados por número em cada conceito)."
@@ -1028,7 +1163,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Nível base → intermediario pelo repertório BKS 1.0.0: K-30 põe o contrato JSON da procedure em RECONHECE (conexão e parâmetros tipados são DEVE APLICAR), e K-31 é RECONHECE."
+        }
+      ]
     },
     {
       "id": "template-spt",
@@ -1059,7 +1199,7 @@
         "bks-sql": "aplicado",
         "bks-engine-sample-api": "parcial"
       },
-      "nivel": "avancado",
+      "nivel": "intermediario",
       "referencias": [
         "PostgreSQL — documentação oficial: CREATE PROCEDURE, CALL e “Transaction Management” em PL/pgSQL.",
         "PostgreSQL — documentação oficial: PL/pgSQL “Trapping Errors”, GET STACKED DIAGNOSTICS, RAISE … USING ERRCODE e o apêndice de códigos de erro (22023).",
@@ -1071,7 +1211,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Nível avancado → intermediario pelo repertório BKS 1.0.0: K-31 (a procedure transacional é dona da gravação e do ACID) é RECONHECE: neutro quando o porquê está documentado, e está nos ADR-005 e 039."
+        }
+      ]
     },
     {
       "id": "acesso-explicito",
@@ -1136,11 +1281,17 @@
         "D02",
         "D12",
         "D15",
-        "D20"
+        "D20",
+        "D21"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Causa 50203 (D21); nível avançado confirmado pelo repertório (K-42, SÊNIOR para quem monta a compensação)."
+        }
+      ]
     },
     {
       "id": "log-negocio-fonte-verdade",
@@ -1150,7 +1301,7 @@
         "bks-sql": "aplicado",
         "bks-engine": "parcial"
       },
-      "nivel": "avancado",
+      "nivel": "intermediario",
       "referencias": [
         "Jay Kreps. “The Log: What every software engineer should know about real-time data's unifying abstraction” (artigo, LinkedIn Engineering, 2013).",
         "Martin Kleppmann. Designing Data-Intensive Applications. O'Reilly, 2017 — cap. 7 (Transactions).",
@@ -1162,7 +1313,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Nível avancado → intermediario pelo repertório BKS 1.0.0: K-42 (estado desconhecido resolvido lendo a fonte) e K-31 são RECONHECE; K-26 (rastro reprocessável persistido) é DEVE APLICAR."
+        }
+      ]
     },
     {
       "id": "registro-duas-etapas",
@@ -1216,7 +1372,7 @@
         "bks-sql": "aplicado",
         "bks-engine": "aplicado"
       },
-      "nivel": "avancado",
+      "nivel": "intermediario",
       "referencias": [
         "PostgreSQL — documentação oficial: “Concurrency Control” (bloqueio explícito, SELECT … FOR UPDATE) e INSERT … ON CONFLICT.",
         "Martin Kleppmann. Designing Data-Intensive Applications. O'Reilly, 2017 — cap. 7 (Transactions)."
@@ -1226,7 +1382,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Nível avancado → intermediario pelo repertório BKS 1.0.0: K-33 (idempotência por constraint, ON CONFLICT DO NOTHING) é DEVE APLICAR e K-34 (transição atômica com guarda e conferência de linhas afetadas) é RECONHECE."
+        }
+      ]
     },
     {
       "id": "restricao-carrega-regra",
@@ -1236,7 +1397,7 @@
         "bks-sql": "aplicado",
         "bks-engine-sample-api": "aplicado"
       },
-      "nivel": "avancado",
+      "nivel": "intermediario",
       "referencias": [
         "PostgreSQL — documentação oficial: Constraints (CHECK, UNIQUE) e Partial Indexes.",
         "PostgreSQL — documentação oficial: PL/pgSQL “Trapping Errors”, GET STACKED DIAGNOSTICS, RAISE … USING ERRCODE e o apêndice de códigos de erro (22023).",
@@ -1248,7 +1409,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Nível avancado → intermediario pelo repertório BKS 1.0.0: K-38 (o esquema declara a regra) é DEVE APLICAR para o CHECK e RECONHECE para a chave natural; a tradução da violação por GET STACKED DIAGNOSTICS fica fora da régua."
+        }
+      ]
     },
     {
       "id": "catalogo-dados",
@@ -1372,7 +1538,7 @@
       "aplicacao": {
         "bks-sql": "declarado"
       },
-      "nivel": "intermediario",
+      "nivel": "base",
       "referencias": [
         "Scott Ambler e Pramod Sadalage. Refactoring Databases. Addison-Wesley, 2006.",
         "Martin Fowler e Pramod Sadalage. “Evolutionary Database Design” (artigo, martinfowler.com)."
@@ -1382,7 +1548,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Nível intermediario → base pelo repertório BKS 1.0.0: K-35 (migration só acrescentada, versão aplicada registrada) é DEVE APLICAR."
+        }
+      ]
     },
     {
       "id": "comment-on",
@@ -1430,7 +1601,7 @@
         "bks-engine-sample-api": "aplicado",
         "bks-sql": "aplicado"
       },
-      "nivel": "intermediario",
+      "nivel": "base",
       "referencias": [
         "Gregor Hohpe e Bobby Woolf. Enterprise Integration Patterns. Addison-Wesley, 2003 — Pipes and Filters, Idempotent Receiver.",
         "Pat Helland. “Life beyond Distributed Transactions: an Apostate's Opinion”. CIDR, 2007 — operações provisórias, confirmação, cancelamento e idempotência."
@@ -1442,7 +1613,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Nível intermediario → base pelo repertório BKS 1.0.0: K-33 (idempotência por constraint, gravada na mesma transação do negócio) é DEVE APLICAR."
+        }
+      ]
     },
     {
       "id": "cancelamento-timeout",
@@ -1459,11 +1635,17 @@
       ],
       "decisoes": [
         "D03",
-        "D15"
+        "D15",
+        "D21"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Causa 50203 do cancelamento (D21), decidida e não aplicada; o código ainda usa o 60999 das options."
+        }
+      ]
     },
     {
       "id": "recusa-concorrente",
@@ -1512,7 +1694,7 @@
         "bks-engine": "aplicado",
         "bks-engine-sample-api": "aplicado"
       },
-      "nivel": "intermediario",
+      "nivel": "base",
       "referencias": [
         "OWASP — Logging Cheat Sheet.",
         "OpenTelemetry — documentação oficial: traces, métricas e Semantic Conventions (atributo error.type)."
@@ -1523,7 +1705,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Nível intermediario → base pelo repertório BKS 1.0.0: K-55 (nada sensível em log, erro, telemetria ou notificação) e K-63 (métrica com atributo de conjunto fechado) são DEVE APLICAR."
+        }
+      ]
     },
     {
       "id": "ssl-obrigatorio",
@@ -1688,18 +1875,29 @@
       "aplicacao": {
         "bks-engine": "aplicado"
       },
-      "nivel": "intermediario",
+      "nivel": "base",
       "referencias": [
         "Krzysztof Cwalina, Jeremy Barton e Brad Abrams. Framework Design Guidelines, 3ª ed. Addison-Wesley, 2020 — extensibilidade, selagem, enums de flags.",
         "Joshua Bloch. “How to Design a Good API and Why it Matters” (palestra).",
         "Microsoft — Microsoft.CodeAnalysis.PublicApiAnalyzers (roslyn-analyzers), mecanismo de mercado equivalente à lista aprovada."
       ],
       "decisoes": [
-        "D14"
+        "D14",
+        "D24",
+        "D25"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Nível intermediario → base pelo repertório BKS 1.0.0: K-07 (superfície pública guardada por teste) é DEVE APLICAR para manter e rodar, e K-92 (contrato público só muda com major) também."
+        },
+        {
+          "versao": 2,
+          "descricao": "D24 sem membro público novo; D25 troca o único object da lista, From(System.Object)."
+        }
+      ]
     },
     {
       "id": "xml-doc",
@@ -1736,11 +1934,18 @@
       ],
       "decisoes": [
         "D14",
-        "D16"
+        "D16",
+        "D21",
+        "D25"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Mudanças da lista antes da publicação, sem major (D21, D25)."
+        }
+      ]
     },
     {
       "id": "bitmask",
@@ -1783,6 +1988,28 @@
       "alteracoes": []
     },
     {
+      "id": "tipagem-forte",
+      "nome": "Tipagem forte na superfície pública (genérico com restrição no lugar de object)",
+      "categoria": "componentes",
+      "aplicacao": {
+        "bks-engine": "parcial"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Microsoft Learn — Constraints on type parameters (C# Programming Guide), restrição notnull.",
+        "Microsoft Learn — Generic methods (C# Programming Guide).",
+        "Krzysztof Cwalina, Jeremy Barton e Brad Abrams. Framework Design Guidelines, 3ª ed. Addison-Wesley, 2020.",
+        "Repertório BKS 1.0.0, K-84."
+      ],
+      "decisoes": [
+        "D25"
+      ],
+      "status": "ativo",
+      "desde": 2,
+      "alteracoes": [],
+      "nota": "parcial: o único object da lista aprovada, BksActionMessage.From(System.Object), troca por From<T> na emenda da 4a"
+    },
+    {
       "id": "configuracao-externa",
       "nome": "Configuração externalizada, segredo fora do repositório",
       "categoria": "hospedagem",
@@ -1820,11 +2047,17 @@
       "decisoes": [
         "D07",
         "D18",
-        "D22"
+        "D22",
+        "D24"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Alterado (evidência): span bks.spt.exec no ActionGateway, sem span no adaptador (K-61); D24 aponta a spt no evento de erro."
+        }
+      ]
     },
     {
       "id": "telemetria-composta",
@@ -1872,7 +2105,7 @@
       "aplicacao": {
         "bks-engine": "aplicado"
       },
-      "nivel": "intermediario",
+      "nivel": "base",
       "referencias": [
         "Neal Ford, Rebecca Parsons e Patrick Kua. Building Evolutionary Architectures. O'Reilly, 2017 — fitness functions.",
         "Vault: knowledge/wiki/architecture/architecture-fitness-functions.md.",
@@ -1884,7 +2117,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 2,
+          "descricao": "Nível intermediario → base pelo repertório BKS 1.0.0: K-07 é DEVE APLICAR para manter e rodar a suíte de arquitetura; escrever a primeira guarda é RECONHECE."
+        }
+      ]
     },
     {
       "id": "orcamento-comentario",
@@ -2052,6 +2290,162 @@
         "bks-engine-sample-api",
         "bks-sql"
       ]
+    },
+    {
+      "versao": 2,
+      "data": "2026-12-01",
+      "entrou": [
+        "tipagem-forte",
+        "D24",
+        "D25"
+      ],
+      "mudou": [
+        "D03",
+        "D21",
+        "classificacao-erro",
+        "origem-application",
+        "cancelamento-timeout",
+        "compensacao",
+        "superficie-aprovada",
+        "semver",
+        "linguagem-ubiqua",
+        "ocultacao-informacao",
+        "opentelemetry",
+        "controle-transacional-procedure",
+        "concorrencia-banco",
+        "restricao-carrega-regra",
+        "log-negocio-fonte-verdade",
+        "hierarquia-fechada",
+        "etapas-numeradas",
+        "template-method",
+        "stored-procedure-contrato",
+        "adr",
+        "vertical-slice",
+        "migracoes-aditivas",
+        "redacao-sensivel",
+        "idempotencia",
+        "fitness-functions"
+      ],
+      "mudou_nivel": [
+        {
+          "conceito": "controle-transacional-procedure",
+          "de": "avancado",
+          "para": "intermediario"
+        },
+        {
+          "conceito": "concorrencia-banco",
+          "de": "avancado",
+          "para": "intermediario"
+        },
+        {
+          "conceito": "restricao-carrega-regra",
+          "de": "avancado",
+          "para": "intermediario"
+        },
+        {
+          "conceito": "log-negocio-fonte-verdade",
+          "de": "avancado",
+          "para": "intermediario"
+        },
+        {
+          "conceito": "hierarquia-fechada",
+          "de": "intermediario",
+          "para": "avancado"
+        },
+        {
+          "conceito": "etapas-numeradas",
+          "de": "base",
+          "para": "intermediario"
+        },
+        {
+          "conceito": "template-method",
+          "de": "base",
+          "para": "intermediario"
+        },
+        {
+          "conceito": "stored-procedure-contrato",
+          "de": "base",
+          "para": "intermediario"
+        },
+        {
+          "conceito": "adr",
+          "de": "base",
+          "para": "intermediario"
+        },
+        {
+          "conceito": "origem-application",
+          "de": "base",
+          "para": "intermediario"
+        },
+        {
+          "conceito": "vertical-slice",
+          "de": "base",
+          "para": "intermediario"
+        },
+        {
+          "conceito": "migracoes-aditivas",
+          "de": "intermediario",
+          "para": "base"
+        },
+        {
+          "conceito": "redacao-sensivel",
+          "de": "intermediario",
+          "para": "base"
+        },
+        {
+          "conceito": "idempotencia",
+          "de": "intermediario",
+          "para": "base"
+        },
+        {
+          "conceito": "fitness-functions",
+          "de": "intermediario",
+          "para": "base"
+        },
+        {
+          "conceito": "superficie-aprovada",
+          "de": "intermediario",
+          "para": "base"
+        }
+      ],
+      "saiu": [],
+      "projetos_verificados": [
+        "bks-engine",
+        "bks-engine-sample-api",
+        "bks-sql"
+      ],
+      "nota": "código inalterado desde a v1 (árvores com o mesmo hash); a versão nasce das decisões ADR-056 a 058 e do repertório BKS 1.0.0"
     }
-  ]
+  ],
+  "regua_nivel": {
+    "repertorio_bks": "1.0.0",
+    "kit_commit": "018e817",
+    "correspondencia": {
+      "DEVE APLICAR": "base",
+      "RECONHECE": "intermediario",
+      "SÊNIOR": "avancado"
+    },
+    "regra": "item com dois níveis segue o papel que o código exerce",
+    "desde": 2
+  },
+  "contagens": {
+    "conceitos": 70,
+    "decisoes": 25,
+    "matriz": {
+      "aplicado": 97,
+      "parcial": 13,
+      "declarado": 11,
+      "celulas": 121
+    },
+    "nivel": {
+      "base": 41,
+      "intermediario": 27,
+      "avancado": 2
+    },
+    "por_projeto": {
+      "bks-engine": 53,
+      "bks-engine-sample-api": 41,
+      "bks-sql": 27
+    }
+  }
 }

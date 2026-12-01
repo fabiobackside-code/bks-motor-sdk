@@ -3,8 +3,8 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-11-24, a 4a concluída, o CONTEXT v20 com o ADR-055 e o primeiro parecer de
-> manutenibilidade; três correções da 4a antes da 4b
+> Última atualização: 2026-12-01, o plano de fechamento do 1.0.0, os ADR-056 a 058, o CONTEXT v21 sem
+> pergunta em aberto e o PRD v13; próximo passo, o parecer de base (T-04)
 
 ---
 
@@ -82,8 +82,9 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | **v20**, rascunho, de 2026-11-24; absorve a 4a concluída e o `ADR-055`; uma pergunta em aberto, a origem declarada pela `spt` |
-| PRD (documento de requisitos do produto) | **v12**, rascunho, de 2026-11-22, sobre o CONTEXT v19; a transação em quatro FEATs, o executor único e as declarações do catálogo; nenhuma pergunta em aberto |
+| CONTEXT | **v21**, rascunho, de 2026-12-01; absorve os `ADR-056` a `058`; nenhuma pergunta em aberto |
+| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, 27 tarefas em seis fases; T-00 a T-03 concluídas |
+| PRD (documento de requisitos do produto) | **v13**, rascunho, de 2026-12-01, sobre o CONTEXT v21; o recorte em FEATs da v12, com a 4a concluída e a emenda dela antes da 4b |
 | FEAT das guardas | **concluída**: TASKs 001 a 028 |
 | FEAT de composição e sessão | **concluída**: TASKs 029 a 042 |
 | FEAT de esquema SQL | **concluída**: TASKs 043 a 058; as mudanças da 4a entraram pelas TASKs 059 e 060 |
@@ -97,23 +98,25 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 
 ### Revisão do canônico e do PRD
 
-O CONTEXT v20 e o PRD v12 estão em rascunho, à espera da revisão do autor; a revisão vem antes do
-`/bks:spec` da 4b. O PRD v12 foi escrito sobre o CONTEXT v19 e não tem o `ADR-055`.
+O CONTEXT v21 e o PRD v13 estão em rascunho, à espera da revisão do autor antes do `/bks:spec` da emenda
+da 4a.
 
-### Três correções da 4a, antes da 4b
+### A emenda da 4a, antes da 4b
 
-O canonize de 2026-11-24 achou três pontos que a 4a entregou diferente do que o autor decidiu:
+A 4a entregou cinco pontos diferentes do que o autor decidiu, todos já com decisão fechada:
 
 - a exceção do executor do consumidor depois do `Execute` commitado não compensa; o `ADR-054` item 3
   manda compensar;
-- a causa do `Cancel` no cancelamento da chamada é o `Business` padrão; o `ADR-055` manda um erro
-  `Infrastructure`, de código a fixar;
+- a causa do `Cancel` no cancelamento da chamada é o `Business` padrão; o `ADR-057` fixa o `50203`;
 - a recusa da aplicação sai com a origem `Engine`; o `ADR-055` cria a origem `Application`, valor novo
-  do `BksErrorOrigin`, que muda a superfície pública.
+  do `BksErrorOrigin`, que muda a superfície pública;
+- o erro da `spt` sai com a fonte do tradutor; o `ADR-056` dá ao `BksError` um construtor `internal` que
+  recebe o `source` declarado, e a regra 67 ganha teste;
+- `BksActionMessage.From(object)` vira `From<T>(T body)`, e a FEAT passa a fixar `BksEnvelopeSeed` e o
+  `Context` do envelope, pelo `ADR-058`.
 
-Os três pedem uma emenda da FEAT da 4a, ou uma FEAT curta, com `TEST` e TASKs, antes da 4b. O parecer de
-manutenibilidade do componente confirmou os três no código, como os achados M01 a M03, e o da regra 67 como
-o M04.
+Entram numa emenda da FEAT da 4a, com `TEST` e TASKs, nas tarefas T-08 e T-09 do plano. O parecer de
+manutenibilidade do componente confirmou os quatro primeiros no código, como os achados M01 a M04.
 
 ### Parecer de manutenibilidade: as três aplicações em Atenção
 
@@ -137,27 +140,12 @@ A meta do release é 85 ou mais. Os achados mais graves fora das três correçõ
 Os pareceres estão em `outputs/maintainability/`, e a fundamentação v1, em `outputs/references/`. O plano de
 cada parecer, ordenado por ganho ÷ esforço, é a fonte das tasks de melhoria; nenhuma foi especificada ainda.
 
-### A origem declarada pela `spt` não chega ao erro
-
-A regra 67 manda o erro da `spt` levar o `source` que ela declarou. O `BksError` calcula a `Source` no
-construtor, por `CallerMemberName` e `CallerFilePath`, e não tem como recebê-la de fora. O erro traduzido
-do `p_error` sai hoje com a fonte do motor. Corrigir pede um construtor ou membro público novo no
-`BksError`, mudança de superfície que precisa de aprovação antes da publicação. O cenário 40 passou
-na TASK-074 porque confere tipo, código e origem, e não a `source`; nenhum teste cobra a regra 67 hoje.
-
-### Nomes públicos sem regra na FEAT
-
-A FEAT não fixa os membros de dois tipos, e o código nasceu com `BksEnvelopeSeed(Context, Code)`,
-`BksTransactionEnvelope<TOut>.Context` e `BksActionMessage.From(object)`. Estão na lista aprovada e no
-código. Trocar agora custa uma mudança na lista e nos três arquivos; depois da publicação, sobe a major.
-Não bloqueia a 064.
-
 ### Skills desatualizadas, fora do repositório
 
-O CONTEXT v20, em § Divergências com skills, registra dois aprendizados para quem mantém as skills: a
+O CONTEXT v21, em § Divergências com skills, registra dois aprendizados para quem mantém as skills: a
 `nqsdk` descreve a 2.x do NQuantic e não tem o 4.0.0; a `bks-dotnet-solutions` precisa mudar as regras
-14, 16 e 17 do modo TXC para o executor único, a chave opcional e a regra na `spt`. Não bloqueia nada
-aqui.
+14, 16 e 17 do modo TXC para o executor único, a chave opcional e a regra na `spt`. As tarefas T-06 e
+T-07 do plano levam as mudanças ao `prj-bks-kit`. Não bloqueia nada aqui.
 
 ### Docker para a suíte SQL
 
@@ -195,24 +183,22 @@ extensão de arquivo de chave. Para passar código assim, use um script num arqu
 
 ## Próximo passo
 
-1. **Ler os três pareceres** e decidir quais ações dos planos entram junto com as correções, antes da 4b.
-2. **Especificar as três correções da 4a**, em § O que trava, como emenda da FEAT ou FEAT curta, e
-   implementá-las pelo LOOP-4.
-3. **Revisar o CONTEXT v20** e responder a pergunta em aberto; depois, `/bks:prd` para o PRD absorver o
-   `ADR-055`.
-4. **`/bks:spec` da 4b.** Depois dela, especificar e implementar as FEATs 4c e 4d, a de telemetria e a de
-   publicação e documentação. Só com as seis concluídas sai o 1.0.0.
+O caminho até o 1.0.0 está em `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, § 5, com o prompt
+de cada tarefa em § 4.
+
+1. **T-04, parecer de base** com o repertório BKS 1.0.0 do kit sobre o HEAD. Pode correr junto com a
+   **T-06**, a tabela das divergências entre o kit e o motor.
+2. **T-05**: o backlog de melhoria, que separa o que entra antes da 4b do que fica para o F5.
+3. **T-08 e T-09**: a emenda da 4a especificada e implementada pelo LOOP-4.
+4. **T-10 a T-15**: as FEATs 4b, 4c, 4d e a de telemetria. Só com elas, a revisão, a publicação e a
+   avaliação final de 85 ou mais, sai o 1.0.0.
 
 **Depois do 1.0.0:** SQL Server, como minor, pelos `ADR-035` e `ADR-041`.
 
-**Fora do motor:** a skill `nqsdk` descreve a 2.x do motor NQuantic. O aprendizado está em
-`docs/canonical/CONTEXT.md` § Divergências com skills, para quem mantém a skill.
-
-**Git:** as TASKs 070 a 076 estão no commit `33d3d92`, e as 077 a 082 no `77d4fd9`; as 083 a 087 no `df61e50`. O CONTEXT v20, o `ADR-055`, os pareceres de manutenibilidade, a fundamentação v1 e os scripts de medição
-estão no diretório de trabalho, sem commit.
-Nada foi enviado ao `origin`, que segue vazio. O branch local é `master`. O
-`outputs/run/status-canvas.md`, um espelho gerado e desatualizado do STATUS, segue sem rastreio, à espera
-de decisão do autor.
+**Git:** o canonize da v20, o `ADR-055` e os pareceres de 24/11 estão no commit `23d1ffc`. Os `ADR-056` a
+`058`, as marcas nos `ADR-009` e `055`, o CONTEXT v21, o PRD v13 e o plano estão no diretório de trabalho, sem commit.
+Nada foi enviado ao `origin`, que segue vazio. O branch local é `master`. O `outputs/run/status-canvas.md`,
+um espelho gerado e desatualizado do STATUS, segue sem rastreio, à espera de decisão do autor.
 
 ---
 
@@ -220,60 +206,13 @@ de decisão do autor.
 
 | Decisão | Onde ficou |
 |---|---|
-| A `spx_idempotency` antiga, sem `p_rows`, sai por `DROP PROCEDURE IF EXISTS` antes do `CREATE`, para não ficar instalada ao lado da nova | `app/sql/postgresql/procedures/200-spx_idempotency.sql` |
-| O `raw_data` do `Confirm` sai do `RETURNING` do próprio `UPDATE` do log, sem consulta a mais | `app/sql/postgresql/procedures/210-spx_log_transaction.sql` |
-| O template lê `rule_in_spt` uma vez, em `v_rule_in_spt`; cada ponto de regra cita a origem em comentário, que é o que o teste da TASK-059 procura em cada bloco | `app/sql/postgresql/templates/spt_template.sql` |
-| O `InsertCatalog` de `TableConstraintTests` grava as três declarações como as da nota | `app/dotnet/tests/Bks.Engine.Tests/Sql/TableConstraintTests.cs` |
-| As onze `spt` de teste seguem o template sobre a nota de `bks_sample`, geradas uma a uma no `bks_test.sql`, e mudam só o bloco que o teste provoca | `app/dotnet/tests/Bks.Engine.Tests/Sql/Scripts/bks_test.sql` |
-| O kit da suíte SQL abre as bases de teste sem pool: com pool, os 16 testes novos esgotaram as conexões do contêiner com `53300` | `app/dotnet/tests/Bks.Engine.Tests/Sql/SqlTestKit.cs` |
-| O `SptAsync` do kit aceita o `p_context`, opcional e nulo por padrão | `app/dotnet/tests/Bks.Engine.Tests/Sql/SqlRoutines.cs` |
-| A lista aprovada leva os nomes da seção do que trava; o `BksSptCall<T>` só com a linha do tipo | `app/dotnet/tests/Bks.Engine.Tests/PublicApi/Bks.Engine.publicapi.txt`; Status da TASK-062 |
-| A guarda de superfície deixa de fora o método implementado pelo runtime, o do `delegate`, com amostra e teste próprios | `app/dotnet/tests/Bks.Engine.Tests/Architecture/Reflection/DocumentationId.cs`; `app/dotnet/ARCHITECTURE.md` § Superfície aprovada |
-| O `BksTransactionContext` tem `required` em tenant, usuário, dispositivo, código e correlação; o resto é opcional, e o `Mode` vale `Complete` | `app/dotnet/src/Bks.Engine/Sessions/Transactions/BksTransactionContext.cs` |
-| O padrão do `ToCancelMessage` leva o `type` do erro como texto, como a `spt` de exemplo o lê | `app/dotnet/src/Bks.Engine/Sessions/Transactions/BksTransactionEnvelope.cs` |
-| O cenário 5 conta as leituras de um `IBksSecretProvider` dublado, porque o motor ainda não tem porta interna de conexão; zero leitura prova zero conexão | `app/dotnet/tests/Bks.Engine.Tests/Hosting/AddBksTransactionTests.cs`; Status da TASK-064 |
-| O `AddBksAuthorizer<T>` segue a forma das outras trocas de porta, com `ServiceLifetime` | `app/dotnet/tests/Bks.Engine.Tests/PublicApi/Bks.Engine.publicapi.txt` |
-| O registro dos códigos é o `TransactionRegistry`, singleton guardado como instância no `IServiceCollection`, com o registro sem os tipos genéricos | `app/dotnet/src/Bks.Engine/Internal/Contract/`; `app/dotnet/ARCHITECTURE.md` § O registro por código |
-| As portas internas são `ICatalogReader`, `ISptRunner` e `IIdempotencyStore`; nenhuma recebe conexão por parâmetro | `app/dotnet/src/Bks.Engine/Internal/Ports/`; `app/dotnet/ARCHITECTURE.md` § As portas internas |
-| A conexão da sessão vem da porta interna `IDatabaseConnector`, que devolve um `IDatabaseConnection` opaco; o portador não tem trava própria | `app/dotnet/src/Bks.Engine/Internal/Session/SessionConnection.cs`; `app/dotnet/ARCHITECTURE.md` § O que a sessão guarda |
-| `InternalsVisibleTo` só para `Bks.Engine.Tests`, para os testes dublarem as portas internas | `app/dotnet/src/Bks.Engine/Bks.Engine.csproj`; `app/dotnet/ARCHITECTURE.md` § 1 |
-| O motivo da recusa é a `Message` do erro que o autorizador devolve; o atributo do span não pode trazer o `UserId` | `app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/`; Status da TASK-067 |
-| O núcleo `CompleteExecution` não toca no contêiner: a sessão resolve as portas e as passa; o motivo da recusa leva usuário, aprovador e dispositivo trocados por `***` | `app/dotnet/src/Bks.Engine/Internal/Pipeline/`; `app/dotnet/ARCHITECTURE.md` § A entrada do `ExecuteAsync` |
-| O ponto de troca do batimento é `IContractMatcher.Match(inputSchema, bodyType)`; a memoização fica fora dele | `app/dotnet/src/Bks.Engine/Internal/Contract/IContractMatcher.cs`; Status da TASK-069 |
-| Entre a TASK-070 e a 072, o núcleo devolveu sucesso provisório depois do contrato; escolha do autor, já substituída pela `[20]` e pela `[40]` | `JOURNAL.md` de 2026-11-23 |
-| O batimento fica em `ContractMatcher`, memoizado por `MessageContract`, singleton, por código, versão e tipo; o `SchemaReader` lê cada texto de schema uma vez | `app/dotnet/src/Bks.Engine/Internal/Contract/`; `app/dotnet/ARCHITECTURE.md` § O contrato da mensagem |
-| Os nomes do corpo vêm do `JsonSerializerOptions.Web`; o enum conta como inteiro, porque o motor não liga o conversor de texto | `app/dotnet/src/Bks.Engine/Internal/Contract/ContractMatcher.cs` |
-| A fábrica do envelope é vista pelo núcleo como `IEnvelopeFactory<TIn, TOut>`, que o registro implementa | `app/dotnet/src/Bks.Engine/Internal/Contract/TransactionRegistration.cs` |
-| O `NoteRow` do kit leva o `input_schema` da nota com `text`, e não `{}`; o batimento segue a regra 17 sem exceção. Escolha do autor | `app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/PipelineTestKit.cs` |
-| O ponto da máscara é `ActionMask.Compose(action, writesLog, ruleInSpt)`, que devolve `ActionShape` com máscara, estados e `p_context` | `app/dotnet/src/Bks.Engine/Internal/Domain/ActionMask.cs`; Status da TASK-071 |
-| Os dublês que vão além do contrato são `RecordingRunner`, `RecordingKeyStore` e `FlowLog`, que registra a ordem das chamadas | `app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/ExecutorTestKit.cs` |
-| Na saída vazia do `Confirm`, o cenário 28 usa `p_payload_out` nulo | `ExecutorFlowTests`; Status da TASK-071 |
-| A condução é `internal abstract` em `BksExecutor<TEnvelope, TOut>`, implementada só pela base; o registro do código a chama pelo tipo do envelope | `app/dotnet/src/Bks.Engine/Sessions/Transactions/`; `app/dotnet/ARCHITECTURE.md` § A base única |
-| O `ActionGateway` amarra cada action ao `BksSptCall<T>`, conta as chamadas e guarda o id do `Execute`; o `SptReply` traduz o retorno, com `50106` no fora do contrato | `app/dotnet/src/Bks.Engine/Internal/Pipeline/` |
-| A sessão entrega as portas e o resolvedor do executor ao núcleo num `ExecutionPorts` | `app/dotnet/src/Bks.Engine/Internal/Pipeline/ExecutionPorts.cs` |
-| A porta da chave ganhou `FailAsync`, que conclui em 3 com o primeiro erro quando a falha vem antes do commit do `Execute`; a falha dela não muda a resposta | `app/dotnet/src/Bks.Engine/Internal/Ports/IIdempotencyStore.cs` |
-| A mensagem guarda o JSON da primeira serialização, para o contrato, o `Validate` e o `Execute` usarem o mesmo texto | `app/dotnet/src/Bks.Engine/Sessions/Transactions/BksActionMessage.cs` |
-| Os testes do adaptador chamam as portas pelo escopo da sessão, pelo membro `internal` `BksSession.Services`, e contam os comandos pelo `ActivitySource` do Npgsql | `app/dotnet/tests/Bks.Engine.Tests/Internal/Database/PostgreSql/`; Status da TASK-073 |
-| A conexão da sessão chega aos adaptadores pela porta interna `ISessionConnection`, num `SessionConnectionSlot` por escopo que a sessão amarra na abertura | `app/dotnet/src/Bks.Engine/Internal/Session/SessionConnectionSlot.cs`; `app/dotnet/ARCHITECTURE.md` § A conexão por sessão |
-| A falha ao abrir a conexão é sempre `50105`; o `50104` é só o tempo limite da `spt`, e ele não conclui a chave em 3 | `app/dotnet/src/Bks.Engine/Internal/Database/PostgreSql/PostgreSqlErrors.cs`; `CompleteExecution` |
-| Os parâmetros do `CALL` levam o tipo por `DataTypeName`: o `NpgsqlTypes` não está sob o prefixo `Npgsql` que o `PACOTES.md` admite | `app/dotnet/src/Bks.Engine/Internal/Database/PostgreSql/PostgreSqlSptRunner.cs` |
-| O kit ponta a ponta embrulha o runner e a chave reais num gravador, para os cenários conferirem máscaras e chamadas à chave contra o banco | `app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/EndToEndTestKit.cs` |
-| O cenário 21 grava o texto JSON `"{ não é json"`, porque `{ não é json` não cabe na coluna `jsonb` | `HappyPathTests.cs`; Status da TASK-075 |
-| O segundo caso do cenário 22 declara `confirmed` do tipo `string` no `output_schema`, e não `receipt` obrigatório: a `spt_test_confirm_output` não traz `receipt` nem no `Execute` | `CompensationTests.cs`; Status da TASK-077 |
-| A compensação mora no `ActionGateway.CompensateAsync`; a base passa por ele toda falha da condução | `app/dotnet/src/Bks.Engine/Internal/Pipeline/ActionGateway.cs`; `app/dotnet/ARCHITECTURE.md` § A compensação |
-| A causa do `Cancel` no cancelamento da chamada é o `Business` padrão das options; a FEAT não tem código para isso | `app/dotnet/ARCHITECTURE.md` § A compensação; Status da TASK-078 |
-| A `spx_idempotency` insere com `ON CONFLICT DO NOTHING` e devolve `p_rows = 0` na corrida, pela regra 26 | `app/sql/postgresql/procedures/200-spx_idempotency.sql` |
-| A exceção do consumidor depois do `Execute` não compensa: a FEAT só a trata antes do `Execute` | Status da TASK-078 |
-| As constantes novas de `BksDiagnostics` seguem o padrão das existentes: `…SpanName` para span, `…Tag` para atributo | `app/dotnet/tests/Bks.Engine.Tests/PublicApi/Bks.Engine.publicapi.txt`; Status da TASK-079 |
-| A base interna de etapa é o `PipelineStep`, um escopo descartável que abre o span e o marca em erro no descarte, e não uma classe por etapa nem um delegado | `app/dotnet/src/Bks.Engine/Internal/Pipeline/PipelineStep.cs`; `app/dotnet/ARCHITECTURE.md` § Os spans da execução |
-| O kit ponta a ponta tem ganchos depois da `spt` e depois da leitura da chave, para derrubar a conexão e segurar a corrida | `EndToEndTestKit.cs` |
-| O cenário 19 viola valores, e não tipos: `count` `int` com `minimum` 0, enviado como `-1`; o batimento da regra 17 segue estrito, sem curinga para `object`. Escolha do autor | `specs/tests/TEST-transacao-executor.md` § Cenário 19 |
-| O gateway não envolve a action: o `Bind` devolve um `ActionCall<T>`, e o `Checked` confere segunda chamada e transição sem chamada depois dela | `app/dotnet/src/Bks.Engine/Internal/Pipeline/ActionCall.cs`; `app/dotnet/ARCHITECTURE.md` § O caminho salto a salto |
-| As etapas anteriores ao executor rodam em sequência no `CompleteExecution`, `Admit` e `PrepareAsync`, para não somarem saltos ao caminho | `app/dotnet/src/Bks.Engine/Internal/Pipeline/CompleteExecution.cs` |
-| Os testes do SQL da API de exemplo fixam os nomes de campo, a carga da senha e a tabela `clinic.doctor`, que a FEAT não fixa; os scripts ficam no topo de `sql/`, pela ordem do nome | Status da TASK-083 |
-| A senha inválida recusa com `62101`; a regra do aluno é a idade mínima de 14 anos, no `ApplyRuleAsync`, com `62201` e origem `Engine` | Status da TASK-084 |
-| A API de exemplo tem um módulo por domínio, com o registro e as rotas, e uma rota genérica em `Transactions/`; a chave só é lida nas rotas que gravam | `app/dotnet/samples/Bks.Engine.Sample.Api/` |
-| Os 5 achados antigos do `writing_guard` na `FEAT-composicao-e-sessao.md`, ADR fora da nota de decisão, ficam como estão: a especificação concluída só muda na regra 5. Escolha do autor | Status da TASK-085 |
+| O erro da `spt` leva o `source` que ela declarou, por um construtor `internal` do `BksError`; o público não muda | `decisions/ADR-056.md`; marca no `ADR-009` |
+| A causa do `Cancel` no cancelamento da chamada é `Infrastructure` `50203`, origem `Engine` | `decisions/ADR-057.md`; marca no `ADR-055` |
+| `BksEnvelopeSeed(Context, Code)` e `BksTransactionEnvelope<TOut>.Context` ficam; `BksActionMessage.From(object)` vira `From<T>(T body)` | `decisions/ADR-058.md` |
+| O fechamento do 1.0.0 e a série TXC seguem um plano de 27 tarefas, de T-00 a T-26 | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md` |
+
+As decisões de implementação da 4a, registradas aqui até 2026-11-24, estão na tabela desta seção no
+`STATUS.md` do commit `23d1ffc`; as que dão forma ao código estão também no `app/dotnet/ARCHITECTURE.md`.
 
 ---
 
@@ -314,7 +253,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | ADR-006 | envelope com `data` único |
 | ADR-007 | `Register` implícito — **ajustado pelo ADR-050** |
 | ADR-008 | duas plataformas — **substituído pelo ADR-034** |
-| ADR-009 | erro — **parcialmente superseded pelo ADR-017; ajustado pelo ADR-055** |
+| ADR-009 | erro — **parcialmente superseded pelo ADR-017; ajustado pelos ADR-055 e 056** |
 | ADR-010 | log em dois campos — **parcialmente superseded pelo ADR-016** |
 | ADR-011 | o cliente encadeia — **superseded pelo ADR-039** |
 | ADR-012 | três documentos — **substituído pelo ADR-034** |
@@ -360,7 +299,10 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | ADR-052 | o contrato das rotinas e da `spt` fechado para as TASKs do esquema |
 | **ADR-053** | **a transação em quatro FEATs e o contrato do executor** — parcialmente superseded pelo `ADR-054` |
 | **`ADR-054`** | **um executor só, e o catálogo decide log, idempotência e onde mora a regra** |
-| **`ADR-055`** | **a causa do cancelamento é `Infrastructure`, e o erro da aplicação tem origem `Application`** |
+| **`ADR-055`** | **a causa do cancelamento é `Infrastructure`, e o erro da aplicação tem origem `Application`** — completado pelo `ADR-057` |
+| `ADR-056` | o erro da `spt` leva a fonte que ela declarou, por um construtor interno |
+| `ADR-057` | o cancelamento da chamada tem o código `50203` |
+| `ADR-058` | os nomes públicos da mensagem e da semente ficam; o `From` passa a ser genérico |
 
 ---
 
@@ -368,17 +310,18 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 
 | O que | Onde |
 |---|---|
-| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v20, rascunho**, em dia; critério em `docs/prompts/prompt-canonize-2026-11-24.md` |
-| PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v12, rascunho**, sobre o CONTEXT v19 |
-| Versões anteriores | `docs/history/` — CONTEXT v1 a v19, PRD v1 e v3 a v11, FEATs de guardas v1 |
+| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v21, rascunho**, em dia; critério em `docs/prompts/prompt-canonize-2026-12-01.md` |
+| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md` |
+| PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v13, rascunho**, sobre o CONTEXT v21 |
+| Versões anteriores | `docs/history/` — CONTEXT v1 a v20, PRD v1 e v3 a v11, FEATs de guardas v1 |
 | Specs | `specs/features/FEAT-guardas-de-arquitetura.md` e `specs/features/FEAT-composicao-e-sessao.md` — **concluídas**; os dois `TEST` aprovados. `specs/features/FEAT-esquema-sql.md` — **concluída**; o `TEST` aprovado, com 21 cenários e 14 bordas |
 | Documentos normativos | `docs/canonical/PACOTES.md` (sem o cache distribuído; DI, `Npgsql` e `Testcontainers.PostgreSql` com versão) e `docs/canonical/VOCABULARIO.md` (34 tipos, 28 `entregue`) |
 | Código | `app/dotnet/` — solution, API de exemplo em `samples/Bks.Engine.Sample.Api/`, `Bks.Engine` com a composição em `Hosting/` e `Diagnostics/`, o resultado em `Sessions/Results/`, a sessão em `Sessions/`, as portas em `Extensibility/`, a abertura em `Internal/Session/`, as portas internas em `Internal/Ports/` e a política do PostgreSQL em `Internal/Database/PostgreSql/`, e `Internal/` no layout do 3.0.0; `Bks.Engine.Tests` com o leitor de documentos, as guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, baseline de pacotes, orçamento de comentário e vocabulário |
 | Scripts SQL | `app/sql/postgresql/` — `tables/`, `functions/`, `procedures/`, `version/`, `verify/`, `templates/`, `samples/` e `migrations/` vazia; o roteiro em `app/sql/README.md` |
 | Tasks | `specs/tasks/TASK-001` a `TASK-087` — concluídas da 4a pendentes; índice em `INDEX-transacao-executor.md` |
-| Decisões | `decisions/ADR-001.md` a `ADR-055.md` |
+| Decisões | `decisions/ADR-001.md` a `ADR-058.md` |
 | Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
-| Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-11-24.md` |
+| Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-12-01.md` |
 | Pareceres de manutenibilidade | `outputs/maintainability/`, de 2026-11-24; critério em `docs/prompts/prompt-maintainability-2026-11-24.md`, e os scripts de medição em `docs/prompts/maintainability-tools/` |
 | Fundamentação | `outputs/references/bks-motor-sdk_fundamentacao_v1_2026-11-24.html` e o catálogo JSON ao lado |
 | Motor de referência | `X:/2brains/repos/w3/nquantic` — colhido até o motor 4.0.0 (tag `v4.0.0`, `3177b08`), as decisões 078 a 114, 122 e 123 do NQuantic e o parecer de 2026-11-08 |

@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parecer de Manutenibilidade — bks-engine-sample-api — 2026-12-01</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1f; --muted: #5f6368; --border: #dcdcd8;
+    --accent: #1f5fa8; --ok: #1e7b3c; --warn: #b26a00; --bad: #b3261e;
+    --ok-bg: #e6f4ea; --warn-bg: #fff4e0; --bad-bg: #fce8e6; --na-bg: #eeeeec;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121214; --surface: #1c1c1f; --text: #ececec; --muted: #a0a0a6; --border: #333338;
+      --accent: #7fb0ec; --ok: #6fcf8f; --warn: #f0b45a; --bad: #f28b82;
+      --ok-bg: #16301f; --warn-bg: #352812; --bad-bg: #3a1a18; --na-bg: #2a2a2e;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.7rem; margin: 0 0 4px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--border); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  .meta { color: var(--muted); font-size: .9rem; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; }
+  .aviso { border-left: 4px solid var(--warn); margin-top: 16px; }
+  .resumo { display: grid; grid-template-columns: 220px 1fr; gap: 20px; align-items: center; margin-top: 20px; }
+  @media (max-width: 700px) { .resumo { grid-template-columns: 1fr; } }
+  .nota { text-align: center; }
+  .nota .valor { font-size: 3.4rem; font-weight: 700; line-height: 1; }
+  .nota .faixa { display: inline-block; margin-top: 8px; padding: 3px 12px; border-radius: 99px; font-weight: 600; font-size: .9rem; }
+  .faixa-excelente { background: var(--ok-bg); color: var(--ok); }
+  .faixa-bom { background: var(--ok-bg); color: var(--ok); }
+  .faixa-atencao { background: var(--warn-bg); color: var(--warn); }
+  .faixa-critico { background: var(--bad-bg); color: var(--bad); }
+  .tbl { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); font-size: .92rem; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--na-bg); font-weight: 600; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .86em;
+         background: var(--na-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  .barra { position: relative; height: 10px; width: 120px; background: var(--na-bg); border-radius: 5px; }
+  .barra::after { content: ""; position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--accent);
+                  width: calc((var(--v) / 5) * 100%); }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: .8rem; font-weight: 600; }
+  .ok { background: var(--ok-bg); color: var(--ok); }
+  .nok { background: var(--bad-bg); color: var(--bad); }
+  .na { background: var(--na-bg); color: var(--muted); }
+  .sev-alta { background: var(--bad-bg); color: var(--bad); }
+  .sev-media { background: var(--warn-bg); color: var(--warn); }
+  .sev-baixa { background: var(--na-bg); color: var(--muted); }
+  .calc { font-family: ui-monospace, Consolas, monospace; white-space: pre-wrap; font-size: .9rem; }
+  ul { padding-left: 20px; }
+  footer { margin-top: 48px; color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>Parecer de Manutenibilidade — bks-engine-sample-api</h1>
+  <div class="meta">
+    Tipo: <strong>API</strong> (Minimal API .NET 10, com a camada SQL própria em <code>sql/</code>) ·
+    Data: <strong>2026-12-01</strong> ·
+    Versão analisada: <code>23d1ffc</code> (branch <code>master</code>; árvore da aplicação <code>f1431c3</code>, igual à da base) ·
+    Avaliador: avaliador automatizado ·
+    Unidade analisada: fatia vertical das seis transações (rota → <code>MapTransaction</code> → sessão do motor → executor → <code>spt</code>), todas cobertas
+  </div>
+  <div class="meta">
+    Persona: calibrada pelo vault <code>X:/2brains</code> (<code>workbench/profile.md</code>: Hexagonal BKS, TXC, pipeline explícito, Stored Procedures tipadas ou com contrato JSON, PostgreSQL; lições de <code>knowledge/wiki/patterns/</code>) ·
+    repertório BKS <strong>v1.0.0</strong> ·
+    Base de comparação: <code>outputs/maintainability/bks-engine-sample-api_api_2026-11-24.html</code> (69,5, Atenção, confiança Alta; commit <code>df61e50</code>, sem repertório BKS) ·
+    Limiares adotados: A2 — nível 5 exige todo método C# com ≤ 15 linhas, ≤ 4 pontos de decisão e ≤ 4 parâmetros, e a parte própria de cada <code>spt</code> (fora do template) com ≤ 40 linhas; A3 — saltos contados no código que o mantenedor do exemplo lê, com o motor como dependência documentada; A6 — arquivos tocados por cenário, contando o teste da suíte que quebra; <strong>A4 (novo)</strong> — conta as práticas <code>DEVE APLICAR</code> ausentes cujo achado está no A4 e as construções fora do repertório sem o porquê; cada ausência pontua num eixo só, o do achado: 5 nenhuma; 4 até duas; 3 de três a cinco, cada uma num ponto só; 2 mais de cinco, ou alguma repetida entre fatias
+  </div>
+  <div class="meta">Código ignorado: <code>bin/</code>, <code>obj/</code>. O motor <code>Bks.Engine</code> é dependência e não é avaliado aqui; foi lido só onde o comportamento do exemplo depende dele. Scripts SQL avaliados com <code>stacks/sql.md</code>, C# com <code>stacks/dotnet.md</code>, os dois somados ao repertório BKS 1.0.0.</div>
+  <div class="card aviso meta" style="margin-top:12px">
+    <strong>A régua mudou; o código, não.</strong> Entre a base e esta análise entrou o kit 1.2.0 (commit <code>018e817</code> em <code>prj-bks-kit</code>, 2026-11-27): o repertório BKS 1.0.0, com cem práticas em três níveis; o A4 pontuado pelo nível de cada prática; a âncora 5 do A10, que pede o porquê num <code>ARCHITECTURE.md</code>; a âncora 5 do A11, que extrai função privada no segundo uso e abstrai a partir do terceiro. A árvore da aplicação tem o mesmo hash, <code>f1431c3</code>, e as decisões novas (ADR-056 a ADR-058) não tocam o exemplo: o <code>BksActionMessage.From&lt;T&gt;</code> compila sem mudança nas seis chamadas. Toda a variação da nota é de régua; a § 10 separa os dois deltas.
+  </div>
+</header>
+
+<section>
+  <div class="card resumo">
+    <div class="nota">
+      <div class="valor">65,0</div>
+      <div class="meta">de 100</div>
+      <div class="faixa faixa-atencao">Atenção</div>
+      <div class="meta" style="margin-top:8px">Confiança: <strong>Alta</strong></div>
+    </div>
+    <div>
+      <p><strong>Precisa de pareamento nas primeiras mudanças.</strong> O C# segue pequeno e regular, com 34 arquivos, 490 linhas e o maior método com 15 linhas. A régua nova pesa onde o exemplo, que o consumidor copia como uso ideal, deixa de aplicar práticas que o cânone espera do pleno.</p>
+      <p>Principais causas da nota:</p>
+      <ol>
+        <li><strong>A4 · quatro práticas <code>DEVE APLICAR</code> ausentes, além da construção sem o porquê que já estava aberta.</strong> A entrada que leva a senha é <code>record</code> (K-83, <code>Wallet/PasswordInput.cs:6</code>). A coluna <code>confirmed</code> decide o estado por <code>DEFAULT</code>, falso no aluno e verdadeiro no médico (K-38). A validação de senha tem um oráculo de tempo que desfaz o "sem dizer qual das duas" (K-57). A regra da idade lê o relógio do sistema (K-72). A4 cai de 4 para 3: −3,0.</li>
+        <li><strong>A10 · o porquê do exemplo não tem <code>ARCHITECTURE.md</code>.</strong> Ele está espalhado entre o README e os ADR-037, 041, 046, 048 e 054. A âncora 5 nova pede o documento; A10 cai de 5 para 4: −1,5.</li>
+        <li><strong>PU03 · −5, como na base.</strong> A recusa da regra da aplicação ainda sai com <code>BksErrorOrigin.Engine</code> (<code>Gym/StudentExecutor.cs:26</code>), contra o ADR-055 item 2. O motor ainda não tem o valor <code>Application</code>. A task do ADR-055 leva a nota a 70,0, faixa Bom.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>1. Premissas</h2>
+  <p class="meta">Código inalterado: a evidência é a da base, conferida de novo nas linhas citadas.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>ID</th><th>Premissa</th><th>Situação</th><th>Evidência</th></tr></thead>
+    <tbody>
+      <tr><td>P01</td><td>Domínio sem infraestrutura</td><td><span class="tag ok">Atende</span></td><td><code>Wallet/</code>, <code>Gym/</code>, <code>Clinic/</code> usam só <code>Bks.Engine.Sessions.*</code> e <code>System.*</code>. Nenhum driver, ORM nem cliente HTTP. O ASP.NET Core fica nos <code>*Module.cs</code> e em <code>Transactions/</code>, que são a composição.</td></tr>
+      <tr><td>P02</td><td>Acesso a dados por port</td><td><span class="tag ok">Atende</span></td><td><code>Transactions/TransactionEndpoints.cs:27,34</code>: todo acesso passa por <code>IBksSessionFactory</code>/<code>IBksSession</code>, a porta pública do motor; o exemplo não abre conexão.</td></tr>
+      <tr><td>P03</td><td>SQL parametrizado</td><td><span class="tag ok">Atende</span></td><td>O C# não monta SQL. As <code>spt</code> leem só parâmetros e <code>p_payload</code>; nenhum <code>EXECUTE</code> nem <code>format(</code> em <code>sql/</code>.</td></tr>
+      <tr><td>P04</td><td>Nenhum segredo versionado</td><td><span class="tag ok">Atende</span></td><td><code>appsettings.json:2-5</code> traz só o <code>TenantId</code> e o nome do segredo; a string de conexão vem de user-secrets ou variável (<code>README.md:86-99</code>). Há literais de senha em claro das duas contas fictícias da carga, em <code>sql/900-seed.sql:3-4</code>, <code>README.md:83</code> e <code>tests/…/SampleApiSqlTests.cs:27-28</code>: dado de exemplo documentado, não credencial de ambiente. O valor não é reproduzido aqui.</td></tr>
+      <tr><td>P05</td><td>Cofre com adapter único</td><td><span class="tag na">Não se aplica</span></td><td>Não há cofre; o segredo vem da configuração pelo provedor padrão do motor.</td></tr>
+      <tr><td>P06</td><td>Ciclo de vida de conexão e transação explícito</td><td><span class="tag ok">Atende</span></td><td><code>TransactionEndpoints.cs:33</code> <code>await using var session</code>; a transação do banco fecha no bloco <code>COMMIT</code> de cada <code>spt</code> (ex.: <code>sql/310-spt_doctor_create.sql:138-139</code>).</td></tr>
+      <tr><td>P07</td><td>I/O assíncrono e cancelável</td><td><span class="tag ok">Atende</span></td><td><code>TransactionEndpoints.cs:20,27,34</code>: o <code>CancellationToken</code> da requisição chega ao <code>OpenAsync</code> e ao <code>ExecuteAsync</code>.</td></tr>
+      <tr><td>P08</td><td>Falha por item em Worker</td><td><span class="tag na">Não se aplica</span></td><td>API.</td></tr>
+      <tr><td>P09</td><td>OpenTelemetry com correlação</td><td><span class="tag ok">Atende (decisão registrada)</span></td><td>O motor publica fonte e medidor e os liga no provider do host. O exemplo não cria provider porque o ADR-037 item 5 proíbe <code>PackageReference</code>. O log da recusa é estruturado (<code>FailureResults.cs:17-19</code>). Ver § 9.</td></tr>
+      <tr><td>P10</td><td>Configuração externalizada e validada no startup</td><td><span class="tag ok">Atende</span></td><td><code>Program.cs:11-13</code>: seção <code>Bks</code> tipada, ausência derruba o startup, e <code>AddBksEngine</code> valida as options.</td></tr>
+      <tr><td>P11</td><td>Health checks liveness/readiness</td><td><span class="tag na">Não se aplica</span></td><td>Sem contêiner nem orquestrador, por decisão (ADR-037 item 2).</td></tr>
+      <tr><td>P12</td><td>Contêiner sem root</td><td><span class="tag na">Não se aplica</span></td><td>Sem Dockerfile, por decisão (ADR-037 item 2).</td></tr>
+      <tr><td>P13</td><td>Componente compartilhado com contrato pequeno</td><td><span class="tag na">Não se aplica</span></td><td><code>IsPackable</code> falso (<code>Bks.Engine.Sample.Api.csproj:6</code>); ninguém consome o exemplo.</td></tr>
+      <tr><td>P14</td><td>Testes do domínio e dos adapters críticos</td><td><span class="tag ok">Atende (decisão registrada)</span></td><td>ADR-037 item 2: sem teste automatizado sobre o C# do exemplo. O <code>sql/</code> é provado por 4 testes Testcontainers da suíte do motor (<code>SampleApiSqlTests.cs:44,57,70</code> e <code>SampleDoctorRaceTests.cs:37</code>), verdes em 2026-11-24 sobre a mesma árvore. Cobertura parcial: M07.</td></tr>
+      <tr><td>PU01</td><td>Só a superfície pública, fora do pacote (ADR-037)</td><td><span class="tag ok">Atende</span></td><td><code>Bks.Engine.Sample.Api.csproj:6,11</code>: <code>IsPackable</code> falso, só <code>ProjectReference</code>, nenhum <code>PackageReference</code> nem <code>InternalsVisibleTo</code>.</td></tr>
+      <tr><td>PU02</td><td>A senha não chega a log, journal nem span (ADR-046 item 5)</td><td><span class="tag ok">Atende</span></td><td><code>sql/800-catalog.sql:9</code> declara <code>writes_log</code> falso; <code>sql/110-spt_password_validate.sql:31</code> declara <code>c_persists</code> falso; provado por <code>SampleApiSqlTests.cs:57,70</code>. Atende hoje porque ninguém registra a entrada; o tipo dela é <code>record</code> e a imprimiria (M15).</td></tr>
+      <tr><td>PU03</td><td>O exemplo mostra o uso ideal das decisões aceitas (ADR-041 § 3)</td><td><span class="tag nok">Não atende</span></td><td><code>Gym/StudentExecutor.cs:26</code> usa <code>BksErrorOrigin.Engine</code> na recusa da aplicação; o ADR-055 item 2 manda <code>Application</code>, valor que o motor ainda não tem (<code>Bks.Engine/Sessions/Results/BksErrorOrigin.cs</code>). Não crítica: −5. O oráculo de tempo da senha (M17) também contraria uma decisão aceita, a de recusar conta e senha com o mesmo <code>62101</code> "sem dizer qual das duas"; a premissa penaliza uma vez só.</td></tr>
+      <tr><td>PU04</td><td>Códigos de negócio na faixa do domínio (regra 78 da FEAT 4a)</td><td><span class="tag ok">Atende</span></td><td>Medido (árvore <code>f1431c3</code>): os sete códigos <code>62xxx</code> das seis <code>spt</code> caem na faixa do schema.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>2. Eixos</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Eixo</th><th class="num">Peso</th><th class="num">Nota</th><th></th><th>Âncora mais próxima</th><th>Medido / estimado</th><th>Evidência principal</th></tr></thead>
+    <tbody>
+      <tr><td>A1. Nomes e linguagem do domínio</td><td class="num">10</td><td class="num">4</td><td><div class="barra" style="--v:4"></div></td><td>5, menos um tipo que engana</td><td>Estimado</td><td>Tipos e tabelas com termos do negócio (<code>StudentCreated</code>, <code>Schedule</code>, <code>clinic.doctor</code>, <code>uq_doctor_registry</code>); K-17, K-80, K-81 e K-82 atendidos (busca de namespace × pasta sem divergência). O tipo de validação é o da saída e chega nulo, contra o K-14 do projeto TXC (M01).</td></tr>
+      <tr><td>A2. Tamanho e complexidade</td><td class="num">10</td><td class="num">4</td><td><div class="barra" style="--v:4"></div></td><td>entre 3 e 5</td><td>Medido (árvore <code>f1431c3</code>)</td><td>C#: 24 métodos, todos ≤ 15 linhas e ≤ 4 decisões; 22 de 24 com ≤ 4 parâmetros (<code>MapTransaction</code> e <code>ExecuteAsync</code> têm 5). SQL: <code>spt</code> de 125 a 144 linhas, 16 a 31 próprias; <code>IF</code> com no máximo 3 níveis. K-88 atendido: retorno antecipado em <code>KeyOf</code> e nos blocos.</td></tr>
+      <tr><td>A3. Profundidade de indireção</td><td class="num">12</td><td class="num">4</td><td><div class="barra" style="--v:4"></div></td><td>5, com camadas rasas no caminho</td><td>Medido (árvore <code>f1431c3</code>, contagem manual)</td><td>4 saltos no código do exemplo, mais o salto de linguagem para a linha do catálogo. Cinco dos seis executores e os seis envelopes só repassam (M11), impostos pelo contrato do motor (ADR-054 item 1).</td></tr>
+      <tr><td>A4. Aderência ao repertório</td><td class="num">12</td><td class="num">3</td><td><div class="barra" style="--v:3"></div></td><td>3: uma ou outra <code>DEVE APLICAR</code> ausente, isoladas</td><td>Medido (<code>sample-api-repertorio-signals.py</code>)</td><td>Cinco ausências no eixo, cada uma num ponto só: K-83 (M15), K-38 (M16), K-57 (M17), K-72 (M18) e a guarda contra regressão do K-75 que saiu das <code>spt</code> (M06). Zero sinal de K-13, K-43, K-44, K-61, K-62, K-76, K-86 e K-90. Os itens <code>RECONHECE</code> do caminho (K-15, K-31, K-42) estão documentados no motor e ficam neutros.</td></tr>
+      <tr><td>A5. Fronteiras</td><td class="num">10</td><td class="num">5</td><td><div class="barra" style="--v:5"></div></td><td>domínio puro; regra onde a decisão manda</td><td>Estimado</td><td>K-01, K-03 e K-16 atendidos: regra da idade na aplicação (<code>StudentExecutor.cs:19-28</code>), regra do registro na <code>spt</code> (<code>310-spt_doctor_create.sql:46-59,89-102</code>), cada uma onde o <code>rule_in_spt</code> diz. Guardas de arquitetura fora do exemplo por decisão (ADR-037 item 6). Rotas abertas por desenho de teste manual, sem dizê-lo (M21, Baixa).</td></tr>
+      <tr><td>A6. Localidade de mudança</td><td class="num">12</td><td class="num">3</td><td><div class="barra" style="--v:3"></div></td><td>4 a 7 arquivos, caminho previsível</td><td>Medido (árvore <code>f1431c3</code>, contagem por cenário)</td><td>Transação nova toca 11 arquivos em duas linguagens, concentrados em <code>Wallet/</code> e <code>sql/</code>, mais o teste do catálogo (§ 5). Contrato em três lugares (M04) e template copiado sem guarda (M05). K-89 atendido: toda transação tem a mesma forma.</td></tr>
+      <tr><td>A7. Testabilidade</td><td class="num">10</td><td class="num">4</td><td><div class="barra" style="--v:4"></div></td><td>entre 3 e 5</td><td>Medido (árvore <code>f1431c3</code>; 4 testes verdes em 2026-11-24)</td><td><code>SqlTestKit.CreateSampleApiDatabaseAsync</code> torna um teste novo barato. Cinco das sete recusas de negócio e a regra da idade só foram provadas à mão (M07, K-71). Os dois testes de integração não levam <code>Trait</code> (M20, K-68).</td></tr>
+      <tr><td>A8. Consistência e tratamento de erros</td><td class="num">6</td><td class="num">3</td><td><div class="barra" style="--v:3"></div></td><td>padrão definido, com exceções</td><td>Medido (árvore <code>f1431c3</code>)</td><td>Um ponto de resposta no C# (<code>FailureResults.cs</code>, 422) e um formato de <code>p_error</code> em toda <code>spt</code>; K-21, K-22 e K-23 atendidos. Exceções: saída da recusa no <code>Execute</code> (M03), origem <code>Engine</code> (M02), código repetido entre exemplo e testes do motor (M14, K-25).</td></tr>
+      <tr><td>A9. Operabilidade e observabilidade</td><td class="num">6</td><td class="num">4</td><td><div class="barra" style="--v:4"></div></td><td>entre 3 e 5</td><td>Medido (árvore <code>f1431c3</code>)</td><td>12 de 12 scripts idempotentes, ordem pelo prefixo, nenhum servidor nem credencial fixa; K-55, K-56, K-61 e K-62 atendidos. Sem roteiro de remoção e sem regra para evoluir uma linha do catálogo (M10, K-35 em parte).</td></tr>
+      <tr><td>A10. Documentação do porquê</td><td class="num">6</td><td class="num">4</td><td><div class="barra" style="--v:4"></div></td><td>5, sem o <code>ARCHITECTURE.md</code> que a âncora nova pede</td><td>Medido</td><td><code>README.md</code> de uso e configuração, sem ADR nem histórico no corpo (K-77, K-78: busca sem resultado). No código, só contrato: zero bloco acima de 5 linhas e zero código de spec (K-75, K-76). O porquê das escolhas do exemplo está no README e nos ADRs, sem <code>ARCHITECTURE.md</code> (M19).</td></tr>
+      <tr><td>A11. Duplicação vs. abstração</td><td class="num">6</td><td class="num">4</td><td><div class="barra" style="--v:4"></div></td><td>5, menos a extração do segundo uso</td><td>Medido (árvore <code>f1431c3</code> e script novo)</td><td>Regra de negócio única. A âncora 5 nova pede função privada no segundo uso, e a leitura "vazio vira nulo" está em dois lugares (M13, K-09). As 11 cópias mecânicas (M11) são permitidas pela âncora, que só autoriza tipo ou base genérica a partir do terceiro uso, e vêm do contrato do motor.</td></tr>
+      <tr><td>A12. Superfície pública e extensibilidade</td><td class="num">0</td><td class="num">—</td><td></td><td>peso 0 em API</td><td>—</td><td>Não pontua.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>3. Cálculo da nota</h2>
+  <div class="card calc">Base = Σ peso × (nota − 1) / 4
+= A1 10×(4−1)/4 + A2 10×(4−1)/4 + A3 12×(4−1)/4 + A4 12×(3−1)/4 + A5 10×(5−1)/4
+  + A6 12×(3−1)/4 + A7 10×(4−1)/4 + A8 6×(3−1)/4 + A9 6×(4−1)/4 + A10 6×(4−1)/4 + A11 6×(4−1)/4 + A12 0
+= 7,5 + 7,5 + 9,0 + 6,0 + 10,0 + 6,0 + 7,5 + 3,0 + 4,5 + 4,5 + 4,5 + 0
+= 70,0
+
+Premissas críticas violadas (P01, P03, P04, P05): nenhuma — sem limite de 40
+Demais premissas violadas: PU03 → −5
+Pesos redistribuídos: nenhum (todos os eixos com peso foram avaliados)
+
+Nota final = 70,0 − 5 = 65,0  →  faixa 50–69,9: Atenção
+
+Confiança: 9 de 11 eixos com peso medidos (A2, A3, A4, A6, A7, A8, A9, A10, A11) = 82% ≥ 60%,
+e as premissas críticas todas avaliadas → Alta
+(medições da base reaproveitadas como "medido (árvore f1431c3)"; A4 medido nesta execução pelo script novo)</div>
+</section>
+
+<section>
+  <h2>4. Itens do repertório BKS 1.0.0 que o código fere</h2>
+  <p class="meta">O exemplo é a referência de uso ideal do motor (ADR-041 § 3): o consumidor copia o que vê aqui. Cada linha diz em que eixo o item pontua; a ausência pontua num eixo só, o do achado. Colunas "Origem": <strong>régua nova</strong> é item que não existia na base; <strong>código inalterado</strong> é achado que a régua anterior já permitia ver; <strong>base</strong> é achado aberto em 24/11, agora com o id do item.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Item</th><th>Nível</th><th>Evidência</th><th>Eixo</th><th>Achado</th><th>Origem</th></tr></thead>
+    <tbody>
+      <tr><td>K-83 · tipo que guarda segredo não é <code>record</code></td><td>DEVE APLICAR</td><td><code>Wallet/PasswordInput.cs:6</code>; o mesmo em <code>tests/…/SampleApiSqlTests.cs:123</code></td><td>A4</td><td>M15</td><td>régua nova</td></tr>
+      <tr><td>K-57 · hash em tempo constante; erro sem oráculo</td><td>DEVE APLICAR (tempo constante); RECONHECE (anti-oráculo)</td><td><code>sql/110-spt_password_validate.sql:79-87</code></td><td>A4</td><td>M17</td><td>código inalterado; o item nomeia</td></tr>
+      <tr><td>K-38 · coluna de decisão sem <code>DEFAULT</code>, com <code>CHECK</code></td><td>DEVE APLICAR</td><td><code>sql/200-gym_schema.sql:9</code>, <code>sql/300-clinic_schema.sql:10</code>; decisão por omissão em <code>sql/210-spt_student_create.sql:84-85</code> e <code>sql/900-seed.sql:15-18</code></td><td>A4</td><td>M16</td><td>régua nova</td></tr>
+      <tr><td>K-72 · relógio injetado</td><td>DEVE APLICAR</td><td><code>Gym/StudentExecutor.cs:22</code></td><td>A4 (a evidência é a do M07, no A7)</td><td>M18</td><td>régua nova</td></tr>
+      <tr><td>K-75 · guarda contra regressão onde o código surpreende</td><td>DEVE APLICAR</td><td><code>sql/310-spt_doctor_create.sql:89-102,127-135</code>; a linha de <code>app/sql/postgresql/templates/spt_template.sql:115</code> saiu das seis cópias</td><td>A4</td><td>M06</td><td>base</td></tr>
+      <tr><td>K-14 · em projeto TXC, dado entre passos como retorno tipado</td><td>DEVE APLICAR (TXC)</td><td><code>Gym/StudentExecutor.cs:10,20</code>, <code>Clinic/DoctorExecutor.cs:9,12</code>: <code>TValidation</code> é a saída e chega nulo (<code>sql/210-spt_student_create.sql:44-54</code>)</td><td>A1</td><td>M01</td><td>base</td></tr>
+      <tr><td>K-77 · <code>ARCHITECTURE.md</code> com o porquê</td><td>DEVE APLICAR</td><td>raiz do exemplo sem <code>ARCHITECTURE.md</code>; <code>app/dotnet/ARCHITECTURE.md</code> cita o exemplo só nas guardas (linhas 40, 118, 164)</td><td>A10</td><td>M19</td><td>régua nova</td></tr>
+      <tr><td>K-25 · código por motivo, nunca reaproveitado</td><td>DEVE APLICAR</td><td><code>62202</code> em <code>sql/220-spt_workout_get.sql:82</code> e em <code>tests/…/Sql/Scripts/bks_test.sql:214</code></td><td>A8</td><td>M14</td><td>base</td></tr>
+      <tr><td>K-09 · função privada no segundo uso</td><td>DEVE APLICAR</td><td><code>Transactions/RequestHeaders.cs:22</code> e <code>Transactions/TransactionEndpoints.cs:46</code></td><td>A11</td><td>M13</td><td>base</td></tr>
+      <tr><td>K-71 · teste prova a decisão</td><td>DEVE APLICAR</td><td>só o <code>62301</code> tem teste (<code>SampleDoctorRaceTests.cs:37</code>); seis recusas, à mão</td><td>A7</td><td>M07</td><td>base</td></tr>
+      <tr><td>K-68 · integração separada por <code>Trait</code></td><td>DEVE APLICAR</td><td><code>SampleApiSqlTests.cs:21-22</code>, <code>SampleDoctorRaceTests.cs:21-22</code>: nenhum <code>[Trait]</code> na suíte</td><td>A7</td><td>M20</td><td>régua nova (a causa é da suíte do motor)</td></tr>
+      <tr><td>K-54 e K-53 · porta aberta declarada; titular da credencial</td><td>DEVE APLICAR</td><td>grupos sem <code>RequireAuthorization</code> (<code>WalletModule.cs:30</code>, <code>GymModule.cs:30</code>, <code>ClinicModule.cs:30</code>); conta do corpo (<code>BalanceInput.cs:6</code>); <code>credential: null</code> (<code>RequestHeaders.cs:16</code>)</td><td>A10</td><td>M21</td><td>régua nova</td></tr>
+      <tr><td>K-35 · versão aplicada registrada</td><td>DEVE APLICAR (em parte)</td><td>scripts reaplicáveis sem registro de versão; <code>sql/800-catalog.sql:30</code> não evolui linha</td><td>A9</td><td>M10</td><td>base</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Itens que o código fere sem pontuar no exemplo</h3>
+  <ul>
+    <li><strong>K-01, "nenhuma camada que só repassa".</strong> Cinco executores e seis envelopes são repasse (M11). O <code>ApplyRuleAsync</code> e o <code>ToInputMessage</code> abstratos vêm do contrato do motor (ADR-054 item 1, decisão registrada); a correção é do motor.</li>
+    <li><strong>K-83, "envelope é <code>sealed record</code>".</strong> Os seis envelopes são <code>sealed class</code> (ex.: <code>Wallet/BalanceEnvelope.cs:6</code>) porque a base <code>BksTransactionEnvelope&lt;TOut&gt;</code> é classe. São imutáveis e nascem por fábrica pura (<code>WalletModule.cs:23,25</code>), o que o K-14 pede.</li>
+  </ul>
+
+  <h3>Itens condicionais</h3>
+  <ul>
+    <li><strong>TXC: vale.</strong> O projeto tem contexto de transação (<code>BksTransactionContext</code>, <code>docs/canonical/CONTEXT.md</code> § TXC e composição). O K-14 pontua (M01), com a lição em <code>knowledge/wiki/patterns/txc-transaction-context.md</code>: "dado entre passos é retorno tipado".</li>
+    <li><strong>PostgreSQL: vale.</strong> K-39 atendido: nenhum <code>now()</code> nem <code>current_timestamp</code> em <code>sql/</code>; o <code>transaction_id</code> das tabelas vem do motor.</li>
+    <li><strong>Multi-tenant: vale.</strong> K-37 atendido: 5 de 5 tabelas com <code>tenant_id</code>, toda consulta das <code>spt</code> filtra por <code>p_tenant_id</code>, e o tenant vem da configuração (<code>appsettings.json:3</code>), nunca do corpo.</li>
+    <li><strong>Domínio rico: não vale.</strong> K-20 não se aplica; o exemplo é cadastro e consulta, e o K-18 se cumpre por não haver aggregate onde só há dado.</li>
+    <li><strong>Não se aplicam:</strong> Go e TypeScript (K-27, K-28, K-46, K-95, K-97 a K-100), legado (K-96), socket (K-48), mensageria, webhook, cliente HTTP e cache (K-49 a K-52; o cache em memória do ADR-041 ainda não entrou), JWT (K-59).</li>
+  </ul>
+
+  <h3>Itens que o código atende de forma notável</h3>
+  <ul>
+    <li><strong>K-03 e K-05.</strong> Adaptador fino: <code>MapTransaction</code> (<code>TransactionEndpoints.cs:18-36</code>) só traduz e chama a sessão. Composition root de 24 linhas, com um <code>Add</code> e um <code>Map</code> por domínio (<code>Program.cs:13-22</code>).</li>
+    <li><strong>K-16 e K-89.</strong> Regra num lugar só, endereçada pelo catálogo: idade no <code>ApplyRuleAsync</code>, registro na <code>spt</code>. Toda transação tem a mesma forma, com quatro tipos, uma <code>spt</code> e uma linha de catálogo.</li>
+    <li><strong>K-55 e K-56.</strong> A senha fica fora de log, span e journal, provado por teste (<code>SampleApiSqlTests.cs:70-90</code>); configuração e segredo separados, com o <code>appsettings.json</code> só com o nome do segredo.</li>
+    <li><strong>K-33.</strong> Idempotência e corrida pela constraint <code>uq_doctor_registry</code>, traduzida para <code>62301</code> e provada por <code>SampleDoctorRaceTests</code>.</li>
+    <li><strong>K-74.</strong> O exemplo está na <code>Bks.Engine.slnx</code>, usa só a superfície pública e traz o <code>.http</code> com sucesso e recusa por transação.</li>
+    <li><strong>K-75 e K-76, medido.</strong> Zero bloco de comentário acima de cinco linhas, zero código de spec e zero marca de severidade no C# e no SQL; comentário só de contrato.</li>
+    <li><strong>K-13, K-43, K-44, K-61, K-62, K-86 e K-90, medido.</strong> Nenhum dispatcher, bloqueio síncrono, fire-and-forget, <code>Activity</code> à mão, <code>Console</code>, <code>IActionResult</code> nem <code>#region</code>.</li>
+    <li><strong>K-36.</strong> Saldo em <code>numeric(18,2)</code> e <code>decimal</code>; nenhum ponto flutuante.</li>
+    <li><strong>K-57, anti-oráculo de código e mensagem.</strong> Conta inexistente e senha errada saem com o mesmo <code>62101</code> e a mesma mensagem (<code>110-spt_password_validate.sql:83-87</code>). Só o tempo distingue os dois casos (M17).</li>
+  </ul>
+</section>
+
+<section>
+  <h2>5. Cenários de mudança</h2>
+  <p class="meta">Os quatro cenários da base, propostos pelo avaliador a partir do que o projeto já previu: as transações adiadas (ADR-046), o ADR-055 e a regra configurável (ADR-054). Código inalterado: arquivos e saltos são os mesmos; a régua nova acrescenta os itens do repertório no caminho.</p>
+
+  <h3>Cenário 1 — Transferir entre contas, a transação adiada da carteira <span class="tag na">proposto pelo avaliador</span></h3>
+  <ul>
+    <li><strong>Arquivos afetados (11):</strong> novos <code>Wallet/TransferInput.cs</code>, <code>Wallet/TransferEnvelope.cs</code>, <code>Wallet/TransferDone.cs</code>, <code>Wallet/TransferExecutor.cs</code> e <code>sql/130-spt_transfer.sql</code>; alterados <code>Wallet/WalletModule.cs</code>, <code>sql/100-wallet_schema.sql</code>, <code>sql/800-catalog.sql</code>, <code>Bks.Engine.Sample.Api.http</code>, <code>README.md</code> e <code>tests/…/Sql/SampleApiSqlTests.cs:30-38</code>, que exige exatamente as seis linhas do catálogo.</li>
+    <li><strong>Caminho de leitura (6 saltos):</strong> <code>README.md</code> → <code>WalletModule</code> → <code>TransactionEndpoints.MapTransaction</code> → <code>StudentExecutor</code>, o modelo que grava → <code>sql/800-catalog.sql</code> → <code>sql/210-spt_student_create.sql</code> e o template.</li>
+    <li><strong>Fora do repertório no caminho:</strong> <code>COMMIT</code> dentro da procedure (K-31, RECONHECE, documentado no motor); recusa por exceção relançada para desfazer o bloco, sem a guarda que a explica (K-75, M06); <code>Cancel</code> que desfaz dois saldos (K-42, RECONHECE; montar a compensação à mão é SÊNIOR); bloqueio das duas contas com guarda de estado (K-34, RECONHECE), que nenhuma <code>spt</code> do exemplo mostra; JSON Schema dentro de literal SQL.</li>
+    <li><strong>Riscos de regressão:</strong> esquecer o <code>JsonPropertyName</code> de um campo composto só aparece em execução (M04); a <code>spt</code> nova nasce de cópia sem guarda (M05); a coluna de estado da transferência, se copiada do aluno, decide por <code>DEFAULT</code> (M16).</li>
+  </ul>
+
+  <h3>Cenário 2 — Trocar a origem da recusa da aplicação para <code>Application</code> (ADR-055) <span class="tag na">proposto pelo avaliador</span></h3>
+  <ul>
+    <li><strong>Arquivos afetados (1 no exemplo):</strong> <code>Gym/StudentExecutor.cs:26</code>, depois de o motor ganhar o valor no <code>BksErrorOrigin</code>.</li>
+    <li><strong>Caminho de leitura (1 salto):</strong> a busca por <code>BksErrorOrigin.Engine</code> no exemplo acha um uso só.</li>
+    <li><strong>Fora do repertório no caminho:</strong> nenhuma.</li>
+    <li><strong>Riscos de regressão:</strong> nenhum no exemplo, porque a origem não vai à resposta (<code>FailureResults.cs:24</code>) nem ao log (17-19); por isso o erro passa sem que ninguém o veja.</li>
+  </ul>
+
+  <h3>Cenário 3 — Nova regra no <code>ApplyRuleAsync</code>: recusar aluno com o mesmo nome e data de nascimento no tenant <span class="tag na">proposto pelo avaliador</span></h3>
+  <ul>
+    <li><strong>Arquivos afetados (5):</strong> novo <code>Gym/StudentCheck.cs</code>; alterados <code>Gym/StudentExecutor.cs</code>, <code>sql/210-spt_student_create.sql</code>, <code>Bks.Engine.Sample.Api.http</code> e <code>README.md</code>.</li>
+    <li><strong>Caminho de leitura (4 saltos):</strong> <code>StudentExecutor</code> → <code>BksTransactionalExecutor</code> (motor) → bloco <code>Validate</code> da <code>spt</code> → <code>Internal/Pipeline/SptReply.cs:33-36</code> do motor, para descobrir que o <code>Validate</code> sem saída entrega <code>default</code>.</li>
+    <li><strong>Fora do repertório no caminho:</strong> saber que o parâmetro <code>validation</code>, tipado como <code>StudentCreated</code> e não nulável, chega nulo, contra o K-14.</li>
+    <li><strong>Riscos de regressão:</strong> <code>NullReferenceException</code> na execução, sem aviso do compilador (M01); a regra nova herda o relógio do sistema como data de referência (M18).</li>
+  </ul>
+
+  <h3>Cenário 4 — Levar a regra da idade para a <code>spt</code> (<code>rule_in_spt</code> verdadeiro) <span class="tag na">proposto pelo avaliador</span></h3>
+  <ul>
+    <li><strong>Arquivos afetados (4):</strong> <code>sql/800-catalog.sql:17</code>, <code>sql/210-spt_student_create.sql</code>, <code>README.md:26-29</code> e <code>Bks.Engine.Sample.Api.http:44-51</code>.</li>
+    <li><strong>Caminho de leitura (3 saltos):</strong> <code>README.md</code> → <code>sql/310-spt_doctor_create.sql</code>, o modelo com a regra na <code>spt</code> → template.</li>
+    <li><strong>Fora do repertório no caminho:</strong> a exceção relançada do <code>Execute</code> com <code>GET STACKED DIAGNOSTICS</code>, sem a guarda que a explica (M06, K-75).</li>
+    <li><strong>Riscos de regressão:</strong> reaplicar <code>800-catalog.sql</code> não muda a flag, por causa do <code>ON CONFLICT … DO NOTHING</code> (M10); o <code>StudentExecutor</code> continua compilando com a regra morta.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>6. Achados</h2>
+  <p class="meta">M01 a M14 seguem abertos, porque o código não mudou; ganharam o id do item do repertório. M15 a M21 são novos. Nenhum ID foi fechado.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>ID</th><th>Eixo</th><th>Severidade</th><th>Evidência</th><th>Princípio e referência</th><th>Sugestão</th></tr></thead>
+    <tbody>
+      <tr><td>M01</td><td>A1</td><td><span class="tag sev-media">Média</span></td><td><strong>K-14 (TXC).</strong> <code>Gym/StudentExecutor.cs:10,20</code>, <code>Wallet/BalanceExecutor.cs:9,12</code> e os outros quatro: <code>TValidation</code> é o tipo da saída. Nenhum <code>Validate</code> preenche <code>p_payload_out</code> (ex.: <code>sql/210-spt_student_create.sql:44-54</code>), e o motor entrega <code>default!</code> (<code>SptReply.cs:33-36</code>).</td><td>Linguagem ubíqua — Evans, <em>Domain-Driven Design</em>; dado entre passos como retorno tipado — <code>knowledge/wiki/patterns/txc-transaction-context.md</code></td><td>Nas duas que gravam, tipo de validação próprio, como o <code>NoteCheck</code> do README do motor. Nas consultas, o <code>summary</code> do <code>ApplyRuleAsync</code> diz que o <code>Validate</code> não traz dado. Lacuna de superfície: <code>TValidation</code> sem dado não tem forma nulável.</td></tr>
+      <tr><td>M02</td><td>A8</td><td><span class="tag sev-media">Média</span></td><td><code>Gym/StudentExecutor.cs:26</code>: a recusa da regra da aplicação sai com <code>BksErrorOrigin.Engine</code>; o ADR-055 item 2 cria <code>Application</code>, ainda ausente no motor.</td><td>Erros que dizem quem falhou — Cwalina, Barton e Abrams, <em>Framework Design Guidelines</em>; K-25 (natureza × origem)</td><td>Incluir a troca na task do ADR-055, com uma chamada no <code>.http</code> ou um log que mostre a origem.</td></tr>
+      <tr><td>M03</td><td>A8</td><td><span class="tag sev-media">Média</span></td><td>Medido: no <code>Execute</code>, <code>110-spt_password_validate.sql:83-88</code>, <code>120-spt_balance_get.sql:81-86</code> e <code>220-spt_workout_get.sql:81-86</code> recusam com <code>RETURN</code>; <code>310-spt_doctor_create.sql:96-101</code>, com <code>RAISE</code>, que é o que o template manda (<code>spt_template.sql:115</code>).</td><td>Um padrão único de erro — ISO/IEC 25010; régua de previsibilidade — K-89</td><td>Trocar o <code>RETURN</code> da recusa do <code>Execute</code> por <code>RAISE EXCEPTION</code> nas três consultas.</td></tr>
+      <tr><td>M04</td><td>A6</td><td><span class="tag sev-media">Média</span></td><td>Entrada em três lugares sem conferência mútua: <code>Gym/StudentInput.cs:7</code>, <code>sql/800-catalog.sql:15</code> e <code>sql/210-spt_student_create.sql:36-37</code>. Divergência só aparece na execução.</td><td>Shotgun surgery — Fowler, <em>Refactoring</em> (2ª ed.)</td><td>Teste em <code>SampleApiSqlTests</code> que valida os corpos do <code>.http</code> contra o <code>input_schema</code> da linha do catálogo.</td></tr>
+      <tr><td>M05</td><td>A6</td><td><span class="tag sev-media">Média</span></td><td>Medido: as seis <code>spt</code> repetem 75% a 85% do template; <code>SptTemplateTests.cs:112</code> lê só o template.</td><td>Acoplamento de mudança — Tornhill, <em>Software Design X-Rays</em></td><td><code>[Theory]</code> de <code>SptTemplateTests.cs:74,85</code> sobre o template e os seis arquivos de <code>sql/</code>.</td></tr>
+      <tr><td>M06</td><td>A4</td><td><span class="tag sev-media">Média</span></td><td><strong>K-75.</strong> <code>sql/310-spt_doctor_create.sql:89-102</code>: subbloco, <code>GET STACKED DIAGNOSTICS</code> e <code>RAISE</code> que reentra no handler externo (127-135), que preserva o <code>62301</code> por testar <code>p_status = 0</code>. A linha do template que explica isso (<code>spt_template.sql:115</code>) saiu das seis cópias.</td><td>Comentário onde o código surpreende — Ousterhout, <em>A Philosophy of Software Design</em></td><td>Devolver a linha do template ao handler das seis <code>spt</code>; uma linha de guarda no <code>RAISE</code>: "desfaz o INSERT e a etapa 1 do log; o handler preserva o 62301".</td></tr>
+      <tr><td>M07</td><td>A7</td><td><span class="tag sev-baixa">Baixa</span></td><td><strong>K-71, K-72.</strong> Das sete recusas das <code>spt</code>, só o <code>62301</code> tem teste (<code>SampleDoctorRaceTests.cs:37</code>). A regra da idade usa <code>DateTime.UtcNow</code> (<code>StudentExecutor.cs:22</code>), porque o exemplo não registra provedor de data de referência.</td><td>Testes como especificação — Visser et al., <em>Building Maintainable Software</em></td><td><code>[Theory]</code> em <code>SampleApiSqlTests</code> com o payload de recusa de cada <code>spt</code>; provedor de data de referência no <code>Program.cs</code>.</td></tr>
+      <tr><td>M08</td><td>A10</td><td><span class="tag sev-baixa">Baixa</span></td><td><code>README.md:28-29</code> diz "na data de referência da transação", mas a data é sempre o relógio UTC (M07).</td><td>Documentação conferida contra o código — ADR-041 § 2</td><td>Resolver junto com M07 e M18.</td></tr>
+      <tr><td>M09</td><td>A10</td><td><span class="tag sev-baixa">Baixa</span></td><td><code>README.md:9-16</code> liga rota a código, mas não código a <code>spt</code>; <code>README.md:26-29</code> não cita a recusa <code>62203</code>, do <code>Validate</code> da <code>spt</code>.</td><td>Documentação que encurta a leitura — Ousterhout</td><td>Coluna <code>spt</code> na tabela de rotas; uma linha separando a validação de entrada do ponto de regra.</td></tr>
+      <tr><td>M10</td><td>A9</td><td><span class="tag sev-baixa">Baixa</span></td><td><strong>K-35 em parte.</strong> Sem roteiro de remoção do <code>sql/</code>; <code>sql/900-seed.sql:23-25</code> depende da ordem; <code>sql/800-catalog.sql:30</code> (<code>DO NOTHING</code>) não reaplica linha alterada.</td><td>Deploy idempotente e reversível — <code>stacks/sql.md</code></td><td>Seção curta no README: remoção e evolução de linha do catálogo; carga guardada pela chave natural.</td></tr>
+      <tr><td>M11</td><td>A11</td><td><span class="tag sev-baixa">Baixa</span></td><td><strong>K-01, imposto pelo motor.</strong> Hash normalizado: seis envelopes e cinco executores idênticos, 11 de 24 arquivos de domínio.</td><td>Duplicação é mais barata que a abstração errada — Metz, "The Wrong Abstraction"</td><td>Não abstrair no exemplo; registrar a lacuna de superfície (envelope padrão que manda a entrada como veio).</td></tr>
+      <tr><td>M12</td><td>A8</td><td><span class="tag sev-baixa">Baixa</span></td><td><code>Transactions/FailureResults.cs:22-26</code>: o corpo da recusa é tipo anônimo. Na borda de serialização o K-84 admite, mas o contrato de erro fica sem nome.</td><td>Tipagem forte do contrato — K-84; Martin, <em>Clean Code</em></td><td><code>sealed record FailureBody</code> e <code>FailureItem</code> em <code>Transactions/</code>.</td></tr>
+      <tr><td>M13</td><td>A11</td><td><span class="tag sev-baixa">Baixa</span></td><td><strong>K-09.</strong> "Cabeçalho vazio vira nulo" em <code>RequestHeaders.cs:19-23</code> e repetido em <code>TransactionEndpoints.cs:45-46</code>. Pela âncora 5 nova, é o segundo uso sem extração.</td><td>DRY na regra pequena — Visser et al.</td><td><code>KeyOf</code> usa <code>RequestHeaders.Optional</code>, que passa a <code>internal</code>.</td></tr>
+      <tr><td>M14</td><td>A8</td><td><span class="tag sev-baixa">Baixa</span></td><td><strong>K-25.</strong> <code>62202</code> é "não há treino" em <code>sql/220-spt_workout_get.sql:82</code> e "recusa no Execute" em <code>tests/…/Sql/Scripts/bks_test.sql:214</code>; idem 62201 a 62208 em <code>EndToEndTestKit.cs</code>.</td><td>Um código, um significado — Evans</td><td>Mover os códigos de <code>bks_test</code> para fora de 62100–62399, por exemplo 629xx.</td></tr>
+      <tr><td>M15</td><td>A4</td><td><span class="tag sev-media">Média</span></td><td><strong>K-83, régua nova.</strong> <code>Wallet/PasswordInput.cs:6</code>: <code>sealed record PasswordInput(string AccountId, string Password)</code>. O <code>ToString</code> gerado do <code>record</code> imprime a senha; um <code>LogX("{Input}", input)</code> ou uma mensagem de exceção com a entrada vaza o valor. Hoje a PU02 atende porque ninguém registra a entrada. O teste repete o tipo (<code>SampleApiSqlTests.cs:123</code>). Também pesa no A9.</td><td>Tipo pela semântica: o que guarda segredo não é <code>record</code> — K-83; nada sensível em log — K-55</td><td><code>sealed class PasswordInput</code> com propriedades só de leitura e o <code>JsonPropertyName</code> de hoje; o mesmo no teste.</td></tr>
+      <tr><td>M16</td><td>A4</td><td><span class="tag sev-media">Média</span></td><td><strong>K-38, régua nova.</strong> <code>confirmed boolean NOT NULL DEFAULT false</code> no aluno (<code>sql/200-gym_schema.sql:9</code>) e <code>DEFAULT true</code> no médico (<code>sql/300-clinic_schema.sql:10</code>), sem <code>CHECK</code> em nenhuma das duas tabelas. O <code>Execute</code> do aluno deixa a decisão ao default (<code>sql/210-spt_student_create.sql:84-85</code>); a carga cria médicos efetivados por omissão (<code>sql/900-seed.sql:15-18</code>); só o <code>Execute</code> do médico grava <code>false</code> explícito (<code>310-spt_doctor_create.sql:90-91</code>). A divergência entre os dois defaults já era visível na régua anterior: nessa parte, novo em código inalterado.</td><td>O esquema declara a regra; default que escolhe comportamento por omissão — K-38</td><td>Tirar os dois <code>DEFAULT</code>; gravar <code>confirmed</code> explícito no <code>INSERT</code> do aluno e na carga; <code>CHECK (confirmed OR transaction_id IS NOT NULL)</code> no médico, para que só a carga nasça efetivada sem transação.</td></tr>
+      <tr><td>M17</td><td>A4</td><td><span class="tag sev-media">Média</span></td><td><strong>K-57; novo em código inalterado.</strong> <code>sql/110-spt_password_validate.sql:79-82</code>: com a conta inexistente o <code>SELECT</code> não traz linha e o <code>crypt</code> não roda; com a conta existente roda o bcrypt. As duas recusas têm o mesmo <code>62101</code> e a mesma mensagem (83-87), mas o tempo de resposta diz se a conta existe, contra a decisão de não dizer qual das duas (<code>CONTEXT.md</code> § A API de exemplo, Recusas). A comparação do hash é <code>=</code> de texto.</td><td>Token e hash em tempo constante, erro sem oráculo — K-57; <code>knowledge/wiki/patterns/webhooks-entrada-saida.md</code> (comparação em tempo constante)</td><td>Sem conta, calcular o <code>crypt</code> contra um hash bf fixo, para os dois caminhos custarem um bcrypt; uma linha de guarda dizendo isso. O <code>=</code> sobre a saída do <code>crypt</code> fica, com a razão no <code>ARCHITECTURE.md</code> (M19): o atacante não controla o hash comparado.</td></tr>
+      <tr><td>M18</td><td>A4</td><td><span class="tag sev-baixa">Baixa</span></td><td><strong>K-72, régua nova.</strong> <code>Gym/StudentExecutor.cs:22</code>: <code>DateOnly.FromDateTime(DateTime.UtcNow)</code> quando a data de referência chega nula, o que acontece sempre nesta composição. A evidência é a do M07; aqui ela pontua no A4.</td><td>Relógio injetado — K-72</td><td>Registrar o provedor de data de referência do motor no <code>Program.cs</code>, para a data nunca chegar nula; se o fallback ficar, ler <code>TimeProvider</code> recebido no construtor do executor.</td></tr>
+      <tr><td>M19</td><td>A10</td><td><span class="tag sev-baixa">Baixa</span></td><td><strong>K-77 e âncora 5 nova, régua nova.</strong> Sem <code>ARCHITECTURE.md</code> no exemplo. O porquê está no <code>README.md:131-148</code> (política de exposição) e nos ADR-037, 041, 046, 048 e 054; o <code>app/dotnet/ARCHITECTURE.md</code> cita o exemplo só nas guardas (linhas 40, 118, 164).</td><td>O porquê no <code>ARCHITECTURE.md</code> — K-77; Nygard, "Documenting Architecture Decisions"</td><td><code>ARCHITECTURE.md</code> curto no exemplo, aberto dizendo que guarda o porquê: 422 para toda recusa; regra em dois lugares; senha como consulta sem log; envelope que manda a entrada como veio; faixa de códigos por domínio; sem teste do C# e sem exporter.</td></tr>
+      <tr><td>M20</td><td>A7</td><td><span class="tag sev-baixa">Baixa</span></td><td><strong>K-68, régua nova.</strong> <code>SampleApiSqlTests.cs:21-22</code> e <code>SampleDoctorRaceTests.cs:21-22</code> são integração com Testcontainers e não levam <code>[Trait]</code>; nenhum teste da suíte leva. O <code>dotnet test</code> de um clone limpo exige Docker. A causa é da suíte do motor, que hospeda os testes do exemplo.</td><td>Integração separada por <code>Trait</code> — K-68</td><td><code>[Trait("Category", "Integration")]</code> nas duas classes, com o filtro no README do exemplo; o resto da suíte vai pelo parecer do componente.</td></tr>
+      <tr><td>M21</td><td>A10</td><td><span class="tag sev-baixa">Baixa</span></td><td><strong>K-54 e K-53, régua nova.</strong> Os três grupos não pedem autorização (<code>WalletModule.cs:30</code>, <code>GymModule.cs:30</code>, <code>ClinicModule.cs:30</code>); a conta vem do corpo (<code>BalanceInput.cs:6</code>) e o usuário do cabeçalho, sem credencial (<code>RequestHeaders.cs:14,16</code>). O README diz que a API é só para teste manual em <code>localhost</code> (3-4, 113), mas não que as rotas são abertas e a identidade é aceita como chega.</td><td>Porta aberta declarada com a rede que a protege — K-54; titular da credencial — K-53</td><td>Um parágrafo no README: rotas abertas, identidade aceita como chega, só <code>localhost</code>; em produção, o titular vem da credencial e o grupo exige autorização.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>7. Plano de melhoria</h2>
+  <p class="meta">Ordenado por ganho estimado ÷ esforço. Cada nível num eixo vale peso ÷ 4 pontos. Cada ação projeta ganho só no eixo do achado que resolve.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>#</th><th>Ação</th><th>Achados</th><th>Eixo / premissa</th><th class="num">Ganho (pts)</th><th>Esforço</th><th class="num">Nota projetada</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Trocar <code>Engine</code> por <code>Application</code> em <code>StudentExecutor.cs:26</code>, na task do ADR-055, depois do valor novo no motor</td><td>M02</td><td>PU03</td><td class="num">+5,0</td><td>Baixo</td><td class="num">70,0</td></tr>
+      <tr><td>2</td><td><code>PasswordInput</code> como <code>sealed class</code>; tirar os <code>DEFAULT</code> de <code>confirmed</code>, gravar explícito e pôr o <code>CHECK</code>; provedor de data de referência no <code>Program.cs</code></td><td>M15, M16, M18</td><td>A4 3→4</td><td class="num">+3,0</td><td>Baixo</td><td class="num">73,0</td></tr>
+      <tr><td>3</td><td>Devolver a linha do template às seis <code>spt</code> e comentar o <code>RAISE</code>; <code>crypt</code> contra hash fixo quando a conta não existe</td><td>M06, M17</td><td>A4 4→5</td><td class="num">+3,0</td><td>Baixo</td><td class="num">76,0</td></tr>
+      <tr><td>4</td><td>Tipo de validação próprio nas duas que gravam; <code>summary</code> das consultas</td><td>M01</td><td>A1 4→5</td><td class="num">+2,5</td><td>Baixo</td><td class="num">78,5</td></tr>
+      <tr><td>5</td><td><code>ARCHITECTURE.md</code> curto do exemplo, com a razão do M17 incluída</td><td>M19</td><td>A10 4→5</td><td class="num">+1,5</td><td>Baixo</td><td class="num">80,0</td></tr>
+      <tr><td>6</td><td><code>KeyOf</code> usa <code>RequestHeaders.Optional</code></td><td>M13</td><td>A11 4→5</td><td class="num">+1,5</td><td>Baixo</td><td class="num">81,5</td></tr>
+      <tr><td>7</td><td>Recusa do <code>Execute</code> por <code>RAISE</code> nas três consultas</td><td>M03 (com M02 resolvido)</td><td>A8 3→4</td><td class="num">+1,5</td><td>Baixo</td><td class="num">83,0</td></tr>
+      <tr><td>8</td><td>Template em <code>[Theory]</code> sobre as seis cópias; corpos do <code>.http</code> conferidos contra o <code>input_schema</code></td><td>M05, M04</td><td>A6 3→4</td><td class="num">+3,0</td><td>Médio</td><td class="num">86,0</td></tr>
+      <tr><td>9</td><td><code>[Theory]</code> das sete recusas; <code>Trait</code> de integração nas duas classes</td><td>M07, M08, M20</td><td>A7 4→5</td><td class="num">+2,5</td><td>Médio</td><td class="num">88,5</td></tr>
+    </tbody>
+  </table></div>
+  <p class="meta">As ações 2 e 3 levam o A4 a 5 só com M01, M13 e M14 também resolvidos (ações 4 e 6, e a troca de faixa do <code>bks_test</code>), porque a âncora 5 pede toda prática <code>DEVE APLICAR</code> presente; na conta, cada um pontua no próprio eixo. M09 a M12, M14 e M21 são Baixa e resolvem-se junto das ações de mesmo arquivo. A6 não chega a 5 enquanto uma transação nova custar 11 arquivos, o que depende da superfície do motor (M11). Teto do plano: 88,5, faixa Excelente.</p>
+</section>
+
+<section>
+  <h2>8. Pontos fortes (preservar na próxima versão)</h2>
+  <ul>
+    <li><strong>Fatia por domínio, previsível (K-89).</strong> Cada transação tem quatro tipos na pasta do domínio e uma linha no <code>*Module.cs</code>. Medido: 34 arquivos C#, 490 linhas, maior método com 15 linhas.</li>
+    <li><strong>Uma rota genérica para tudo (K-03).</strong> <code>MapTransaction</code> (<code>TransactionEndpoints.cs:18-36</code>) põe as seis transações no mesmo caminho até o motor, com a sessão em <code>await using</code> e o token propagado.</li>
+    <li><strong>Composition root de uma tela (K-05).</strong> <code>Program.cs</code> com 24 linhas, um <code>Add</code> e um <code>Map</code> por domínio, configuração validada na subida (K-23).</li>
+    <li><strong>Valor nomeado em vez de <code>bool</code> de modo.</strong> <code>KeyRule</code> (<code>Transactions/KeyRule.cs</code>).</li>
+    <li><strong>Política de exposição num ponto só.</strong> <code>FailureResults</code> manda a coleção na ordem do motor e deixa a fonte só no log (ADR-048).</li>
+    <li><strong>Dado sensível protegido por declaração e provado por teste (K-55).</strong> <code>SampleApiSqlTests.cs:57,70</code>.</li>
+    <li><strong>Regra atômica com a gravação (K-33).</strong> O índice único vira <code>62301</code> no <code>Execute</code>, e <code>SampleDoctorRaceTests</code> prova a corrida.</li>
+    <li><strong>SQL disciplinado.</strong> 12 de 12 scripts idempotentes e com cabeçalho; <code>COMMENT ON</code> em toda tabela, coluna e procedure; tenant em toda tabela e consulta (K-37); nenhum ponto flutuante (K-36).</li>
+    <li><strong>Comentário só de contrato (K-75, K-76), medido.</strong> Nenhum bloco acima de cinco linhas, código de spec ou marca de severidade.</li>
+    <li><strong>Segredo fora do repositório (K-56).</strong> O <code>appsettings.json</code> traz só o nome do segredo.</li>
+    <li><strong>Zero dependência própria (K-91).</strong> Nenhum <code>PackageReference</code>, <code>IsPackable</code> falso.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>9. Decisões registradas que merecem revisão</h2>
+  <p class="meta">Não penalizadas na nota, por estarem justificadas.</p>
+  <ul>
+    <li><strong>ADR-037 item 5, sem <code>PackageReference</code>.</strong> O exemplo não liga provider OpenTelemetry nem gera OpenAPI; quem testa à mão não vê o trace que o README do motor descreve. Vale aprovar no <code>PACOTES.md</code> um exporter de console só para o exemplo.</li>
+    <li><strong>ADR-037 item 6, guardas só em <code>src/Bks.Engine/</code>.</strong> O orçamento de comentário e o vocabulário também em <code>samples/</code> custam pouco. Com o repertório, cabe também a guarda do K-83 (<code>record</code> com propriedade de segredo), que o script desta execução já mostra possível.</li>
+    <li><strong>ADR-037 item 2, sem teste automatizado do C#.</strong> A única regra de negócio em C#, a idade mínima, só é provada à mão, contra o K-66 e o K-71. Um teste de unidade do executor não precisa de banco nem de host.</li>
+    <li><strong>ADR-048 item 4, <code>422</code> para toda recusa.</strong> Inclui <code>Contract</code> e <code>Infrastructure</code>; um monitor HTTP não distingue falha do servidor de recusa do cliente. Vale dizer no README do exemplo que não é a recomendação para produção.</li>
+    <li><strong>ADR-054 item 1, <code>ApplyRuleAsync</code> abstrato.</strong> Com o <code>ToInputMessage</code> abstrato, gera cinco repasses e seis envelopes idênticos (M11), o sinal contra do K-01. Um padrão que só repasse reduziria a consulta a dois tipos.</li>
+    <li><strong>Base do envelope como classe.</strong> <code>BksTransactionEnvelope&lt;TOut&gt;</code> impede o <code>sealed record</code> que o K-83 pede ao envelope. Os nomes ficaram no ADR-058; a forma do tipo não foi discutida.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>10. Comparação</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Eixo</th><th class="num">2026-12-01</th><th class="num">2026-11-24</th><th class="num">Delta</th><th class="num">Por régua</th><th class="num">Por código</th><th>Observação</th></tr></thead>
+    <tbody>
+      <tr><td>A1</td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>M01 ganha o id K-14.</td></tr>
+      <tr><td>A2</td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>Medição da árvore <code>f1431c3</code>.</td></tr>
+      <tr><td>A3</td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>—</td></tr>
+      <tr><td>A4</td><td class="num">3</td><td class="num">4</td><td class="num">−1</td><td class="num">−3,0</td><td class="num">0</td><td>O A4 passa a contar as práticas <code>DEVE APLICAR</code>: K-83, K-38 e K-72 entram pela régua. M17, novo em código inalterado, não muda o nível sozinho: com ele e o M06, seriam duas ausências, nível 4.</td></tr>
+      <tr><td>A5</td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>M21 é Baixa.</td></tr>
+      <tr><td>A6</td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>—</td></tr>
+      <tr><td>A7</td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>M20 é Baixa.</td></tr>
+      <tr><td>A8</td><td class="num">3</td><td class="num">3</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>M14 ganha o id K-25.</td></tr>
+      <tr><td>A9</td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>—</td></tr>
+      <tr><td>A10</td><td class="num">4</td><td class="num">5</td><td class="num">−1</td><td class="num">−1,5</td><td class="num">0</td><td>A âncora 5 nova pede <code>ARCHITECTURE.md</code> com o porquê (M19).</td></tr>
+      <tr><td>A11</td><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>Mesmo nível, outro motivo: a âncora 5 nova aponta o M13 (segundo uso); as cópias do M11 deixam de contar, porque a âncora só autoriza abstrair a partir do terceiro uso.</td></tr>
+      <tr><th>Nota final</th><th class="num">65,0</th><th class="num">69,5</th><th class="num">−4,5</th><th class="num">−4,5</th><th class="num">0</th><th>Base 70,0 contra 74,5; PU03 −5 nas duas. Teto do plano sobe de 87,0 para 88,5, porque A10 e A11 ganham caminho explícito até 5.</th></tr>
+    </tbody>
+  </table></div>
+  <h3>Padrões recorrentes</h3>
+  <ul>
+    <li><strong>A convenção de <code>record</code> para DTO não tem a exceção do segredo.</strong> O mesmo <code>PasswordInput</code> com <code>Password</code> está no exemplo e no teste. Provável causa: a regra "DTO é <code>sealed record</code>" aplicada sem o "tipo que guarda segredo não é <code>record</code>" do K-83.</li>
+    <li><strong>Coluna de estado decidida por default.</strong> As duas tabelas que gravam têm <code>confirmed</code> com default, em sentidos opostos. Provável causa: o template de <code>spt</code> traz as actions, mas não um modelo de tabela de domínio com a coluna de estado.</li>
+    <li><strong>Origem <code>Engine</code> para a recusa da aplicação</strong> no exemplo e nos executores da suíte, como o ADR-055 registra: falta o valor no motor.</li>
+  </ul>
+  <h3>Ações do plano anterior</h3>
+  <ul>
+    <li>1. Trocar <code>Engine</code> por <code>Application</code> (M02) — não aplicada: a task do ADR-055 ainda não rodou.</li>
+    <li>2. Linha do template e comentário do <code>RAISE</code> (M06) — não aplicada.</li>
+    <li>3. Tipo de validação próprio (M01) — não aplicada.</li>
+    <li>4. <code>RAISE</code> nas três consultas (M03) — não aplicada.</li>
+    <li>5. Template em <code>[Theory]</code> e corpos contra o <code>input_schema</code> (M05, M04) — não aplicada.</li>
+    <li>6. Testes das recusas e provedor de data (M07, M08) — não aplicada.</li>
+  </ul>
+  <p class="meta">Sem regressão por código: a árvore é a mesma. Mudaram a régua (repertório BKS 1.0.0, A4, A10 e A11 do kit 1.2.0) e o limiar do A4, registrado no cabeçalho. Avaliador, fatia, persona e tipo são os da base.</p>
+</section>
+
+<section>
+  <h2>Registro da medição</h2>
+  <ul>
+    <li><strong>Novo nesta execução:</strong> <code>python -I docs/prompts/maintainability-tools/sample-api-repertorio-signals.py app/dotnet/samples/Bks.Engine.Sample.Api app/dotnet/tests/Bks.Engine.Tests/Sql/SampleApiSqlTests.cs app/dotnet/tests/Bks.Engine.Tests/Sql/SampleDoctorRaceTests.cs</code>. Procura o sinal contra de cada item do repertório que se mede por busca (K-09, K-13, K-36 a K-39, K-43, K-44, K-57, K-61, K-62, K-68, K-72, K-76, K-77, K-78, K-80, K-83, K-84, K-86, K-90) e imprime arquivo:linha, nunca o conteúdo de linha com literal de senha. Resultado: K-09 2, K-38 6 (2 colunas, 2 tabelas sem <code>CHECK</code>, 2 <code>INSERT</code> por omissão), K-57 1, K-68 2, K-72 1, K-77 1 (<code>ARCHITECTURE.md</code>), K-83 2 (exemplo e teste), K-84 3 (tipo anônimo na borda, admitido); os demais, zero.</li>
+    <li><strong>Reaproveitado (árvore <code>f1431c3</code>):</strong> <code>python -I docs/prompts/maintainability-tools/sample-api-csharp-metrics.py app/dotnet/samples/Bks.Engine.Sample.Api</code> e <code>python -I docs/prompts/maintainability-tools/sample-api-sql-metrics.py app/dotnet/samples/Bks.Engine.Sample.Api/sql app/sql/postgresql/templates/spt_template.sql</code>, comandos em <code>docs/prompts/prompt-maintainability-2026-11-24.md</code>.</li>
+    <li><strong>Hash conferido:</strong> <code>git rev-parse 23d1ffc:app/dotnet/samples/Bks.Engine.Sample.Api</code> e <code>df61e50:…</code> dão <code>f1431c3</code>; <code>git diff df61e50 23d1ffc</code> não toca <code>app/</code>.</li>
+    <li><strong>Build e testes não rodados:</strong> código inalterado. Em 2026-11-24, o build saiu com 0 avisos e 0 erros, os 4 testes do SQL do exemplo passaram e a suíte inteira deu <code>total: 458 · falhou: 0</code>.</li>
+    <li><strong>Régua:</strong> <code>git -C X:/2brains/repos/backside/prj-bks-kit show 018e817</code>, kit 1.2.0, repertório BKS 1.0.0.</li>
+    <li>Saltos (A3) e arquivos por cenário (A6) são os da contagem manual da base, registrada em § 2 e § 5.</li>
+  </ul>
+</section>
+
+<footer>
+  Gerado pela skill bks-maintainability-review · Rubrica: eixos A1–A12, premissas P01–P18 e PU01–PU04 do projeto · Persona: dev pleno (3–5 anos), calibrada pelo vault · Repertório BKS v1.0.0
+</footer>
+
+</main>
+</body>
+</html>

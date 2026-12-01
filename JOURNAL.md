@@ -7,6 +7,27 @@
 
 ---
 
+## 2026-12-01 · Plano de fechamento do 1.0.0, ADR-056 a 058 e CONTEXT v21 sem pergunta em aberto
+
+O plano `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md` leva o motor ao 1.0.0 e a série TXC à
+publicação em 27 tarefas. O autor respondeu as três dúvidas abertas: o erro da `spt` leva a fonte dela por
+construtor `internal` (`ADR-056`), o cancelamento da chamada é `50203` (`ADR-057`) e o `From` da mensagem
+passa a genérico (`ADR-058`). O CONTEXT v21 absorveu os três e ficou sem pergunta em aberto, e o PRD v13 os levou
+aos requisitos, com o recorte em FEATs inalterado. A emenda da 4a agora tem cinco correções; o próximo passo
+é o parecer de base, a T-04.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 64 | 20.724 | 123.355 | 3.533.771 | 3.677.914 | US$ 3,5189 |
+| **TOTAL** | **64** | **20.724** | **123.355** | **3.533.771** | **3.677.914** | **US$ 3,5189** |
+
+Medido só desde o `/clear` desta sessão, que gravou a T-02; a T-01 rodou antes dele. Total do projeto no
+ledger: 781.287.201 tokens, US$ 589,0380, estimados.
+
+---
+
 ## 2026-11-24 · Primeiro parecer de manutenibilidade: as três aplicações em Atenção
 
 O `/bks:maintainability` avaliou o `df61e50`, com a persona calibrada pelo vault. O componente ficou em 61,0,
