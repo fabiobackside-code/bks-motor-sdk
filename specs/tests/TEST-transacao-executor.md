@@ -5,7 +5,8 @@
   aprovada antes em 2026-11-17, ajustada no mesmo dia por este TEST (especificação de teste) e revista
   em 2026-11-21)
 - **Projeto:** bks-motor-sdk
-- **Status:** Reaprovado em 2026-11-22, com o executor único (ADR-054). Aprovado antes em 2026-11-17 e
+- **Status:** Emenda aprovada em 2026-12-01: cenários 67 a 96 e bordas `E21`
+  a `E27`, sobre a FEAT emendada e aprovada em 2026-12-01. A parte original: Reaprovado em 2026-11-22, com o executor único (ADR-054). Aprovado antes em 2026-11-17 e
   revisto em 2026-11-21. Em 2026-11-24, o cenário 19 passou a violar valores, e não tipos, por escolha do
   autor
 - **Criado:** 2026-11-17
@@ -1076,6 +1077,451 @@ And   a tabela de médicos tem uma linha só desse médico
 
 **Critério de aceite coberto:** `CA-82`.
 
+### Emenda de 2026-12-01
+
+Os cenários 67 a 96 cobrem os critérios `CA-83` a `CA-118` da emenda. Valem as mesmas convenções. "O
+kit" é o de execução ponta a ponta da suíte, e "o detector" é o da guarda de arquitetura do cenário.
+
+### Cenário 67 — Exceção depois do `Execute` compensa — integração
+
+```gherkin
+Given a nota, com um executor cuja ação <ação> lança InvalidOperationException <momento>
+And   a chave "k-67-<caso>"
+When  a nota é executada
+Then  o runner registrou a máscara 24 depois do Execute
+And   o resultado tem Infrastructure 50002, origem Engine, e o Business padrão
+And   o resultado leva o TransactionId do Execute
+And   bks.idempotency de "k-67-<caso>" tem status 3 e error.code 50002
+And   a linha do log está (P, marcado)
+```
+
+| caso | ação | momento |
+|---|---|---|
+| a | `ExecuteAsync` | depois da chamada à `spt` |
+| b | `ConfirmAsync` | antes da chamada à `spt` |
+
+**Critérios de aceite cobertos:** `CA-83` e `CA-84`.
+
+### Cenário 68 — Exceção depois do `Confirm` commitado não compensa — unitário
+
+```gherkin
+Given a nota, com um executor cuja ação ConfirmAsync lança InvalidOperationException depois da spt
+When  a nota é executada
+Then  o runner não registrou chamada com a máscara 24 nem 8
+```
+
+**Critério de aceite coberto:** `CA-84`, o limite da regra 85.
+
+### Cenário 69 — Cancelamento da chamada com `50203` — integração
+
+```gherkin
+Given o motor com DefaultFailureCode 60777
+And   um gancho do kit que cancela o token da chamada depois do Execute da nota
+When  a nota é executada com a chave "k-69"
+Then  OperationCanceledException propaga para o chamador
+And   a mensagem do Cancel tem error.type "Infrastructure" e error.code 50203
+And   bks.idempotency de "k-69" tem status 3 e error.code 50203
+And   info_cancel -> 'input' -> 'error' ->> 'code' do log é "50203"
+And   nenhuma linha grava 60777 nem 60999
+```
+
+**Critério de aceite coberto:** `CA-85`.
+
+### Cenário 70 — Origem `Application` — unitário e inspeção
+
+```gherkin
+Given o enum BksErrorOrigin
+Then  Application vale 5
+And   os valores 0 a 4 seguem os de hoje
+Given o código-fonte dos dublês de consumidor da suíte e dos executores da API de exemplo
+Then  nenhum cria BksError com BksErrorOrigin.Engine
+```
+
+**Critério de aceite coberto:** `CA-86`.
+
+### Cenário 71 — Fonte declarada pela `spt` — integração
+
+```gherkin
+Given uma spt de teste que recusa no Execute com p_error de source <source>
+When  a transação é executada com um ActivityListener
+Then  o BksError tem Source <fonte>
+And   o atributo bks.error.source do evento de erro no span é <fonte>
+```
+
+| source | fonte |
+|---|---|
+| `"bks_test.spt_test_source"` | `"bks_test.spt_test_source"` |
+| ausente | a do tradutor, `SptReply.ErrorOf` |
+| `""` | a do tradutor, `SptReply.ErrorOf` |
+
+**Critério de aceite coberto:** `CA-87`.
+
+### Cenário 72 — Construtor público de `BksError` intacto — arquitetura
+
+```gherkin
+Given o tipo BksError por reflexão
+Then  ele tem um construtor público só
+And   a assinatura é (BksErrorType, BksErrorOrigin, int, string, string, string), com os dois últimos opcionais
+And   a fábrica da fonte declarada não é pública
+```
+
+**Critério de aceite coberto:** `CA-87`.
+
+### Cenário 73 — `From<T>` — unitário e arquitetura
+
+```gherkin
+Given um envelope da nota
+When  BksActionMessage.From<T> é chamado com <corpo>
+Then  <resultado>
+```
+
+| corpo | resultado |
+|---|---|
+| a `string` `"olá"` | `ArgumentException` |
+| o próprio envelope | `ArgumentException` |
+| um `record` com `text` | a mensagem guarda o corpo |
+
+```gherkin
+Given BksActionMessage por reflexão
+Then  nenhum membro público recebe parâmetro do tipo object
+And   From é genérico, com a restrição notnull
+Given um envelope de teste com TOut sem restrição que não sobrescreve ToConfirmMessage
+Then  a suíte compila com TreatWarningsAsErrors
+And   o ToConfirmMessage padrão devolve a saída como corpo
+```
+
+**Critério de aceite coberto:** `CA-88`.
+
+### Cenário 74 — `BksErrorCodes` — arquitetura
+
+```gherkin
+Given o tipo BksErrorCodes por reflexão
+Then  é public static, no namespace Bks.Engine.Sessions.Results
+And   tem exatamente as 35 constantes int da regra 90, com nome e valor da tabela
+```
+
+**Critério de aceite coberto:** `CA-89`.
+
+### Cenário 75 — Constante e código produzido — unitário e integração
+
+```gherkin
+Given <origem> que produz o erro
+When  o erro é produzido
+Then  o código é BksErrorCodes.<constante>
+```
+
+| origem | constante |
+|---|---|
+| cada fábrica interna de erro do C#, um caso por método | a constante do código dela |
+| a `spx_log_transaction` no `Cancel` sem erro | `TransactionNotCompleted` |
+| a `spx_reverse_transaction`, uma recusa por código | `ReversalOriginalNotFound` a `ReversalAlreadyConfirmed` |
+| o template com exceção inesperada | `SptUnexpectedFailure` |
+| o template chamado sem o bit de log | `SptCalledWithoutLog` |
+
+```gherkin
+Given BksEngineOptions sem configuração
+Then  DefaultFailureCode é BksErrorCodes.TransactionNotCompleted
+```
+
+**Critério de aceite coberto:** `CA-90`.
+
+### Cenário 76 — Sem número solto de código — arquitetura
+
+```gherkin
+Given o detector de literal de código
+Then  nenhum literal inteiro de 40000 a 79999 existe em src/Bks.Engine/ fora de BksErrorCodes
+And   o detector acusa o literal 50105 plantado numa amostra
+And   o detector aceita BksErrorCodes.DatabaseFailure na mesma amostra
+```
+
+**Critério de aceite coberto:** `CA-91`.
+
+### Cenário 77 — `PostgreSqlConnection.Of` — unitário e inspeção
+
+```gherkin
+Given uma IDatabaseConnection de outro tipo
+When  PostgreSqlConnection.Of é chamado
+Then  InvalidOperationException é lançada
+Given o código-fonte de Internal/Database/PostgreSql/
+Then  nenhum cast direto para PostgreSqlConnection existe fora de Of
+```
+
+**Critério de aceite coberto:** `CA-92`.
+
+### Cenário 78 — Schema lido sem bloqueio — unitário e arquitetura
+
+```gherkin
+Given o código-fonte de src/Bks.Engine/
+Then  nenhum GetAwaiter().GetResult(), .Result nem .Wait() sobre tarefa existe
+Given um catálogo com input_schema ilegível
+When  a nota é executada com um ActivityListener
+Then  o resultado tem Infrastructure 50102
+And   o span tem bks.exception.type com o tipo da exceção do leitor
+Given um token cancelado durante a leitura do schema
+Then  OperationCanceledException propaga
+```
+
+**Critério de aceite coberto:** `CA-93`.
+
+### Cenário 79 — Guarda de `ConfigureAwait(false)` — arquitetura
+
+```gherkin
+Given o detector de ConfigureAwait
+Then  nenhuma violação existe em src/Bks.Engine/
+And   o detector acusa <plantado>
+And   o detector aceita <legítimo>
+```
+
+| plantado | legítimo |
+|---|---|
+| `await Task.Delay(1);` | `await Task.Delay(1).ConfigureAwait(false);` |
+| `await using var c = Open();` | `await using var c = Open().ConfigureAwait(false);` |
+
+**Critério de aceite coberto:** `CA-94`.
+
+### Cenário 80 — Sem variância no registro — arquitetura
+
+```gherkin
+Given ITransactionBinding<TIn, TOut> por reflexão
+Then  nenhum dos dois parâmetros genéricos declara variância
+```
+
+**Critério de aceite coberto:** `CA-95`.
+
+### Cenário 81 — Máscara e tradução pela linha do catálogo — unitário e arquitetura
+
+```gherkin
+Given ActionMask.Compose e SptReply.Translate por reflexão
+Then  nenhum parâmetro é bool
+And   ambos recebem CatalogEntry
+And   CatalogEntry está no namespace de Internal/Domain/
+And   nenhum tipo de Internal/Domain/ referencia Bks.Engine.Internal.Ports
+And   os casos de ActionMaskTests seguem com o mesmo resultado
+```
+
+**Critério de aceite coberto:** `CA-96`.
+
+### Cenário 82 — Compensação sem função de ordem superior — arquitetura
+
+```gherkin
+Given ActionGateway.CompensateAsync por reflexão
+Then  nenhum parâmetro é Func, Action nem outro delegate
+And   os cenários 29, 30, 31, 62 e 67 seguem verdes
+```
+
+**Critério de aceite coberto:** `CA-97`.
+
+### Cenário 83 — Métodos com nome de verbo — arquitetura
+
+```gherkin
+Given BksTransactionalExecutor, ActionGateway e CompleteExecution por reflexão
+Then  nenhum método privado se chama RuledAsync, ConfirmedAsync, Replied, AuthorizedRowAsync, WithReportable nem Reported
+```
+
+**Critério de aceite coberto:** `CA-98`.
+
+### Cenário 84 — Uma instância de `JsonSerializerOptions` — arquitetura
+
+```gherkin
+Given o código-fonte de src/Bks.Engine/
+Then  existe uma só criação de JsonSerializerOptions
+And   a mensagem, o tradutor e o batimento usam essa instância
+And   o cenário 20, o batimento contra o serializador do motor, segue verde
+```
+
+**Critério de aceite coberto:** `CA-99`.
+
+### Cenário 85 — Teto de 30 linhas na árvore — arquitetura
+
+```gherkin
+Given o MethodLengthTests
+Then  ele mede todo método de src/Bks.Engine/
+And   nenhum passa de 30 linhas
+And   a lista nominal de exceções está vazia
+And   o teste acusa um método de 31 linhas plantado numa amostra
+```
+
+**Critério de aceite coberto:** `CA-100`.
+
+### Cenário 86 — Comentários da suíte em português — inspeção
+
+```gherkin
+Given os comentários de tests/Bks.Engine.Tests/
+Then  nenhum está em inglês
+And   os nomes de teste e as mensagens dos detectores não mudaram
+```
+
+**Critério de aceite coberto:** `CA-101`.
+
+### Cenário 87 — Documentação do motor e do SQL — inspeção
+
+```gherkin
+Given o ARCHITECTURE.md e o README.md do motor e o ARCHITECTURE.md e o README.md de app/sql/
+Then  o texto e a tabela do caminho de ExecuteAsync dizem o mesmo número de saltos, conferido no código
+And   a causa do Cancel no cancelamento é o 50203
+And   a tabela de códigos tem o 50203 e a constante de cada código
+And   a compensação da exceção depois do Execute está descrita
+And   o README do motor não tem o aviso de estado, lista NJsonSchema e Dapper com as versões do .csproj e trata um código pela constante
+And   o SQL explica a ausência de chave estrangeira, a limpeza conjunta da chave e da trilha, os dois porquês da TASK-053 e o jsonb_build_object
+And   a documentação XML de TransactionTelemetry está sobre o membro que descreve, e TagRefusal tem a sua
+And   o writing_guard passa nos quatro arquivos
+```
+
+**Critérios de aceite cobertos:** `CA-102`, `CA-103` e `CA-104`.
+
+### Cenário 88 — Superfície e vocabulário depois da emenda — arquitetura
+
+```gherkin
+Given a lista aprovada em PublicApi/ e o VOCABULARIO.md
+Then  BksErrorCodes, cada constante, BksErrorOrigin.Application e From<T> estão na lista aprovada
+And   From(System.Object) não está
+And   BksErrorCodes está no VOCABULARIO.md como entregue, em Bks.Engine.Sessions.Results
+And   a guarda de superfície aprovada e a de vocabulário passam
+Given as decisões da fonte da spt e do 50203
+Then  cada uma tem a nota de redação da regra 105
+```
+
+**Critério de aceite coberto:** `CA-105`.
+
+### Cenário 89 — Recusas da API de exemplo — integração e unitário
+
+```gherkin
+Given a API de exemplo sobre o sql/ dela, com o provedor de data de referência em <data>
+When  <transação> é executada com <entrada>
+Then  o resultado tem <código>, com origem <origem>
+```
+
+| transação | entrada | data | código | origem |
+|---|---|---|---|---|
+| `WALLET.PASSWORD.VALIDATE` | senha errada | — | `62101` | `SqlBusiness` |
+| `WALLET.PASSWORD.VALIDATE` | conta inexistente | — | `62101` | `SqlBusiness` |
+| `WALLET.BALANCE.GET` | conta inexistente | — | `62102` | `SqlBusiness` |
+| `GYM.STUDENT.CREATE` | nascimento a 13 anos e 364 dias da data | `2026-12-01` | `62201` | `Application` |
+| `GYM.WORKOUT.GET` | dia sem treino | — | `62202` | `SqlBusiness` |
+| `GYM.STUDENT.CREATE` | aluno sem nome | — | `62203` | `SqlBusiness` |
+| `CLINIC.DOCTOR.CREATE` | médico já cadastrado | — | `62301` | `SqlBusiness` |
+| `CLINIC.SCHEDULE.GET` | médico inexistente | — | `62302` | `SqlBusiness` |
+
+O caso `62201` roda sem host, com o executor e o provedor de data dublê. Os outros rodam sobre a base.
+
+**Critérios de aceite cobertos:** `CA-106` e `CA-110`.
+
+### Cenário 90 — Senha fora do `ToString` — unitário
+
+```gherkin
+Given um PasswordInput com a senha "s3nh@-90"
+When  ToString é chamado
+Then  o texto não contém "s3nh@-90"
+And   PasswordInput é sealed class, e não record
+```
+
+**Critério de aceite coberto:** `CA-107`.
+
+### Cenário 91 — `crypt` nos dois caminhos — integração
+
+```gherkin
+Given o corpo de wallet.spt_password_validate em pg_proc
+Then  o caminho da conta inexistente chama crypt contra um hash bf fixo
+And   o caminho da conta existente chama crypt contra o hash da conta
+And   as duas recusas têm o código 62101 e a mesma mensagem
+```
+
+**Critério de aceite coberto:** `CA-108`.
+
+### Cenário 92 — `confirmed` sem padrão — integração
+
+```gherkin
+Given o sql/ da API de exemplo aplicado
+Then  nenhuma coluna confirmed tem DEFAULT em information_schema.columns
+When  um INSERT em <tabela> omite confirmed
+Then  o banco recusa com NOT NULL
+When  um INSERT em <tabela> grava a linha que o CHECK proíbe
+Then  o banco recusa com check_violation
+```
+
+| tabela |
+|---|
+| a do aluno |
+| a do médico |
+
+**Critério de aceite coberto:** `CA-109`.
+
+### Cenário 93 — `spt` e chamadas do exemplo conformes — integração e inspeção
+
+```gherkin
+Given <spt> do exemplo
+Then  os blocos aparecem na ordem do template
+And   o Cancel passa o p_payload -> 'error' à etapa 2
+And   a linha do template sobre a recusa de negócio está no handler
+And   a recusa no Execute de uma consulta usa RAISE, e não RETURN
+```
+
+| spt |
+|---|
+| as seis do exemplo, em `[Theory]` |
+
+```gherkin
+Given cada corpo do Bks.Engine.Sample.Api.http
+Then  ele passa no input_schema do código que a rota chama, no catálogo do exemplo
+Given GYM.STUDENT.CREATE e CLINIC.DOCTOR.CREATE
+Then  TValidation é diferente de TOut
+Given o código-fonte de TransactionEndpoints.KeyOf
+Then  ele chama RequestHeaders.Optional, e a regra do cabeçalho opcional não se repete
+```
+
+**Critérios de aceite cobertos:** `CA-111`, `CA-112`, `CA-113` e `CA-114`.
+
+### Cenário 94 — Códigos de teste fora da faixa do exemplo — inspeção
+
+```gherkin
+Given o bks_test.sql e tests/Bks.Engine.Tests/
+Then  nenhum código 62200 a 62299 aparece
+And   os códigos de teste estão em 629xx
+```
+
+**Critério de aceite coberto:** `CA-115`.
+
+### Cenário 95 — SQL do motor — integração
+
+```gherkin
+Given <spt> da demonstração com a chave "k-95-<n>"
+When  o Cancel é chamado <com ou sem> error no p_payload
+Then  a chave conclui em 3 com <código>
+```
+
+| n | spt | com ou sem | código |
+|---|---|---|---|
+| 1 | `spt_sample_note_reversal`, 920 | com `62205` | `62205` |
+| 2 | `spt_sample_note_reversal`, 920 | sem | `60999` |
+| 3 | `spt_sample_note_read`, 930 | com `62205` | `62205` |
+| 4 | `spt_sample_note_read`, 930 | sem | `60999` |
+
+```gherkin
+Given o corpo de bks.spx_idempotency e de bks.spx_log_transaction
+Then  nenhuma comparação de estado da chave nem de ação usa literal
+And   bks.spx_idempotency não tem subconsulta sobre bks.idempotency
+And   bks.spx_log_transaction tem um bloco marcado por transição e nenhuma variável escrita e nunca lida
+And   LogRoutineTests e IdempotencyRoutineTests seguem verdes, sem mudança de asserção
+```
+
+**Critérios de aceite cobertos:** `CA-116` e `CA-117`.
+
+### Cenário 96 — `50500` com a rotina e guarda de comentário no SQL — integração e arquitetura
+
+```gherkin
+Given uma spt da demonstração que chama uma spx que falha com 22023
+When  a spt é chamada
+Then  p_error tem code 50500, routine com o nome e a linha da spx, e nenhum texto da mensagem do banco
+Given as spt 910, 920 e 930
+Then  o teste de conformidade com os blocos do template passa em cada uma
+Given o detector de orçamento de comentário
+Then  nenhuma violação existe em app/sql/postgresql/
+And   o detector acusa um bloco de seis linhas com -- plantado numa amostra SQL
+And   o detector aceita um bloco de cinco linhas
+```
+
+**Critério de aceite coberto:** `CA-118`.
+
 ## 3. Cenários de Borda
 
 | # | Situação | Entrada / Condição | Resultado esperado | Tipo |
@@ -1100,6 +1546,13 @@ And   a tabela de médicos tem uma linha só desse médico
 | `E18` | Motivo da recusa sem valor sensível (regra 9) | autorizador recusa com motivo que cita o `UserId` | o atributo do span não contém o `UserId` | Segurança |
 | `E19` | Reenvio no código sem idempotência (regra 13) | a leitura da nota duas vezes com a chave `"k-e19"` | as duas executam; nenhuma recusa `40008`; `bks.idempotency` sem linha de `k-e19` | Validação |
 | `E20` | Log sem idempotência, ponta a ponta (regra 83) | a nota sem chave executada duas vezes com a mesma entrada | as duas confirmam, com `TransactionId` diferentes; duas linhas `(C, null)` no log com chave nula; nenhuma linha nova em `bks.idempotency` | Limite |
+| `E21` | Exceção depois do `Execute` na consulta (regra 85) | a leitura da nota com `ExecuteAsync` que lança depois da `spt` | `Cancel` com a máscara `8`; resposta `50002` e o padrão; nenhuma chave nem log | Resiliência |
+| `E22` | `Cancel` que falha depois da exceção (regras 42 e 85) | `ConfirmAsync` lança antes da `spt` em `spt_test_cancel_fails` | `50002` seguido de `50204` | Resiliência |
+| `E23` | Cancelamento sem idempotência (regra 86) | a nota sem chave, cancelada entre `Execute` e `Confirm` | `Cancel` com `50203`; o log fica `(P, marcado)` com o `50203` em `info_cancel`; nenhuma chave | Limite |
+| `E24` | `source` só com espaços (regra 88) | `p_error` com `source` `"   "` | a fonte é a do tradutor | Validação |
+| `E25` | `From<T>` com tipo de valor (regra 89) | `BksActionMessage.From(42)` | a mensagem guarda o `42`; o batimento recusa com `40004` contra um schema de objeto | Validação |
+| `E26` | Código do consumidor igual ao do motor (regra 90) | executor que devolve `Application` `50002` | o motor repassa o código e a origem do consumidor, sem reclassificar | Validação |
+| `E27` | Schema lido uma vez em paralelo (regra 93) | cem execuções simultâneas do mesmo código, com o cache vazio | o leitor do schema roda uma vez por texto; todas executam | Concorrência |
 
 ## 4. Cenários Fora de Escopo
 
@@ -1116,6 +1569,8 @@ And   a tabela de médicos tem uma linha só desse médico
 | `IBksCipher` | fora da 4a |
 | teste automatizado das rotas da API de exemplo | a API de exemplo é só de teste manual; o SQL dela e a corrida do cadastro de médico rodam na suíte |
 | SQL Server | fase própria |
+| extração da `[20]` do `CompleteExecution` e a `IInFlightMark` | 4b, pelo backlog aprovado |
+| `ARCHITECTURE.md` e README do exemplo, `CHANGELOG.md`, deploy do SQL | fechamento do release, pelo backlog aprovado |
 
 ## 5. Pré-condições de Ambiente
 
@@ -1142,6 +1597,11 @@ And   a tabela de médicos tem uma linha só desse médico
 
 - Os códigos `62201` a `62208` dos cenários são valores de teste, dentro da faixa de negócio. O `62301` é
   o código da clínica na API de exemplo.
+- **Pela emenda**, regra 115 da FEAT, os códigos de teste passam de `622xx` para `629xx`, no `bks_test` e
+  na suíte; os cenários 1 a 66 os citam pelo número antigo, e a correspondência é a mesma unidade e
+  dezena. A emenda acrescenta ao `bks_test` a `spt_test_source`, que recusa no `Execute` com o `source`
+  recebido no payload, para o cenário 71, e o gancho do kit que cancela o token depois do `Execute`,
+  para o cenário 69.
 
 ## 6. Rastreabilidade
 
@@ -1157,3 +1617,7 @@ And   a tabela de médicos tem uma linha só desse médico
   § Escopo transacional e quem compensa, § Acesso a dados, § Erros, § Telemetria e § A API de exemplo.
   O draft-07, a conclusão da chave no `Cancel`, o executor único, as três colunas do catálogo, a regra
   configurável e o modo da regra no `p_context` divergem do CONTEXT v18 e entram no próximo canonize.
+- **Emenda de 2026-12-01:** `CA-83` a `CA-118`, origem dos cenários 67 a 96; regras 85 a 120, origem
+  das bordas `E21` a `E27`. PRD v14: `R63`, `R70`, `R77`, `R85`, `R133`, `RN9`, `RN22`, `RN43`, `RN48`,
+  `RN50`, `NF27`, `NF30`, `NF32` e `NF38`. CONTEXT v22. Backlog `outputs/maintainability/backlog-1.0.0.md`,
+  coluna "antes da 4b". Ao todo, 118 critérios, 96 cenários e 27 bordas.

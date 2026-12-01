@@ -7,6 +7,35 @@
 
 ---
 
+## 2026-12-01 · Emenda da 4a especificada: FEAT, TEST e as TASKs 088 a 105
+
+O PRD foi à v14, sobre o CONTEXT v22, com as constantes de código e o recurso assíncrono. A T-08 especificou
+a emenda da 4a como seção da FEAT dela: as regras 85 a 120, os cenários 67 a 96 e as 18 TASKs do índice
+`INDEX-correcoes-4a.md`, cobrindo a coluna "antes da 4b" do backlog. O autor decidiu a forma das peças
+abertas, e a extração da `[20]` ficou com a 4b. Nenhum código mudou, e a suíte não rodou. Fica liberada a
+T-09; o canônico está atrás da emenda, para o `/bks:canonize`.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 154 | 104.987 | 267.674 | 13.125.245 | 13.498.060 | US$ 11,8648 |
+| **TOTAL** | **154** | **104.987** | **267.674** | **13.125.245** | **13.498.060** | **US$ 11,8648** |
+
+Acumulado do processo: 883.191.970 tokens, US$ 659,4756. Estimativa pela tabela local de preços, não a
+fatura.
+
+### Modelos usados
+
+| Agente | Modelo | Invocações | Tokens |
+|---|---|---:|---:|
+| `general-purpose` | ? | 1 | 214.626 |
+
+Um agente levantou no código o estado de cada ação do backlog, com arquivo e linha, para os critérios de
+aceite da emenda.
+
+---
+
 ## 2026-12-01 · CONTEXT v22: o canônico em dia com o backlog e o kit
 
 O canonize absorveu os `ADR-059` e `ADR-060` e registrou como aplicadas as duas divergências com as skills.

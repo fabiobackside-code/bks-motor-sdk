@@ -3,8 +3,8 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-01, T-00 a T-07 do plano de fechamento: ADR-056 a 060, CONTEXT v21, PRD
-> v13, pareceres com o repertório BKS 1.0.0, backlog aprovado, o kit 1.3.0 e o CONTEXT v22; próximo passo, o PRD v14
+> Última atualização: 2026-12-01, T-08 do plano de fechamento: PRD v14 e a emenda da 4a especificada e
+> aprovada, com FEAT, TEST, índice e as TASKs 088 a 105; próximo passo, a T-09, o LOOP-4 da emenda
 
 ---
 
@@ -15,13 +15,16 @@ chama o `Cancel` quando algo falha depois do `Execute`, confere a saída contra 
 corrida na mesma chave com `40008`. O trace mostra a transação por etapa, com um span por chamada de
 `spt`. O caminho da sessão ao runner tem 6 métodos do motor, documentado salto a salto no
 `ARCHITECTURE.md`, e nenhum método do runner ou do batimento passa de 30 linhas. A API de exemplo tem as
-seis transações dos três domínios, com o `sql/` delas provado pela suíte. A TASK-087 validou a execução de ponta a ponta, e a 4a está concluída.
+seis transações dos três domínios, com o `sql/` delas provado pela suíte. A TASK-087 validou a execução de ponta a ponta, e a 4a está concluída. A emenda dela, aprovada em
+2026-12-01, corrige o que a 4a entregou diferente das decisões e aplica o backlog antes da 4b; nenhum
+código dela foi escrito ainda.
 
 ---
 
 ## Fase atual
 
-**Implementação da 4a, `FEAT-transacao-executor`: TASKs 059 a 087, todas as 29 concluídas.** Verificações de
+**Emenda da 4a especificada e aprovada; implementação por fazer, TASKs 088 a 105.** Antes dela, a
+**implementação da 4a, `FEAT-transacao-executor`: TASKs 059 a 087, todas as 29 concluídas.** Verificações de
 2026-11-23 e 2026-11-24, com o Docker no ar:
 
 ```
@@ -83,12 +86,13 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 | Peça | Estado |
 |---|---|
 | CONTEXT | **v22**, rascunho, de 2026-12-01; absorve os `ADR-056` a `060` e as divergências aplicadas no kit; nenhuma pergunta em aberto |
-| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, 27 tarefas em seis fases; T-00 a T-07 concluídas |
-| PRD (documento de requisitos do produto) | **v13**, rascunho, de 2026-12-01, sobre o CONTEXT v21; o recorte em FEATs da v12, com a 4a concluída e a emenda dela antes da 4b |
+| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, 27 tarefas em seis fases; T-00 a T-08 concluídas |
+| PRD (documento de requisitos do produto) | **v14**, rascunho, de 2026-12-01, sobre o CONTEXT v22; ganha `RN50`, as constantes de código, e `NF38`, o recurso assíncrono; o recorte em FEATs não muda |
 | FEAT das guardas | **concluída**: TASKs 001 a 028 |
 | FEAT de composição e sessão | **concluída**: TASKs 029 a 042 |
 | FEAT de esquema SQL | **concluída**: TASKs 043 a 058; as mudanças da 4a entraram pelas TASKs 059 e 060 |
-| FEAT 4a, executor e caminho feliz | **concluída em 2026-11-24**: TASKs 059 a 087; o `TEST` mudou o cenário 19 em 2026-11-24; índice em `specs/tasks/INDEX-transacao-executor.md` |
+| FEAT 4a, executor e caminho feliz | **concluída em 2026-11-24**: TASKs 059 a 087; índice em `specs/tasks/INDEX-transacao-executor.md` |
+| Emenda da 4a | **aprovada em 2026-12-01**: regras 85 a 120, `CA-83` a `CA-118`, cenários 67 a 96, bordas `E21` a `E27`; TASKs 088 a 105 pendentes; índice em `specs/tasks/INDEX-correcoes-4a.md` |
 | FEATs 4b, 4c e 4d | a especificar; a 4c herda o modo pendente que exige log e o estorno de linha de log sem chave |
 | FEATs de telemetria e de publicação e documentação | a especificar |
 
@@ -96,32 +100,26 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 
 ## O que trava
 
-### O PRD está uma versão de CONTEXT atrás
+### O canônico está atrás da emenda da 4a
 
-O PRD v13 foi escrito sobre o CONTEXT v21 e não tem os `ADR-059` e `060`. O `/bks:prd` destrava, gerando
-a v14. A spec da emenda da 4a, a T-08, vem depois.
+O CONTEXT v22 não tem o que a especificação da emenda fixou em 2026-12-01: os 35 nomes do
+`BksErrorCodes`, que incluem os códigos do SQL do motor; a fonte da `spt` por fábrica `internal`, e não
+por construtor; o `50203` no `info_cancel` do log, sem coluna nova; a `CatalogEntry` em `Internal/Domain/`;
+e o `From<T>` com a fábrica não genérica do `ToConfirmMessage`. São mais novos que o canônico a
+`FEAT-transacao-executor.md`, o `TEST-transacao-executor.md`, o `INDEX-correcoes-4a.md` e as TASKs 088 a
+105. Quem destrava é o `/bks:canonize`; não bloqueia a T-09, que segue a FEAT aprovada.
+
+### A emenda da 4a, a implementar
+
+A FEAT emendada corrige os três comportamentos da 4a diferentes das decisões e aplica a coluna "antes da
+4b" do backlog: dez ações do motor e a parte de JSON de uma décima primeira, dez da API de exemplo e seis
+do SQL. A extração da `[20]` do `CompleteExecution` e a `IInFlightMark` ficaram com a 4b, por decisão do
+autor nesta sessão; o checklist da T-08 no plano foi corrigido para isso. As TASKs 088 a 105 rodam pelo
+LOOP-4, na ordem do índice, com o Docker no ar.
 
 ### Revisão do canônico e do PRD
 
-O CONTEXT v21 e o PRD v13 estão em rascunho, à espera da revisão do autor antes do `/bks:spec` da emenda
-da 4a.
-
-### A emenda da 4a, antes da 4b
-
-A 4a entregou cinco pontos diferentes do que o autor decidiu, todos já com decisão fechada:
-
-- a exceção do executor do consumidor depois do `Execute` commitado não compensa; o `ADR-054` item 3
-  manda compensar;
-- a causa do `Cancel` no cancelamento da chamada é o `Business` padrão; o `ADR-057` fixa o `50203`;
-- a recusa da aplicação sai com a origem `Engine`; o `ADR-055` cria a origem `Application`, valor novo
-  do `BksErrorOrigin`, que muda a superfície pública;
-- o erro da `spt` sai com a fonte do tradutor; o `ADR-056` dá ao `BksError` um construtor `internal` que
-  recebe o `source` declarado, e a regra 67 ganha teste;
-- `BksActionMessage.From(object)` vira `From<T>(T body)`, e a FEAT passa a fixar `BksEnvelopeSeed` e o
-  `Context` do envelope, pelo `ADR-058`.
-
-Entram numa emenda da FEAT da 4a, com `TEST` e TASKs, nas tarefas T-08 e T-09 do plano. O parecer de
-manutenibilidade do componente confirmou os quatro primeiros no código, como os achados M01 a M04.
+O CONTEXT v22 e o PRD v14 estão em rascunho, à espera da revisão do autor.
 
 ### Parecer de manutenibilidade: as três aplicações em Atenção
 
@@ -138,13 +136,6 @@ O backlog aprovado, `outputs/maintainability/backlog-1.0.0.md`, põe cada ação
 junto da FEAT que muda o código, no F5 ou fora. Todas seguem a régua sem custo de desempenho nem abstração
 nova. O que entra antes da 4b vai para a emenda da 4a. As projeções são do avaliador; quem confirma é a
 avaliação final, a T-21.
-
-### Dois pontos da emenda da 4a para a T-08
-
-- O `ADR-057` diz que o log grava o `50203`, mas o `bks.business_log` não tem coluna de erro; o código só
-  chega lá dentro de `info_cancel.input`.
-- A fonte da `spt` do `ADR-056` pode chegar por método de fábrica `internal` nomeado, e não por sobrecarga
-  do construtor público, que já aceita dois `string` opcionais.
 
 ### Fora do repositório, com o autor
 
@@ -204,16 +195,16 @@ extensão de arquivo de chave. Para passar código assim, use um script num arqu
 O caminho até o 1.0.0 está em `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, § 5, com o prompt
 de cada tarefa em § 4.
 
-1. **`/bks:prd`**, para gerar o PRD v14 sobre o CONTEXT v22.
-2. **Revisão do CONTEXT e do PRD pelo autor.**
-3. **T-08 e T-09**: a emenda da 4a especificada, com o backlog na coluna "antes da 4b", e implementada pelo
-   LOOP-4.
-4. **T-10 a T-15**: as FEATs 4b, 4c, 4d e a de telemetria. Só com elas, a revisão, a publicação e a
+1. **T-09**: numa sessão nova na raiz do repositório, com o Docker no ar, `/bks:loop` sobre a TASK-088 e
+   depois uma task por vez, na ordem de `specs/tasks/INDEX-correcoes-4a.md`, mostrando build e testes ao
+   fim de cada uma.
+2. **`/bks:canonize`**, para levar ao CONTEXT o que a emenda fixou; pode rodar antes ou depois da T-09.
+3. **T-10 a T-15**: as FEATs 4b, 4c, 4d e a de telemetria. Só com elas, a revisão, a publicação e a
    avaliação final de 85 ou mais, sai o 1.0.0.
 
 **Depois do 1.0.0:** SQL Server, como minor, pelos `ADR-035` e `ADR-041`.
 
-**Git:** o trabalho de 2026-12-01 até a T-07 está no commit `1f22b76`. Nada foi enviado ao `origin`, que
+**Git:** o trabalho de 2026-12-01 até a T-08 está commitado no `master` local, no commit do `/bks:save` desta sessão. Nada foi enviado ao `origin`, que
 segue vazio. O branch local é `master`. O `outputs/run/status-canvas.md`, um espelho gerado e desatualizado
 do STATUS, segue sem rastreio, à espera de decisão do autor.
 
@@ -221,16 +212,18 @@ do STATUS, segue sem rastreio, à espera de decisão do autor.
 
 ## Decisões desta sessão
 
+Nenhum ADR novo: as escolhas abaixo dão forma a decisões fechadas e ficaram na FEAT emendada. As duas
+notas de redação, nos `ADR-056` e `057`, entram na TASK-104.
+
 | Decisão | Onde ficou |
 |---|---|
-| O erro da `spt` leva o `source` que ela declarou, por um construtor `internal` do `BksError`; o público não muda | `decisions/ADR-056.md`; marca no `ADR-009` |
-| A causa do `Cancel` no cancelamento da chamada é `Infrastructure` `50203`, origem `Engine` | `decisions/ADR-057.md`; marca no `ADR-055` |
-| `BksEnvelopeSeed(Context, Code)` e `BksTransactionEnvelope<TOut>.Context` ficam; `BksActionMessage.From(object)` vira `From<T>(T body)` | `decisions/ADR-058.md` |
-| O fechamento do 1.0.0 e a série TXC seguem um plano de 27 tarefas, de T-00 a T-26 | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md` |
-| Os códigos de erro do motor viram constantes públicas antes do 1.0.0 | `decisions/ADR-059.md`; marca no `ADR-009` |
-| A chave e a trilha não têm chave estrangeira; quem limpa remove as duas juntas | `decisions/ADR-060.md`; marca no `ADR-016` |
-| O backlog de melhoria até o 1.0.0, com a classe "junto da FEAT" | `outputs/maintainability/backlog-1.0.0.md` |
-| A `bks-dotnet-solutions` ganha o modo `motor` com regras próprias, e o modo `base` fica como está | `outputs/run/divergencias-kit.md`; `prj-bks-kit` 1.3.0 |
+| A emenda da 4a cobre toda a coluna "antes da 4b" do backlog | FEAT, § Emenda de 2026-12-01 |
+| A extração da `[20]` fica com a 4b, como o backlog, e não na emenda, como o checklist da T-08 pedia | FEAT; plano, checklist da T-08 |
+| O `50203` fica em `info_cancel -> 'input' -> 'error' ->> 'code'`, sem coluna nova no log | FEAT, regra 86 |
+| A fonte da `spt` chega por fábrica `internal` nomeada, e não por construtor | FEAT, regra 88 |
+| O `ToConfirmMessage` padrão usa fábrica `internal` não genérica, sem restringir o `TOut` | FEAT, regra 89 |
+| O `BksErrorCodes` fica em `Sessions.Results`, com nomes pelo significado e os códigos do SQL do motor | FEAT, regra 90 |
+| A `CatalogEntry` passa a `Internal/Domain/` | FEAT, regra 96 |
 
 As decisões de implementação da 4a, registradas aqui até 2026-11-24, estão na tabela desta seção no
 `STATUS.md` do commit `23d1ffc`; as que dão forma ao código estão também no `app/dotnet/ARCHITECTURE.md`.

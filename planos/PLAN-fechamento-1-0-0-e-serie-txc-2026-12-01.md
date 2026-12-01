@@ -202,7 +202,7 @@ Ao concluir, mostre o diff e aguarde instrução.
 
 ### T-08 — Spec da emenda da 4a
 
-**Checklist:** [ ] M01–M04 e regra 67 com cenário no TEST · [ ] divisão do `CompleteExecution` como TASK própria, com regressão antes
+**Checklist:** [ ] M01–M04 e regra 67 com cenário no TEST · [ ] extração da `[20]` do `CompleteExecution` fora da emenda: o backlog aprovado (C11) a põe junto da 4b, decisão do autor em 2026-12-01
 
 ```
 /clear

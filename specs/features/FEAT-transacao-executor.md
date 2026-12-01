@@ -1,11 +1,12 @@
 ---
-relacionada: [ADR-054, ADR-053, ADR-039, ADR-002, ADR-003, ADR-005, ADR-006, ADR-007, ADR-014, ADR-015, ADR-017, ADR-019, ADR-023, ADR-033, ADR-035, ADR-038, ADR-040, ADR-041, ADR-042, ADR-043, ADR-044, ADR-046, ADR-047, ADR-048, ADR-049, ADR-052]
+relacionada: [ADR-054, ADR-053, ADR-039, ADR-002, ADR-003, ADR-005, ADR-006, ADR-007, ADR-014, ADR-015, ADR-017, ADR-019, ADR-023, ADR-033, ADR-035, ADR-038, ADR-040, ADR-041, ADR-042, ADR-043, ADR-044, ADR-046, ADR-047, ADR-048, ADR-049, ADR-052, ADR-055, ADR-056, ADR-057, ADR-058, ADR-059, ADR-060]
 ---
 # FEAT-transacao-executor
 
 - **Bounded Context:** Execução de transação — do código registrado até a `spt` confirmada, ou
   compensada quando algo falha depois do `Execute`
-- **Status:** Concluída em 2026-11-24 (TASKs 059 a 087); `0 Aviso(s)`, `total: 458 · falhou: 0 · ignorados: 0`. Reaprovada em 2026-11-22, com o executor único (ADR-054). Aprovada antes em 2026-11-17, com
+- **Status:** Emenda aprovada em 2026-12-01, a implementar nas TASKs 088 a 105: regras 85 a 120 e `CA-83` a
+  `CA-118`. A parte original foi concluída em 2026-11-24 (TASKs 059 a 087); `0 Aviso(s)`, `total: 458 · falhou: 0 · ignorados: 0`. Reaprovada em 2026-11-22, com o executor único (ADR-054). Aprovada antes em 2026-11-17, com
   as decisões do autor do mesmo dia, ajustada no mesmo dia pelo TEST (especificação de teste) e revista
   em 2026-11-21
 - **Projeto:** bks-motor-sdk
@@ -14,7 +15,8 @@ relacionada: [ADR-054, ADR-053, ADR-039, ADR-002, ADR-003, ADR-005, ADR-006, ADR
   executor, caminho feliz e compensação; 4b, idempotência, replay e cache. Seguem 4c, recuperação,
   pendente, decisão e estorno; e 4d, etapas opcionais e avaliação.
 - **Baseado em:** `docs/canonical/PRD-bks-motor-sdk.md` (v11), `docs/canonical/CONTEXT.md` (v18) e as
-  decisões do autor de 2026-11-17 e de 2026-11-21.
+  decisões do autor de 2026-11-17 e de 2026-11-21. A emenda de 2026-12-01 se baseia no PRD v14, no CONTEXT v22 e no backlog
+  aprovado `outputs/maintainability/backlog-1.0.0.md`.
 - **Padrão de implementação:** `[TXC]` no pipeline de `ExecuteAsync`: o contexto da transação (TXC)
   cruza catálogo, contrato, `[20]`, executor e runner, em fases distintas. `[ALT-4]` UtilityScript em
   `AddBksTransaction`, que só registra serviços
@@ -292,7 +294,7 @@ número que tinham.
     código com idempotência, a chave fica em 1. A 4c apura o desfecho pelo log.
 44. **Cancelamento da chamada entre o `Execute` e o `Confirm` compensa antes de propagar.** A base chama
     `CancelAsync` com um token que não está cancelado e, depois, deixa a `OperationCanceledException`
-    seguir.
+    seguir. A causa é o `Infrastructure` `50203`, pela emenda, regra 86.
 
 > *Decisão: a compensação pela base, com o erro da causa na chave, nasce com o executor (ADR-053).*
 
@@ -329,7 +331,7 @@ número que tinham.
 47. **O envelope, `BksTransactionEnvelope<TOut>`, diz a mensagem de cada ação**: `ToInputMessage`,
     abstrato; `ToConfirmMessage(output)`, cujo padrão é a própria saída; e `ToCancelMessage(cause)`, cujo
     padrão é o da regra 39. Os três devolvem `BksActionMessage`, selado, criado por
-    `BksActionMessage.From(body)`.
+    `BksActionMessage.From<T>(body)`, pela emenda, regra 89.
 48. **`From` recusa `string` e o próprio envelope**, com `ArgumentException`. Dentro do pipeline, o
     motor a captura como falha inesperada, regra 65.
 49. **O motor serializa a mensagem uma vez**, com `JsonSerializerDefaults.Web`, nomes em camelCase. O
@@ -383,6 +385,7 @@ número que tinham.
     | exceção do driver com `SQLSTATE` | `SqlRuntime` |
     | conexão recusada, socket | `Network` |
     | o que o motor produz | `Engine` |
+    | o que o código do consumidor produz, pela emenda, regra 87 | `Application` |
 57. **Exceção do driver é sempre infraestrutura**, nunca negócio:
     - `SQLSTATE` `42883`, procedure inexistente: `50103`, com o nome da `spt` na mensagem;
     - tempo esgotado: `50104`;
@@ -448,11 +451,13 @@ número que tinham.
     | `50107` | `Infrastructure` | saída da `spt` fora do `output_schema` |
     | `50201` | `Infrastructure` | ação transicionadora devolve sucesso sem chamar a `spt` |
     | `50202` | `Infrastructure` | segunda chamada à `spt` na mesma ação |
+    | `50203` | `Infrastructure` | chamada cancelada entre o `Execute` e o `Confirm`, pela emenda, regra 86 |
     | `50204` | `Infrastructure` | a compensação falhou |
     | `70002` | `Security` | autorização negada, qualquer que seja o motivo |
 
     O código de `rehydrate` nulo é recusa de decisão, `Business`, e fica com a 4c. O código da recusa do
-    modo pendente sem `writes_log` também nasce na 4c.
+    modo pendente sem `writes_log` também nasce na 4c. Pela emenda, cada código tem a sua constante em
+    `BksErrorCodes`, regra 90.
 64. **Os códigos já fixados que esta FEAT repassa**: `50500` e `50600`, da `spt`; `60100`, da
     demonstração; `60999`, da `spx` de log no `Cancel` sem erro.
 65. **Exceção nunca chega crua.** Exceção da fábrica do envelope, do autorizador, do executor ou de um
@@ -461,7 +466,7 @@ número que tinham.
 66. **O par técnico + reportável vale em toda falha de `ExecuteAsync`.** A coleção ganha o `Business`
     padrão das options, salvo quando já traz um erro `Business`.
 67. **A fonte do erro do motor** vem de `CallerMemberName` e `CallerFilePath`. Vai ao span e nunca ao
-    cliente. No erro da `spt`, a fonte é o `source` que ela declarou.
+    cliente. No erro da `spt`, a fonte é o `source` que ela declarou, pela fábrica da regra 88.
 
 > *Decisão: o reportável vale em toda saída pública, e a exceção vira falha tipada (ADR-023).*
 
@@ -551,6 +556,218 @@ nota da quarta colheita. Cada uma vira um critério verificável.
 
 > *Decisão: cadastrar médico é a transação com a regra na `spt`, validada nos dois pontos de regra (ADR-054).*
 
+## Emenda de 2026-12-01 — correções antes da 4b
+
+A 4a entregou três comportamentos diferentes das decisões fechadas. A exceção do executor depois do
+`Execute` commitado não compensa. A causa do cancelamento da chamada sai como o `Business` padrão. E a
+recusa da regra da aplicação sai com a origem `Engine`. Depois da 4a, o autor fechou mais quatro
+decisões: a fonte declarada pela `spt`, o código `50203`, o `From` genérico e os códigos como constantes
+públicas. O backlog aprovado de 2026-12-01 acrescenta as ações que tocam código que a 4b, a 4c e a 4d vão
+mudar, ou que as transações seguintes vão copiar.
+
+A emenda cobre a coluna "antes da 4b" do backlog: dez ações do motor e a parte de JSON de uma décima
+primeira, dez da API de exemplo e seis do SQL do motor. A extração da `[20]` do `CompleteExecution` e a
+decisão sobre a `IInFlightMark` ficam com a 4b, que reescreve esses pontos. A superfície pública muda só no
+que as decisões aprovam: o valor `Application`, o `From<T>` e o `BksErrorCodes`.
+
+Cobre do PRD v14: `R63`, `R70`, `R77`, `R85` e `R133` na parte que a 4a não cumpria; `RN9`, `RN22`,
+`RN43`, `RN48` e `RN50`; `NF27`, `NF30`, `NF32` e `NF38`.
+
+> *Decisão: a causa do cancelamento é de infraestrutura, e a recusa da aplicação tem origem própria (ADR-055).*
+
+> *Decisão: o erro da `spt` leva a fonte que ela declarou (ADR-056).*
+
+> *Decisão: o cancelamento da chamada tem o código `50203` (ADR-057).*
+
+> *Decisão: o `From` passa a genérico, e os nomes da semente e do contexto ficam (ADR-058).*
+
+> *Decisão: os códigos do motor são constantes públicas antes do 1.0.0 (ADR-059).*
+
+> *Decisão: a chave e a trilha ficam sem chave estrangeira, e quem limpa remove as duas juntas (ADR-060).*
+
+### O que a 4a faz diferente das decisões
+
+85. **A exceção do executor entre o commit do `Execute` e o commit do `Confirm` compensa.** Hoje o
+    `BksTransactionalExecutor` só captura o cancelamento da chamada; qualquer outra exceção sobe, vira
+    `Infrastructure` `50002` e não chama o `Cancel`, e a chave fica em 1. Passa a valer: a base chama
+    `CancelAsync` com a causa `50002`, origem `Engine`, como na regra 37. Com log e idempotência, a chave
+    conclui em 3 com o `50002`, e o log fica `(P, marcado)`. A resposta é o `50002` com o par reportável,
+    regra 66. Vale para a exceção da ação `ExecuteAsync` depois da `spt` e da ação `ConfirmAsync` antes
+    da `spt` do `Confirm`. Exceção depois do commit do `Confirm` não compensa, como já decide a base.
+86. **A causa do cancelamento da chamada é o `Infrastructure` `50203`**, origem `Engine`, mensagem "A
+    chamada foi cancelada entre o Execute e o Confirm". Substitui o `Business` padrão da regra 44. A
+    chave conclui em 3 com o `50203`, qualquer que seja o `DefaultFailureCode` das options. O log guarda
+    o código onde já guarda o erro da compensação: em `info_cancel -> 'input' -> 'error' ->> 'code'`. O
+    `bks.business_log` não ganha coluna, e o esquema não muda.
+87. **`BksErrorOrigin` ganha `Application = 5`**, a origem do erro que o código do consumidor produz,
+    como a recusa da regra. O motor não atribui origem ao erro do consumidor: quem cria o `BksError`
+    escolhe. `Engine` fica para o que o próprio motor produz. Passam a `Application` o
+    `StudentExecutor` da API de exemplo e os dublês da suíte que fazem papel de consumidor: os
+    executores e o autorizador dos kits de teste e as portas de `TestAdapters`.
+88. **O erro que a `spt` declara leva o `source` dela.** O tradutor do `p_error` passa a ler o campo
+    `source` e cria o erro por uma fábrica `internal` nomeada do `BksError`. Sem `source`, nulo ou vazio,
+    a fonte é a do tradutor. O construtor público não muda. A fábrica, e não uma sobrecarga do
+    construtor, é a forma: o construtor público já aceita dois `string` opcionais, e uma sobrecarga com
+    cinco argumentos seria escolhida pelo compilador sem aviso. A decisão da fonte ganha nota de redação
+    com a forma.
+89. **`BksActionMessage.From<T>(T body)`, com `where T : notnull`, substitui o `From(object)`** na
+    superfície, com as mesmas recusas da regra 48. O corpo segue guardado como `object` num membro
+    `internal`. O padrão de `ToConfirmMessage(output)` usa uma fábrica `internal` não genérica, com as
+    mesmas recusas: o `TOut` do envelope não ganha restrição, e a chamada sobre o `TOut` sem restrição
+    não quebra o build com o `CS8714`.
+
+### Os códigos como constantes públicas
+
+90. **`BksErrorCodes` é `public static class` em `Bks.Engine.Sessions.Results`**, ao lado do
+    `BksError`, com um `public const int` por código que o pacote entrega: os que o C# produz e os do
+    SQL do motor. Ficam fora os que a `spt` do consumidor declara e os da API de exemplo. O nome diz o
+    significado, em inglês e PascalCase, sem a natureza nem o número:
+
+    | Código | Constante | Onde nasce |
+    |---|---|---|
+    | `40001` | `InvalidSessionHeader` | sessão |
+    | `40002` | `TransactionNotRegistered` | execução |
+    | `40003` | `TransactionTypesMismatch` | execução |
+    | `40004` | `BodyTypeMismatch` | contrato |
+    | `40005` | `PayloadViolatesInputSchema` | contrato |
+    | `40006` | `TwoTransitionsInMask` | máscara |
+    | `40007` | `IdempotencyKeyRequired` | execução |
+    | `40008` | `IdempotencyKeyAlreadyRegistered` | execução |
+    | `40009` | `ConcurrentSessionUse` | execução |
+    | `50001` | `UnexpectedSessionFailure` | sessão |
+    | `50002` | `UnexpectedExecutionFailure` | execução |
+    | `50101` | `CatalogEntryNotFound` | catálogo |
+    | `50102` | `CatalogEntryUnreadable` | catálogo e contrato |
+    | `50103` | `SptNotFound` | adaptador |
+    | `50104` | `SptTimeout` | adaptador |
+    | `50105` | `DatabaseFailure` | adaptador |
+    | `50106` | `SptReplyOutOfContract` | execução |
+    | `50107` | `OutputViolatesOutputSchema` | contrato |
+    | `50201` | `TransitionWithoutSptCall` | execução |
+    | `50202` | `SecondSptCall` | execução |
+    | `50203` | `CallCancelledBeforeConfirm` | execução |
+    | `50204` | `CompensationFailed` | execução |
+    | `50500` | `SptUnexpectedFailure` | template da `spt` |
+    | `50600` | `SptCalledWithoutLog` | template da `spt` |
+    | `52001` | `SecretUnavailable` | sessão |
+    | `52002` | `ConnectionStringRefused` | sessão |
+    | `52003` | `ReferenceDateUnavailable` | sessão |
+    | `60600` | `ReversalOriginalNotFound` | `spx_reverse_transaction` |
+    | `60601` | `ReversalOriginalIsReversal` | `spx_reverse_transaction` |
+    | `60602` | `ReversalOriginalNotConfirmed` | `spx_reverse_transaction` |
+    | `60603` | `ReversalOriginalAlreadyReversed` | `spx_reverse_transaction` |
+    | `60604` | `ReversalAlreadyConfirmed` | `spx_reverse_transaction` |
+    | `60999` | `TransactionNotCompleted` | `spx_log_transaction` e o padrão de `DefaultFailureCode` |
+    | `70001` | `IdentityRefused` | sessão |
+    | `70002` | `NotAuthorized` | execução |
+
+    O padrão de `DefaultFailureCode` passa a `BksErrorCodes.TransactionNotCompleted`. O tipo entra na
+    lista aprovada e no `VOCABULARIO.md`, e a tabela de códigos do `ARCHITECTURE.md` cita a constante de
+    cada código. O código novo da 4b em diante nasce na constante, na task que o cria.
+91. **Todo código do motor nasce numa fábrica interna de erro, com a constante.** Saem os literais de
+    `PostgreSqlCatalogReader` (`50101`, `50102`), de `ActionMask` (`40006`), de `InMemorySecretProvider`
+    (`52001`) e as constantes locais de `ActionGateway` (`50104`, `50107`). O teste de arquitetura recusa
+    literal inteiro de 40000 a 79999 em `src/Bks.Engine/` fora do `BksErrorCodes`.
+92. **`PostgreSqlConnection.Of(IDatabaseConnection)`, com guarda de tipo, substitui os três casts** de
+    `PostgreSqlCatalogReader`, `PostgreSqlIdempotencyStore` e `PostgreSqlSptRunner`. A conexão de outro
+    tipo lança `InvalidOperationException`, que o pipeline devolve como `50002`, regra 65.
+
+### Recurso assíncrono
+
+93. **A leitura do schema é assíncrona.** O `SchemaReader` deixa o `GetAwaiter().GetResult()` e passa a
+    `async`, com o token da chamada; o cache por texto do schema continua. O batimento e a validação do
+    contrato, e a porta interna do batimento, passam a `async` com o token. O schema ilegível segue
+    `50102` e passa a marcar o tipo da exceção no span, no atributo `bks.exception.type`. O cancelamento
+    propaga.
+94. **Todo `await` de `src/Bks.Engine/` usa `ConfigureAwait(false)`**, `await using` inclusive. Uma
+    guarda de arquitetura confere, com os três testes de `NF18`: nenhuma violação na árvore; a violação
+    plantada é detectada; o legítimo é aceito.
+95. **`ITransactionBinding<TIn, TOut>` perde o `in`.** O registro exige o tipo exato, e a variância não
+    tem uso.
+
+### Forma interna
+
+96. **`ActionMask.Compose` e `SptReply.Translate` recebem a `CatalogEntry`**, e não os `bool` de
+    `writes_log` e `rule_in_spt`. A `CatalogEntry` passa de `Internal/Ports/` a `Internal/Domain/`, e a
+    porta do catálogo devolve o tipo de domínio: o domínio não passa a depender de porta.
+97. **A compensação corre em sequência, sem função de ordem superior.** `ActionGateway.CompensateAsync`
+    não recebe `Func`; o comportamento das regras 37 a 44 e das regras 85 e 86 não muda.
+98. **Os métodos privados com nome de estado passam a verbo**: `RuledAsync` a `ValidateAndRuleAsync`,
+    `ConfirmedAsync` a `ConfirmOrKeepAsync`, `Replied` a `TranslateReply`, `AuthorizedRowAsync` a
+    `AuthorizeAndReadCatalogAsync`, `WithReportable` a `AddReportable`; o `Reported` ganha nome de verbo
+    na task.
+99. **Uma instância só de `JsonSerializerOptions`** no motor, `internal static`, com
+    `JsonSerializerDefaults.Web`, usada pela mensagem da action, pelo tradutor da `spt` e pelo batimento.
+    O teste do batimento contra o serializador do motor, `NF32`, segue verde.
+100. **O teto de 30 linhas por método vale para toda a árvore** de `src/Bks.Engine/`. O
+     `MethodLengthTests` deixa de medir só o runner e o batimento. A exceção por justificativa de `NF27`,
+     fora deles, entra numa lista nominal do teste, com a razão no `ARCHITECTURE.md`; hoje a lista é vazia.
+101. **Os comentários da suíte ficam em português**: as 151 linhas em inglês de 36 arquivos de
+     `tests/Bks.Engine.Tests/`. Mudam só os comentários; nomes e mensagens de teste ficam.
+
+### Documentação
+
+102. **O `ARCHITECTURE.md` do motor fica conferido contra o código.** O texto e a tabela do caminho
+     de `ExecuteAsync` dizem o mesmo número de saltos. A causa do `Cancel` no cancelamento é o `50203`,
+     e não o `Business` padrão. A tabela de códigos tem o `50203` e a constante de cada código, e a
+     compensação da regra 85 está descrita. A documentação XML de `TransactionTelemetry` fica sobre o
+     membro que descreve, e `TagRefusal` ganha a sua.
+103. **O `README.md` do motor perde o aviso de estado** que diz que a sessão não executa, e a seção
+     Stack lista `NJsonSchema` e `Dapper`, com as versões do `.csproj`. Mostra o tratamento de um código
+     pela constante.
+104. **O `ARCHITECTURE.md` e o `README.md` de `app/sql/` dizem por que a chave e a trilha não têm chave
+     estrangeira**: a escrita na trilha não paga a busca no índice da chave, em toda transação com
+     idempotência. Dizem também a regra que decorre disso: quem limpa remove a chave e a trilha dela na
+     mesma transação de banco, porque a chave reusada sem a trilha limpa continuaria a sequência antiga.
+     Levam os dois porquês da TASK-053: a recusa funciona porque a variável da procedure não volta no
+     desfazer, e a etapa 1 com `p_rows = 0` encerra a `spt` sem erro. E o porquê de o erro `jsonb` ser
+     montado por `jsonb_build_object`, sem função própria.
+105. **O `VOCABULARIO.md` e a lista aprovada** recebem `BksErrorCodes`, o valor `Application` e o
+     `From<T>`; o `From(object)` sai da lista. A decisão da fonte da `spt` ganha a nota de redação da
+     regra 88, e a do `50203`, a de onde o log guarda o código, regra 86.
+
+### API de exemplo
+
+106. **A recusa da idade sai com a origem `Application`** em `StudentExecutor`, regra 87.
+107. **`PasswordInput` vira `sealed class`**, sem `ToString` que imprima a senha. A cópia do tipo na
+     suíte segue a mesma forma.
+108. **A validação da senha calcula o `crypt` também quando a conta não existe**, contra um hash `bf`
+     fixo, e a recusa segue `62101`. O tempo de resposta não diz se a conta existe.
+109. **`confirmed` não tem `DEFAULT`** nas tabelas do aluno e do médico. Todo `INSERT`, das `spt` e da
+     carga, grava o valor explícito, e cada tabela ganha um `CHECK` que liga o `confirmed` ao que a
+     `spt` grava.
+110. **O `Program.cs` registra um provedor de data de referência**, e o `StudentExecutor` não recorre ao
+     relógio do sistema. O README diz de onde vem a data. As sete recusas, `62101`, `62102`, `62201`,
+     `62202`, `62203`, `62301` e `62302`, têm teste.
+111. **As seis `spt` do exemplo trazem de volta a linha do template** sobre a recusa de negócio no
+     handler. As três consultas recusam no `Execute` com `RAISE`, e não com `RETURN`, como a `310`.
+112. **As duas transações que gravam têm tipo de validação próprio**, e as consultas dizem na
+     documentação XML que o `Validate` não traz dado.
+113. **`KeyOf` usa `RequestHeaders.Optional`**, que passa a `internal`, e a regra do cabeçalho opcional
+     fica num lugar só.
+114. **O teste de conformidade do template roda sobre as seis cópias** do exemplo, em `[Theory]`, e os
+     corpos do `.http` são conferidos contra o `input_schema` do catálogo do exemplo.
+115. **Os códigos de recusa do `bks_test` saem da faixa do exemplo**, de `622xx` para `629xx`, no SQL
+     de teste e na suíte.
+
+### SQL do motor
+
+116. **As `spt` 920 e 930 da demonstração passam à etapa 2 do `Cancel` o `p_payload -> 'error'`**, na
+     forma do template. O teste confere a chave concluída com o erro do payload e, sem ele, com o
+     `60999`.
+117. **Os estados da chave e as ações viram `CONSTANT`** na `spx_idempotency` e na `spx_log_transaction`:
+     `c_pending`, `c_done`, `c_failed`, `c_waiting` e `c_cancel`, ao lado dos `c_execute` e `c_confirm`
+     que já existem. Nenhuma variável recebe valor que nunca é lido.
+118. **A `spx_log_transaction` fica organizada por transição**, um bloco marcado por transição, dentro
+     da própria procedure, sem função nova no banco. A `spx_idempotency` deixa de reler a chave numa
+     subconsulta e usa o valor travado pelo `FOR UPDATE`. Os testes de regressão das duas rotinas
+     rodam verdes antes e depois.
+119. **O `50500` do template leva o campo `routine`**, a primeira rotina do `PG_EXCEPTION_CONTEXT`, com
+     nome e linha e sem a mensagem do banco. O teste de conformidade com os blocos do template roda
+     sobre a demonstração, 910, 920 e 930.
+120. **A guarda de orçamento de comentário inspeciona também o SQL do motor**, `app/sql/postgresql/`,
+     com o prefixo `--`, com os três testes de `NF18`.
+
 ## Entidades e tipos
 
 **Tipos públicos que esta FEAT entrega:**
@@ -568,6 +785,7 @@ nota da quarta colheita. Cada uma vira um critério verificável.
 | `BksTransactionEnvelope<TOut>` | `Bks.Engine.Sessions.Transactions` | `abstract class` | o envelope |
 | `BksEnvelopeSeed` | `Bks.Engine.Sessions.Transactions` | `readonly record struct` | o que o motor entrega à fábrica |
 | `IBksAuthorizer` | `Bks.Engine.Extensibility` | `interface` | porta de autorização |
+| `BksErrorCodes` | `Bks.Engine.Sessions.Results` | `static class` | os códigos do motor como constantes, pela emenda |
 
 **Membros novos em tipos já entregues:**
 
@@ -577,6 +795,8 @@ nota da quarta colheita. Cada uma vira um critério verificável.
 | `BksResult<T>` | `long? TransactionId` |
 | `BksEngineServiceCollectionExtensions` | `AddBksTransaction<TIn, TEnvelope, TOut>` e `AddBksAuthorizer<T>` |
 | `BksDiagnostics` | os nomes dos spans e atributos da regra 68 |
+| `BksErrorOrigin` | `Application = 5`, pela emenda |
+| `BksActionMessage` | `From<T>(T body)` no lugar de `From(object)`, pela emenda |
 
 `TIn` ou `TOut` diferentes do registro recusam com `Contract` `40003`, e código sem registro, com
 `40002`.
@@ -926,6 +1146,88 @@ Os critérios `CA-73` a `CA-82` entraram na revisão de 2026-11-21 e ficam na se
 - [ ] CA-72 — O `writing_guard` passa nos dois `README.md`, no `ARCHITECTURE.md` e no `README.md` de
       `app/sql/`, que registra as mudanças do esquema.
 
+**Emenda de 2026-12-01**
+
+Os critérios `CA-83` a `CA-118` são da emenda. Os de banco rodam sobre o esquema instalado no contêiner.
+
+- [ ] CA-83 — Uma ação `ExecuteAsync` que lança depois da `spt` do `Execute` faz a base chamar o
+      `Cancel` com a causa `Infrastructure` `50002`; a resposta traz o `50002` e o reportável; a chave
+      conclui em 3 com o `50002`, e o log fica `(P, marcado)`. Regra 85.
+- [ ] CA-84 — Uma ação `ConfirmAsync` que lança antes da `spt` do `Confirm` tem o mesmo desfecho do
+      CA-83. Regra 85.
+- [ ] CA-85 — O cancelamento da chamada entre o `Execute` e o `Confirm` chama o `Cancel` com o
+      `Infrastructure` `50203`, origem `Engine`; a chave conclui em 3 com o `50203`, com um
+      `DefaultFailureCode` diferente do padrão nas options; o `info_cancel -> 'input' -> 'error' ->>
+      'code'` do log é `50203`; e a `OperationCanceledException` propaga. Regra 86.
+- [ ] CA-86 — `BksErrorOrigin.Application` vale `5`. Nenhum dublê de consumidor da suíte e nenhum
+      executor da API de exemplo cria erro com `BksErrorOrigin.Engine`. Regra 87.
+- [ ] CA-87 — Um `p_error` com `source` chega com esse valor em `BksError.Source` e no atributo
+      `bks.error.source` do span; sem `source`, a fonte é a do tradutor. `BksError` tem um construtor
+      público só, com a assinatura de hoje. Regra 88.
+- [ ] CA-88 — `BksActionMessage.From<T>` recusa `string` e o próprio envelope com `ArgumentException`;
+      nenhum membro público de `BksActionMessage` recebe `object`; um envelope com `TOut` sem restrição
+      compila com o `ToConfirmMessage` padrão, sem aviso. Regra 89.
+- [ ] CA-89 — `BksErrorCodes` é `public static class` em `Bks.Engine.Sessions.Results`, com as 35
+      constantes da regra 90, nos valores da tabela. Regra 90.
+- [ ] CA-90 — Cada constante do C# é o código que a fábrica correspondente produz, conferido por teste;
+      as do SQL do motor são conferidas contra o código que a rotina grava. O padrão de
+      `DefaultFailureCode` é `BksErrorCodes.TransactionNotCompleted`. Regra 90.
+- [ ] CA-91 — O teste de arquitetura não acha literal inteiro de 40000 a 79999 em `src/Bks.Engine/`
+      fora de `BksErrorCodes`, detecta o literal plantado e aceita a constante. Regra 91.
+- [ ] CA-92 — `PostgreSqlConnection.Of` recusa conexão de outro tipo com `InvalidOperationException`,
+      e nenhum cast direto para `PostgreSqlConnection` fica no adaptador. Regra 92.
+- [ ] CA-93 — Nenhum `GetAwaiter().GetResult()`, `.Result` ou `.Wait()` sobre tarefa em
+      `src/Bks.Engine/`. O schema ilegível devolve `50102`, com o tipo da exceção em
+      `bks.exception.type` no span. O cancelamento durante a leitura do schema propaga. Regra 93.
+- [ ] CA-94 — A guarda de `ConfigureAwait(false)` passa na árvore, detecta o `await` plantado sem a
+      chamada, `await using` inclusive, e aceita o legítimo. Regra 94.
+- [ ] CA-95 — `ITransactionBinding<TIn, TOut>` não declara variância. Conferido por reflexão. Regra 95.
+- [ ] CA-96 — `ActionMask.Compose` e `SptReply.Translate` não têm parâmetro `bool`; `CatalogEntry`
+      está em `Internal/Domain/`, e nenhum tipo de `Internal/Domain/` referencia
+      `Bks.Engine.Internal.Ports`. Regra 96.
+- [ ] CA-97 — `ActionGateway.CompensateAsync` não tem parâmetro de tipo `Func` nem delegate, e os
+      testes de compensação seguem verdes. Regra 97.
+- [ ] CA-98 — Nenhum método privado de `BksTransactionalExecutor`, `ActionGateway` e
+      `CompleteExecution` tem os nomes antigos da regra 98. Conferido por reflexão. Regra 98.
+- [ ] CA-99 — `src/Bks.Engine/` cria uma instância só de `JsonSerializerOptions`, usada pela mensagem,
+      pelo tradutor e pelo batimento; o teste do batimento contra o serializador do motor segue verde.
+      Regra 99.
+- [ ] CA-100 — O `MethodLengthTests` mede todos os métodos de `src/Bks.Engine/`, e nenhum passa de 30
+      linhas fora da lista nominal, que está vazia. Regra 100.
+- [ ] CA-101 — Nenhum comentário de `tests/Bks.Engine.Tests/` está em inglês. Conferido por inspeção.
+      Regra 101.
+- [ ] CA-102 — O `ARCHITECTURE.md` do motor cumpre a regra 102, conferido contra o código. Regra 102.
+- [ ] CA-103 — O `README.md` do motor cumpre a regra 103. Regra 103.
+- [ ] CA-104 — O `ARCHITECTURE.md` e o `README.md` de `app/sql/` trazem os porquês da regra 104.
+      Regra 104.
+- [ ] CA-105 — A lista aprovada e o `VOCABULARIO.md` batem com a superfície depois da emenda, pelos
+      testes de superfície aprovada e de vocabulário. As decisões da fonte e do `50203` têm as notas de
+      redação. Regra 105.
+- [ ] CA-106 — A recusa `62201` do aluno sai com a origem `Application`. Regra 106.
+- [ ] CA-107 — O `ToString()` de `PasswordInput` não contém a senha. Regra 107.
+- [ ] CA-108 — A senha errada e a conta inexistente devolvem `62101`, e a `spt` calcula o `crypt` nos
+      dois caminhos. Conferido no corpo da `spt` por teste. Regra 108.
+- [ ] CA-109 — Nenhuma coluna `confirmed` do exemplo tem `DEFAULT`; o `INSERT` sem `confirmed` falha; o
+      `CHECK` de cada tabela recusa a linha inconsistente. Regra 109.
+- [ ] CA-110 — O `Program.cs` registra o provedor de data, e a recusa da idade usa a data dele, por
+      teste sem host. As sete recusas da regra 110 têm teste. Regra 110.
+- [ ] CA-111 — As seis `spt` do exemplo trazem a linha do template, e as três consultas recusam no
+      `Execute` com `RAISE`, com o mesmo código de hoje. Regra 111.
+- [ ] CA-112 — As duas transações que gravam têm `TValidation` diferente de `TOut`. Regra 112.
+- [ ] CA-113 — O `KeyOf` chama `RequestHeaders.Optional`, e a regra do cabeçalho opcional não se
+      repete. Regra 113.
+- [ ] CA-114 — O teste de conformidade do template roda sobre as seis cópias, e todo corpo do `.http`
+      passa no `input_schema` do código que ele chama. Regra 114.
+- [ ] CA-115 — Nenhum código de `bks_test` nem da suíte usa a faixa `622xx`. Regra 115.
+- [ ] CA-116 — O `Cancel` das `spt` 920 e 930 conclui a chave com o erro do payload e, sem ele, com o
+      `60999`. Regra 116.
+- [ ] CA-117 — A `spx_idempotency` e a `spx_log_transaction` não comparam estado nem ação com literal,
+      e a `spx_idempotency` não tem subconsulta sobre `bks.idempotency`. Os testes de regressão das duas
+      seguem verdes. Regras 117 e 118.
+- [ ] CA-118 — O `50500` traz `routine` com nome e linha, sem a mensagem do banco; a conformidade com o
+      template roda sobre 910, 920 e 930; a guarda de comentário inspeciona o SQL do motor, com os três
+      testes de `NF18`. Regras 119 e 120.
+
 ## Tasks desta Feature
 
 A ordem, a cobertura de cenários e bordas e o trabalho fora do motor estão em
@@ -963,6 +1265,9 @@ A ordem, a cobertura de cenários e bordas e o trabalho fora do motor estão em
 | TASK-086 | Documentar a execução | n/a | Documentação | TASK-082, TASK-084 e TASK-085 |
 | TASK-087 | Validar a execução de ponta a ponta | n/a | Validação | TASK-086 |
 
+As TASKs da emenda, de 088 em diante, saem com `specs/tasks/INDEX-correcoes-4a.md`, depois do TEST
+aprovado.
+
 ## Trabalho fora do motor que esta FEAT carrega
 
 - **`210-spx_log_transaction.sql`** muda o `raw_data` do `Confirm`, pela regra 59, e deixa de concluir a
@@ -983,3 +1288,6 @@ A ordem, a cobertura de cenários e bordas e o trabalho fora do motor estão em
   "erro antes da compensação". Quem conclui a chave no `Cancel` é a `spx_log_transaction`. O draft do
   JSON Schema passa de 2020-12 a draft-07. O CONTEXT e o PRD passam a ter o executor único, as três
   colunas do catálogo, a regra configurável e o modo da regra no `p_context`.
+- **Na emenda de 2026-12-01**: as `spt` 920 e 930 e o template, regras 116 e 119; a `spx_idempotency` e a
+  `spx_log_transaction`, regras 117 e 118; o `sql/` da API de exemplo, regras 108, 109 e 111; e as notas
+  de redação nas decisões da fonte da `spt` e do `50203`, regra 105.
