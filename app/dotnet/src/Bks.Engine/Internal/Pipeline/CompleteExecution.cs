@@ -158,7 +158,7 @@ internal sealed class CompleteExecution(
     {
         var (context, row) = (prepared.Context, prepared.Row);
         using var step = PipelineStep.Open(BksDiagnostics.Step40SpanName, context.TransactionCode);
-        var gateway = new ActionGateway(context, row, ports.Runner, contract, Reportable());
+        var gateway = new ActionGateway(context, row, ports.Runner, contract);
         var executor = ports.ExecutorOf(prepared.Admission.ExecutorType);
         var result = await prepared.Admission.Binding.RunAsync(executor, prepared.Envelope, prepared.Input, gateway, ct);
         if (!result.IsSuccess && row.UsesIdempotency && gateway.ExecutedTransactionId is null && !IsTimeout(result))

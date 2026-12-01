@@ -12,7 +12,7 @@ namespace Bks.Engine.Internal.Pipeline;
 
 /// <summary>As chamadas à <c>spt</c> de uma transação: amarra cada action ao seu <c>BksSptCall</c>, guarda a chamada e compensa.</summary>
 internal sealed class ActionGateway(
-    BksTransactionContext context, CatalogEntry row, ISptRunner runner, MessageContract contract, BksError cancellationCause)
+    BksTransactionContext context, CatalogEntry row, ISptRunner runner, MessageContract contract)
 {
     private bool _confirmed;
 
@@ -23,7 +23,7 @@ internal sealed class ActionGateway(
     public long? ExecutedTransactionId { get; private set; }
 
     /// <summary>A causa do <c>Cancel</c> quando a chamada é cancelada entre o <c>Execute</c> e o <c>Confirm</c>.</summary>
-    public BksError CancellationCause => cancellationCause;
+    public BksError CancellationCause { get; } = TransactionErrors.CallCancelled();
 
     /// <summary>Verdadeiro quando a falha pede o <c>Cancel</c>: depois do <c>Execute</c> commitado, sem tempo esgotado.</summary>
     public bool ShouldCompensate(BksError? cause) =>

@@ -30,6 +30,9 @@ internal static class TransactionErrors
     public static BksError CompensationFailed() =>
         new(BksErrorType.Infrastructure, BksErrorOrigin.Engine, BksErrorCodes.CompensationFailed, "A compensação falhou.");
 
+    public static BksError CallCancelled() =>
+        new(BksErrorType.Infrastructure, BksErrorOrigin.Engine, BksErrorCodes.CallCancelledBeforeConfirm, "A chamada foi cancelada entre o Execute e o Confirm.");
+
     public static BksError ConcurrentUse() =>
         new(BksErrorType.Contract, BksErrorOrigin.Engine, BksErrorCodes.ConcurrentSessionUse, "A sessão já tem uma execução em curso.");
 

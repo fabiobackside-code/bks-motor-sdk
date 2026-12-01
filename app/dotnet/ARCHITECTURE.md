@@ -644,8 +644,13 @@ causa, e não o `60999`.
 O cancelamento da chamada entre o `Execute` e o `Confirm` também compensa. A base confere o token logo
 depois do `Execute` e captura a `OperationCanceledException` enquanto a transação está executada e não
 confirmada. Ela chama o `Cancel` com um token vivo, porque o da chamada já está cancelado, e depois relança
-a exceção. A causa passada ao `CancelAsync` é o `Business` padrão das options: a especificação não tem código para o
-cancelamento, e a causa precisa ser um erro.
+a exceção. A causa passada ao `CancelAsync` é o `Infrastructure` `50203`, origem `Engine`, qualquer que seja o
+`DefaultFailureCode` das options. A chave conclui em 3 com ele, e o log o guarda em
+`info_cancel -> 'input' -> 'error' ->> 'code'`, sem coluna nova.
+
+A exceção do executor nesse mesmo intervalo também compensa, com a causa `50002`. Vale para a exceção do
+`ExecuteAsync` depois da `spt` e do `ConfirmAsync` antes da `spt` do `Confirm`. A resposta é o `50002` com o
+par reportável. Exceção depois do commit do `Confirm` não compensa.
 
 O resultado com falha leva o `TransactionId` até a saída: o par reportável que o núcleo acrescenta
 preserva o id.

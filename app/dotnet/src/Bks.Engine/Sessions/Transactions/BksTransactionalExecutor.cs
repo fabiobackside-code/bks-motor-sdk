@@ -64,6 +64,11 @@ public abstract class BksTransactionalExecutor<TEnvelope, TValidation, TOut> : B
             await CompensateAsync(envelope, gateway, BksResult<TOut>.Failure(gateway.CancellationCause), ct);
             throw;
         }
+        catch (Exception exception) when (exception is not OperationCanceledException && gateway.ShouldCompensate(null))
+        {
+            TransactionTelemetry.TagException(exception);
+            return await CompensateAsync(envelope, gateway, BksResult<TOut>.Failure(TransactionErrors.Unexpected()), ct);
+        }
     }
 
     private async Task<BksResult<TValidation>> RuledAsync(

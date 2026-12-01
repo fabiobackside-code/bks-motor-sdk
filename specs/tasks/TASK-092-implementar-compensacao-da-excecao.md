@@ -12,7 +12,12 @@ relacionada: [ADR-053, ADR-054, ADR-055, ADR-057]
 **Método semântico alvo:** Apply — `CancelAsync`
 **Agente:** implementador
 **Dependências:** TASK-091
-**Status:** Pendente
+**Status:** Concluída em 2026-12-01, na primeira tentativa do LOOP-4. A base captura a exceção que não é
+cancelamento enquanto a transação está executada e não confirmada, e compensa com o `50002`. A causa do
+cancelamento da chamada vem de `TransactionErrors.CallCancelled`, o `50203`; o `ActionGateway` deixou de
+receber o reportável no construtor. O teste de fábricas do cenário 75 ganhou o `50203`, e o `ARCHITECTURE.md`
+descreve as duas compensações. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
+`total: 553 · falhou: 0 · ignorados: 0`.
 
 ---
 
@@ -40,10 +45,10 @@ Os cenários 67 a 69 e as bordas `E21` a `E23` passam, e o caso do `50203` do ce
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes: 67, 68, 69 e o `50203` do 75; bordas `E21`, `E22` e `E23`
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes: 67, 68, 69 e o `50203` do 75; bordas `E21`, `E22` e `E23`
+- [x] Os testes que já existiam seguem verdes
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

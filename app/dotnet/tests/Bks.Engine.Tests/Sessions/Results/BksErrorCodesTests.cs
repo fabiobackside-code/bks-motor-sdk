@@ -82,6 +82,7 @@ public sealed class BksErrorCodesTests
         ["OutputViolatesOutputSchema"] = () => ContractErrors.OutputViolation("v"),
         ["TransitionWithoutSptCall"] = () => TransactionErrors.TransitionWithoutCall(BksAction.Execute),
         ["SecondSptCall"] = () => TransactionErrors.SecondCall(BksAction.Execute),
+        ["CallCancelledBeforeConfirm"] = TransactionErrors.CallCancelled,
         ["CompensationFailed"] = TransactionErrors.CompensationFailed,
         ["SecretUnavailable"] = SessionErrors.ConnectionStringUnavailable,
         ["ConnectionStringRefused"] = SessionErrors.ConnectionStringRefused,

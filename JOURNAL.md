@@ -7,6 +7,15 @@
 
 ---
 
+## 2026-12-01 · TASKs 091 e 092: a exceção compensa, e o cancelamento leva o `50203`
+
+A TASK-091 escreveu em vermelho os cenários 67 a 69 e as bordas `E21` a `E23`. A TASK-092 fez a base compensar
+a exceção entre o `Execute` e o `Confirm` com o `50002`, e o cancelamento da chamada com o `50203`, sem depender
+do `DefaultFailureCode`: `dotnet build` com `0 Aviso(s) · 0 Erro(s)` e `dotnet test` com
+`total: 553 · falhou: 0 · ignorados: 0`. Segue a TASK-093.
+
+---
+
 ## 2026-12-01 · TASKs 089 e 090: as constantes de código
 
 A TASK-089 escreveu em vermelho os testes de `BksErrorCodes`, do número de código solto e de
