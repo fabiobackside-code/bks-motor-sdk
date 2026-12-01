@@ -3,8 +3,8 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-01, o plano de fechamento do 1.0.0, os ADR-056 a 058, o CONTEXT v21 sem
-> pergunta em aberto e o PRD v13; próximo passo, o parecer de base (T-04)
+> Última atualização: 2026-12-01, T-00 a T-07 do plano de fechamento: ADR-056 a 060, CONTEXT v21, PRD
+> v13, pareceres com o repertório BKS 1.0.0, backlog aprovado e o kit 1.3.0; próximo passo, o canonize v22
 
 ---
 
@@ -82,8 +82,8 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | **v21**, rascunho, de 2026-12-01; absorve os `ADR-056` a `058`; nenhuma pergunta em aberto |
-| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, 27 tarefas em seis fases; T-00 a T-03 concluídas |
+| CONTEXT | **v21**, rascunho, de 2026-12-01; absorve os `ADR-056` a `058`; nenhuma pergunta em aberto; **defasado** pelos `ADR-059` e `060` |
+| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, 27 tarefas em seis fases; T-00 a T-07 concluídas |
 | PRD (documento de requisitos do produto) | **v13**, rascunho, de 2026-12-01, sobre o CONTEXT v21; o recorte em FEATs da v12, com a 4a concluída e a emenda dela antes da 4b |
 | FEAT das guardas | **concluída**: TASKs 001 a 028 |
 | FEAT de composição e sessão | **concluída**: TASKs 029 a 042 |
@@ -95,6 +95,12 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 ---
 
 ## O que trava
+
+### O canônico está defasado
+
+O CONTEXT v21 é anterior aos `ADR-059` e `ADR-060` e às marcas que eles gravaram nos `ADR-009` e `ADR-016`.
+O `/bks:canonize` destrava, gerando a v22, e depois o `/bks:prd` gera a v14. A spec da emenda da 4a, a
+T-08, cita o canônico e vem depois dos dois.
 
 ### Revisão do canônico e do PRD
 
@@ -120,32 +126,45 @@ manutenibilidade do componente confirmou os quatro primeiros no código, como os
 
 ### Parecer de manutenibilidade: as três aplicações em Atenção
 
-O primeiro `/bks:maintainability`, de 2026-11-24 sobre o `df61e50`, deu:
+O `/bks:maintainability` de 2026-12-01, sobre o `23d1ffc`, usou o repertório BKS 1.0.0 do kit como régua.
+O código das três aplicações é o mesmo de 24/11, e toda a diferença vem da régua:
 
-| Aplicação | Nota | Faixa | Confiança | Projeção do plano |
-|---|---|---|---|---|
-| `bks-engine`, componente | 61,0 | Atenção | Média | 85,5 com as ações 1 a 7 |
-| `bks-engine-sample-api`, API | 69,5 | Atenção | Alta | 87,0 |
-| `bks-sql`, scripts SQL | 64,5 | Atenção | Alta | 84,0 |
+| Aplicação | 24/11 | 01/12 | Faixa | Confiança | Meta de 85 |
+|---|---|---|---|---|---|
+| `bks-engine`, componente | 61,0 | 58,5 | Atenção | Média, 7 de 12 eixos | 86,5 com as ações 1 a 8 |
+| `bks-engine-sample-api`, API | 69,5 | 65,0 | Atenção | Alta, 9 de 11 | 86,0 com as ações 1 a 8 |
+| `bks-sql`, scripts SQL | 64,5 | 64,5 | Atenção | Alta, 7 de 11 | 86,5 com as ações 1 a 6 |
 
-A meta do release é 85 ou mais. Os achados mais graves fora das três correções:
-- no componente, o `SchemaReader` bloqueia com `GetAwaiter().GetResult()` no caminho da requisição;
-  há `bool` de modo em assinatura, contra o critério G11; e o `CompleteExecution` concentra nove
-  responsabilidades, onde a 4b vai entrar;
-- na API de exemplo, o `TValidation` chega sempre nulo aos executores, as consultas recusam com `RETURN`
-  e não com a exceção que o template manda, e cada `spt` repete de 75% a 85% do template;
-- no SQL, o `Cancel` da `spt` de estorno de exemplo grava `60999` na chave em vez do erro do motor; nenhum
-  teste confere as cópias do template; e o `verify.sql` confere só nomes.
+O backlog aprovado, `outputs/maintainability/backlog-1.0.0.md`, põe cada ação numa classe: antes da 4b,
+junto da FEAT que muda o código, no F5 ou fora. Todas seguem a régua sem custo de desempenho nem abstração
+nova. O que entra antes da 4b vai para a emenda da 4a. As projeções são do avaliador; quem confirma é a
+avaliação final, a T-21.
 
-Os pareceres estão em `outputs/maintainability/`, e a fundamentação v1, em `outputs/references/`. O plano de
-cada parecer, ordenado por ganho ÷ esforço, é a fonte das tasks de melhoria; nenhuma foi especificada ainda.
+### Dois pontos da emenda da 4a para a T-08
 
-### Skills desatualizadas, fora do repositório
+- O `ADR-057` diz que o log grava o `50203`, mas o `bks.business_log` não tem coluna de erro; o código só
+  chega lá dentro de `info_cancel.input`.
+- A fonte da `spt` do `ADR-056` pode chegar por método de fábrica `internal` nomeado, e não por sobrecarga
+  do construtor público, que já aceita dois `string` opcionais.
 
-O CONTEXT v21, em § Divergências com skills, registra dois aprendizados para quem mantém as skills: a
-`nqsdk` descreve a 2.x do NQuantic e não tem o 4.0.0; a `bks-dotnet-solutions` precisa mudar as regras
-14, 16 e 17 do modo TXC para o executor único, a chave opcional e a regra na `spt`. As tarefas T-06 e
-T-07 do plano levam as mudanças ao `prj-bks-kit`. Não bloqueia nada aqui.
+### Fora do repositório, com o autor
+
+As divergências entre as skills e o motor foram aplicadas, conforme `outputs/run/divergencias-kit.md`.
+Ficam com o autor:
+- **`prj-bks-kit`:** o merge de `feat/repertorio-bks` e `feat/txc-motor` na `main` e o push; o
+  classificador do modo automático recusou o merge na `main`. O eval `claude plugin eval . --case
+  'dotnet-*'` não rodou por aqui, porque a autenticação falhou com "Invalid API key"; roda pelo terminal
+  do autor.
+- **Limpeza:** apagar `X:\pip-tmp2\claude-eval-scH8Wl` e
+  `prj-bks-kit\evals\results\2026-12-01T13-23-29-496Z`, que o guarda de escrita não deixou remover.
+- **`bks-harness`:** o commit `24dafd9` está em `dev-v1`, na versão 3.1.0; o push é do autor.
+- **NQuantic:** o `app/dotnet/nq-sdk/ARCHITECTURE.md` foi corrigido, com 39 tipos públicos e três
+  arquivos de composição, e ficou sem commit, ao lado de mudanças do autor no `STATUS.md` e no
+  `JOURNAL.md` dele. O eval `txc-record` da `nqsdk` parte de uma premissa que a 4.0.0 mudou.
+- **claude.ai:** a cópia sincronizada da `bks-dotnet-solutions` foi movida para
+  `X:/Claude/skills-archive/2026-12-01/synced/`. Se ela continuar nas configurações de skills do
+  claude.ai, volta na próxima sincronização.
+- **Plugin `bks`:** foi atualizado de 1.1.1 para 1.3.0 e só vale depois de reiniciar o Claude Code.
 
 ### Docker para a suíte SQL
 
@@ -186,19 +205,18 @@ extensão de arquivo de chave. Para passar código assim, use um script num arqu
 O caminho até o 1.0.0 está em `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, § 5, com o prompt
 de cada tarefa em § 4.
 
-1. **T-04, parecer de base** com o repertório BKS 1.0.0 do kit sobre o HEAD. Pode correr junto com a
-   **T-06**, a tabela das divergências entre o kit e o motor.
-2. **T-05**: o backlog de melhoria, que separa o que entra antes da 4b do que fica para o F5.
-3. **T-08 e T-09**: a emenda da 4a especificada e implementada pelo LOOP-4.
+1. **`/bks:canonize`**, para gerar o CONTEXT v22 com os `ADR-059` e `060`; depois **`/bks:prd`**, para gerar o PRD v14.
+2. **Revisão do CONTEXT e do PRD pelo autor.**
+3. **T-08 e T-09**: a emenda da 4a especificada, com o backlog na coluna "antes da 4b", e implementada pelo
+   LOOP-4.
 4. **T-10 a T-15**: as FEATs 4b, 4c, 4d e a de telemetria. Só com elas, a revisão, a publicação e a
    avaliação final de 85 ou mais, sai o 1.0.0.
 
 **Depois do 1.0.0:** SQL Server, como minor, pelos `ADR-035` e `ADR-041`.
 
-**Git:** o canonize da v20, o `ADR-055` e os pareceres de 24/11 estão no commit `23d1ffc`. Os `ADR-056` a
-`058`, as marcas nos `ADR-009` e `055`, o CONTEXT v21, o PRD v13 e o plano estão no diretório de trabalho, sem commit.
-Nada foi enviado ao `origin`, que segue vazio. O branch local é `master`. O `outputs/run/status-canvas.md`,
-um espelho gerado e desatualizado do STATUS, segue sem rastreio, à espera de decisão do autor.
+**Git:** o trabalho de 2026-12-01 até a T-07 está no commit `1f22b76`. Nada foi enviado ao `origin`, que
+segue vazio. O branch local é `master`. O `outputs/run/status-canvas.md`, um espelho gerado e desatualizado
+do STATUS, segue sem rastreio, à espera de decisão do autor.
 
 ---
 
@@ -210,6 +228,10 @@ um espelho gerado e desatualizado do STATUS, segue sem rastreio, à espera de de
 | A causa do `Cancel` no cancelamento da chamada é `Infrastructure` `50203`, origem `Engine` | `decisions/ADR-057.md`; marca no `ADR-055` |
 | `BksEnvelopeSeed(Context, Code)` e `BksTransactionEnvelope<TOut>.Context` ficam; `BksActionMessage.From(object)` vira `From<T>(T body)` | `decisions/ADR-058.md` |
 | O fechamento do 1.0.0 e a série TXC seguem um plano de 27 tarefas, de T-00 a T-26 | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md` |
+| Os códigos de erro do motor viram constantes públicas antes do 1.0.0 | `decisions/ADR-059.md`; marca no `ADR-009` |
+| A chave e a trilha não têm chave estrangeira; quem limpa remove as duas juntas | `decisions/ADR-060.md`; marca no `ADR-016` |
+| O backlog de melhoria até o 1.0.0, com a classe "junto da FEAT" | `outputs/maintainability/backlog-1.0.0.md` |
+| A `bks-dotnet-solutions` ganha o modo `motor` com regras próprias, e o modo `base` fica como está | `outputs/run/divergencias-kit.md`; `prj-bks-kit` 1.3.0 |
 
 As decisões de implementação da 4a, registradas aqui até 2026-11-24, estão na tabela desta seção no
 `STATUS.md` do commit `23d1ffc`; as que dão forma ao código estão também no `app/dotnet/ARCHITECTURE.md`.
@@ -253,14 +275,14 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | ADR-006 | envelope com `data` único |
 | ADR-007 | `Register` implícito — **ajustado pelo ADR-050** |
 | ADR-008 | duas plataformas — **substituído pelo ADR-034** |
-| ADR-009 | erro — **parcialmente superseded pelo ADR-017; ajustado pelos ADR-055 e 056** |
+| ADR-009 | erro — **parcialmente superseded pelo ADR-017; ajustado pelos ADR-055 e 056; completado pelo ADR-059** |
 | ADR-010 | log em dois campos — **parcialmente superseded pelo ADR-016** |
 | ADR-011 | o cliente encadeia — **superseded pelo ADR-039** |
 | ADR-012 | três documentos — **substituído pelo ADR-034** |
 | ADR-013 | detalhe de linguagem contra regra — **ajustado pelo ADR-022** |
 | ADR-014 | segunda colheita — **parcialmente superseded pelos ADR-020, 039, 040, 042, 043 e 044** |
 | ADR-015 | PostgreSQL e o layout da `spt` |
-| ADR-016 | log como fonte de verdade — **parcialmente superseded pelo ADR-019** |
+| ADR-016 | log como fonte de verdade — **parcialmente superseded pelo ADR-019; completado pelo ADR-060** |
 | ADR-017 | segurança dentro do motor — **ajustado pelo ADR-038** |
 | ADR-018 | namespaces e guardas — **parcialmente superseded pelos ADR-020, 034 e 044** |
 | ADR-019 | quem decide, decisão repetida |
@@ -303,6 +325,8 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | `ADR-056` | o erro da `spt` leva a fonte que ela declarou, por um construtor interno |
 | `ADR-057` | o cancelamento da chamada tem o código `50203` |
 | `ADR-058` | os nomes públicos da mensagem e da semente ficam; o `From` passa a ser genérico |
+| `ADR-059` | os códigos de erro do motor viram constantes públicas antes do 1.0.0 |
+| `ADR-060` | a chave e a trilha não têm chave estrangeira; quem limpa remove as duas juntas |
 
 ---
 
@@ -319,11 +343,12 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | Código | `app/dotnet/` — solution, API de exemplo em `samples/Bks.Engine.Sample.Api/`, `Bks.Engine` com a composição em `Hosting/` e `Diagnostics/`, o resultado em `Sessions/Results/`, a sessão em `Sessions/`, as portas em `Extensibility/`, a abertura em `Internal/Session/`, as portas internas em `Internal/Ports/` e a política do PostgreSQL em `Internal/Database/PostgreSql/`, e `Internal/` no layout do 3.0.0; `Bks.Engine.Tests` com o leitor de documentos, as guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, baseline de pacotes, orçamento de comentário e vocabulário |
 | Scripts SQL | `app/sql/postgresql/` — `tables/`, `functions/`, `procedures/`, `version/`, `verify/`, `templates/`, `samples/` e `migrations/` vazia; o roteiro em `app/sql/README.md` |
 | Tasks | `specs/tasks/TASK-001` a `TASK-087` — concluídas da 4a pendentes; índice em `INDEX-transacao-executor.md` |
-| Decisões | `decisions/ADR-001.md` a `ADR-058.md` |
+| Decisões | `decisions/ADR-001.md` a `ADR-060.md` |
 | Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
 | Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-12-01.md` |
-| Pareceres de manutenibilidade | `outputs/maintainability/`, de 2026-11-24; critério em `docs/prompts/prompt-maintainability-2026-11-24.md`, e os scripts de medição em `docs/prompts/maintainability-tools/` |
-| Fundamentação | `outputs/references/bks-motor-sdk_fundamentacao_v1_2026-11-24.html` e o catálogo JSON ao lado |
+| Pareceres de manutenibilidade | `outputs/maintainability/`, de 2026-11-24 e de 2026-12-01, e o `backlog-1.0.0.md`; critério em `docs/prompts/prompt-maintainability-2026-12-01.md`, e os scripts de medição em `docs/prompts/maintainability-tools/` |
+| Fundamentação | `outputs/references/bks-motor-sdk_fundamentacao_v2_2026-12-01.html` e o catálogo JSON ao lado; a v1 segue na mesma pasta |
+| Divergências entre o kit e o motor | `outputs/run/divergencias-kit.md`, aplicadas |
 | Motor de referência | `X:/2brains/repos/w3/nquantic` — colhido até o motor 4.0.0 (tag `v4.0.0`, `3177b08`), as decisões 078 a 114, 122 e 123 do NQuantic e o parecer de 2026-11-08 |
 
 ---

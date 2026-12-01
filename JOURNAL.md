@@ -7,6 +7,27 @@
 
 ---
 
+## 2026-12-01 · Régua nova, backlog aprovado e o modo motor no kit
+
+Com o repertório BKS 1.0.0, os pareceres deram 58,5, 65,0 e 64,5 sobre o mesmo código de 24/11. O backlog
+de melhoria foi aprovado, e com ele os `ADR-059` (códigos públicos) e `ADR-060` (sem chave estrangeira
+entre a chave e a trilha). A lição do motor foi para o kit 1.3.0 e para o `bks-harness` como um modo
+`motor` próprio, e a `nqsdk` foi reescrita para o NQ 4.0.0. O canônico ficou defasado pelos dois ADRs; o
+próximo passo é o canonize v22.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 330 | 155.738 | 419.592 | 43.137.740 | 43.713.400 | US$ 29,6599 |
+| **TOTAL** | **330** | **155.738** | **419.592** | **43.137.740** | **43.713.400** | **US$ 29,6599** |
+
+Acumulado da sessão, desde o `/clear` da manhã. Os seis agentes, três pareceres, a fundamentação e a
+`nqsdk`, somaram 1.248.474 tokens, fora desta conta. Total do projeto no ledger: 825.000.601 tokens,
+US$ 618,6979, estimados.
+
+---
+
 ## 2026-12-01 · Plano de fechamento do 1.0.0, ADR-056 a 058 e CONTEXT v21 sem pergunta em aberto
 
 O plano `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md` leva o motor ao 1.0.0 e a série TXC à
@@ -18,13 +39,7 @@ aos requisitos, com o recorte em FEATs inalterado. A emenda da 4a agora tem cinc
 
 ### Consumo da sessão
 
-| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
-|---|---:|---:|---:|---:|---:|---:|
-| claude-opus-5-5 | 64 | 20.724 | 123.355 | 3.533.771 | 3.677.914 | US$ 3,5189 |
-| **TOTAL** | **64** | **20.724** | **123.355** | **3.533.771** | **3.677.914** | **US$ 3,5189** |
-
-Medido só desde o `/clear` desta sessão, que gravou a T-02; a T-01 rodou antes dele. Total do projeto no
-ledger: 781.287.201 tokens, US$ 589,0380, estimados.
+A medição é cumulativa na mesma sessão e está na entrada seguinte, do mesmo dia.
 
 ---
 
