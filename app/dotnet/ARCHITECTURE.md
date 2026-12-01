@@ -387,10 +387,11 @@ exceção fica para erro de programação, como a composição recusada.
 
 > *Decisão: erro em dois eixos, natureza e origem, numa coleção (ADR-009, ADR-023).*
 
-`BksError` tem a natureza (`Contract`, `Infrastructure`, `Business`, `Security`), a origem (`Engine` e
-as do banco), o código, a mensagem e a fonte. Na falha da sessão, a coleção traz o erro técnico e, em
+`BksError` tem a natureza (`Contract`, `Infrastructure`, `Business`, `Security`), a origem (`Engine`, as do banco,
+`Network` e `Application`), o código, a mensagem e a fonte. Na falha da sessão, a coleção traz o erro técnico e, em
 seguida, o `Business` reportável com o código e a mensagem padrão das options. O cliente vê o
-reportável; o técnico vai ao span.
+reportável; o técnico vai ao span. O motor não atribui origem ao erro do consumidor: quem cria o
+`BksError` escolhe, e o código do consumidor usa `Application`.
 
 A fonte é preenchida por `CallerMemberName` e `CallerFilePath` no construtor de `BksError`, no formato
 `Arquivo.Membro`. Ela vai ao span e nunca ao cliente.
@@ -609,7 +610,10 @@ vai no `p_transaction_id` do `Confirm` e no `TransactionId` do resultado, no có
 
 A saída da transação é a do `Confirm`; vazia, herda a do `Execute`, lida do resultado em memória. O
 retorno da `spt` com `p_status` diferente de `0` vira o erro que ela declarou no `p_error`, com a origem
-`SqlBusiness` ou `SqlTransaction`. O `p_error` ilegível, o `type` desconhecido e o `Execute` com log sem
+`SqlBusiness` ou `SqlTransaction` e a fonte do campo `source`. Sem `source`, ou com ele vazio, a fonte é a
+do tradutor, `SptReply.ErrorOf`. O erro nasce por uma fábrica `internal` do `BksError`, e não por uma
+sobrecarga do construtor público: com os dois `string` opcionais do construtor, uma sobrecarga de cinco
+argumentos seria escolhida pelo compilador sem aviso. O `p_error` ilegível, o `type` desconhecido e o `Execute` com log sem
 `transaction_id` viram `50106`.
 
 A mensagem de entrada é serializada uma vez: o mesmo JSON serve ao contrato, ao `Validate` e ao

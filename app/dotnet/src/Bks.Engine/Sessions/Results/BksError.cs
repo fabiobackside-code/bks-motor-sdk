@@ -22,6 +22,20 @@ public sealed record BksError
         Source = $"{Path.GetFileNameWithoutExtension(file)}.{member}";
     }
 
+    /// <summary>O erro com a fonte que quem o declarou informou; sem ela, a fonte é a de quem chama.</summary>
+    internal static BksError Declared(
+        BksErrorType type,
+        BksErrorOrigin origin,
+        int code,
+        string message,
+        string? source,
+        [CallerMemberName] string member = "",
+        [CallerFilePath] string file = "")
+    {
+        var error = new BksError(type, origin, code, message, member, file);
+        return string.IsNullOrWhiteSpace(source) ? error : error with { Source = source };
+    }
+
     /// <summary>Natureza do erro.</summary>
     public BksErrorType Type { get; }
 
@@ -35,5 +49,5 @@ public sealed record BksError
     public string Message { get; }
 
     /// <summary>Tipo e membro que criaram o erro; vai ao span, nunca ao cliente.</summary>
-    public string Source { get; }
+    public string Source { get; private init; }
 }

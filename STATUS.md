@@ -23,8 +23,8 @@ código dela foi escrito ainda.
 
 ## Fase atual
 
-**Emenda da 4a em implementação: TASKs 088 a 093 concluídas em 2026-12-01; a 093 deixa 5 testes
-vermelhos previstos, que a 094 fecha; faltam as TASKs 094 a 105.** Antes dela, a
+**Emenda da 4a em implementação: TASKs 088 a 094 concluídas em 2026-12-01, com a suíte verde
+(565 testes); faltam as TASKs 095 a 105.** Antes dela, a
 **implementação da 4a, `FEAT-transacao-executor`: TASKs 059 a 087, todas as 29 concluídas.** Verificações de
 2026-11-23 e 2026-11-24, com o Docker no ar:
 
@@ -187,7 +187,7 @@ extensão de arquivo de chave. Para passar código assim, use um script num arqu
 O caminho até o 1.0.0 está em `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, § 5, com o prompt
 de cada tarefa em § 4.
 
-1. **T-09**: com o Docker no ar, `/bks:loop` sobre a TASK-094 e depois uma task por vez, na ordem de `specs/tasks/INDEX-correcoes-4a.md`, mostrando build e testes ao
+1. **T-09**: com o Docker no ar, `/bks:loop` sobre a TASK-095 e depois uma task por vez, na ordem de `specs/tasks/INDEX-correcoes-4a.md`, mostrando build e testes ao
    fim de cada uma.
 2. **T-10 a T-15**: as FEATs 4b, 4c, 4d e a de telemetria. Só com elas, a revisão, a publicação e a
    avaliação final de 85 ou mais, sai o 1.0.0.

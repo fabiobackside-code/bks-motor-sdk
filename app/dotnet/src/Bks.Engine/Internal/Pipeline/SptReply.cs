@@ -52,7 +52,7 @@ internal static class SptReply
             var declared = string.IsNullOrWhiteSpace(error) ? null : JsonSerializer.Deserialize<DeclaredError>(error, Web);
             return declared is { Message: not null } && Enum.TryParse<BksErrorType>(declared.Type, ignoreCase: false, out var type)
                 && Enum.IsDefined(type)
-                ? new BksError(type, type == BksErrorType.Business ? BksErrorOrigin.SqlBusiness : BksErrorOrigin.SqlTransaction, declared.Code, declared.Message)
+                ? BksError.Declared(type, type == BksErrorType.Business ? BksErrorOrigin.SqlBusiness : BksErrorOrigin.SqlTransaction, declared.Code, declared.Message, declared.Source)
                 : null;
         }
         catch (JsonException)
@@ -61,5 +61,5 @@ internal static class SptReply
         }
     }
 
-    private sealed record DeclaredError(string? Type, int Code, string? Message);
+    private sealed record DeclaredError(string? Type, int Code, string? Message, string? Source);
 }

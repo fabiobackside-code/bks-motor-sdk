@@ -26,7 +26,7 @@ a confronta com os tipos exportados; o teste não guarda cópia dela.
 | resultado com a coleção de erros | `BksResult<T>` | `Bks.Engine.Sessions.Results` | entregue |
 | erro com natureza, origem, código, mensagem e fonte | `BksError` | `Bks.Engine.Sessions.Results` | entregue |
 | natureza do erro | `BksErrorType` | `Bks.Engine.Sessions.Results` | entregue |
-| origem do erro | `BksErrorOrigin` | `Bks.Engine.Sessions.Results` | entregue |
+| origem do erro: motor, banco, rede ou aplicação | `BksErrorOrigin` | `Bks.Engine.Sessions.Results` | entregue |
 | códigos de erro do motor, como constantes pelo significado | `BksErrorCodes` | `Bks.Engine.Sessions.Results` | entregue |
 | actions por bitmask | `BksAction` | `Bks.Engine.Sessions.Transactions` | entregue |
 | estado da transação | `BksStatus` | `Bks.Engine.Sessions.Transactions` | planejado |

@@ -23,7 +23,7 @@ public sealed class StudentExecutor : BksTransactionalExecutor<StudentEnvelope, 
         var result = envelope.Input.BirthDate.AddYears(MinimumAge) <= today
             ? BksResult<StudentCreated>.Success(validation)
             : BksResult<StudentCreated>.Failure(new BksError(
-                BksErrorType.Business, BksErrorOrigin.Engine, TooYoungCode, $"O aluno precisa ter ao menos {MinimumAge} anos."));
+                BksErrorType.Business, BksErrorOrigin.Application, TooYoungCode, $"O aluno precisa ter ao menos {MinimumAge} anos."));
         return Task.FromResult(result);
     }
 }

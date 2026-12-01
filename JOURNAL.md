@@ -7,6 +7,15 @@
 
 ---
 
+## 2026-12-01 · TASKs 093 e 094: origem `Application`, fonte da `spt` e `From<T>`
+
+A TASK-093 escreveu em vermelho os cenários 70 a 73 e a parte de superfície do 88, com a `spt_test_source`
+nova. A TASK-094 criou `BksErrorOrigin.Application`, a fábrica `internal` da fonte declarada e o `From<T>`,
+e passou os dublês de consumidor e o `StudentExecutor` a `Application`: `dotnet build` com
+`0 Aviso(s) · 0 Erro(s)` e `dotnet test` com `total: 565 · falhou: 0 · ignorados: 0`. Segue a TASK-095.
+
+---
+
 ## 2026-12-01 · TASKs 091 e 092: a exceção compensa, e o cancelamento leva o `50203`
 
 A TASK-091 escreveu em vermelho os cenários 67 a 69 e as bordas `E21` a `E23`. A TASK-092 fez a base compensar

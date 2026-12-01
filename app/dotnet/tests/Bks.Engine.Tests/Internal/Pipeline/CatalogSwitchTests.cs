@@ -140,7 +140,7 @@ public sealed class CatalogSwitchTests
         protected override async Task<BksResult<NoteOutput>> ExecuteAsync(NoteEnvelope envelope, BksSptCall<NoteOutput> persist, CancellationToken ct)
         {
             await persist(ct);
-            return BksResult<NoteOutput>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Engine, 62903, "recusa da ação"));
+            return BksResult<NoteOutput>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Application, 62903, "recusa da ação"));
         }
     }
 

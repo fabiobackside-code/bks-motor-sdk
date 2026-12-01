@@ -15,7 +15,12 @@ public sealed class BksActionMessage
     internal object Body { get; }
 
     /// <summary>Cria a mensagem com o objeto que a <c>spt</c> espera; recusa texto e o próprio envelope.</summary>
-    public static BksActionMessage From(object body)
+    /// <typeparam name="T">O tipo do corpo.</typeparam>
+    public static BksActionMessage From<T>(T body)
+        where T : notnull => Of(body);
+
+    /// <summary>A mesma criação do <see cref="From{T}"/>, para quem tem o corpo sem restrição de tipo.</summary>
+    internal static BksActionMessage Of(object body)
     {
         ArgumentNullException.ThrowIfNull(body);
         if (body is string)

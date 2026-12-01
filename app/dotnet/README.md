@@ -212,7 +212,7 @@ O `Confirm` leva, por padrão, a saída do `Execute`. O `Cancel` leva
 `{ "compensation": true, "error": { "type", "code", "message", "source" } }`, com o erro que causou a
 compensação.
 
-**A mensagem** nasce só por `BksActionMessage.From(body)`. O motor a serializa uma vez, com as opções web
+**A mensagem** nasce só por `BksActionMessage.From<T>(body)`, com `T` não nulo. O motor a serializa uma vez, com as opções web
 do `System.Text.Json`, e o mesmo JSON vai à `spt` e ao log. `From` lança `ArgumentException` com texto e
 com o próprio envelope: os dois produziriam um JSON que a `spt` não espera.
 

@@ -165,7 +165,7 @@ internal sealed class RecordingAuthorizer(string? refusal = null) : IBksAuthoriz
         Calls.Add((identity, transactionCode, action));
         return Task.FromResult(refusal is null
             ? BksResult<bool>.Success(true)
-            : BksResult<bool>.Failure(new BksError(BksErrorType.Security, BksErrorOrigin.Engine, 1, refusal)));
+            : BksResult<bool>.Failure(new BksError(BksErrorType.Security, BksErrorOrigin.Application, 1, refusal)));
     }
 }
 

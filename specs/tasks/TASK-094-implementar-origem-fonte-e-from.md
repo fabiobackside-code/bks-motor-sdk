@@ -12,7 +12,12 @@ relacionada: [ADR-038, ADR-055, ADR-056, ADR-058]
 **Método semântico alvo:** Apply — `BksError` e `BksActionMessage`
 **Agente:** implementador
 **Dependências:** TASK-093 e TASK-092
-**Status:** Pendente
+**Status:** Concluída em 2026-12-01, na primeira tentativa do LOOP-4. `BksErrorOrigin.Application = 5`; a
+fábrica `internal` `BksError.Declared` recebe a fonte da `spt`, e o `Source` ganhou `private init` para ela.
+`From<T>` com `notnull` substitui o `From(object)`, e o `ToConfirmMessage` padrão usa o `internal` `Of`. Os
+dublês de consumidor e o `StudentExecutor` passaram a `Application`. As chamadas de `samples/` e `tests/`
+compilam sem mudança, pela inferência do `T`. README, ARCHITECTURE e `VOCABULARIO.md` atualizados. Build
+com `0 Aviso(s) · 0 Erro(s)`; testes com `total: 565 · falhou: 0 · ignorados: 0`.
 
 ---
 
@@ -42,10 +47,10 @@ Os cenários 70 (sem o exemplo, que é da TASK-102), 71, 72, 73 e a parte de sup
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes: 70 (na suíte), 71, 72, 73 e a parte de superfície do 88; bordas `E24`, `E25` e `E26`
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes: 70 (na suíte), 71, 72, 73 e a parte de superfície do 88; bordas `E24`, `E25` e `E26`
+- [x] Os testes que já existiam seguem verdes
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

@@ -45,7 +45,7 @@ internal sealed class RejectingIdentityResolver : IBksIdentityResolver
 {
     public Task<BksResult<BksIdentity>> ResolveAsync(BksRequestHeader header, CancellationToken ct) =>
         Task.FromResult(BksResult<BksIdentity>.Failure(
-            new BksError(BksErrorType.Security, BksErrorOrigin.Engine, 79999, "Credencial recusada pelo consumidor.")));
+            new BksError(BksErrorType.Security, BksErrorOrigin.Application, 79999, "Credencial recusada pelo consumidor.")));
 }
 
 internal sealed class OtherTenantIdentityResolver : IBksIdentityResolver
@@ -109,7 +109,7 @@ internal sealed class FailingDateProvider : IBksReferenceDateProvider
 {
     public Task<BksResult<DateOnly>> GetReferenceDateAsync(BksIdentity identity, CancellationToken ct) =>
         Task.FromResult(BksResult<DateOnly>.Failure(
-            new BksError(BksErrorType.Infrastructure, BksErrorOrigin.Engine, 59999, "Calendário indisponível.")));
+            new BksError(BksErrorType.Infrastructure, BksErrorOrigin.Application, 59999, "Calendário indisponível.")));
 }
 
 internal sealed class ThrowingDateProvider : IBksReferenceDateProvider

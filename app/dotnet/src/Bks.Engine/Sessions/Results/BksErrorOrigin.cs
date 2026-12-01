@@ -17,4 +17,7 @@ public enum BksErrorOrigin
 
     /// <summary>A rede até o banco.</summary>
     Network = 4,
+
+    /// <summary>O código do consumidor, como a recusa da regra.</summary>
+    Application = 5,
 }

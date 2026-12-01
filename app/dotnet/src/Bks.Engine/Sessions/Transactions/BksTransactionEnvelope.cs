@@ -24,7 +24,7 @@ public abstract class BksTransactionEnvelope<TOut>
     public abstract BksActionMessage ToInputMessage();
 
     /// <summary>A mensagem do <c>Confirm</c>; por padrão, a própria saída do <c>Execute</c>.</summary>
-    public virtual BksActionMessage ToConfirmMessage(TOut output) => BksActionMessage.From(output!);
+    public virtual BksActionMessage ToConfirmMessage(TOut output) => BksActionMessage.Of(output!);
 
     /// <summary>A mensagem do <c>Cancel</c>; por padrão, a marca de compensação e o erro que a causou.</summary>
     public virtual BksActionMessage ToCancelMessage(BksError cause)
