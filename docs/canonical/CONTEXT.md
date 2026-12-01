@@ -1,8 +1,8 @@
 ---
 projeto: bks-motor-sdk
-version: 19
+version: 20
 status: rascunho
-atualizado: 2026-11-22
+atualizado: 2026-11-24
 fontes:
   - docs/input/notas/ADOCAO-NQUANTIC.md
   - docs/input/notas/ADOCAO-NQUANTIC-V3.md
@@ -73,6 +73,7 @@ fontes:
   - decisions/ADR-052.md
   - decisions/ADR-053.md
   - decisions/ADR-054.md
+  - decisions/ADR-055.md
   - specs/features/FEAT-guardas-de-arquitetura.md
   - specs/features/FEAT-composicao-e-sessao.md
   - specs/tests/TEST-guardas-de-arquitetura.md
@@ -91,50 +92,38 @@ fontes:
 Contexto canônico consolidado. Fonte para o `/prd` e, depois, o `/spec`.
 
 Este documento não introduz decisão: consolida o que já está fechado nas notas de
-`docs/input/notas/`, nos ADRs 001 a 054, nas três FEATs concluídas — `FEAT-guardas-de-arquitetura`,
-`FEAT-composicao-e-sessao` e `FEAT-esquema-sql` — e na `FEAT-transacao-executor`, a 4a, aprovada e em
-implementação. Onde a fonte é omissa, o ponto aparece em **Perguntas em aberto**, nunca preenchido por inferência.
+`docs/input/notas/`, nos ADRs 001 a 055, nas três FEATs concluídas — `FEAT-guardas-de-arquitetura`,
+`FEAT-composicao-e-sessao` e `FEAT-esquema-sql` — e na `FEAT-transacao-executor`, a 4a, concluída em
+2026-11-24. Onde a fonte é omissa, o ponto aparece em **Perguntas em aberto**, nunca preenchido por inferência.
 
-As mudanças de cada versão anterior estão no arquivo dela em `docs/history/`: a da v17 para a v18 —
+As mudanças de cada versão anterior estão no arquivo dela em `docs/history/`: a da v18 para a v19 — a
+especificação da transação e os ADR-053 e 054 —, em `docs/history/CONTEXT-v19-2026-11-24.md`; a da v17 para a v18 —
 o esquema SQL concluído e o ADR-052 —, em `docs/history/CONTEXT-v18-2026-11-22.md`; a da v16 para a v17 — o
 esquema SQL e os ADR-049 a 051 —, em `docs/history/CONTEXT-v17-2026-11-17.md`; a da v15 para a v16, em
 `CONTEXT-v16-2026-11-16.md`; as anteriores, de `CONTEXT-v3` a `CONTEXT-v15`.
 
-## O que mudou desde v18
+## O que mudou desde v19
 
-A v19 absorve a especificação da transação. O ADR-053 partiu a FEAT em quatro e fechou o contrato do
-executor. O ADR-054 adotou o executor único do NQuantic 4.0.0 e passou ao catálogo a decisão sobre log,
-idempotência e onde mora a regra. A `FEAT-transacao-executor`, a 4a, foi reaprovada em 2026-11-22 com o
-`TEST` e as TASKs 059 a 087. A v19 traz também as remissões que o autor mandou anotar em 2026-11-22: os
-ADR-039, 040 e 053 parcialmente superseded pelo ADR-054, e o ADR-007 ajustado por ele.
+A v20 absorve a 4a concluída. As TASKs 059 a 087 entregaram o executor, o adaptador PostgreSQL, o caminho
+feliz, a compensação, a telemetria da execução e as seis transações da API de exemplo, com a suíte em
+`total: 458 · falhou: 0 · ignorados: 0`. A v20 traz também o ADR-055, que o autor fechou nesta consolidação,
+e três ajustes de spec feitos durante a 4a.
 
-Onde a v18 dizia outra coisa, a decisão fechada venceu; não há divergência marcada como incerta.
-
-| O que mudou | v18 | v19 | Fonte |
+| O que mudou | v19 | v20 | Fonte |
 |---|---|---|---|
-| a transação em FEATs | uma FEAT de transação | quatro: 4a, executor, caminho feliz e compensação; 4b, idempotência, replay e cache; 4c, recuperação, pendente, decisão e estorno; 4d, etapas opcionais e avaliação | ADR-053 item 1 |
-| executor | duas bases, transacional e direto; o tipo decidia a `[20]` e o bit `Register` | uma base, `BksTransactionalExecutor`, para gravação e consulta; toda transação percorre `Validate`, regra, `Execute` e `Confirm` | ADR-054 itens 1, 2 e 15 |
-| bit `Register` | seguia o tipo do executor | segue a coluna `writes_log` | ADR-054 item 5; ADR-050 superseded |
-| `[20]` | imposta pelo tipo do executor, sem opção que a desligasse | coluna `uses_idempotency`, por código; sem log não há idempotência, por `CHECK` | ADR-054 itens 6 e 7; ADR-040 parcialmente superseded |
-| onde mora a regra | na aplicação, e na `spt` quando precisa do dado sob lock | por código, na coluna `rule_in_spt`: com `true`, o motor não chama o `ApplyRuleAsync` e avisa a `spt` pelo `p_context` | ADR-054 itens 9, 10 e 14 |
-| catálogo | código, versão, `spt`, contratos, ativo e tempo limite | mais `writes_log`, `uses_idempotency` e `rule_in_spt`, `boolean NOT NULL` sem padrão | ADR-054 item 4; FEAT-transacao-executor regra 81 |
-| chave de idempotência | obrigatória, com fallback gerado | parâmetro opcional de `ExecuteAsync`; `40007` só no código com `uses_idempotency`, depois do catálogo; sem geração automática | ADR-053 item 7, ADR-054 item 8 |
-| log sem chave | `idempotency_key` obrigatória | aceita nulo, para o código com log e sem idempotência | ADR-054 item 13 |
-| JSON Schema | `JsonSchema.Net`, draft 2020-12 | `NJsonSchema` 11.6.1, MIT, draft-07, confinado a `Internal/Contract/` | ADR-053 itens 3 e 13; PACOTES.md |
-| `Dapper` | a fixar | 2.1.89 | PACOTES.md |
-| `raw_data` do `Confirm` sem saída | o `p_output` da etapa 2 | `coalesce(p_output, info_execute->'output')` | ADR-053 item 12 |
-| chave em andamento | a `[20]` só consultava | a `[20]` grava o estado 1 antes do `Execute`; a `spx_idempotency` devolve `p_rows`, e a corrida vira `40008` | ADR-053 itens 9, 14 e 20 |
-| erro da compensação | o motor o gravava antes da compensação | o `Cancel` leva o `error` do `p_payload` à etapa 2 do registro, e a `spx` de log o grava na chave | ADR-053 item 15 |
-| falha antes do commit do `Execute` | não definido | o motor conclui a chave com 3 e o erro | ADR-053 item 18 |
-| tempo limite no `Execute` e no `Confirm` | o do `Execute` ia a `ExecutionUnknown` | os dois deixam a chave em 1, sem compensar | ADR-053 itens 19 e 21 |
-| autorizador | recebia o contexto da transação | `AuthorizeAsync(identity, transactionCode, action, ct)`, devolve `BksResult<bool>`, antes do catálogo | ADR-053 itens 5 e 17 |
-| `IBksCipher` | entrava na FEAT de transação | fica fora da 4a e segue planejado | ADR-053 item 6 |
-| nomes públicos | a fixar | `BksTransactionContext`, `BksTransactionEnvelope<TOut>`, `BksEnvelopeSeed`; executor `Scoped`; uma conexão por sessão | ADR-053 itens 4 e 10 |
-| códigos | só os do esquema | os da 4a: `40002` a `40009`, `50002`, `50101` a `50107`, `50201`, `50202`, `50204` e `70002` | FEAT-transacao-executor regra 63 |
-| validar senha na API de exemplo | executor direto, sem `Register` | consulta com `writes_log` falso | ADR-054; FEAT-transacao-executor regra 74 |
+| estado da 4a | aprovada, em implementação | concluída em 2026-11-24, TASKs 059 a 087 | FEAT-transacao-executor, Status |
+| causa do `Cancel` no cancelamento da chamada | não definida | um erro `Infrastructure`, de código a fixar, e não o `Business` padrão | ADR-055 item 1 |
+| origem do erro da aplicação | `Engine`, por falta de outra | `Application`, valor novo do `BksErrorOrigin` | ADR-055 item 2; ADR-009 ajustado |
+| exceção do executor depois do `Execute` commitado | compensada, pelo ADR-054 item 3 | segue compensada; a 4a entregou sem compensar, e a correção é task | ADR-054 item 3; resposta do autor em 2026-11-24 |
+| cenário 19 do `TEST` | o payload viola o schema pelo tipo | viola pelo valor: `count` com `minimum` 0, enviado como `-1`; o batimento segue estrito, sem curinga para `object` | TEST-transacao-executor, cenário 19 |
+| regra 5 da FEAT de composição | o runner e a leitura do journal nas FEATs seguintes | a leitura do catálogo, o runner e o armazenamento da chave pela 4a | FEAT-composicao-e-sessao regra 5 |
+| a API de exemplo | seis transações a entregar | entregues, com os códigos, as regras e a carga em § A API de exemplo | TASK-084, Status; resposta do autor em 2026-11-24 |
 
-**Contagem:** nenhuma pergunta em aberto; as três que surgiram nesta consolidação o autor respondeu em
-2026-11-22. Divergências com skills: 3, sendo 2 aprendizados e 1 exceção.
+Os três primeiros pontos foram levados ao autor nesta consolidação. Onde a v19 dizia outra coisa, a
+decisão fechada venceu.
+
+**Contagem:** uma pergunta em aberto, a origem declarada pela `spt`. Divergências com skills: 3, sendo 2
+aprendizados e 1 exceção, as mesmas da v19.
 
 ---
 
@@ -377,6 +366,9 @@ essa mudança é de quem aquece o cache. [ADR-030, ADR-040]
 | Roteiro | o README da API de exemplo traz o ambiente: PostgreSQL local, string de conexão por user-secrets ou variável `Bks__Secrets__ConnectionString`, como subir a API e o que cada chamada do `.http` exercita; o README de `app/dotnet/` separa motor e exemplo [ADR-046] |
 | Recorte | a FEAT de composição e sessão cria os três grupos com uma rota que só abre a sessão; as transações, as `spt` e as tabelas de domínio entram na FEAT de transação [ADR-046]. A 4a entrega seis das nove: as quatro consultas, cadastrar aluno, com a regra no `ApplyRuleAsync`, e cadastrar médico, com a regra na `spt` [FEAT-transacao-executor regra 73] |
 | Exposição | toda recusa sai `422`, com a coleção de erros — código, natureza e mensagem, na ordem do motor —; a fonte vai só ao log, como no `DebugNqSdkAPI` [ADR-048] |
+| Entrega da 4a | um `POST` por transação: `/wallet/password/validate`, `/wallet/balance`, `/gym/students`, `/gym/workout`, `/clinic/doctors` e `/clinic/schedule`. O `sql/` tem doze scripts no topo da pasta, pela ordem do nome: o `pgcrypto`, os schemas `wallet`, `gym` e `clinic`, as seis `spt`, o catálogo e a carga. Só as duas que gravam leem o `Idempotency-Key` [TASK-084, Status] |
+| Recusas | a senha inválida e a conta que não existe recusam com o mesmo `62101`, sem dizer qual das duas; `62102`, conta não encontrada no saldo; `62201`, o aluno abaixo de 14 anos na data de referência, a regra do `ApplyRuleAsync`; `62202`, o dia sem treino; `62203`, o aluno sem nome; `62301`, o médico já cadastrado, nos dois pontos de regra da `spt`, com o índice único `uq_doctor_registry` na corrida; `62302`, o médico que não existe [TASK-084, Status; autor, 2026-11-24] |
+| Carga | no tenant `demo`, o do `appsettings.json`: as contas `acc-001` e `acc-002`, o treino de segunda a sexta, os médicos `CRM-SP-100001` e `CRM-SP-100002` e uma consulta de cada [TASK-084, Status; autor, 2026-11-24] |
 
 Não substitui o critério do release, em que a solução consumidora usa o **pacote publicado**.
 
@@ -1412,7 +1404,10 @@ converter. [COLECAO-DE-ERROS.md §1, §2]
 | Eixo | Campo | Valores |
 |---|---|---|
 | externo — natureza do erro | `Type` | `Contract` · `Infrastructure` · `Business` · `Security` |
-| interno — de onde veio | `Origin` | `Engine` · `SqlRuntime` · `SqlTransaction` · `SqlBusiness` · `Network` |
+| interno — de onde veio | `Origin` | `Engine` · `SqlRuntime` · `SqlTransaction` · `SqlBusiness` · `Network` · `Application` |
+
+`Application` é a origem do erro que o código do consumidor produz, como a recusa do `ApplyRuleAsync`.
+`Engine` fica para o que o próprio motor recusa. O valor entra por task, antes da 4b. [ADR-055 item 2]
 
 O erro do motor carrega, além dos dois eixos, código, mensagem e fonte. **Não há campo de
 exposição** — a política é do cliente. [COLECAO-DE-ERROS.md §9]
@@ -1789,6 +1784,12 @@ supersede ADR-003; ADR-039 supersede parcial do ADR-005]
 |---|---|---|
 | dentro do `Execute`, com envelope de erro | o `ROLLBACK` da `spt` já desfez; nada commitou | não há o que compensar |
 | depois do `Execute` bem-sucedido | commitado | a base do executor chama o `CancelAsync` |
+| exceção do executor do consumidor depois do `Execute` commitado, antes do `Confirm` | commitado | a base do executor chama o `CancelAsync` [ADR-054 item 3] |
+| chamada cancelada entre o `Execute` e o `Confirm` | commitado | a base chama o `CancelAsync` com um token vivo, a causa `Infrastructure`, e relança o cancelamento [ADR-055 item 1] |
+
+A 4a entregou a exceção do terceiro caso sem compensar: ela vira `50002`, e o log fica executado, sem
+`Confirm`. A correção é task, antes da 4b. A causa do quarto caso foi entregue como o `Business` padrão
+das options, e troca pelo código `Infrastructure` na mesma task. [ADR-054 item 3, ADR-055]
 
 O segundo caso é o que justifica o two-phase: o `Execute` commitou, a transação ficou `Executed`, e
 a ação do executor encontrou problema que impede o `Confirm` — a chamada a sistema externo depois do
@@ -2078,11 +2079,16 @@ cada namespace, o uso em Minimal API, Controllers e Worker, e fecha com os conce
 
 ## Perguntas em aberto
 
-**Nenhuma.** As três que surgiram nesta consolidação o autor respondeu em 2026-11-22. Os ADR-039,
-040 e 053 recebem a marca de parcialmente superseded pelo ADR-054, e o 007, a de ajustado. O ADR-040
-é parcialmente superseded só na parte da `[20]` vinda do tipo do executor. A divergência com a
-`bks-dotnet-solutions` é aprendizado (§ Divergências com skills). As três de empacotamento, que bloqueavam o
-release, foram fechadas pelo autor em 2026-10-27 [ADR-045]:
+> [!uncertain] Como o erro traduzido do `p_error` recebe a `source` que a `spt` declarou? A FEAT da 4a
+> manda o erro da `spt` levar o `source` dela, mas o `BksError` calcula a fonte no construtor, por
+> `CallerMemberName` e `CallerFilePath`, e não tem como recebê-la de fora. Hoje o erro sai com a fonte do
+> motor. Corrigir pede um construtor ou membro público novo no `BksError`, mudança de superfície que precisa
+> de decisão antes do 1.0.0. [FEAT-transacao-executor regra 67; STATUS.md, § O que trava]
+
+As três perguntas que surgiram nesta consolidação o autor respondeu em 2026-11-24: a causa do
+cancelamento e a origem da aplicação, no ADR-055, e a compensação da exceção depois do `Execute`, que
+confirma o ADR-054. As três de empacotamento, que bloqueavam o release, foram fechadas pelo autor em
+2026-10-27 [ADR-045]:
 
 | Pergunta | Decisão |
 |---|---|
@@ -2109,6 +2115,9 @@ inexistente, `50103`, e os da ação sem chamada à `spt` e da segunda chamada, 
 | nomes públicos do envelope, da semente do envelope e do contexto da transação, que ainda não estão no `VOCABULARIO.md` | § Ações no envelope, § TXC e composição |
 | códigos das recusas de decisão: cabeçalho divergente, `Confirm` sobre `Cancelled`, `Cancel` sobre `Reversed` | § Quem decide, e a decisão repetida; § Faixas de código |
 | código do erro de `[50]` crítica que falhou | § Steps, § Faixas de código |
+| código `Infrastructure` da causa do `Cancel` no cancelamento da chamada | § Escopo transacional e quem compensa, ADR-055 item 1 |
+| o valor `Application` no `BksErrorOrigin`, na lista aprovada e no `VOCABULARIO.md` | § Os dois eixos, ADR-055 item 2 |
+| a compensação da exceção do executor depois do `Execute` commitado | § Escopo transacional e quem compensa, ADR-054 item 3 |
 
 ---
 
@@ -2194,7 +2203,7 @@ por parâmetro continuam como ela prescreve. O executor obrigatório é a forma 
 3. **desenho do `nq-sdk` e do `nq-sec-sdk`** — referência consultável, nunca lei; divergir é
    escolha, não erro. O que a v4 adotou vale pelos ADR-014 a 018; o que a v6 adotou, pelos ADR-019 a
    021; o que a v7 adotou, pelos ADR-023 a 026; o que a v9 adotou, pelos ADR-028 a 030; o que a v13 adotou do 3.0.0, pelos ADR-039, 040 e 042 a 044; o que a v14 fixou na forma da sessão e do exemplo, pelos ADR-046 e 047; o que a v15 alinhou ao NQ 3.x, pelo ADR-048; o que a v17 alinhou ao esquema e ao NQ 3.2.0, pelos ADR-049 e 050; o que a v19 adotou do 4.0.0, pelo
-   ADR-054. Nada vale
+   ADR-054; o que a v20 fechou depois da 4a, pelo ADR-055. Nada vale
    por vir do NQuantic
 4. **pesquisa técnica** — insumo
 

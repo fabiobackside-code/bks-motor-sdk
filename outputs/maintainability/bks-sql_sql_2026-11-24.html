@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parecer de Manutenibilidade — bks-motor-sdk · bks-sql — 2026-11-24</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1f; --muted: #5f6368; --border: #dcdcd8;
+    --accent: #1f5fa8; --ok: #1e7b3c; --warn: #b26a00; --bad: #b3261e;
+    --ok-bg: #e6f4ea; --warn-bg: #fff4e0; --bad-bg: #fce8e6; --na-bg: #eeeeec;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121214; --surface: #1c1c1f; --text: #ececec; --muted: #a0a0a6; --border: #333338;
+      --accent: #7fb0ec; --ok: #6fcf8f; --warn: #f0b45a; --bad: #f28b82;
+      --ok-bg: #16301f; --warn-bg: #352812; --bad-bg: #3a1a18; --na-bg: #2a2a2e;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.7rem; margin: 0 0 4px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--border); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  .meta { color: var(--muted); font-size: .9rem; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; }
+  .resumo { display: grid; grid-template-columns: 220px 1fr; gap: 20px; align-items: center; margin-top: 20px; }
+  @media (max-width: 700px) { .resumo { grid-template-columns: 1fr; } }
+  .nota { text-align: center; }
+  .nota .valor { font-size: 3.4rem; font-weight: 700; line-height: 1; }
+  .nota .faixa { display: inline-block; margin-top: 8px; padding: 3px 12px; border-radius: 99px; font-weight: 600; font-size: .9rem; }
+  .faixa-excelente { background: var(--ok-bg); color: var(--ok); }
+  .faixa-bom { background: var(--ok-bg); color: var(--ok); }
+  .faixa-atencao { background: var(--warn-bg); color: var(--warn); }
+  .faixa-critico { background: var(--bad-bg); color: var(--bad); }
+  .tbl { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); font-size: .92rem; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--na-bg); font-weight: 600; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .86em;
+         background: var(--na-bg); padding: 1px 5px; border-radius: 4px; }
+  .barra { position: relative; height: 10px; width: 120px; background: var(--na-bg); border-radius: 5px; }
+  .barra::after { content: ""; position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--accent);
+                  width: calc((var(--v) / 5) * 100%); }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: .8rem; font-weight: 600; }
+  .ok { background: var(--ok-bg); color: var(--ok); }
+  .nok { background: var(--bad-bg); color: var(--bad); }
+  .na { background: var(--na-bg); color: var(--muted); }
+  .sev-alta { background: var(--bad-bg); color: var(--bad); }
+  .sev-media { background: var(--warn-bg); color: var(--warn); }
+  .sev-baixa { background: var(--na-bg); color: var(--muted); }
+  .calc { font-family: ui-monospace, Consolas, monospace; white-space: pre-wrap; font-size: .9rem; }
+  ul { padding-left: 20px; }
+  footer { margin-top: 48px; color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>Parecer de Manutenibilidade — bks-motor-sdk · bks-sql</h1>
+  <div class="meta">
+    Tipo: <strong>Scripts SQL</strong> ·
+    Data: <strong>2026-11-24</strong> ·
+    Versão analisada: <code>df61e50</code> (branch <code>master</code>; <code>app/sql/</code> sem alteração local) ·
+    Avaliador: avaliador automatizado ·
+    Unidade analisada: objeto de banco e quem o chama; para o deploy, a instalação idempotente, o <code>verify.sql</code> e <code>migrations/</code>
+  </div>
+  <div class="meta">
+    Persona: calibrada pelo vault <code>X:/2brains</code> (<code>workbench/profile.md</code>) ·
+    Base de comparação: nenhuma — primeiro parecer ·
+    Limiares adotados: A2 conta o corpo da rotina (linhas não vazias e sem comentário entre os <code>$$</code>); nível 5 = corpo ≤ 15, ≤ 4 decisões e ≤ 4 parâmetros; nível 3 = maioria com corpo ≤ 30; nível 1 = corpo &gt; 60 de forma recorrente. Decisões = <code>IF</code> + <code>ELSIF</code> + <code>WHEN</code>. A assinatura fixa de 20 parâmetros da <code>spt</code> (ADR-002, ADR-015) não conta contra o A2. A6 conta arquivos SQL e o README de <code>app/sql/</code>.
+  </div>
+  <div class="meta">
+    Fatia: <code>app/sql/postgresql/</code> inteira (<code>tables/</code>, <code>functions/</code>, <code>procedures/</code>, <code>version/</code>, <code>verify/</code>, <code>templates/</code>, <code>samples/</code>, <code>migrations/</code>) e <code>app/sql/README.md</code>; chamadores lidos em <code>app/dotnet/src/Bks.Engine/Internal/Database/PostgreSql/</code>; testes de <code>app/dotnet/tests/Bks.Engine.Tests/Sql/</code> só como evidência do A7.
+  </div>
+  <div class="meta">Código ignorado: <code>app/dotnet/samples/Bks.Engine.Sample.Api/sql/</code> (API de exemplo, outro parecer) e <code>app/dotnet/tests/Bks.Engine.Tests/Sql/Scripts/bks_test.sql</code>, por decisão do autor; <code>migrations/</code> está vazia no 1.0.0; <code>bin/</code> e <code>obj/</code>.</div>
+</header>
+
+<!-- 1. RESUMO -->
+<section>
+  <div class="card resumo">
+    <div class="nota">
+      <div class="valor">64,5</div>
+      <div class="meta">de 100</div>
+      <div class="faixa faixa-atencao">Atenção</div>
+      <div class="meta" style="margin-top:8px">Confiança: <strong>Alta</strong></div>
+    </div>
+    <div>
+      <p><strong>Um dev pleno do time precisa de pareamento nas primeiras mudanças, sobretudo no deploy depois do 1.0.0 e em qualquer mudança do contrato da <code>spt</code>.</strong> O esquema é bem nomeado, raso (no máximo 2 saltos de procedure para procedure), comentado por inteiro e provado por teste de integração. A nota cai por três causas concretas, todas corrigíveis com esforço baixo a médio; o plano de melhoria leva a 84,0.</p>
+      <p>Principais causas da nota:</p>
+      <ol>
+        <li><strong>A cópia do template já divergiu.</strong> A mudança do <code>Cancel</code> no commit <code>04cbf5a</code> chegou a 1 das 3 <code>spt</code> de exemplo. Medido em contêiner: o <code>Cancel</code> da <code>spt_sample_note_reversal</code> grava na chave <code>60999</code> no lugar do erro mandado pelo motor (<code>50999</code>), e a <code>spt_sample_note</code> grava o certo (A8, A11, PU04; <code>920-spt_sample_note_reversal.sql:112</code>, <code>930-spt_sample_note_read.sql:98</code>).</li>
+        <li><strong>Rotinas centrais longas.</strong> O corpo da <code>spx_log_transaction</code> tem 70 linhas, 9 decisões e 17 parâmetros; o da <code>spx_idempotency</code>, 59 linhas e 9 decisões; o do template, 76 linhas. Só 3 das 10 rotinas cabem em 30 linhas. Estados e bits da action aparecem como literais soltos: 10 em cada uma das duas <code>spx</code> (A2, A1).</li>
+        <li><strong>O deploy depois do 1.0.0 não tem caminho fechado.</strong> O <code>verify.sql</code> confere só o nome: uma sobrecarga antiga ao lado da atual passou sem aviso na sonda 6. Ele também fixa a versão <code>1.0.0</code> no código, e nada diz se uma base nova roda <code>migrations/</code> depois da instalação (A9).</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- 2. PREMISSAS -->
+<section>
+  <h2>1. Premissas</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>ID</th><th>Premissa</th><th>Situação</th><th>Evidência</th></tr></thead>
+    <tbody>
+      <tr><td>P01</td><td>Domínio sem infraestrutura</td><td><span class="tag na">Não se aplica</span></td><td>Scripts SQL não têm camada de domínio.</td></tr>
+      <tr><td>P02</td><td>Acesso a dados por port e adapter</td><td><span class="tag ok">Atende (decisão registrada)</span></td><td>Toda escrita do motor passa por <code>bks.spx_*</code>, e toda leitura da chave por <code>bks.fcn_*</code> (<code>PostgreSqlIdempotencyStore.cs</code>). A única leitura inline é a do catálogo (<code>PostgreSqlCatalogReader.cs</code>), decidida no ADR-049 item 4.</td></tr>
+      <tr><td>P03</td><td>SQL parametrizado, sem concatenação</td><td><span class="tag ok">Atende</span></td><td>Nenhum <code>EXECUTE</code> dinâmico nem <code>format()</code> em <code>app/sql/postgresql/</code> (grep). A única concatenação, <code>verify.sql:30</code> (<code>nspname || '.' || proname</code>), compara com uma lista fixa do próprio script.</td></tr>
+      <tr><td>P04</td><td>Nenhum segredo em script</td><td><span class="tag ok">Atende</span></td><td>Grep por senha, servidor e string de conexão em <code>app/sql/</code>: nenhum resultado. Nenhum script fixa base ou servidor.</td></tr>
+      <tr><td>P05</td><td>Cofre num adapter único</td><td><span class="tag na">Não se aplica</span></td><td>Sem cofre nos scripts.</td></tr>
+      <tr><td>P06</td><td>Ciclo de transação explícito</td><td><span class="tag ok">Atende</span></td><td>As <code>spx</code> rodam na transação de quem chama (<code>200-spx_idempotency.sql:1</code>, COMMENT da rotina). A <code>spt</code> faz o <code>COMMIT</code> fora do bloco com <code>EXCEPTION</code> (<code>spt_template.sql:113-126</code>), regra 22 da FEAT.</td></tr>
+      <tr><td>P07</td><td>I/O assíncrono e cancelável</td><td><span class="tag na">Não se aplica</span></td><td>Scripts SQL.</td></tr>
+      <tr><td>P08</td><td>Falha por item em Worker</td><td><span class="tag na">Não se aplica</span></td><td>Scripts SQL.</td></tr>
+      <tr><td>P09</td><td>OpenTelemetry com correlação</td><td><span class="tag na">Não se aplica</span></td><td>A <code>spt</code> recebe <code>p_correlation_id</code>, <code>p_trace_id</code> e <code>p_span_id</code> (<code>spt_template.sql:16-18</code>), e nenhuma tabela os guarda. O assunto vai para a seção 8.</td></tr>
+      <tr><td>P10</td><td>Configuração externalizada</td><td><span class="tag ok">Atende</span></td><td>Nenhum script fixa base, servidor ou credencial. O schema <code>bks</code> é fixo por decisão (ADR-049 item 2).</td></tr>
+      <tr><td>P11</td><td>Health checks</td><td><span class="tag na">Não se aplica</span></td><td>Scripts SQL.</td></tr>
+      <tr><td>P12</td><td>Contêiner sem root</td><td><span class="tag na">Não se aplica</span></td><td>Scripts SQL.</td></tr>
+      <tr><td>P13</td><td>Contrato pequeno, versionado e documentado</td><td><span class="tag ok">Atende (decisão registrada)</span></td><td>Versão em <code>bks.schema_version</code> (<code>990-schema_version_1_0_0.sql</code>). <code>app/sql/README.md</code> traz a posse das tabelas, as recusas e o template. O <code>CHANGELOG.md</code> ainda não existe: é artefato da FEAT de publicação (ADR-041 §2, ADR-045 §2), ainda não especificada.</td></tr>
+      <tr><td>P14</td><td>Testes de integração dos objetos críticos</td><td><span class="tag ok">Atende</span></td><td>20 arquivos em <code>tests/Bks.Engine.Tests/Sql/</code> (2.257 linhas), com Testcontainers <code>postgres:18-alpine</code> e uma base nova por teste (<code>SqlTestKit.cs</code>).</td></tr>
+      <tr><td>P15–P18</td><td>Premissas de componente</td><td><span class="tag na">Não se aplica</span></td><td>O tipo aqui é Scripts SQL; a superfície pública é do pacote <code>Bks.Engine</code> e entra no parecer do componente.</td></tr>
+      <tr><td>PU01</td><td>Procedure-only (ADR-002)</td><td><span class="tag ok">Atende</span></td><td>Toda escrita por <code>spx</code>; leitura por <code>fcn</code>; a exceção do catálogo foi decidida no ADR-049.</td></tr>
+      <tr><td>PU02</td><td>Migrações só acrescentadas; script publicado não muda (ADR-045 §3)</td><td><span class="tag na">Não avaliado</span></td><td><code>migrations/</code> está vazia no 1.0.0; a regra só pode ser conferida na primeira migração. Ver M06.</td></tr>
+      <tr><td>PU03</td><td>Toda tabela, coluna e rotina com <code>COMMENT ON</code> em português (FEAT-esquema-sql regra 6)</td><td><span class="tag ok">Atende</span></td><td><code>CommentCoverageTests.cs</code> recusa objeto de <code>bks</code> sem comentário. Medido: as 6 rotinas e as 3 <code>spt</code> de exemplo têm <code>COMMENT ON</code>, e os scripts de <code>tables/</code> somam 61.</td></tr>
+      <tr><td>PU04</td><td>Toda <code>spt</code> segue o template e não mexe no registro (<code>app/sql/README.md:111</code>; <code>ARCHITECTURE.md</code> §10)</td><td><span class="tag nok">Não atende</span></td><td>A etapa 2 do registro em <code>920-spt_sample_note_reversal.sql:112</code> e <code>930-spt_sample_note_read.sql:98</code> passa <code>p_error =&gt; p_error</code>, e o template passa <code>coalesce(p_payload -&gt; 'error', p_error)</code> no <code>Cancel</code> (<code>spt_template.sql:110</code>). Efeito medido na sonda 7. Premissa não crítica: −5.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 3. EIXOS -->
+<section>
+  <h2>2. Eixos</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Eixo</th><th class="num">Peso</th><th class="num">Nota</th><th></th><th>Âncora mais próxima</th><th>Medido / estimado</th><th>Evidência principal</th></tr></thead>
+    <tbody>
+      <tr><td>A1. Nomes e linguagem do domínio</td><td class="num">10</td><td class="num">4</td><td><div class="barra" style="--v:4"></div></td><td>Entre 3 e 5: tabelas e rotinas com o termo do negócio; estados sem nome</td><td>Medido</td><td><code>snake_case</code> único, schema <code>bks</code>, um objeto por arquivo com o nome do objeto. Mas há 10 literais de estado ou action em <code>200-spx_idempotency.sql</code> e 10 em <code>210-spx_log_transaction.sql</code> (M03).</td></tr>
+      <tr><td>A2. Tamanho e complexidade</td><td class="num">14</td><td class="num">2</td><td><div class="barra" style="--v:2"></div></td><td>Entre 1 e 3: só 3 de 10 rotinas com corpo ≤ 30; 4 acima de 60</td><td>Medido</td><td>Corpos: <code>fcn_idempotency</code> 15, <code>fcn_idempotency_attempt</code> 6, <code>spx_recover_transaction</code> 23, <code>spx_reverse_transaction</code> 51, <code>spx_idempotency</code> 59, <code>spx_log_transaction</code> 70, template 76 e exemplos 73, 81 e 87 (M04).</td></tr>
+      <tr><td>A3. Profundidade de indireção</td><td class="num">8</td><td class="num">5</td><td><div class="barra" style="--v:5"></div></td><td>Até 4–5 saltos; cada rotina agrega comportamento</td><td>Medido</td><td>O caminho mais longo é <code>spt</code> → <code>spx_log_transaction</code> → <code>spx_idempotency</code>, com 2 saltos (<code>210-spx_log_transaction.sql:72,88</code>). Não há view, e nenhuma rotina só repassa a chamada.</td></tr>
+      <tr><td>A4. Aderência ao repertório</td><td class="num">10</td><td class="num">4</td><td><div class="barra" style="--v:4"></div></td><td>Entre 3 e 5: idiomas do PostgreSQL isolados no template e documentados</td><td>Estimado</td><td>Nada da lista fora do repertório em <code>stacks/sql.md</code>: sem SQL dinâmico, cursor, hint, CTE recursiva ou trigger. Ficam idiomas que um pleno não conhece de saída: action em bitmask, recusa por <code>RAISE</code> com o <code>INOUT</code> que sobrevive ao desfazer, <code>COMMIT</code> fora do bloco com <code>EXCEPTION</code>, <code>LEFT JOIN</code> sobre <code>(SELECT 1)</code>. Estão isolados no template e explicados no README, menos dois (M13).</td></tr>
+      <tr><td>A5. Fronteiras</td><td class="num">6</td><td class="num">5</td><td><div class="barra" style="--v:5"></div></td><td>Regra no banco só com ADR; fronteira verificada por teste</td><td>Estimado</td><td>Regras no banco decididas por ADR: o processo transacional dentro do SQL (ADR-005), o log como fonte de verdade (ADR-016), as recusas de estorno (ADR-026, ADR-049) e a regra na <code>spt</code> por código (ADR-054). <code>SptTemplateTests</code> recusa o template que lê o catálogo, e <code>InstallationTests</code> recusa a instalação que aplica o template.</td></tr>
+      <tr><td>A6. Localidade de mudança</td><td class="num">10</td><td class="num">3</td><td><div class="barra" style="--v:3"></div></td><td>4 a 7 arquivos, com caminho previsível</td><td>Estimado</td><td>Cenários da seção 4: o C3 pede 0–1 arquivo; o C1, 3–5 e um caminho sem regra; o C4 é uma cópia, mas toda mudança de contrato cai em cada <code>spt</code> já escrita (M02).</td></tr>
+      <tr><td>A7. Testabilidade</td><td class="num">8</td><td class="num">5</td><td><div class="barra" style="--v:5"></div></td><td>Testes legíveis como especificação; um teste novo em minutos</td><td>Estimado (contagem e sondas medidas; suíte não reexecutada aqui)</td><td><code>SqlTestKit.cs</code> cria uma base nova por teste e aplica a instalação na ordem. Nomes como <code>Install_RunTwice_FailsNothing_AndKeepsOneVersionRow</code> leem como regra. A lacuna é Baixa (M14). O estado de 458 testes verdes foi informado para <code>df61e50</code>.</td></tr>
+      <tr><td>A8. Consistência e tratamento de erros</td><td class="num">12</td><td class="num">4</td><td><div class="barra" style="--v:4"></div></td><td>Entre 3 e 5: padrão único, com um desvio que muda o desfecho</td><td>Medido</td><td>Dois tipos de falha em toda a pasta: <code>22023</code> com o nome da rotina, nos 7 <code>RAISE</code> das <code>spx</code>, e a recusa em <code>p_error</code> <code>{type, code, message, source}</code>. O desvio, medido na sonda 7, está nas <code>spt</code> de exemplo (M01).</td></tr>
+      <tr><td>A9. Operabilidade e deploy</td><td class="num">8</td><td class="num">3</td><td><div class="barra" style="--v:3"></div></td><td>Instalação idempotente e ordenada; conferência e migração incompletas</td><td>Medido</td><td>A instalação rodou duas vezes sem erro, e os 13 scripts dela usam <code>IF NOT EXISTS</code>, <code>CREATE OR REPLACE</code> ou <code>ON CONFLICT</code>. O <code>verify.sql</code> não vê a sobrecarga (sonda 6) e fixa a versão <code>1.0.0</code>. O caminho para a versão seguinte, o rollback e um ponto de entrada único faltam (M05 a M09).</td></tr>
+      <tr><td>A10. Documentação do porquê</td><td class="num">8</td><td class="num">5</td><td><div class="barra" style="--v:5"></div></td><td>README, ADRs e intenção onde o código surpreende</td><td>Medido</td><td>O <code>app/sql/README.md</code> tem 170 linhas, e a seção 10 do <code>ARCHITECTURE.md</code> cita os ADRs. Os 19 scripts abrem com um cabeçalho de uma linha, e a cobertura de <code>COMMENT ON</code> é guardada por teste. Uma lacuna Baixa (M13).</td></tr>
+      <tr><td>A11. Duplicação vs. abstração</td><td class="num">6</td><td class="num">3</td><td><div class="barra" style="--v:3"></div></td><td>Duplicação baixa no motor; esqueleto da <code>spt</code> copiado sem guarda</td><td>Medido</td><td>De 78% a 87% das linhas de cada <code>spt</code> de exemplo são iguais às do template (<code>difflib</code>). Nenhum teste confere as cópias (M02). O erro em <code>jsonb</code> é montado à mão 6 vezes no motor (M12).</td></tr>
+    </tbody>
+  </table></div>
+  <p class="meta">A12 tem peso 0 para Scripts SQL. Nenhum eixo ficou sem avaliação, e nenhum peso foi redistribuído. Eixos medidos: A1, A2, A3, A8, A9, A10 e A11, 7 de 11 (64%).</p>
+</section>
+
+<!-- 4. CÁLCULO -->
+<section>
+  <h2>3. Cálculo da nota</h2>
+  <div class="card calc">Base = Σ peso × (nota − 1) / 4
+= A1 10×(4−1)/4 + A2 14×(2−1)/4 + A3 8×(5−1)/4 + A4 10×(4−1)/4 + A5 6×(5−1)/4 + A6 10×(3−1)/4
+  + A7 8×(5−1)/4 + A8 12×(4−1)/4 + A9 8×(3−1)/4 + A10 8×(5−1)/4 + A11 6×(3−1)/4
+= 7,5 + 3,5 + 8,0 + 7,5 + 6,0 + 5,0 + 8,0 + 9,0 + 4,0 + 8,0 + 3,0
+= 69,5
+
+Premissas críticas violadas: nenhuma (P01 e P05 não se aplicam; P03 e P04 atendem)
+Demais premissas violadas: PU04 → −5
+Pesos redistribuídos (eixos não avaliados): nenhum
+
+Nota final = 69,5 − 5 = 64,5 → Atenção (50–69)
+Confiança: Alta — 7 de 11 eixos medidos (64% ≥ 60%) e todas as premissas críticas avaliadas</div>
+</section>
+
+<!-- 5. CENÁRIOS DE MUDANÇA -->
+<section>
+  <h2>4. Cenários de mudança</h2>
+  <p class="meta">O projeto não registra cenários de mudança para os scripts; os quatro abaixo são propostos pelo avaliador, a partir do <code>STATUS.md</code> e dos ADRs.</p>
+
+  <h3>C1 — A primeira migração depois do 1.0.0: o log ganha a coluna <code>trace_id</code>, e a <code>spx_log_transaction</code>, o parâmetro dela <span class="tag na">proposto pelo avaliador</span></h3>
+  <ul>
+    <li><strong>Arquivos afetados (3 a 5):</strong> um script novo em <code>migrations/</code> (<code>ADD COLUMN IF NOT EXISTS</code>, <code>COMMENT ON</code>, <code>DROP PROCEDURE IF EXISTS</code> da assinatura antiga, <code>CREATE</code> da nova e a linha em <code>bks.schema_version</code>), <code>verify/verify.sql</code> (versão e lista), <code>templates/spt_template.sql</code> (a etapa 1 passa o <code>p_trace_id</code>), <code>app/sql/README.md</code>; e, sem regra que decida, <code>tables/030-business_log.sql</code> e <code>procedures/210-spx_log_transaction.sql</code>.</li>
+    <li><strong>Caminho de leitura (3 saltos):</strong> <code>README.md</code> § Versão e migrações (4 linhas) → ADR-045 §3 → <code>200-spx_idempotency.sql:2-3</code>, o único exemplo de troca de assinatura no repositório.</li>
+    <li><strong>Fora do repertório no caminho:</strong> a sobrecarga do PostgreSQL. <code>CREATE OR REPLACE</code> com outra lista de parâmetros cria uma rotina nova ao lado da antiga, e mudar um <code>INOUT</code> exige <code>DROP</code>.</li>
+    <li><strong>Riscos de regressão:</strong> a assinatura antiga fica instalada e o <code>verify.sql</code> não avisa (sonda 6). Editar o <code>verify.sql</code> contraria "script publicado não muda" (<code>README.md:40</code>), e não editá-lo deixa a conferência na versão errada (<code>verify.sql:38</code>). Uma base nova pode ficar no 1.0.0 se ninguém souber que precisa rodar <code>migrations/</code>. Todas as <code>spt</code> do consumidor chamam a <code>spx</code> por nome; com padrão <code>NULL</code> no parâmetro novo, nenhuma quebra.</li>
+  </ul>
+
+  <h3>C2 — A porta para o SQL Server, depois do 1.0.0 (ADR-035, ADR-041) <span class="tag na">proposto pelo avaliador</span></h3>
+  <ul>
+    <li><strong>Arquivos afetados (cerca de 19 novos):</strong> uma árvore <code>app/sql/sqlserver/</code> espelhando as 19 de hoje, o template em T-SQL, um <code>verify.sql</code> próprio e o kit de teste para o contêiner do SQL Server. Nada do PostgreSQL muda.</li>
+    <li><strong>Caminho de leitura (1 salto por objeto):</strong> cada script PostgreSQL → o equivalente T-SQL. A ordem por prefixo numérico se repete.</li>
+    <li><strong>Fora do repertório no caminho:</strong> o <code>ON CONFLICT ... DO NOTHING</code> da corrida (<code>200-spx_idempotency.sql:41-43</code>) não existe em T-SQL; a troca natural, o <code>MERGE</code>, está fora do repertório (<code>stacks/sql.md</code>). A guarda de <code>@@TRANCOUNT</code> ficou em aberto no ADR-015.</li>
+    <li><strong>Riscos de regressão:</strong> o índice único <code>ux_business_log_key</code> depende de o PostgreSQL não repetir <code>NULL</code> (<code>030-business_log.sql:32-34</code>). No SQL Server, sem filtro, só uma linha sem chave por tenant e canal passaria. O padrão de formato <code>sql-standards.md</code> e a guarda <code>Conferir-Formato.ps1</code> passam a valer só nessa árvore.</li>
+  </ul>
+
+  <h3>C3 — A recuperação e o estorno da linha de log sem chave (FEAT 4c) <span class="tag na">proposto pelo avaliador</span></h3>
+  <ul>
+    <li><strong>Arquivos afetados (0 a 1):</strong> <code>220-spx_recover_transaction.sql</code> já acha a linha pelo id sem chave (<code>:38</code>) e devolve <code>p_key_status</code> nulo (<code>:46-48</code>). <code>230-spx_reverse_transaction.sql</code> não usa a chave. A mudança fica no motor .NET e nos testes.</li>
+    <li><strong>Caminho de leitura (1 salto):</strong> <code>spx_recover_transaction</code> → <code>bks.idempotency</code>.</li>
+    <li><strong>Fora do repertório no caminho:</strong> nenhuma.</li>
+    <li><strong>Riscos de regressão:</strong> o <code>p_key_status</code> nulo vale tanto para "sem chave" quanto para "chave apagada pela retenção" (README § Retenção). O motor não distingue os dois só pelo SQL.</li>
+  </ul>
+
+  <h3>C4 — Um consumidor escreve uma <code>spt</code> nova a partir do template <span class="tag na">proposto pelo avaliador</span></h3>
+  <ul>
+    <li><strong>Arquivos afetados (1 e uma linha de catálogo):</strong> a cópia de <code>spt_template.sql</code>, com 128 linhas, das quais cerca de 95 são contrato que não se mexe, e o <code>INSERT</code> em <code>bks.transaction_catalog</code> com as três declarações.</li>
+    <li><strong>Caminho de leitura (2 saltos no SQL):</strong> <code>README.md</code> § "Uma spt nova", seis passos → template → <code>spx_log_transaction</code> → <code>spx_idempotency</code>.</li>
+    <li><strong>Fora do repertório no caminho:</strong> action em bitmask; recusa por <code>RAISE</code> com o <code>p_status</code> que sobrevive ao desfazer; <code>COMMIT</code> fora do bloco com <code>EXCEPTION</code>.</li>
+    <li><strong>Riscos de regressão:</strong> quem copia de uma <code>spt</code> de exemplo, e não do template, herda o desvio do <code>Cancel</code> (M01). Uma mudança futura no contrato cai em todas as <code>spt</code> já escritas, e nenhum teste aponta qual ficou para trás (M02).</li>
+  </ul>
+</section>
+
+<!-- 6. ACHADOS -->
+<section>
+  <h2>5. Achados</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>ID</th><th>Eixo</th><th>Severidade</th><th>Evidência</th><th>Princípio e referência</th><th>Sugestão</th></tr></thead>
+    <tbody>
+      <tr><td>M01</td><td>A8</td><td><span class="tag sev-media">Média</span></td><td><code>samples/920-spt_sample_note_reversal.sql:112</code> e <code>samples/930-spt_sample_note_read.sql:98</code> passam <code>p_error =&gt; p_error</code> à etapa 2. O template passa <code>coalesce(p_payload -&gt; 'error', p_error)</code> no <code>Cancel</code> (<code>templates/spt_template.sql:110</code>). Na sonda 7, o <code>Cancel</code> com o erro <code>50999</code> do motor deixou a chave do estorno com <code>60999</code> e a da nota com <code>50999</code>. A compensação do estorno perde a causa.</td><td>Shotgun surgery — Fowler, <em>Refactoring</em> (2ª ed.): uma mudança de contrato que precisa ser repetida em várias cópias e se perde numa delas.</td><td>Trocar as duas linhas pela expressão do template e acrescentar ao <code>SampleReversalTests</code> o <code>Cancel</code> com <code>error</code> no <code>p_payload</code>, conferindo o <code>code</code> em <code>bks.idempotency</code>, como o <code>SampleNoteTests.cs:119-131</code> já faz.</td></tr>
+      <tr><td>M02</td><td>A11</td><td><span class="tag sev-media">Média</span></td><td>De 78% a 87% das linhas não vazias de cada <code>spt</code> de exemplo são iguais às do template (<code>sql-metrics.py</code>). O commit <code>04cbf5a</code> mudou o template e só a <code>910-spt_sample_note.sql</code> (<code>git log</code>). <code>SptTemplateTests.cs:111-112</code> lê só o template, e nenhum teste confere as cópias.</td><td>Write Code Once — Visser et al., <em>Building Maintainable Software</em>; shotgun surgery — Fowler, <em>Refactoring</em>. Aqui a cópia é o preço do PL/pgSQL, e a guarda é o que falta.</td><td>Parametrizar as asserções de contrato do <code>SptTemplateTests</code> (assinatura, constantes, blocos em ordem, <code>p_payload -&gt; 'error'</code> no <code>Cancel</code>) sobre todo arquivo <code>spt_*.sql</code> de <code>samples/</code> e da API de exemplo, comparando o texto normalizado dos blocos de contrato: guarda, registro 1 e 2, <code>EXCEPTION</code> e <code>COMMIT</code>.</td></tr>
+      <tr><td>M03</td><td>A1</td><td><span class="tag sev-media">Média</span></td><td>Literais de estado da chave em <code>procedures/200-spx_idempotency.sql:23,36,50,53,61-63</code>. Em <code>procedures/210-spx_log_transaction.sql:39</code> sai <code>NOT IN (2, 4, 8)</code>, mesmo com <code>c_execute</code> e <code>c_confirm</code> declaradas (<code>:23-24</code>); não há <code>c_cancel</code>, e o <code>Cancel</code> é o <code>ELSIF p_stage = 1</code> e o <code>ELSE</code> implícitos (<code>:75,81</code>); os estados da chave entram como <code>2::smallint</code> e <code>3::smallint</code> (<code>:73,89</code>). O mesmo 1 e 3 se repetem no C# (<code>PostgreSqlIdempotencyStore.cs:16-17</code>).</td><td>Nomes que revelam a intenção, sem número mágico — Robert C. Martin, <em>Clean Code</em>; carga cognitiva — Hermans, <em>The Programmer's Brain</em>.</td><td>Declarar <code>c_pending</code>, <code>c_done</code>, <code>c_failed</code>, <code>c_waiting</code> e <code>c_cancel</code> como <code>constant</code>, como o template já faz com a action, e escrever o ramo do <code>Cancel</code> como <code>ELSIF v_transition = c_cancel AND p_stage = 1</code>.</td></tr>
+      <tr><td>M04</td><td>A2</td><td><span class="tag sev-media">Média</span></td><td>O corpo da <code>bks.spx_log_transaction</code> tem 70 linhas, 9 decisões e 17 parâmetros, numa cadeia de 6 ramos que mistura etapa e transição (<code>210-spx_log_transaction.sql:44-92</code>). O da <code>bks.spx_idempotency</code> tem 59 linhas e 9 decisões, e relê a linha da chave numa subconsulta (<code>200-spx_idempotency.sql:79-81</code>).</td><td>Unidades pequenas e simples — Visser et al., <em>Building Maintainable Software</em>; complexidade cognitiva — Campbell, SonarSource.</td><td>Reorganizar a <code>spx_log_transaction</code> por transição, com a etapa num <code>IF</code> interno, e extrair o <code>coalesce(info_x, '{}') || jsonb_build_object('output', …)</code> que se repete três vezes. Na <code>spx_idempotency</code>, levar o <code>transaction_id</code> da chave numa variável lida pelo <code>FOR UPDATE</code> ou pelo <code>RETURNING</code>, sem a subconsulta. Os dois não ganham rotina nova, e o A3 fica como está.</td></tr>
+      <tr><td>M05</td><td>A9</td><td><span class="tag sev-media">Média</span></td><td><code>verify/verify.sql:27-31</code> confere a rotina só pelo nome, e as tabelas só por existirem (<code>:33</code>). Na sonda 6, duas sobrecargas da <code>spx_log_transaction</code> passaram sem saída. Nenhuma coluna ou restrição é conferida: a tabela de catálogo antiga, sem as três declarações, só foi pega por acaso, pelo <code>COMMENT ON COLUMN</code> (<code>020-transaction_catalog.sql:33</code>, sonda 5). A versão está fixa em <code>'1.0.0'</code> (<code>:38</code>).</td><td>Unknown unknowns: a conferência que diz "ok" esconde o que falta — Ousterhout, <em>A Philosophy of Software Design</em>.</td><td>Conferir a rotina por <code>to_regprocedure('bks.spx_log_transaction(smallint, …)')</code>, com a assinatura inteira, e exigir uma sobrecarga por nome. Conferir as colunas esperadas por <code>information_schema.columns</code>. Ler a versão esperada de uma constante no topo do script e declarar no README que o <code>verify.sql</code> é da release, refeito a cada versão, e não da cadeia de migrações.</td></tr>
+      <tr><td>M06</td><td>A9</td><td><span class="tag sev-media">Média</span></td><td><code>app/sql/README.md:24-27</code> manda uma base nova rodar quatro pastas e não diz se <code>migrations/</code> roda em seguida. <code>:38-40</code> numera a migração pelo "número seguinte", e o ADR-045 §3, "pela versão em que entram". Nada diz se <code>tables/</code> e <code>procedures/</code> absorvem a mudança na release seguinte.</td><td>Modificabilidade — ISO/IEC 25010; decisão registrada onde se trabalha — Nygard, "Documenting Architecture Decisions".</td><td>Fechar antes do 1.0.0, num parágrafo do README: a base nova roda a instalação da versão base e depois <code>migrations/</code> em ordem, e os scripts de <code>tables/</code> e <code>procedures/</code> nunca mudam. Deixar um <code>templates/migration_template.sql</code> com a guarda pela <code>bks.schema_version</code>, <code>ADD COLUMN IF NOT EXISTS</code> e o <code>DROP</code> da assinatura antiga.</td></tr>
+      <tr><td>M07</td><td>A9</td><td><span class="tag sev-baixa">Baixa</span></td><td>A ordem da instalação vive em prosa (<code>app/sql/README.md:24-27</code>) e num array C# do kit de teste (<code>SqlTestKit.cs:15</code>). O consumidor reescreve o laço no deploy dele.</td><td>Módulo profundo, interface simples — Ousterhout, <em>A Philosophy of Software Design</em>.</td><td>Entregar um <code>postgresql/install.sql</code> com <code>\ir</code> de cada script, na ordem, para o deploy rodar <code>psql -v ON_ERROR_STOP=1 -f install.sql</code>, e fazer o <code>SqlTestKit</code> ler a mesma lista.</td></tr>
+      <tr><td>M08</td><td>A9</td><td><span class="tag sev-baixa">Baixa</span></td><td>Não há script de rollback nem o motivo registrado de não haver (<code>stacks/sql.md</code>, Operação e deploy). O README só diz que a migração acrescenta (<code>:38-40</code>).</td><td>Operabilidade — ISO/IEC 25010.</td><td>Registrar no README que o caminho é só para frente: correção é migração nova, e a volta é restaurar o backup. Na base de teste, <code>DROP SCHEMA bks CASCADE</code> desfaz a instalação.</td></tr>
+      <tr><td>M09</td><td>A9</td><td><span class="tag sev-baixa">Baixa</span></td><td><code>procedures/200-spx_idempotency.sql:2-3</code> apaga uma assinatura que nunca foi publicada. As instruções da raiz do projeto dizem que não há versão anterior a manter. O <code>NOTICE</code> aparece em toda instalação limpa (sonda 1).</td><td>Dead code — Fowler, <em>Refactoring</em> (2ª ed.).</td><td>Tirar a linha antes da tag 1.0.0. Depois dela, a troca de assinatura vai para <code>migrations/</code> (M06).</td></tr>
+      <tr><td>M10</td><td>A8</td><td><span class="tag sev-baixa">Baixa</span></td><td><code>procedures/210-spx_log_transaction.sql:29,73,90</code> recebe o <code>p_rows</code> da <code>spx_idempotency</code> em <code>v_key_rows</code> e não o lê.</td><td>Dead code — Fowler, <em>Refactoring</em>; nomes e intenção — Martin, <em>Clean Code</em>.</td><td>Omitir o argumento, que tem padrão <code>NULL</code>, ou conferir <code>v_key_rows = 1</code> e lançar <code>22023</code>, se o 0 ali for defeito.</td></tr>
+      <tr><td>M11</td><td>A8</td><td><span class="tag sev-baixa">Baixa</span></td><td><code>templates/spt_template.sql:113-120</code> transforma toda falha em <code>50500</code> com o <code>SQLSTATE</code>. O <code>22023</code> de uma <code>spx</code> chega ao motor sem o nome da rotina, que o README promete na mensagem (<code>app/sql/README.md:42-47</code>).</td><td>Analisabilidade — ISO/IEC 25010.</td><td>Acrescentar ao erro um campo <code>routine</code>, a primeira rotina do <code>PG_EXCEPTION_CONTEXT</code> (<code>GET STACKED DIAGNOSTICS</code>), filtrada por regex. Leva só o nome e a linha, sem a mensagem do banco.</td></tr>
+      <tr><td>M12</td><td>A11</td><td><span class="tag sev-baixa">Baixa</span></td><td>O erro <code>{type, code, message, source}</code> é montado à mão 5 vezes em <code>230-spx_reverse_transaction.sql</code> (<code>:30,50,53,56,59</code>), 1 vez em <code>210-spx_log_transaction.sql:30</code> e 2 ou 3 vezes em cada <code>spt</code> (<code>sql-metrics.py</code>).</td><td>Write Code Once — Visser et al.; abstração só com 3 ou mais usos reais — Metz, "The Wrong Abstraction".</td><td>Uma <code>bks.fcn_error(p_type, p_code, p_message, p_source)</code> <code>IMMUTABLE</code>, usada pelas <code>spx</code> e pelo template. São 6 usos no motor, e a forma do erro fica num lugar só.</td></tr>
+      <tr><td>M13</td><td>A10</td><td><span class="tag sev-baixa">Baixa</span></td><td>Dois porquês vivem só em <code>specs/tasks/TASK-053-escrever-template-spt.md:63-69</code>: a recusa funciona porque a variável do PL/pgSQL não volta no desfazer, e a etapa 1 com <code>p_rows = 0</code> encerra a <code>spt</code> sem erro. O <code>LEFT JOIN</code> sobre <code>(SELECT 1)</code> de <code>functions/100-fcn_idempotency.sql:20</code> não diz por que existe.</td><td>Comentário de intenção onde o código surpreende — Ousterhout, <em>A Philosophy of Software Design</em>.</td><td>Duas frases no README § "Uma spt nova" e uma linha antes do <code>FROM</code> da função: garante uma linha com <code>outcome</code> 0 para a chave ausente.</td></tr>
+      <tr><td>M14</td><td>A7</td><td><span class="tag sev-baixa">Baixa</span></td><td><code>SampleReversalTests.cs:29-33</code> roda o <code>Cancel</code> sem <code>error</code> no <code>p_payload</code> e não confere a chave, e por isso o M01 passou. <code>VerifyTests.cs</code> só testa a procedure ausente; sobrecarga e coluna faltando não têm teste.</td><td>Testabilidade — ISO/IEC 25010.</td><td>Com o M01 e o M05: um teste do <code>Cancel</code> com erro em cada <code>spt</code> de exemplo e dois casos no <code>VerifyTests</code>, um para a sobrecarga antiga e um para a coluna ausente.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 7. PLANO DE MELHORIA -->
+<section>
+  <h2>6. Plano de melhoria</h2>
+  <p class="meta">Ordenado por ganho estimado ÷ esforço. Cada nível num eixo vale peso ÷ 4 pontos. Ponto de partida: 64,5.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>#</th><th>Ação</th><th>Achados</th><th>Eixo / premissa</th><th class="num">Ganho (pts)</th><th>Esforço</th><th class="num">Nota projetada</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Alinhar a etapa 2 do <code>Cancel</code> das <code>spt</code> 920 e 930 ao template, com o teste do erro na chave.</td><td>M01, M14</td><td>A8 4→5; PU04</td><td class="num">+8,0</td><td>Baixo</td><td class="num">72,5</td></tr>
+      <tr><td>2</td><td>Constantes nomeadas para os estados da chave e para o <code>Cancel</code> nas duas <code>spx</code>.</td><td>M03</td><td>A1 4→5</td><td class="num">+2,5</td><td>Baixo</td><td class="num">75,0</td></tr>
+      <tr><td>3</td><td>Fechar o deploy: <code>verify.sql</code> por assinatura e coluna, com a versão numa constante; caminho da base nova e das migrações no README, com o <code>migration_template.sql</code>; <code>install.sql</code>; parágrafo do rollback; tirar o <code>DROP</code> da assinatura nunca publicada.</td><td>M05, M06, M07, M08, M09</td><td>A9 3→5</td><td class="num">+4,0</td><td>Médio</td><td class="num">79,0</td></tr>
+      <tr><td>4</td><td>Reorganizar a <code>spx_log_transaction</code> por transição, extrair a mescla do <code>output</code> e tirar a subconsulta da <code>spx_idempotency</code>, até a maioria das rotinas do motor caber em 30 linhas.</td><td>M04, M10</td><td>A2 2→3</td><td class="num">+3,5</td><td>Médio</td><td class="num">82,5</td></tr>
+      <tr><td>5</td><td>Teste de conformidade das <code>spt</code> com os blocos de contrato do template.</td><td>M02</td><td>A11 3→4</td><td class="num">+1,5</td><td>Baixo a médio</td><td class="num">84,0</td></tr>
+    </tbody>
+  </table></div>
+  <p class="meta">Sem ganho de nota, mas com redução de atrito: M11, M12 e M13. O A6 não sobe com nenhuma ação, porque a cópia do esqueleto é inerente ao PL/pgSQL; a ação 5 reduz o risco do C4, não o número de arquivos.</p>
+</section>
+
+<!-- 8. PONTOS FORTES -->
+<section>
+  <h2>7. Pontos fortes (preservar na próxima versão)</h2>
+  <ul>
+    <li><strong>Layout que se lê pela árvore.</strong> Um objeto por arquivo, com o nome do objeto e prefixo numérico de ordem. A tabela da regra 1 da <code>FEAT-esquema-sql</code> bate com os 19 arquivos de hoje.</li>
+    <li><strong>Instalação idempotente de fato.</strong> Rodou duas vezes sem erro, com uma linha de versão só (sondas 1 e 2), e o teste <code>Install_RunTwice_FailsNothing_AndKeepsOneVersionRow</code> a guarda.</li>
+    <li><strong>Comentário em todo objeto, guardado por teste.</strong> <code>CommentCoverageTests.cs</code> falha se uma tabela, coluna ou rotina de <code>bks</code> ficar sem <code>COMMENT ON</code>.</li>
+    <li><strong>Modelo de erro em dois tipos, aplicado em toda a pasta.</strong> Erro de programação sai como <code>22023</code> com o nome da rotina; recusa de regra volta em <code>p_error</code>, com <code>source</code>. O README explica por que os dois são diferentes (<code>app/sql/README.md:42-47</code>).</li>
+    <li><strong>Corrida resolvida no banco, sem exceção.</strong> <code>INSERT ... ON CONFLICT DO NOTHING</code> e <code>p_rows = 0</code> (<code>200-spx_idempotency.sql:41-49</code>) transformam a corrida na mesma chave num desfecho que o motor traduz em <code>40008</code>.</li>
+    <li><strong>A chave se conclui na mesma transação do log.</strong> A etapa 2 do <code>Confirm</code> e a do <code>Cancel</code> chamam a <code>spx_idempotency</code> dentro da <code>spx_log_transaction</code> (<code>210-spx_log_transaction.sql:71-74,87-91</code>), sem reconciliação (ADR-040).</li>
+    <li><strong>Restrições que carregam regra.</strong> <code>ck_transaction_catalog_idempotency_requires_log</code> (<code>020-transaction_catalog.sql:17</code>), uma linha ativa por código (<code>:21-23</code>) e um estorno ativo por original (<code>030-business_log.sql:37-39</code>).</li>
+    <li><strong>Profundidade rasa.</strong> No máximo 2 saltos de procedure para procedure, e cada <code>spx</code> agrega comportamento.</li>
+    <li><strong>README de posse e retenção.</strong> Quem escreve cada tabela, o que o consumidor pode fazer e a regra que o serviço de limpeza precisa respeitar (<code>app/sql/README.md</code> § Posse das tabelas e § Retenção).</li>
+  </ul>
+</section>
+
+<!-- 9. DECISÕES QUESTIONÁVEIS -->
+<section>
+  <h2>8. Decisões registradas que merecem revisão</h2>
+  <p class="meta">Não penalizadas na nota, por estarem justificadas.</p>
+  <ul>
+    <li><strong>Três codificações de estado próximas.</strong> O log usa <code>'P'</code> e <code>'C'</code>; a chave, 1 a 4; a consulta da chave, o <code>outcome</code> de 0 a 4 com a ordem trocada (2→1, 3→2, 1→3; <code>100-fcn_idempotency.sql:10-16</code>). Vem do ADR-049 item 3, pelo alinhamento com o NQuantic, e cobra uma tabela de tradução de todo mantenedor. Vale ao menos um quadro único no README que junte as três.</li>
+    <li><strong>Template por cópia.</strong> FEAT-esquema-sql regra 18. O ADR-045 recusou o <code>contentFiles</code> porque "o script copiado ao consumidor pode ser editado e divergir"; o mesmo risco existe dentro das <code>spt</code> copiadas, e o M01 mostra que já aconteceu. A guarda do M02 reduz o risco sem mudar a decisão.</li>
+    <li><strong>A etapa 1 com <code>p_rows = 0</code> encerra a <code>spt</code> com <code>p_status</code> 0</strong> (<code>spt_template.sql:77-79</code>; TASK-053). Um <code>Confirm</code> sobre uma transação já cancelada volta como sucesso sem efeito. A FEAT 4c, da decisão repetida, precisa confirmar que o motor distingue esse caso pelo log.</li>
+    <li><strong>O log não guarda a correlação com o trace.</strong> A <code>spt</code> recebe <code>p_correlation_id</code>, <code>p_trace_id</code> e <code>p_span_id</code> e não os grava. O CONTEXT só tira o <code>CorrelationId</code> das tabelas de lançamento. Ir da linha do log ao trace depende de o consumidor pôr o id em <code>context</code>, o que pesa no DEBUG.md previsto pelo ADR-041.</li>
+    <li><strong><code>spx_recover_transaction</code> com 19 parâmetros, 18 <code>INOUT</code></strong> (ADR-051 item 3, procedure-only do ADR-002). Uma função <code>RETURNS TABLE</code> teria a interface mais estreita, como a <code>fcn_idempotency_attempt</code> ao lado, e cada coluna nova do log não mudaria a assinatura.</li>
+    <li><strong>Objetos entregues antes do chamador.</strong> <code>spx_recover_transaction</code> e <code>fcn_idempotency_attempt</code> ainda não são chamadas por <code>app/dotnet/src</code> (grep); só os testes do SQL as usam. A 4c pode querer mudá-las: antes do 1.0.0 é barato, depois sobe a major ou vira migração.</li>
+    <li><strong>Padrão de formato só para o SQL Server.</strong> O <code>bks-standards/references/sql-standards.md</code> e o <code>Conferir-Formato.ps1</code> valem para T-SQL. Os scripts PostgreSQL estão em LF e sem guarda de formato. Hoje isso não é defeito; passa a valer quando a árvore <code>sqlserver/</code> nascer (C2).</li>
+  </ul>
+</section>
+
+<section>
+  <h2>9. Registro da medição</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Script</th><th>Comando</th><th>O que mediu</th></tr></thead>
+    <tbody>
+      <tr><td><code>docs/prompts/maintainability-tools/sql-metrics.py</code></td><td><code>python -I docs/prompts/maintainability-tools/sql-metrics.py app/sql/postgresql</code></td><td>Linhas, corpo, parâmetros, <code>INOUT</code>, decisões, literais de estado, <code>RAISE</code>, erro <code>jsonb</code> montado e <code>COMMENT ON</code> por rotina; objetos e construção de idempotência por script; linhas iguais entre o template e cada <code>spt</code> de exemplo (<code>difflib</code>).</td></tr>
+      <tr><td><code>docs/prompts/maintainability-tools/sql-deploy-check.sh</code></td><td><code>bash docs/prompts/maintainability-tools/sql-deploy-check.sh "$(pwd)" 55440</code></td><td>Sobe <code>postgres:18-alpine</code> em <code>127.0.0.1:55440</code> e o derruba no fim. Sondas: 1, instalação nova; 2, repetida; 3, <code>verify.sql</code>; 4, inventário e sobrecargas; 5, catálogo antigo sob a instalação; 6, sobrecarga ao lado da atual; 7, erro do <code>Cancel</code> gravado na chave pelas <code>spt</code> de exemplo.</td></tr>
+      <tr><td>—</td><td><code>git log --format= --name-only -- app/sql | sort | uniq -c</code>; <code>git log -p -- app/sql/postgresql/templates/spt_template.sql</code></td><td>Frequência de mudança por arquivo e o commit que mudou o template e só uma das cópias.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="meta">Resultado das sondas em <code>df61e50</code>: 1 e 2 ok; 3 sem saída; 4: 5 tabelas, 9 índices, 1 sequência, uma sobrecarga por rotina, versão <code>1.0.0</code>; 5: a instalação falhou em <code>020-transaction_catalog.sql:33</code>, no <code>COMMENT ON COLUMN</code>; 6: <code>verify</code> sem saída com 2 sobrecargas; 7: chave do estorno <code>status=3 erro=60999</code>, chave da nota <code>status=3 erro=50999</code>. A suíte .NET não foi reexecutada nesta análise.</p>
+</section>
+
+<footer>
+  Gerado pela skill bks-maintainability-review · Rubrica: eixos A1–A12, premissas P01–P18 · Persona: dev pleno (3–5 anos)
+</footer>
+
+</main>
+</body>
+</html>

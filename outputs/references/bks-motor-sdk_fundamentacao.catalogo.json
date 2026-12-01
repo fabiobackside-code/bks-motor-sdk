@@ -1,0 +1,2057 @@
+{
+  "solucao": "bks-motor-sdk",
+  "versao_atual": 1,
+  "arquivo_atual": "bks-motor-sdk_fundamentacao_v1_2026-11-24.html",
+  "codigo": {
+    "commit": "df61e50",
+    "branch": "master"
+  },
+  "projetos": [
+    {
+      "id": "bks-engine",
+      "nome": "Bks.Engine",
+      "tipo": "componente",
+      "raiz": "app/dotnet/src/Bks.Engine/",
+      "ultima_verificacao": "2026-11-24"
+    },
+    {
+      "id": "bks-engine-sample-api",
+      "nome": "Bks.Engine.Sample.Api",
+      "tipo": "api",
+      "raiz": "app/dotnet/samples/Bks.Engine.Sample.Api/",
+      "ultima_verificacao": "2026-11-24"
+    },
+    {
+      "id": "bks-sql",
+      "nome": "bks-sql (PostgreSQL)",
+      "tipo": "sql",
+      "raiz": "app/sql/",
+      "ultima_verificacao": "2026-11-24"
+    }
+  ],
+  "fora_desta_versao": [],
+  "decisoes": [
+    {
+      "id": "D01",
+      "titulo": "Procedure-only com assinatura fixa e payload JSON",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-002",
+        "ADR-015",
+        "ADR-039",
+        "ADR-049"
+      ],
+      "conceitos": [
+        "stored-procedure-contrato",
+        "acesso-explicito",
+        "contrato-json-schema",
+        "template-spt"
+      ],
+      "onde": [
+        "bks-engine/Internal/Database/PostgreSql/PostgreSqlSptRunner.cs",
+        "bks-sql/templates/spt_template.sql"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D02",
+      "titulo": "A spt faz o ACID; o motor conduz o estado e a compensação",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-005",
+        "ADR-039"
+      ],
+      "conceitos": [
+        "controle-transacional-procedure",
+        "two-phase",
+        "compensacao"
+      ],
+      "onde": [
+        "bks-sql/templates/spt_template.sql",
+        "bks-engine/Sessions/Transactions/BksTransactionalExecutor.cs"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D03",
+      "titulo": "Erro em dois eixos, coleção neutra e par técnico + reportável",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-009",
+        "ADR-023"
+      ],
+      "conceitos": [
+        "result-pattern",
+        "classificacao-erro",
+        "erro-programacao-vs-recusa",
+        "politica-erro-http",
+        "cancelamento-timeout"
+      ],
+      "onde": [
+        "bks-engine/Sessions/Results/",
+        "bks-engine/Internal/Pipeline/CompleteExecution.cs"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D04",
+      "titulo": "PostgreSQL como dialeto primário e o layout da spt",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-015"
+      ],
+      "conceitos": [
+        "stored-procedure-contrato",
+        "txc",
+        "controle-transacional-procedure",
+        "instalacao-idempotente"
+      ],
+      "onde": [
+        "bks-sql/templates/spt_template.sql",
+        "bks-engine/Internal/Database/PostgreSql/PostgreSqlSptRunner.cs"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D05",
+      "titulo": "O log de negócio é a fonte de verdade do desfecho",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-016",
+        "ADR-049"
+      ],
+      "conceitos": [
+        "log-negocio-fonte-verdade",
+        "multi-tenant",
+        "registro-duas-etapas"
+      ],
+      "onde": [
+        "bks-sql/tables/030-business_log.sql",
+        "bks-sql/procedures/210-spx_log_transaction.sql"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D06",
+      "titulo": "Segurança dentro do motor, com identidade, autorização e segredo injetáveis",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-017",
+        "ADR-038",
+        "ADR-047"
+      ],
+      "conceitos": [
+        "auth-injetavel",
+        "gestao-segredo",
+        "adaptador-padrao",
+        "configuracao-externa"
+      ],
+      "onde": [
+        "bks-engine/Extensibility/",
+        "bks-engine/Internal/Session/TrustedHost*.cs, InMemorySecretProvider.cs"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D07",
+      "titulo": "O motor emite telemetria e compõe a exportação a pedido do cliente",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-020",
+        "ADR-022"
+      ],
+      "conceitos": [
+        "opentelemetry",
+        "telemetria-composta",
+        "redacao-sensivel"
+      ],
+      "onde": [
+        "bks-engine/Diagnostics/BksDiagnostics.cs",
+        "bks-engine/Internal/Pipeline/TransactionTelemetry.cs"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D08",
+      "titulo": "Um assembly, um pacote; o isolamento vira guarda",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-033",
+        "ADR-035"
+      ],
+      "conceitos": [
+        "ocultacao-informacao",
+        "hexagonal",
+        "acesso-explicito",
+        "fitness-functions",
+        "publicacao-release"
+      ],
+      "onde": [
+        "bks-engine/Bks.Engine.csproj",
+        "tests/Bks.Engine.Tests/Architecture/TransportBoundaryTests.cs"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D09",
+      "titulo": "O motor é só .NET 10",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-034",
+        "ADR-008",
+        "ADR-012",
+        "ADR-032"
+      ],
+      "conceitos": [
+        "hexagonal"
+      ],
+      "onde": [
+        "app/dotnet/ (única plataforma)",
+        "app/dotnet/global.json"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D10",
+      "titulo": "O banco é escolhido por chave nas options; adaptadores internos",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-035",
+        "ADR-039"
+      ],
+      "conceitos": [
+        "hexagonal",
+        "valor-nomeado"
+      ],
+      "onde": [
+        "bks-engine/Hosting/BksDatabase.cs",
+        "bks-engine/Hosting/BksEngineServiceCollectionExtensions.cs"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D11",
+      "titulo": "Portas com prefixo IBks e namespace pelo papel",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-038"
+      ],
+      "conceitos": [
+        "adaptador-padrao",
+        "linguagem-ubiqua",
+        "ocultacao-informacao",
+        "hexagonal"
+      ],
+      "onde": [
+        "bks-engine/Extensibility/IBks*.cs"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D12",
+      "titulo": "O executor conduz a transação, e a composição é tipada",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-039",
+        "ADR-011",
+        "ADR-028"
+      ],
+      "conceitos": [
+        "template-method",
+        "hierarquia-fechada",
+        "builder",
+        "factory",
+        "registry",
+        "pipeline-explicito",
+        "sessao-unidade-trabalho",
+        "compensacao"
+      ],
+      "onde": [
+        "bks-engine/Sessions/Transactions/",
+        "bks-engine/Hosting/BksTransactionBuilder.cs",
+        "bks-engine/Internal/Contract/TransactionRegistry.cs"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D13",
+      "titulo": "A idempotência é do motor, no banco",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-040",
+        "ADR-036"
+      ],
+      "conceitos": [
+        "idempotencia",
+        "registro-duas-etapas"
+      ],
+      "onde": [
+        "bks-engine/Internal/Database/PostgreSql/PostgreSqlIdempotencyStore.cs",
+        "bks-sql/procedures/200-spx_idempotency.sql"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D14",
+      "titulo": "Critérios de construção e pacote documental do 1.0.0",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-041"
+      ],
+      "conceitos": [
+        "valor-nomeado",
+        "superficie-aprovada",
+        "xml-doc",
+        "fitness-functions",
+        "testcontainers",
+        "semver"
+      ],
+      "onde": [
+        "tests/Bks.Engine.Tests/Architecture/",
+        "tests/Bks.Engine.Tests/PublicApi/"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D15",
+      "titulo": "A transação em quatro FEATs, NJsonSchema e uma conexão por sessão",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-053"
+      ],
+      "conceitos": [
+        "contrato-json-schema",
+        "sessao-unidade-trabalho",
+        "recusa-concorrente",
+        "concorrencia-banco",
+        "idempotencia",
+        "compensacao",
+        "cancelamento-timeout",
+        "txc"
+      ],
+      "onde": [
+        "bks-engine/Internal/Contract/",
+        "bks-engine/Internal/Session/SessionConnection.cs",
+        "bks-sql/procedures/200-spx_idempotency.sql"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D16",
+      "titulo": "Publicação no GitLab e migrações só acrescentadas",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-045",
+        "ADR-049"
+      ],
+      "conceitos": [
+        "publicacao-release",
+        "migracoes-aditivas",
+        "versionamento-esquema",
+        "verificacao-pos-deploy",
+        "instalacao-idempotente",
+        "semver"
+      ],
+      "onde": [
+        "bks-sql/postgresql/migrations/ (vazia)",
+        "bks-sql/version/990-schema_version_1_0_0.sql"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D17",
+      "titulo": "A forma da composição e da abertura de sessão",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-047"
+      ],
+      "conceitos": [
+        "composition-root",
+        "options-imutaveis",
+        "encadeamento-guardas",
+        "ssl-obrigatorio",
+        "data-referencia",
+        "configuracao-externa"
+      ],
+      "onde": [
+        "bks-engine/Hosting/BksEngineServiceCollectionExtensions.cs",
+        "bks-engine/Internal/Database/PostgreSql/PostgreSqlConnectionPolicy.cs"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D18",
+      "titulo": "Sessão alinhada ao NQuantic 3.x: sem flag de replay, nomes públicos, 422 no exemplo",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-048"
+      ],
+      "conceitos": [
+        "opentelemetry",
+        "politica-erro-http",
+        "redacao-sensivel"
+      ],
+      "onde": [
+        "bks-engine/Diagnostics/BksDiagnostics.cs",
+        "bks-engine-sample-api/Transactions/FailureResults.cs"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D19",
+      "titulo": "O esquema SQL sem journal, em schema próprio",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-049"
+      ],
+      "conceitos": [
+        "log-negocio-fonte-verdade",
+        "maquina-estados",
+        "schema-proprio",
+        "restricao-carrega-regra",
+        "stored-procedure-contrato",
+        "testcontainers",
+        "catalogo-dados"
+      ],
+      "onde": [
+        "bks-sql/postgresql/tables/",
+        "bks-sql/postgresql/procedures/"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D20",
+      "titulo": "Um executor só, e o catálogo decide log, idempotência e onde mora a regra",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-054",
+        "ADR-050"
+      ],
+      "conceitos": [
+        "catalogo-dados",
+        "template-method",
+        "bitmask",
+        "registro-duas-etapas",
+        "compensacao",
+        "idempotencia",
+        "restricao-carrega-regra",
+        "template-spt"
+      ],
+      "onde": [
+        "bks-sql/tables/020-transaction_catalog.sql",
+        "bks-engine/Sessions/Transactions/BksTransactionalExecutor.cs"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D21",
+      "titulo": "A causa do cancelamento é Infrastructure, e o erro da aplicação tem origem própria",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-055"
+      ],
+      "conceitos": [
+        "origem-application",
+        "classificacao-erro"
+      ],
+      "onde": [
+        "bks-engine/Sessions/Results/BksErrorOrigin.cs (ainda sem Application)"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D22",
+      "titulo": "API de exemplo fora do pacote, só para teste manual",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-037",
+        "ADR-046"
+      ],
+      "conceitos": [
+        "vertical-slice",
+        "endpoint-fino",
+        "hexagonal",
+        "opentelemetry"
+      ],
+      "onde": [
+        "app/dotnet/samples/Bks.Engine.Sample.Api/"
+      ],
+      "desde": 1
+    },
+    {
+      "id": "D23",
+      "titulo": "Comentário sem ponteiro nem código de spec",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-021"
+      ],
+      "conceitos": [
+        "orcamento-comentario",
+        "adr",
+        "xml-doc"
+      ],
+      "onde": [
+        "tests/Bks.Engine.Tests/Architecture/CommentBudgetTests.cs"
+      ],
+      "desde": 1
+    }
+  ],
+  "conceitos": [
+    {
+      "id": "ocultacao-informacao",
+      "nome": "Ocultação de informação e superfície mínima",
+      "categoria": "principios",
+      "aplicacao": {
+        "bks-engine": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "David L. Parnas. “On the Criteria To Be Used in Decomposing Systems into Modules”. Communications of the ACM, 1972.",
+        "John Ousterhout. A Philosophy of Software Design. Yaknyam Press, 2018 — módulos profundos e os capítulos sobre comentários.",
+        "Krzysztof Cwalina, Jeremy Barton e Brad Abrams. Framework Design Guidelines, 3ª ed. Addison-Wesley, 2020 — extensibilidade, selagem, enums de flags."
+      ],
+      "decisoes": [
+        "D08",
+        "D11"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "valor-nomeado",
+      "nome": "Valor nomeado no lugar de bool de modo",
+      "categoria": "principios",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Robert C. Martin. Clean Code. Prentice Hall, 2008 — cap. 3 (Functions, “Flag Arguments”) e cap. 4 (Comments).",
+        "Martin Fowler. “FlagArgument” (bliki, martinfowler.com).",
+        "Martin Fowler. Refactoring, 2ª ed. Addison-Wesley, 2018 — Introduce Parameter Object, Remove Flag Argument, Replace Nested Conditional with Guard Clauses."
+      ],
+      "decisoes": [
+        "D10",
+        "D14"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "hexagonal",
+      "nome": "Arquitetura Hexagonal (Ports & Adapters)",
+      "categoria": "estilo",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "parcial"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Alistair Cockburn. “Hexagonal Architecture” (artigo, alistair.cockburn.us).",
+        "Robert C. Martin. Clean Architecture. Prentice Hall, 2017 — regra de dependência.",
+        "Vault: knowledge/wiki/architecture/hexagonal-architecture.md."
+      ],
+      "decisoes": [
+        "D08",
+        "D09",
+        "D10",
+        "D11",
+        "D22"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "adr",
+      "nome": "Registro de decisões de arquitetura (ADR, formato de Nygard)",
+      "categoria": "estilo",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado",
+        "bks-sql": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Michael Nygard. “Documenting Architecture Decisions” (artigo, 2011).",
+        "Vault: knowledge/wiki/architecture/architecture-decision-records.md."
+      ],
+      "decisoes": [
+        "D23"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "linguagem-ubiqua",
+      "nome": "Linguagem ubíqua com vocabulário normativo",
+      "categoria": "dominio",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "parcial"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Eric Evans. Domain-Driven Design. Addison-Wesley, 2003 — linguagem ubíqua, camada anticorrupção, padrões táticos.",
+        "Vault: knowledge/wiki/ddd/ubiquitous-language.md e ddd-fundamentos-e-complexidade.md.",
+        "docs/canonical/CONTEXT.md v20 e docs/canonical/VOCABULARIO.md."
+      ],
+      "decisoes": [
+        "D11"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "ddd-tatico",
+      "nome": "DDD tático onde há invariante",
+      "categoria": "dominio",
+      "aplicacao": {
+        "bks-engine": "parcial"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Eric Evans. Domain-Driven Design. Addison-Wesley, 2003 — linguagem ubíqua, camada anticorrupção, padrões táticos.",
+        "Vaughn Vernon. Implementing Domain-Driven Design. Addison-Wesley, 2013.",
+        "Vault: knowledge/wiki/ddd/ubiquitous-language.md e ddd-fundamentos-e-complexidade.md."
+      ],
+      "decisoes": [],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "pipeline-explicito",
+      "nome": "Pipeline explícito, sem MediatR",
+      "categoria": "estrutura",
+      "aplicacao": {
+        "bks-engine": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Gregor Hohpe e Bobby Woolf. Enterprise Integration Patterns. Addison-Wesley, 2003 — Pipes and Filters, Idempotent Receiver.",
+        "Vault: knowledge/wiki/sdd/definicoes-pipeline.md.",
+        "Skill bks-dotnet-solutions do kit, modo TXC (pipeline explícito, sem MediatR)."
+      ],
+      "decisoes": [
+        "D12"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "etapas-numeradas",
+      "nome": "Etapas numeradas de ordem fixa ([10], [20], [40], [50])",
+      "categoria": "estrutura",
+      "aplicacao": {
+        "bks-engine": "parcial"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Vault: knowledge/wiki/sdd/definicoes-pipeline.md.",
+        "docs/canonical/CONTEXT.md v20 e docs/canonical/VOCABULARIO.md.",
+        "ADRs do projeto em decisions/ (citados por número em cada conceito)."
+      ],
+      "decisoes": [
+        "D12"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "pipeline-orchestrator",
+      "nome": "PipelineOrchestrator e BaseStep do perfil global",
+      "categoria": "estrutura",
+      "aplicacao": {
+        "bks-engine": "declarado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Instruções globais do autor (arquivo de instruções do usuário) e estrutura-default.md do kit — PipelineOrchestrator, BaseStep, etapas [10]–[40].",
+        "Skill bks-dotnet-solutions do kit, modo TXC (pipeline explícito, sem MediatR).",
+        "docs/canonical/CONTEXT.md v20 e docs/canonical/VOCABULARIO.md."
+      ],
+      "decisoes": [],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "txc",
+      "nome": "TXC — contexto da transação como Parameter Object imutável",
+      "categoria": "estrutura",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado",
+        "bks-sql": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Martin Fowler. Refactoring, 2ª ed. Addison-Wesley, 2018 — Introduce Parameter Object, Remove Flag Argument, Replace Nested Conditional with Guard Clauses.",
+        "Vault: knowledge/wiki/patterns/txc-transaction-context.md e knowledge/wiki/sdd/definicoes-txc.md."
+      ],
+      "decisoes": [
+        "D04",
+        "D15"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "result-pattern",
+      "nome": "Result Pattern com coleção de erros",
+      "categoria": "estrutura",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Scott Wlaschin. “Railway Oriented Programming” (palestra e artigo, fsharpforfunandprofit.com).",
+        "Vault: knowledge/wiki/sdd/definicoes-result.md."
+      ],
+      "decisoes": [
+        "D03"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "classificacao-erro",
+      "nome": "Erro em dois eixos e o par técnico + reportável",
+      "categoria": "estrutura",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Vault: knowledge/wiki/sdd/definicoes-result.md.",
+        "ADRs do projeto em decisions/ (citados por número em cada conceito)."
+      ],
+      "decisoes": [
+        "D03",
+        "D21"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "origem-application",
+      "nome": "Origem Application para o erro do consumidor",
+      "categoria": "estrutura",
+      "aplicacao": {
+        "bks-engine": "declarado",
+        "bks-engine-sample-api": "declarado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "ADRs do projeto em decisions/ (citados por número em cada conceito)."
+      ],
+      "decisoes": [
+        "D21"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "encadeamento-guardas",
+      "nome": "Abertura em cascata (encadeamento de guardas)",
+      "categoria": "estrutura",
+      "aplicacao": {
+        "bks-engine": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Scott Wlaschin. “Railway Oriented Programming” (palestra e artigo, fsharpforfunandprofit.com).",
+        "Martin Fowler. Refactoring, 2ª ed. Addison-Wesley, 2018 — Introduce Parameter Object, Remove Flag Argument, Replace Nested Conditional with Guard Clauses."
+      ],
+      "decisoes": [
+        "D17"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "vertical-slice",
+      "nome": "Fatia vertical por domínio",
+      "categoria": "estrutura",
+      "aplicacao": {
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Jimmy Bogard. “Vertical Slice Architecture” (artigo)."
+      ],
+      "decisoes": [
+        "D22"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "template-method",
+      "nome": "Template Method",
+      "categoria": "padroes",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Erich Gamma, Richard Helm, Ralph Johnson e John Vlissides. Design Patterns. Addison-Wesley, 1994 — Template Method, Builder, Factory Method, Adapter."
+      ],
+      "decisoes": [
+        "D12",
+        "D20"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "hierarquia-fechada",
+      "nome": "Hierarquia fechada com private protected",
+      "categoria": "padroes",
+      "aplicacao": {
+        "bks-engine": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Microsoft Learn — C# access modifiers: private protected.",
+        "Krzysztof Cwalina, Jeremy Barton e Brad Abrams. Framework Design Guidelines, 3ª ed. Addison-Wesley, 2020 — extensibilidade, selagem, enums de flags."
+      ],
+      "decisoes": [
+        "D12",
+        "D20"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "builder",
+      "nome": "Builder fluente para o registro tipado",
+      "categoria": "padroes",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Erich Gamma, Richard Helm, Ralph Johnson e John Vlissides. Design Patterns. Addison-Wesley, 1994 — Template Method, Builder, Factory Method, Adapter.",
+        "Martin Fowler. “FluentInterface” (bliki, martinfowler.com)."
+      ],
+      "decisoes": [
+        "D12"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "factory",
+      "nome": "Factory: fábrica de sessão e fábrica pura de envelope",
+      "categoria": "padroes",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Erich Gamma, Richard Helm, Ralph Johnson e John Vlissides. Design Patterns. Addison-Wesley, 1994 — Template Method, Builder, Factory Method, Adapter."
+      ],
+      "decisoes": [
+        "D12"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "registry",
+      "nome": "Registry por código de transação",
+      "categoria": "corporativos",
+      "aplicacao": {
+        "bks-engine": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Martin Fowler. Patterns of Enterprise Application Architecture. Addison-Wesley, 2002 — Registry, Unit of Work, Special Case, Gateway."
+      ],
+      "decisoes": [
+        "D12"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "composition-root",
+      "nome": "Composition Root por extensão de DI",
+      "categoria": "corporativos",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Mark Seemann e Steven van Deursen. Dependency Injection Principles, Practices, and Patterns. Manning, 2019 — Composition Root.",
+        "Mark Seemann. “DI-Friendly Library” (artigo, blog.ploeh.dk).",
+        "Microsoft Learn — Dependency injection in .NET; Options pattern in .NET."
+      ],
+      "decisoes": [
+        "D17"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "options-imutaveis",
+      "nome": "Options imutáveis validadas na composição (sem IOptions<T>)",
+      "categoria": "corporativos",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Microsoft Learn — Dependency injection in .NET; Options pattern in .NET.",
+        "Mark Seemann. “DI-Friendly Library” (artigo, blog.ploeh.dk)."
+      ],
+      "decisoes": [
+        "D17"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "sessao-unidade-trabalho",
+      "nome": "Sessão como unidade de trabalho (uma conexão por sessão)",
+      "categoria": "corporativos",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Martin Fowler. Patterns of Enterprise Application Architecture. Addison-Wesley, 2002 — Registry, Unit of Work, Special Case, Gateway.",
+        "Microsoft Learn — Implement a DisposeAsync method (IAsyncDisposable)."
+      ],
+      "decisoes": [
+        "D12",
+        "D15"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "stored-procedure-contrato",
+      "nome": "Stored procedure como contrato (procedure-only, assinatura fixa)",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado",
+        "bks-sql": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "PostgreSQL — documentação oficial: CREATE PROCEDURE, CALL e “Transaction Management” em PL/pgSQL.",
+        "ADRs do projeto em decisions/ (citados por número em cada conceito)."
+      ],
+      "decisoes": [
+        "D01",
+        "D04",
+        "D19"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "template-spt",
+      "nome": "Template normativo de spt com blocos nomeados",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-engine-sample-api": "aplicado",
+        "bks-sql": "parcial"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Erich Gamma, Richard Helm, Ralph Johnson e John Vlissides. Design Patterns. Addison-Wesley, 1994 — Template Method, Builder, Factory Method, Adapter.",
+        "specs/features/: FEAT-composicao-e-sessao, FEAT-transacao-executor, FEAT-esquema-sql, FEAT-guardas-de-arquitetura."
+      ],
+      "decisoes": [
+        "D01",
+        "D20"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "controle-transacional-procedure",
+      "nome": "Controle transacional dentro da PROCEDURE do PostgreSQL",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-sql": "aplicado",
+        "bks-engine-sample-api": "parcial"
+      },
+      "nivel": "avancado",
+      "referencias": [
+        "PostgreSQL — documentação oficial: CREATE PROCEDURE, CALL e “Transaction Management” em PL/pgSQL.",
+        "PostgreSQL — documentação oficial: PL/pgSQL “Trapping Errors”, GET STACKED DIAGNOSTICS, RAISE … USING ERRCODE e o apêndice de códigos de erro (22023).",
+        "Martin Kleppmann. Designing Data-Intensive Applications. O'Reilly, 2017 — cap. 7 (Transactions)."
+      ],
+      "decisoes": [
+        "D02",
+        "D04"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "acesso-explicito",
+      "nome": "Acesso explícito com Npgsql e Dapper, SQL parametrizado",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-engine": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Dapper — repositório e documentação oficiais (DapperLib/Dapper).",
+        "Npgsql — documentação oficial (parâmetros, segurança e criptografia, SSL Mode).",
+        "OWASP — Query Parameterization Cheat Sheet; SQL Injection Prevention Cheat Sheet."
+      ],
+      "decisoes": [
+        "D01",
+        "D08"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "two-phase",
+      "nome": "Execute, Confirm e Cancel em duas fases",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado",
+        "bks-sql": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Pat Helland. “Life beyond Distributed Transactions: an Apostate's Opinion”. CIDR, 2007 — operações provisórias, confirmação, cancelamento e idempotência.",
+        "Vault: knowledge/wiki/patterns/distributed-transactions.md."
+      ],
+      "decisoes": [
+        "D02"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "compensacao",
+      "nome": "Compensação por ação inversa (estilo Try-Confirm-Cancel)",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-engine": "parcial",
+        "bks-engine-sample-api": "aplicado",
+        "bks-sql": "aplicado"
+      },
+      "nivel": "avancado",
+      "referencias": [
+        "Hector Garcia-Molina e Kenneth Salem. “Sagas”. ACM SIGMOD, 1987.",
+        "Chris Richardson. Microservices Patterns. Manning, 2018 — cap. 4, sagas e transações de compensação.",
+        "Pat Helland. “Life beyond Distributed Transactions: an Apostate's Opinion”. CIDR, 2007 — operações provisórias, confirmação, cancelamento e idempotência.",
+        "Padrão Try-Confirm-Cancel (TCC) — o nome é corrente na literatura de transações de negócio, mas a fonte primária não foi confirmada por este avaliador. [verificar referência]",
+        "Vault: knowledge/wiki/patterns/distributed-transactions.md."
+      ],
+      "decisoes": [
+        "D02",
+        "D12",
+        "D15",
+        "D20"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "log-negocio-fonte-verdade",
+      "nome": "Log de negócio como fonte de verdade do desfecho",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-sql": "aplicado",
+        "bks-engine": "parcial"
+      },
+      "nivel": "avancado",
+      "referencias": [
+        "Jay Kreps. “The Log: What every software engineer should know about real-time data's unifying abstraction” (artigo, LinkedIn Engineering, 2013).",
+        "Martin Kleppmann. Designing Data-Intensive Applications. O'Reilly, 2017 — cap. 7 (Transactions).",
+        "ADRs do projeto em decisions/ (citados por número em cada conceito)."
+      ],
+      "decisoes": [
+        "D05",
+        "D19"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "registro-duas-etapas",
+      "nome": "Registro em duas etapas e a guarda c_persists",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-sql": "aplicado",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Martin Fowler. Refactoring, 2ª ed. Addison-Wesley, 2018 — Introduce Parameter Object, Remove Flag Argument, Replace Nested Conditional with Guard Clauses.",
+        "specs/features/: FEAT-composicao-e-sessao, FEAT-transacao-executor, FEAT-esquema-sql, FEAT-guardas-de-arquitetura."
+      ],
+      "decisoes": [
+        "D05",
+        "D13",
+        "D20"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "maquina-estados",
+      "nome": "Máquina de estados explícita (transação e chave)",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado",
+        "bks-sql": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "David Harel. “Statecharts: A Visual Formalism for Complex Systems”. Science of Computer Programming, 1987.",
+        "PostgreSQL — documentação oficial: Constraints (CHECK, UNIQUE) e Partial Indexes.",
+        "ADRs do projeto em decisions/ (citados por número em cada conceito)."
+      ],
+      "decisoes": [
+        "D19"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "concorrencia-banco",
+      "nome": "Concorrência resolvida no banco: FOR UPDATE, ON CONFLICT e p_rows",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-sql": "aplicado",
+        "bks-engine": "aplicado"
+      },
+      "nivel": "avancado",
+      "referencias": [
+        "PostgreSQL — documentação oficial: “Concurrency Control” (bloqueio explícito, SELECT … FOR UPDATE) e INSERT … ON CONFLICT.",
+        "Martin Kleppmann. Designing Data-Intensive Applications. O'Reilly, 2017 — cap. 7 (Transactions)."
+      ],
+      "decisoes": [
+        "D15"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "restricao-carrega-regra",
+      "nome": "Restrição de banco que carrega a regra",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-sql": "aplicado",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "avancado",
+      "referencias": [
+        "PostgreSQL — documentação oficial: Constraints (CHECK, UNIQUE) e Partial Indexes.",
+        "PostgreSQL — documentação oficial: PL/pgSQL “Trapping Errors”, GET STACKED DIAGNOSTICS, RAISE … USING ERRCODE e o apêndice de códigos de erro (22023).",
+        "Martin Kleppmann. Designing Data-Intensive Applications. O'Reilly, 2017 — cap. 7 (Transactions)."
+      ],
+      "decisoes": [
+        "D19",
+        "D20"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "catalogo-dados",
+      "nome": "Catálogo dirigido por dados, com a regra configurável entre aplicação e banco",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado",
+        "bks-sql": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Andrew Hunt e David Thomas. The Pragmatic Programmer, edição de 20 anos. Addison-Wesley, 2019 — tópico sobre parametrizar a aplicação por configuração externa. [verificar referência]",
+        "ADRs do projeto em decisions/ (citados por número em cada conceito)."
+      ],
+      "decisoes": [
+        "D19",
+        "D20"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "erro-programacao-vs-recusa",
+      "nome": "Erro de programação × recusa de negócio no SQL",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-sql": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "PostgreSQL — documentação oficial: PL/pgSQL “Trapping Errors”, GET STACKED DIAGNOSTICS, RAISE … USING ERRCODE e o apêndice de códigos de erro (22023)."
+      ],
+      "decisoes": [
+        "D03"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "instalacao-idempotente",
+      "nome": "Scripts idempotentes, ordenados por prefixo, um objeto por arquivo",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-sql": "aplicado",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "PostgreSQL — documentação oficial: Schemas, COMMENT, cláusulas IF NOT EXISTS e CREATE OR REPLACE."
+      ],
+      "decisoes": [
+        "D04",
+        "D16"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "schema-proprio",
+      "nome": "Schema próprio e posse documentada das tabelas",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-sql": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "PostgreSQL — documentação oficial: Schemas, COMMENT, cláusulas IF NOT EXISTS e CREATE OR REPLACE."
+      ],
+      "decisoes": [
+        "D19"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "versionamento-esquema",
+      "nome": "Versão do esquema registrada no banco",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-sql": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Scott Ambler e Pramod Sadalage. Refactoring Databases. Addison-Wesley, 2006.",
+        "Martin Fowler e Pramod Sadalage. “Evolutionary Database Design” (artigo, martinfowler.com)."
+      ],
+      "decisoes": [
+        "D16"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "verificacao-pos-deploy",
+      "nome": "Verificação pós-deploy da instalação",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-sql": "parcial"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Martin Fowler e Pramod Sadalage. “Evolutionary Database Design” (artigo, martinfowler.com)."
+      ],
+      "decisoes": [
+        "D16"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "migracoes-aditivas",
+      "nome": "Migrações só acrescentadas",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-sql": "declarado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Scott Ambler e Pramod Sadalage. Refactoring Databases. Addison-Wesley, 2006.",
+        "Martin Fowler e Pramod Sadalage. “Evolutionary Database Design” (artigo, martinfowler.com)."
+      ],
+      "decisoes": [
+        "D16"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "comment-on",
+      "nome": "COMMENT ON em todo objeto",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-sql": "aplicado",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "PostgreSQL — documentação oficial: Schemas, COMMENT, cláusulas IF NOT EXISTS e CREATE OR REPLACE."
+      ],
+      "decisoes": [],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "multi-tenant",
+      "nome": "Multi-tenant por tenant_id",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado",
+        "bks-sql": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Microsoft Learn — Azure Architecture Center, guia de arquitetura multilocatário (multitenant). [verificar referência]"
+      ],
+      "decisoes": [
+        "D05"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "idempotencia",
+      "nome": "Chave de idempotência (Idempotent Receiver)",
+      "categoria": "integracao",
+      "aplicacao": {
+        "bks-engine": "parcial",
+        "bks-engine-sample-api": "aplicado",
+        "bks-sql": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Gregor Hohpe e Bobby Woolf. Enterprise Integration Patterns. Addison-Wesley, 2003 — Pipes and Filters, Idempotent Receiver.",
+        "Pat Helland. “Life beyond Distributed Transactions: an Apostate's Opinion”. CIDR, 2007 — operações provisórias, confirmação, cancelamento e idempotência."
+      ],
+      "decisoes": [
+        "D13",
+        "D15",
+        "D20"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "cancelamento-timeout",
+      "nome": "Cancelamento propagado e tempo limite por transação",
+      "categoria": "resiliencia",
+      "aplicacao": {
+        "bks-engine": "parcial",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Microsoft Learn — Cancellation in managed threads (CancellationToken).",
+        "Michael Nygard. Release It!, 2ª ed. Pragmatic Bookshelf, 2018 — Timeouts."
+      ],
+      "decisoes": [
+        "D03",
+        "D15"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "recusa-concorrente",
+      "nome": "Recusa de uso concorrente da sessão",
+      "categoria": "resiliencia",
+      "aplicacao": {
+        "bks-engine": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Microsoft Learn — System.Threading.Interlocked."
+      ],
+      "decisoes": [
+        "D15"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "gestao-segredo",
+      "nome": "Segredo por porta, que não se revela no texto",
+      "categoria": "seguranca",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "OWASP — Secrets Management Cheat Sheet.",
+        "Microsoft Learn — Configuration in ASP.NET Core; Safe storage of app secrets in development (user-secrets).",
+        "Vault: knowledge/wiki/sdd/definicoes-segredo.md."
+      ],
+      "decisoes": [
+        "D06"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "redacao-sensivel",
+      "nome": "Dado sensível fora de log, span e métrica",
+      "categoria": "seguranca",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "OWASP — Logging Cheat Sheet.",
+        "OpenTelemetry — documentação oficial: traces, métricas e Semantic Conventions (atributo error.type)."
+      ],
+      "decisoes": [
+        "D07",
+        "D18"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "ssl-obrigatorio",
+      "nome": "Política de conexão com SSL obrigatório",
+      "categoria": "seguranca",
+      "aplicacao": {
+        "bks-engine": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "PostgreSQL — documentação oficial: SSL Support e o parâmetro sslmode do libpq.",
+        "Npgsql — documentação oficial (parâmetros, segurança e criptografia, SSL Mode)."
+      ],
+      "decisoes": [
+        "D17"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "auth-injetavel",
+      "nome": "Identidade e autorização injetáveis, com host confiável",
+      "categoria": "seguranca",
+      "aplicacao": {
+        "bks-engine": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Eric Evans. Domain-Driven Design. Addison-Wesley, 2003 — linguagem ubíqua, camada anticorrupção, padrões táticos.",
+        "Martin Fowler. Patterns of Enterprise Application Architecture. Addison-Wesley, 2002 — Registry, Unit of Work, Special Case, Gateway."
+      ],
+      "decisoes": [
+        "D06",
+        "D15"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "hash-senha",
+      "nome": "Hash de senha com bcrypt no banco (pgcrypto)",
+      "categoria": "seguranca",
+      "aplicacao": {
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "PostgreSQL — documentação oficial: módulo pgcrypto (crypt, gen_salt('bf')).",
+        "OWASP — Password Storage Cheat Sheet."
+      ],
+      "decisoes": [],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "endpoint-fino",
+      "nome": "Endpoint fino e genérico em Minimal API",
+      "categoria": "apis",
+      "aplicacao": {
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Microsoft Learn — Minimal APIs (route groups, parameter binding)."
+      ],
+      "decisoes": [
+        "D22"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "politica-erro-http",
+      "nome": "Política central de erro: 422 com a coleção de erros",
+      "categoria": "apis",
+      "aplicacao": {
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "RFC 9110 — HTTP Semantics, 2022 — seção 15.5.21 (422 Unprocessable Content).",
+        "RFC 9457 — Problem Details for HTTP APIs, 2023 (relacionado; o exemplo não o adota)."
+      ],
+      "decisoes": [
+        "D03",
+        "D18"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "idempotency-key-header",
+      "nome": "Chave de idempotência pelo cabeçalho Idempotency-Key",
+      "categoria": "apis",
+      "aplicacao": {
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "IETF HTTPAPI WG. “The Idempotency-Key HTTP Header Field” (Internet-Draft, draft-ietf-httpapi-idempotency-key-header) — conferir o estado atual do draft. [verificar referência]"
+      ],
+      "decisoes": [
+        "D15",
+        "D20"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "contrato-json-schema",
+      "nome": "Contrato de mensagem por JSON Schema (draft-07)",
+      "categoria": "apis",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado",
+        "bks-sql": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "JSON Schema, draft-07 (json-schema.org).",
+        "NJsonSchema — repositório e documentação oficiais (RicoSuter/NJsonSchema)."
+      ],
+      "decisoes": [
+        "D01",
+        "D15"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "adaptador-padrao",
+      "nome": "Pontos de extensão com adaptador padrão trocável",
+      "categoria": "componentes",
+      "aplicacao": {
+        "bks-engine": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Bobby Woolf. “Null Object”. Em Pattern Languages of Program Design 3. Addison-Wesley, 1997.",
+        "Martin Fowler. Patterns of Enterprise Application Architecture. Addison-Wesley, 2002 — Registry, Unit of Work, Special Case, Gateway.",
+        "Krzysztof Cwalina, Jeremy Barton e Brad Abrams. Framework Design Guidelines, 3ª ed. Addison-Wesley, 2020 — extensibilidade, selagem, enums de flags."
+      ],
+      "decisoes": [
+        "D06",
+        "D11"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "superficie-aprovada",
+      "nome": "Lista aprovada da superfície pública",
+      "categoria": "componentes",
+      "aplicacao": {
+        "bks-engine": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Krzysztof Cwalina, Jeremy Barton e Brad Abrams. Framework Design Guidelines, 3ª ed. Addison-Wesley, 2020 — extensibilidade, selagem, enums de flags.",
+        "Joshua Bloch. “How to Design a Good API and Why it Matters” (palestra).",
+        "Microsoft — Microsoft.CodeAnalysis.PublicApiAnalyzers (roslyn-analyzers), mecanismo de mercado equivalente à lista aprovada."
+      ],
+      "decisoes": [
+        "D14"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "xml-doc",
+      "nome": "Documentação XML obrigatória em todo membro público",
+      "categoria": "componentes",
+      "aplicacao": {
+        "bks-engine": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Microsoft Learn — XML documentation comments (GenerateDocumentationFile).",
+        "Krzysztof Cwalina, Jeremy Barton e Brad Abrams. Framework Design Guidelines, 3ª ed. Addison-Wesley, 2020 — extensibilidade, selagem, enums de flags."
+      ],
+      "decisoes": [
+        "D14",
+        "D23"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "semver",
+      "nome": "Versionamento semântico e CHANGELOG",
+      "categoria": "componentes",
+      "aplicacao": {
+        "bks-engine": "declarado",
+        "bks-sql": "declarado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Tom Preston-Werner. Semantic Versioning 2.0.0 (semver.org).",
+        "Olivier Lacan. Keep a Changelog (keepachangelog.com)."
+      ],
+      "decisoes": [
+        "D14",
+        "D16"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "bitmask",
+      "nome": "Actions por bitmask ([Flags])",
+      "categoria": "componentes",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado",
+        "bks-sql": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Microsoft Learn — FlagsAttribute e diretrizes de enums.",
+        "Krzysztof Cwalina, Jeremy Barton e Brad Abrams. Framework Design Guidelines, 3ª ed. Addison-Wesley, 2020 — extensibilidade, selagem, enums de flags."
+      ],
+      "decisoes": [
+        "D20"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "data-referencia",
+      "nome": "Data de referência por provedor",
+      "categoria": "componentes",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "declarado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Microsoft Learn — TimeProvider (abstração de tempo do .NET 8+)."
+      ],
+      "decisoes": [
+        "D17"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "configuracao-externa",
+      "nome": "Configuração externalizada, segredo fora do repositório",
+      "categoria": "hospedagem",
+      "aplicacao": {
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Adam Wiggins. The Twelve-Factor App (12factor.net) — fator III, Config.",
+        "Microsoft Learn — Configuration in ASP.NET Core; Safe storage of app secrets in development (user-secrets)."
+      ],
+      "decisoes": [
+        "D06",
+        "D17"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "opentelemetry",
+      "nome": "OpenTelemetry embutido: ActivitySource, Meter e nomes públicos",
+      "categoria": "observabilidade",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "declarado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "OpenTelemetry — documentação oficial: traces, métricas e Semantic Conventions (atributo error.type).",
+        "Microsoft Learn — .NET distributed tracing (ActivitySource) e .NET metrics (Meter).",
+        "Charity Majors, Liz Fong-Jones e George Miranda. Observability Engineering. O'Reilly, 2022.",
+        "Vault: knowledge/wiki/patterns/distributed-tracing.md."
+      ],
+      "decisoes": [
+        "D07",
+        "D18",
+        "D22"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "telemetria-composta",
+      "nome": "Composição da telemetria pelo motor (AddBksEngineTelemetry)",
+      "categoria": "observabilidade",
+      "aplicacao": {
+        "bks-engine": "declarado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "OpenTelemetry — documentação oficial: traces, métricas e Semantic Conventions (atributo error.type).",
+        "Microsoft Learn — .NET distributed tracing (ActivitySource) e .NET metrics (Meter)."
+      ],
+      "decisoes": [
+        "D07"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "publicacao-release",
+      "nome": "Publicação: NuGet no GitLab e scripts SQL em artefato da mesma versão",
+      "categoria": "plataforma",
+      "aplicacao": {
+        "bks-engine": "declarado",
+        "bks-sql": "declarado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "GitLab — documentação oficial: NuGet packages in the Package Registry."
+      ],
+      "decisoes": [
+        "D08",
+        "D16"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "fitness-functions",
+      "nome": "Testes de arquitetura (fitness functions)",
+      "categoria": "testes",
+      "aplicacao": {
+        "bks-engine": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Neal Ford, Rebecca Parsons e Patrick Kua. Building Evolutionary Architectures. O'Reilly, 2017 — fitness functions.",
+        "Vault: knowledge/wiki/architecture/architecture-fitness-functions.md.",
+        "NetArchTest e ArchUnitNET — documentação oficial (alternativa de mercado aos detectores próprios do projeto)."
+      ],
+      "decisoes": [
+        "D08",
+        "D14"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "orcamento-comentario",
+      "nome": "Orçamento de comentário conferido por teste",
+      "categoria": "testes",
+      "aplicacao": {
+        "bks-engine": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "John Ousterhout. A Philosophy of Software Design. Yaknyam Press, 2018 — módulos profundos e os capítulos sobre comentários.",
+        "Robert C. Martin. Clean Code. Prentice Hall, 2008 — cap. 3 (Functions, “Flag Arguments”) e cap. 4 (Comments).",
+        "Vault: knowledge/wiki/sdd/definicoes-comentario.md."
+      ],
+      "decisoes": [
+        "D23"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "testcontainers",
+      "nome": "Integração com PostgreSQL real por Testcontainers",
+      "categoria": "testes",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-sql": "aplicado",
+        "bks-engine-sample-api": "parcial"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Testcontainers for .NET — documentação oficial (dotnet.testcontainers.org).",
+        "Vladimir Khorikov. Unit Testing Principles, Practices, and Patterns. Manning, 2020 — testes de integração com dependências gerenciadas.",
+        "Vault: knowledge/wiki/sdd/definicoes-teste.md."
+      ],
+      "decisoes": [
+        "D14",
+        "D19"
+      ],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "tdd",
+      "nome": "Teste antes da implementação (RED do LOOP-4)",
+      "categoria": "testes",
+      "aplicacao": {
+        "bks-engine": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Kent Beck. Test-Driven Development: By Example. Addison-Wesley.",
+        "Vault: knowledge/wiki/sdd/definicoes-teste.md."
+      ],
+      "decisoes": [],
+      "status": "ativo",
+      "desde": 1,
+      "alteracoes": []
+    }
+  ],
+  "historico": [
+    {
+      "versao": 1,
+      "data": "2026-11-24",
+      "entrou": [
+        "ocultacao-informacao",
+        "valor-nomeado",
+        "hexagonal",
+        "adr",
+        "linguagem-ubiqua",
+        "ddd-tatico",
+        "pipeline-explicito",
+        "etapas-numeradas",
+        "pipeline-orchestrator",
+        "txc",
+        "result-pattern",
+        "classificacao-erro",
+        "origem-application",
+        "encadeamento-guardas",
+        "vertical-slice",
+        "template-method",
+        "hierarquia-fechada",
+        "builder",
+        "factory",
+        "registry",
+        "composition-root",
+        "options-imutaveis",
+        "sessao-unidade-trabalho",
+        "stored-procedure-contrato",
+        "template-spt",
+        "controle-transacional-procedure",
+        "acesso-explicito",
+        "two-phase",
+        "compensacao",
+        "log-negocio-fonte-verdade",
+        "registro-duas-etapas",
+        "maquina-estados",
+        "concorrencia-banco",
+        "restricao-carrega-regra",
+        "catalogo-dados",
+        "erro-programacao-vs-recusa",
+        "instalacao-idempotente",
+        "schema-proprio",
+        "versionamento-esquema",
+        "verificacao-pos-deploy",
+        "migracoes-aditivas",
+        "comment-on",
+        "multi-tenant",
+        "idempotencia",
+        "cancelamento-timeout",
+        "recusa-concorrente",
+        "gestao-segredo",
+        "redacao-sensivel",
+        "ssl-obrigatorio",
+        "auth-injetavel",
+        "hash-senha",
+        "endpoint-fino",
+        "politica-erro-http",
+        "idempotency-key-header",
+        "contrato-json-schema",
+        "adaptador-padrao",
+        "superficie-aprovada",
+        "xml-doc",
+        "semver",
+        "bitmask",
+        "data-referencia",
+        "configuracao-externa",
+        "opentelemetry",
+        "telemetria-composta",
+        "publicacao-release",
+        "fitness-functions",
+        "orcamento-comentario",
+        "testcontainers",
+        "tdd",
+        "D01",
+        "D02",
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D07",
+        "D08",
+        "D09",
+        "D10",
+        "D11",
+        "D12",
+        "D13",
+        "D14",
+        "D15",
+        "D16",
+        "D17",
+        "D18",
+        "D19",
+        "D20",
+        "D21",
+        "D22",
+        "D23"
+      ],
+      "mudou": [],
+      "saiu": [],
+      "projetos_verificados": [
+        "bks-engine",
+        "bks-engine-sample-api",
+        "bks-sql"
+      ]
+    }
+  ]
+}

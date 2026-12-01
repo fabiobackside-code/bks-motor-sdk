@@ -3,8 +3,8 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-11-24, a 4a concluída: TASKs 059 a 087, com a execução validada de ponta a
-> ponta
+> Última atualização: 2026-11-24, a 4a concluída, o CONTEXT v20 com o ADR-055 e o primeiro parecer de
+> manutenibilidade; três correções da 4a antes da 4b
 
 ---
 
@@ -82,7 +82,7 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | **v19**, rascunho, de 2026-11-22; absorve os `ADR-053` e `ADR-054` e a 4a; as TASKs 060 a 075 são mais novas que ele, só pelo Status |
+| CONTEXT | **v20**, rascunho, de 2026-11-24; absorve a 4a concluída e o `ADR-055`; uma pergunta em aberto, a origem declarada pela `spt` |
 | PRD (documento de requisitos do produto) | **v12**, rascunho, de 2026-11-22, sobre o CONTEXT v19; a transação em quatro FEATs, o executor único e as declarações do catálogo; nenhuma pergunta em aberto |
 | FEAT das guardas | **concluída**: TASKs 001 a 028 |
 | FEAT de composição e sessão | **concluída**: TASKs 029 a 042 |
@@ -97,12 +97,45 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 
 ### Revisão do canônico e do PRD
 
-O CONTEXT v19 e o PRD v12 estão em rascunho, à espera da revisão do autor. Não bloqueia o loop da 4a,
-que já tem FEAT aprovada; a revisão vem antes do `/bks:spec` da 4b.
+O CONTEXT v20 e o PRD v12 estão em rascunho, à espera da revisão do autor; a revisão vem antes do
+`/bks:spec` da 4b. O PRD v12 foi escrito sobre o CONTEXT v19 e não tem o `ADR-055`.
 
-O `find specs decisions -newer docs/canonical/CONTEXT.md` acusa as TASKs 060 a 087, a `FEAT-composicao-e-sessao.md` e o `TEST-transacao-executor.md`, contra o CONTEXT
-v19. A mudança é o Status das tasks e o cenário 19 do `TEST`, sem contrato novo. O `VOCABULARIO.md` mudou como a FEAT manda. O `/bks:canonize` pode
-esperar a próxima rodada.
+### Três correções da 4a, antes da 4b
+
+O canonize de 2026-11-24 achou três pontos que a 4a entregou diferente do que o autor decidiu:
+
+- a exceção do executor do consumidor depois do `Execute` commitado não compensa; o `ADR-054` item 3
+  manda compensar;
+- a causa do `Cancel` no cancelamento da chamada é o `Business` padrão; o `ADR-055` manda um erro
+  `Infrastructure`, de código a fixar;
+- a recusa da aplicação sai com a origem `Engine`; o `ADR-055` cria a origem `Application`, valor novo
+  do `BksErrorOrigin`, que muda a superfície pública.
+
+Os três pedem uma emenda da FEAT da 4a, ou uma FEAT curta, com `TEST` e TASKs, antes da 4b. O parecer de
+manutenibilidade do componente confirmou os três no código, como os achados M01 a M03, e o da regra 67 como
+o M04.
+
+### Parecer de manutenibilidade: as três aplicações em Atenção
+
+O primeiro `/bks:maintainability`, de 2026-11-24 sobre o `df61e50`, deu:
+
+| Aplicação | Nota | Faixa | Confiança | Projeção do plano |
+|---|---|---|---|---|
+| `bks-engine`, componente | 61,0 | Atenção | Média | 85,5 com as ações 1 a 7 |
+| `bks-engine-sample-api`, API | 69,5 | Atenção | Alta | 87,0 |
+| `bks-sql`, scripts SQL | 64,5 | Atenção | Alta | 84,0 |
+
+A meta do release é 85 ou mais. Os achados mais graves fora das três correções:
+- no componente, o `SchemaReader` bloqueia com `GetAwaiter().GetResult()` no caminho da requisição;
+  há `bool` de modo em assinatura, contra o critério G11; e o `CompleteExecution` concentra nove
+  responsabilidades, onde a 4b vai entrar;
+- na API de exemplo, o `TValidation` chega sempre nulo aos executores, as consultas recusam com `RETURN`
+  e não com a exceção que o template manda, e cada `spt` repete de 75% a 85% do template;
+- no SQL, o `Cancel` da `spt` de estorno de exemplo grava `60999` na chave em vez do erro do motor; nenhum
+  teste confere as cópias do template; e o `verify.sql` confere só nomes.
+
+Os pareceres estão em `outputs/maintainability/`, e a fundamentação v1, em `outputs/references/`. O plano de
+cada parecer, ordenado por ganho ÷ esforço, é a fonte das tasks de melhoria; nenhuma foi especificada ainda.
 
 ### A origem declarada pela `spt` não chega ao erro
 
@@ -121,7 +154,7 @@ Não bloqueia a 064.
 
 ### Skills desatualizadas, fora do repositório
 
-O CONTEXT v19, em § Divergências com skills, registra dois aprendizados para quem mantém as skills: a
+O CONTEXT v20, em § Divergências com skills, registra dois aprendizados para quem mantém as skills: a
 `nqsdk` descreve a 2.x do NQuantic e não tem o 4.0.0; a `bks-dotnet-solutions` precisa mudar as regras
 14, 16 e 17 do modo TXC para o executor único, a chave opcional e a regra na `spt`. Não bloqueia nada
 aqui.
@@ -162,8 +195,12 @@ extensão de arquivo de chave. Para passar código assim, use um script num arqu
 
 ## Próximo passo
 
-1. **`/bks:canonize`**, para o CONTEXT v19 absorver a 4a; depois, revisar o CONTEXT e o PRD v12.
-2. **`/bks:spec` da 4b.** Depois dela, especificar e implementar as FEATs 4c e 4d, a de telemetria e a de
+1. **Ler os três pareceres** e decidir quais ações dos planos entram junto com as correções, antes da 4b.
+2. **Especificar as três correções da 4a**, em § O que trava, como emenda da FEAT ou FEAT curta, e
+   implementá-las pelo LOOP-4.
+3. **Revisar o CONTEXT v20** e responder a pergunta em aberto; depois, `/bks:prd` para o PRD absorver o
+   `ADR-055`.
+4. **`/bks:spec` da 4b.** Depois dela, especificar e implementar as FEATs 4c e 4d, a de telemetria e a de
    publicação e documentação. Só com as seis concluídas sai o 1.0.0.
 
 **Depois do 1.0.0:** SQL Server, como minor, pelos `ADR-035` e `ADR-041`.
@@ -171,7 +208,8 @@ extensão de arquivo de chave. Para passar código assim, use um script num arqu
 **Fora do motor:** a skill `nqsdk` descreve a 2.x do motor NQuantic. O aprendizado está em
 `docs/canonical/CONTEXT.md` § Divergências com skills, para quem mantém a skill.
 
-**Git:** as TASKs 070 a 076 estão no commit `33d3d92`, e as 077 a 082 no `77d4fd9`; as 083 a 087 estão no commit seguinte, da API de exemplo e do fecho da 4a.
+**Git:** as TASKs 070 a 076 estão no commit `33d3d92`, e as 077 a 082 no `77d4fd9`; as 083 a 087 no `df61e50`. O CONTEXT v20, o `ADR-055`, os pareceres de manutenibilidade, a fundamentação v1 e os scripts de medição
+estão no diretório de trabalho, sem commit.
 Nada foi enviado ao `origin`, que segue vazio. O branch local é `master`. O
 `outputs/run/status-canvas.md`, um espelho gerado e desatualizado do STATUS, segue sem rastreio, à espera
 de decisão do autor.
@@ -276,7 +314,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | ADR-006 | envelope com `data` único |
 | ADR-007 | `Register` implícito — **ajustado pelo ADR-050** |
 | ADR-008 | duas plataformas — **substituído pelo ADR-034** |
-| ADR-009 | erro — **parcialmente superseded pelo ADR-017** |
+| ADR-009 | erro — **parcialmente superseded pelo ADR-017; ajustado pelo ADR-055** |
 | ADR-010 | log em dois campos — **parcialmente superseded pelo ADR-016** |
 | ADR-011 | o cliente encadeia — **superseded pelo ADR-039** |
 | ADR-012 | três documentos — **substituído pelo ADR-034** |
@@ -322,6 +360,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | ADR-052 | o contrato das rotinas e da `spt` fechado para as TASKs do esquema |
 | **ADR-053** | **a transação em quatro FEATs e o contrato do executor** — parcialmente superseded pelo `ADR-054` |
 | **`ADR-054`** | **um executor só, e o catálogo decide log, idempotência e onde mora a regra** |
+| **`ADR-055`** | **a causa do cancelamento é `Infrastructure`, e o erro da aplicação tem origem `Application`** |
 
 ---
 
@@ -329,17 +368,19 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 
 | O que | Onde |
 |---|---|
-| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v19, rascunho**, em dia; critério em `docs/prompts/prompt-canonize-2026-11-22.md` |
+| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v20, rascunho**, em dia; critério em `docs/prompts/prompt-canonize-2026-11-24.md` |
 | PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v12, rascunho**, sobre o CONTEXT v19 |
-| Versões anteriores | `docs/history/` — CONTEXT v1 a v18, PRD v1 e v3 a v11, FEATs de guardas v1 |
+| Versões anteriores | `docs/history/` — CONTEXT v1 a v19, PRD v1 e v3 a v11, FEATs de guardas v1 |
 | Specs | `specs/features/FEAT-guardas-de-arquitetura.md` e `specs/features/FEAT-composicao-e-sessao.md` — **concluídas**; os dois `TEST` aprovados. `specs/features/FEAT-esquema-sql.md` — **concluída**; o `TEST` aprovado, com 21 cenários e 14 bordas |
 | Documentos normativos | `docs/canonical/PACOTES.md` (sem o cache distribuído; DI, `Npgsql` e `Testcontainers.PostgreSql` com versão) e `docs/canonical/VOCABULARIO.md` (34 tipos, 28 `entregue`) |
 | Código | `app/dotnet/` — solution, API de exemplo em `samples/Bks.Engine.Sample.Api/`, `Bks.Engine` com a composição em `Hosting/` e `Diagnostics/`, o resultado em `Sessions/Results/`, a sessão em `Sessions/`, as portas em `Extensibility/`, a abertura em `Internal/Session/`, as portas internas em `Internal/Ports/` e a política do PostgreSQL em `Internal/Database/PostgreSql/`, e `Internal/` no layout do 3.0.0; `Bks.Engine.Tests` com o leitor de documentos, as guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, baseline de pacotes, orçamento de comentário e vocabulário |
 | Scripts SQL | `app/sql/postgresql/` — `tables/`, `functions/`, `procedures/`, `version/`, `verify/`, `templates/`, `samples/` e `migrations/` vazia; o roteiro em `app/sql/README.md` |
 | Tasks | `specs/tasks/TASK-001` a `TASK-087` — concluídas da 4a pendentes; índice em `INDEX-transacao-executor.md` |
-| Decisões | `decisions/ADR-001.md` a `ADR-054.md` |
+| Decisões | `decisions/ADR-001.md` a `ADR-055.md` |
 | Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
-| Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-11-22.md` |
+| Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-11-24.md` |
+| Pareceres de manutenibilidade | `outputs/maintainability/`, de 2026-11-24; critério em `docs/prompts/prompt-maintainability-2026-11-24.md`, e os scripts de medição em `docs/prompts/maintainability-tools/` |
+| Fundamentação | `outputs/references/bks-motor-sdk_fundamentacao_v1_2026-11-24.html` e o catálogo JSON ao lado |
 | Motor de referência | `X:/2brains/repos/w3/nquantic` — colhido até o motor 4.0.0 (tag `v4.0.0`, `3177b08`), as decisões 078 a 114, 122 e 123 do NQuantic e o parecer de 2026-11-08 |
 
 ---

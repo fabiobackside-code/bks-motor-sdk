@@ -7,6 +7,38 @@
 
 ---
 
+## 2026-11-24 · Primeiro parecer de manutenibilidade: as três aplicações em Atenção
+
+O `/bks:maintainability` avaliou o `df61e50`, com a persona calibrada pelo vault. O componente ficou em 61,0,
+a API de exemplo em 69,5 e o SQL em 64,5, todos na faixa Atenção e sem premissa crítica violada. O parecer do
+componente confirmou no código as três correções que o canonize achou. A fundamentação v1 tem 69 conceitos,
+5 deles de estudo prioritário. Para a 4b, o próximo passo é decidir quais ações dos planos entram com as
+correções.
+
+### Consumo da sessão
+
+Acumulado da sessão, das TASKs 075 a 087 ao canonize e ao parecer de manutenibilidade.
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 722 | 316.588 | 771.110 | 79.593.282 | 80.681.702 | US$ 55,4261 |
+| **TOTAL** | **722** | **316.588** | **771.110** | **79.593.282** | **80.681.702** | **US$ 55,4261** |
+
+Os quatro agentes dos pareceres e da fundamentação somaram 1.079.989 tokens. Total do projeto no ledger:
+777.609.287 tokens, US$ 585,5192, estimados.
+
+---
+
+## 2026-11-24 · CONTEXT v20 e ADR-055: a 4a no canônico, e três correções antes da 4b
+
+O canonize absorveu a 4a concluída. Ao confrontar o que a implementação fixou sem regra da FEAT, o autor
+decidiu que a causa do cancelamento é `Infrastructure` e que o erro da aplicação tem origem
+`Application`, no `ADR-055`, que ajusta o `ADR-009`. Confirmou também que a exceção depois do `Execute`
+compensa, como o `ADR-054` já dizia. Os três pontos viram correção da 4a antes da 4b; fica uma pergunta em
+aberto, a origem declarada pela `spt`.
+
+---
+
 ## 2026-11-24 · TASK-087 concluída: a 4a fechada, validada de ponta a ponta
 
 Build e suíte limpos, `total: 458 · falhou: 0 · ignorados: 0`, e o `pack` com um pacote e um assembly. As

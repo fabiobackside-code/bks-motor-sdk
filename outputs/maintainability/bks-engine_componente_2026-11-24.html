@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parecer de Manutenibilidade — bks-engine — 2026-11-24</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1f; --muted: #5f6368; --border: #dcdcd8;
+    --accent: #1f5fa8; --ok: #1e7b3c; --warn: #b26a00; --bad: #b3261e;
+    --ok-bg: #e6f4ea; --warn-bg: #fff4e0; --bad-bg: #fce8e6; --na-bg: #eeeeec;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121214; --surface: #1c1c1f; --text: #ececec; --muted: #a0a0a6; --border: #333338;
+      --accent: #7fb0ec; --ok: #6fcf8f; --warn: #f0b45a; --bad: #f28b82;
+      --ok-bg: #16301f; --warn-bg: #352812; --bad-bg: #3a1a18; --na-bg: #2a2a2e;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.7rem; margin: 0 0 4px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--border); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  .meta { color: var(--muted); font-size: .9rem; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; }
+  .resumo { display: grid; grid-template-columns: 220px 1fr; gap: 20px; align-items: center; margin-top: 20px; }
+  @media (max-width: 700px) { .resumo { grid-template-columns: 1fr; } }
+  .nota { text-align: center; }
+  .nota .valor { font-size: 3.4rem; font-weight: 700; line-height: 1; }
+  .nota .faixa { display: inline-block; margin-top: 8px; padding: 3px 12px; border-radius: 99px; font-weight: 600; font-size: .9rem; }
+  .faixa-excelente { background: var(--ok-bg); color: var(--ok); }
+  .faixa-bom { background: var(--ok-bg); color: var(--ok); }
+  .faixa-atencao { background: var(--warn-bg); color: var(--warn); }
+  .faixa-critico { background: var(--bad-bg); color: var(--bad); }
+  .tbl { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); font-size: .92rem; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--na-bg); font-weight: 600; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .86em;
+         background: var(--na-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  .barra { position: relative; height: 10px; width: 120px; background: var(--na-bg); border-radius: 5px; }
+  .barra::after { content: ""; position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--accent);
+                  width: calc((var(--v) / 5) * 100%); }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: .8rem; font-weight: 600; }
+  .ok { background: var(--ok-bg); color: var(--ok); }
+  .nok { background: var(--bad-bg); color: var(--bad); }
+  .na { background: var(--na-bg); color: var(--muted); }
+  .sev-alta { background: var(--bad-bg); color: var(--bad); }
+  .sev-media { background: var(--warn-bg); color: var(--warn); }
+  .sev-baixa { background: var(--na-bg); color: var(--muted); }
+  .calc { font-family: ui-monospace, Consolas, monospace; white-space: pre-wrap; font-size: .9rem; }
+  ul { padding-left: 20px; }
+  footer { margin-top: 48px; color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>Parecer de Manutenibilidade — bks-engine (<code>Bks.Engine</code>)</h1>
+  <div class="meta">
+    Tipo: <strong>Biblioteca/SDK/componente</strong> ·
+    Data: <strong>2026-11-24</strong> ·
+    Versão analisada: <code>df61e50</code> (branch <code>master</code>), árvore <code>app/dotnet/src/Bks.Engine</code> = <code>8cb3453</code>, sem alteração local ·
+    Avaliador: avaliador automatizado ·
+    Unidade analisada: superfície pública — 28 tipos públicos e 155 membros aprovados, seis interfaces <code>IBks*</code>, <code>BksEngineOptions</code> e as extensões <code>AddBks*</code>, sob a ótica de quem evolui o motor e de quem o consome
+  </div>
+  <div class="meta">
+    Persona: calibrada pelo vault <code>X:/2brains</code> (<code>workbench/profile.md</code>; wiki <code>knowledge/wiki/architecture/architecture-fitness-functions.md</code>, <code>hexagonal-architecture.md</code> e <code>knowledge/wiki/patterns/txc-transaction-context.md</code>) ·
+    Base de comparação: nenhuma — primeiro parecer ·
+    Limiares adotados: A2 — nota 4 quando ≥ 75% dos métodos têm ≤ 15 linhas, ≤ 4 pontos de decisão e ≤ 4 parâmetros e nenhum passa de 30 linhas; nota 5 a partir de 90%. A3 — saltos são as passagens entre métodos do motor, de <code>IBksSession.ExecuteAsync</code> até a chamada ao driver. A6 — conta só arquivos de <code>src/</code>; lista aprovada, documentação e testes são citados à parte
+  </div>
+  <div class="meta">Código ignorado: <code>bin/</code>, <code>obj/</code>, <code>.gitkeep</code>. A suíte <code>tests/Bks.Engine.Tests/</code> entra só como evidência. A API de exemplo <code>samples/Bks.Engine.Sample.Api/</code> entra só como ótica de quem consome; ela tem parecer próprio. Os scripts SQL de <code>app/sql/</code> entram só como contrato da <code>spt</code>.</div>
+</header>
+
+<!-- 1. RESUMO -->
+<section>
+  <div class="card resumo">
+    <div class="nota">
+      <div class="valor">61,0</div>
+      <div class="meta">de 100</div>
+      <div class="faixa faixa-atencao">Atenção</div>
+      <div class="meta" style="margin-top:8px">Confiança: <strong>Média</strong></div>
+    </div>
+    <div>
+      <p><strong>Precisa de pareamento nas primeiras mudanças.</strong> A base ponderada é 71,0, na faixa Bom; duas premissas do projeto violadas tiram 10 pontos. A estrutura é sólida: guardas de arquitetura, superfície pequena e todo método com até 30 linhas. O custo para o pleno está no caminho da compensação e no núcleo que vai receber a 4b.</p>
+      <p>Principais causas da nota:</p>
+      <ol>
+        <li><strong>A8, erro e compensação (nota 3).</strong> A exceção do executor do consumidor depois do <code>Execute</code> commitado não compensa e sai como <code>50002</code> (<code>BksTransactionalExecutor.cs:62</code>, <code>CompleteExecution.cs:42</code>), contra o ADR-054, item 3. A causa do <code>Cancel</code> no cancelamento é o <code>Business</code> padrão (<code>CompleteExecution.cs:161</code>), contra o ADR-055.</li>
+        <li><strong>Duas premissas violadas, −10.</strong> P07: bloqueio síncrono sobre assíncrono no <code>SchemaReader.cs:18</code>, no caminho da requisição. PU05: <code>bool</code> de modo atravessando assinatura em <code>ActionMask.cs:15</code> e <code>SptReply.cs:14</code>, critério G11 do ADR-041.</li>
+        <li><strong>A3, A4 e A6, nota 3 a 4.</strong> O caminho até o driver está no teto de sete saltos, dois deles finos. A compensação passa por <code>Func</code> de ordem superior e closures (<code>ActionGateway.cs:40-44</code>). O <code>CompleteExecution</code> concentra nove responsabilidades e é onde a 4b vai entrar.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- 2. PREMISSAS -->
+<section>
+  <h2>1. Premissas</h2>
+  <p class="meta">P01–P14 valem para todo tipo; P15–P18, para componentes. As PU vêm do arquivo de instruções da raiz do projeto e dos critérios de construção do ADR-041 §4, verificados na entrega. Nenhuma PU foi declarada crítica, e por isso cada uma vale −5.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>ID</th><th>Premissa</th><th>Situação</th><th>Evidência</th></tr></thead>
+    <tbody>
+      <tr><td>P01</td><td>Domínio sem infraestrutura</td><td><span class="tag ok">Atende</span></td><td><code>Internal/Domain/ActionMask.cs:1-3</code> usa só <code>System.Numerics</code> e <code>Bks.Engine.Sessions.*</code>; <code>DomainPurityTests</code> verde (medido).</td></tr>
+      <tr><td>P02</td><td>Dados só por port + adapter</td><td><span class="tag ok">Atende</span></td><td><code>Internal/Ports/ICatalogReader.cs</code>, <code>ISptRunner.cs</code>, <code>IIdempotencyStore.cs</code>; implementações só em <code>Internal/Database/PostgreSql/</code>; <code>TransportBoundaryTests</code> confina <code>Npgsql</code> e <code>Dapper</code>.</td></tr>
+      <tr><td>P03</td><td>SQL parametrizado</td><td><span class="tag ok">Atende</span></td><td><code>PostgreSqlSptRunner.cs:84-85</code> liga cada parâmetro por nome e tipo; <code>PostgreSqlCatalogReader.cs:20,36</code> usa <code>@code</code>. O nome da <code>spt</code> entra no texto do <code>CALL</code> (<code>PostgreSqlSptRunner.cs:56-57</code>), mas vem do catálogo, não do cliente, e passa antes pela regex de <code>PostgreSqlCatalogReader.cs:53</code>.</td></tr>
+      <tr><td>P04</td><td>Nenhum segredo em código ou configuração</td><td><span class="tag ok">Atende</span></td><td>A string de conexão vem só da porta (<code>BksSessionFactory.cs:86-97</code>); <code>BksSecret.ToString()</code> devolve <code>***</code> (<code>BksSecret.cs:21</code>). As strings de conexão com host fictício em <code>SessionTelemetryTests.cs:118</code> e <code>ConnectionPolicyTests.cs:47</code> são dado de teste.</td></tr>
+      <tr><td>P05</td><td>Cofre com adapter único, cache e renovação</td><td><span class="tag na">Não se aplica</span></td><td>O componente não acessa cofre: declara a porta <code>IBksSecretProvider</code>, que o consumidor implementa.</td></tr>
+      <tr><td>P06</td><td>Ciclo de vida de conexão e transação explícito</td><td><span class="tag ok">Atende</span></td><td><code>SessionConnection.cs:21-44</code> abre no primeiro pedido e fecha no descarte; <code>BksSession.cs:62-69</code> fecha a conexão antes do escopo. A transação ACID é da <code>spt</code>.</td></tr>
+      <tr><td>P07</td><td>I/O assíncrono e cancelável</td><td><span class="tag nok">Não atende</span></td><td><code>SchemaReader.cs:18</code> — <code>JsonSchema.FromJsonAsync(text).GetAwaiter().GetResult()</code>, sem <code>CancellationToken</code>, chamado no caminho da requisição (<code>MessageContract.cs:20,27,41</code>). As demais portas são assíncronas e canceláveis (<code>PortPurityTests</code>). Achado M05.</td></tr>
+      <tr><td>P08</td><td>Workers: falha por item e parada graciosa</td><td><span class="tag na">Não se aplica</span></td><td>Biblioteca, sem laço próprio.</td></tr>
+      <tr><td>P09</td><td>OpenTelemetry com nomes padronizados e correlação</td><td><span class="tag ok">Atende</span></td><td>Nomes em <code>Diagnostics/BksDiagnostics.cs</code>; <code>CorrelationId</code>, <code>TraceId</code> e <code>SpanId</code> no contexto e na <code>spt</code> (<code>CompleteExecution.cs:185-187</code>, <code>PostgreSqlSptRunner.cs:79-81</code>). O motor não configura exporter (<code>BksEngineServiceCollectionExtensions.cs:48-49</code>); log é do host.</td></tr>
+      <tr><td>P10</td><td>Configuração validada na inicialização</td><td><span class="tag ok">Atende</span></td><td><code>BksEngineServiceCollectionExtensions.cs:140-151</code> valida as options na composição e recusa com <code>BksCompositionException</code>.</td></tr>
+      <tr><td>P11</td><td>Health checks separados</td><td><span class="tag na">Não se aplica</span></td><td>Sem host.</td></tr>
+      <tr><td>P12</td><td>Contêiner sem root</td><td><span class="tag na">Não se aplica</span></td><td>Sem contêiner próprio.</td></tr>
+      <tr><td>P13</td><td>Contrato pequeno, versionado e documentado</td><td><span class="tag ok">Atende (decisão registrada)</span></td><td>28 tipos públicos; XML doc obrigatória (<code>Bks.Engine.csproj:7</code>, com warning como erro em <code>Directory.Build.props:5</code>); lista aprovada conferida por teste. O ADR-041 §2 põe <code>CHANGELOG.md</code> e versão no fecho do 1.0.0; ver M13.</td></tr>
+      <tr><td>P14</td><td>Testes de domínio e de integração dos adapters</td><td><span class="tag ok">Atende</span></td><td>458 testes, 0 falhas (medido); Testcontainers com <code>postgres:18-alpine</code> (<code>Sql/PostgreSqlFixture.cs:10</code>) para o adaptador e as rotinas.</td></tr>
+      <tr><td>P15</td><td>Quebra de contrato só com major</td><td><span class="tag ok">Atende</span></td><td>Nada publicado. <code>ApprovedSurfaceTests</code> confere 155 membros contra <code>tests/Bks.Engine.Tests/PublicApi/Bks.Engine.publicapi.txt</code>; as quebras pré-1.0 estão registradas (ADR-054, ADR-055).</td></tr>
+      <tr><td>P16</td><td>Extensão por interface documentada, com padrão</td><td><span class="tag ok">Atende</span></td><td>Quatro portas com padrão (<code>BksEngineServiceCollectionExtensions.cs:41-43</code>; data de referência nula sem provedor) e troca <code>AddBks*&lt;T&gt;</code> (<code>README.md:83-96</code>). O exemplo mostra só o registro; ver M08.</td></tr>
+      <tr><td>P17</td><td>Tipo fora do contrato fora da superfície</td><td><span class="tag ok">Atende</span></td><td>49 tipos internos contra 28 públicos (medido); <code>InternalsVisibleTo</code> só para <code>Bks.Engine.Tests</code> (<code>Bks.Engine.csproj:12</code>); <code>InternalPlacementTests</code>.</td></tr>
+      <tr><td>P18</td><td>Registro único com opções validadas</td><td><span class="tag ok">Atende</span></td><td><code>AddBksEngine</code> recusa options inválidas e a segunda chamada (<code>BksEngineServiceCollectionExtensions.cs:25-51</code>).</td></tr>
+      <tr><td>PU01</td><td>Sem MediatR ou dispatcher; pipeline explícito</td><td><span class="tag ok">Atende</span></td><td><code>CompleteExecution.cs:26-51</code> conduz em sequência; nenhum pacote de dispatcher (<code>Bks.Engine.csproj:16-20</code>).</td></tr>
+      <tr><td>PU02</td><td>Result Pattern; exceção só para erro de programação</td><td><span class="tag ok">Atende</span></td><td><code>BksResult.cs</code>; as exceções públicas são <code>BksCompositionException</code> na composição e <code>ArgumentException</code> em <code>BksActionMessage.From</code>.</td></tr>
+      <tr><td>PU03</td><td>Sessão ao driver em até sete saltos, nenhum só repassando (ADR-039 §10, ADR-041 §4)</td><td><span class="tag ok">Atende</span></td><td>Medido: <code>ExecutionPathTests</code> acha seis métodos do motor entre a sessão e o runner, sete passagens; tabela em <code>ARCHITECTURE.md:656-665</code>. No limite: ver M15.</td></tr>
+      <tr><td>PU04</td><td>Método do motor com até 30 linhas (ADR-041 §4)</td><td><span class="tag ok">Atende</span></td><td>Medido: 172 de 172 métodos com até 30 linhas; o maior tem 30 (<code>PostgreSqlIdempotencyStore.cs:43</code>).</td></tr>
+      <tr><td>PU05</td><td>Nenhum <code>bool</code> de modo atravessando assinatura: valor nomeado (ADR-041 §4, G11)</td><td><span class="tag nok">Não atende</span></td><td><code>ActionMask.cs:15</code> — <code>Compose(BksAction action, bool writesLog, bool ruleInSpt)</code>; <code>SptReply.cs:14</code> — <code>Translate&lt;T&gt;(BksAction action, bool writesLog, SptOutcome outcome)</code>. Achado M06.</td></tr>
+      <tr><td>PU06</td><td>O runner devolve o estado; o contexto é somente leitura (ADR-041 §4)</td><td><span class="tag ok">Atende</span></td><td><code>SptOutcome</code> em <code>ISptRunner.cs:27</code>; <code>BksTransactionContext.cs</code> só com <code>init</code>.</td></tr>
+      <tr><td>PU07</td><td>Conversão por <code>object</code> só em método nomeado, com guarda (ADR-041 §4)</td><td><span class="tag ok">Atende</span></td><td><code>TransactionRegistration.cs:44-46</code> é o ponto único. O tipo é garantido pela restrição de <code>.Executor&lt;T&gt;()</code> (<code>BksTransactionBuilder.cs:30-31</code>). O downcast da conexão está em M18.</td></tr>
+      <tr><td>PU08</td><td>Integração real por Testcontainers em todo adaptador (ADR-041 §4)</td><td><span class="tag ok">Atende</span></td><td><code>tests/Bks.Engine.Tests/Internal/Database/PostgreSql/</code> e <code>tests/Bks.Engine.Tests/Sql/</code>.</td></tr>
+      <tr><td>PU09</td><td>Guardas: tipo interno em <code>Internal/</code>, espelho da suíte, XML doc, comentário de até 5 linhas</td><td><span class="tag ok">Atende</span></td><td>Medido: <code>InternalPlacementTests</code>, <code>SuiteMirrorTests</code>, <code>ApprovedSurfaceTests</code> e <code>CommentBudgetTests</code> verdes.</td></tr>
+      <tr><td>PU10</td><td><code>README.md</code> e <code>ARCHITECTURE.md</code> como item de DoD (instruções da raiz do projeto)</td><td><span class="tag ok">Atende</span></td><td>Os dois existem e cobrem a 4a; as defasagens estão em M08 e M12.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 3. EIXOS -->
+<section>
+  <h2>2. Eixos</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Eixo</th><th class="num">Peso</th><th class="num">Nota</th><th></th><th>Âncora mais próxima</th><th>Medido / estimado</th><th>Evidência principal</th></tr></thead>
+    <tbody>
+      <tr><td>A1. Nomes e linguagem do domínio</td><td class="num">8</td><td class="num">4</td><td><div class="barra" style="--v:4"></div></td><td>Entre 3 e 5: termos do domínio do motor (<code>Envelope</code>, <code>Seed</code>, <code>Action</code>, <code>Catalog</code>, <code>Spt</code>, <code>Idempotency</code>) em todo o código</td><td>Estimado</td><td><code>VocabularyTests</code> confere cada tipo público contra <code>VOCABULARIO.md</code>. Métodos privados com nome de estado (<code>RuledAsync</code>, <code>Replied</code>) escondem que fazem I/O (M20).</td></tr>
+      <tr><td>A2. Tamanho e complexidade</td><td class="num">8</td><td class="num">4</td><td><div class="barra" style="--v:4"></div></td><td>Entre 3 e 5: 86,0% dos métodos com ≤ 15 linhas; 80,8% nos três limites do nível 5</td><td>Medido</td><td><code>measure_methods.py</code>: 172 métodos, 100% com ≤ 30 linhas, 97,7% com ≤ 4 parâmetros, 91,9% com ≤ 4 decisões; o maior tem 30 linhas. O máximo de 14 decisões é o <code>switch</code> de tipos de <code>ContractMatcher.cs:54</code>, de leitura linear.</td></tr>
+      <tr><td>A3. Profundidade de indireção</td><td class="num">8</td><td class="num">3</td><td><div class="barra" style="--v:3"></div></td><td>5 a 7 saltos, cada camada com papel claro</td><td>Medido</td><td>Sete passagens de <code>BksSession.ExecuteAsync</code> ao <code>PostgreSqlSptRunner.RunAsync</code> (<code>ExecutionPathTests</code>; <code>ARCHITECTURE.md:656-665</code>). Duas são finas: <code>TransactionRegistration.cs:44-46</code> só converte o tipo, e o <code>ExecuteAsync</code> padrão só chama o delegate (M15).</td></tr>
+      <tr><td>A4. Aderência ao repertório</td><td class="num">10</td><td class="num">4</td><td><div class="barra" style="--v:4"></div></td><td>Entre 3 e 5: poucas construções fora do repertório, isoladas, quase todas explicadas</td><td>Estimado</td><td><code>measure_surface.py</code>: 7 usos de reflexão (5 em <code>Internal/Contract/</code>), 6 de <code>Interlocked</code>, 1 de variância explícita e 1 <code>Func</code> de ordem superior. A reflexão e a marca concorrente estão explicadas no <code>ARCHITECTURE.md</code>; a composição de delegates da compensação não está (M09, M14).</td></tr>
+      <tr><td>A5. Fronteiras</td><td class="num">6</td><td class="num">5</td><td><div class="barra" style="--v:5"></div></td><td>Domínio puro; ports pequenos; regras verificadas por teste</td><td>Medido</td><td>Guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública e tipo interno no lugar, todas verdes. <code>public</code> × <code>internal</code>: nenhum tipo interno aparece em assinatura pública; <code>BksExecutor.cs:18</code> usa <code>ActionGateway</code> só em membro <code>internal</code>.</td></tr>
+      <tr><td>A6. Localidade de mudança</td><td class="num">8</td><td class="num">3</td><td><div class="barra" style="--v:3"></div></td><td>4 a 7 arquivos, com caminho previsível</td><td>Estimado</td><td>Cenários da seção 4: 2 a 3, 5, 8 a 9 e 2 + pasta nova arquivos de <code>src/</code>. A 4b espalha por <code>Pipeline</code>, <code>Ports</code>, <code>Database</code>, <code>Hosting</code> e <code>Diagnostics</code>, e passa pelo <code>CompleteExecution</code>, que concentra nove papéis (M10). Contagem de referências medida por <code>measure_references.py</code>.</td></tr>
+      <tr><td>A7. Testabilidade</td><td class="num">10</td><td class="num">4</td><td><div class="barra" style="--v:4"></div></td><td>Entre 3 e 5: testes como especificação, kits de dublê, integração real</td><td>Medido</td><td><code>dotnet test</code>: 458 testes, 0 falhas, 1 min 17 s. 8.865 linhas de teste para 2.759 de código; <code>PipelineTestKit</code> dubla as portas internas. O consumidor dubla <code>IBksSessionFactory</code> e <code>IBksSession</code>. Faltam o teste da exceção depois do <code>Execute</code> e o da fonte do erro da <code>spt</code> (M11).</td></tr>
+      <tr><td>A8. Consistência e tratamento de erros</td><td class="num">6</td><td class="num">3</td><td><div class="barra" style="--v:3"></div></td><td>Padrão definido, com exceções</td><td>Estimado</td><td>Padrão único <code>BksResult</code>/<code>BksError</code>, com par técnico e reportável. As exceções: a exceção depois do <code>Execute</code> não compensa (M01, Alta); a causa do cancelamento é <code>Business</code> (M02); o <code>SchemaReader</code> engole a exceção (M05); há códigos fora das fábricas de erro (M18).</td></tr>
+      <tr><td>A9. Operabilidade e observabilidade</td><td class="num">4</td><td class="num">4</td><td><div class="barra" style="--v:4"></div></td><td>Entre 3 e 5: spans padronizados e correlação; métrica só da sessão</td><td>Medido</td><td><code>ExecutionTelemetryTests</code> e <code>SessionTelemetryTests</code> conferem nomes e eventos. Há duas instâncias de <code>ActivitySource</code> com o mesmo nome (M17). A métrica da transação é da FEAT de telemetria, ainda não feita.</td></tr>
+      <tr><td>A10. Documentação do porquê</td><td class="num">10</td><td class="num">4</td><td><div class="barra" style="--v:4"></div></td><td>Entre 3 e 5: README de uso, ARCHITECTURE com a razão de cada decisão, 55 ADRs</td><td>Estimado</td><td><code>ARCHITECTURE.md</code> (902 linhas) cita o ADR de cada decisão; a XML doc é obrigatória. O <code>README.md:6-8</code> diz que a sessão ainda não executa transação (M08), e a tabela de saltos e a causa do cancelamento no <code>ARCHITECTURE.md</code> estão defasadas (M12).</td></tr>
+      <tr><td>A11. Duplicação vs. abstração</td><td class="num">4</td><td class="num">4</td><td><div class="barra" style="--v:4"></div></td><td>Entre 3 e 5: duplicação baixa; interfaces internas justificadas pela suíte</td><td>Estimado</td><td>Gravação do evento de erro idêntica em <code>SessionTelemetry.cs:48-65</code> e <code>TransactionTelemetry.cs:52-69</code>; reportável criado em dois lugares (M16). As interfaces de implementação única (<code>IContractMatcher</code>, <code>IInFlightMark</code>, <code>IConnectionPolicy</code>) são as que a suíte dubla (<code>ARCHITECTURE.md</code> § 2).</td></tr>
+      <tr><td>A12. Superfície pública e extensibilidade</td><td class="num">18</td><td class="num">4</td><td><div class="barra" style="--v:4"></div></td><td>Entre 3 e 5: superfície mínima, interfaces de 1 a 3 membros, padrão e exemplo, compatibilidade por ferramenta</td><td>Medido</td><td>28 tipos e 155 membros conferidos por teste. Faltam a origem <code>Application</code> (M03), uma forma de levar a fonte declarada pela <code>spt</code> ao <code>BksError</code> (M04) e um catálogo público dos códigos de erro (M07).</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 4. CÁLCULO -->
+<section>
+  <h2>3. Cálculo da nota</h2>
+  <div class="card calc">Base = Σ peso × (nota − 1) / 4    (pesos de Biblioteca, SDK ou componente)
+= A1 8×(4−1)/4 + A2 8×(4−1)/4 + A3 8×(3−1)/4 + A4 10×(4−1)/4
++ A5 6×(5−1)/4 + A6 8×(3−1)/4 + A7 10×(4−1)/4 + A8 6×(3−1)/4
++ A9 4×(4−1)/4 + A10 10×(4−1)/4 + A11 4×(4−1)/4 + A12 18×(4−1)/4
+= 6,0 + 6,0 + 4,0 + 7,5 + 6,0 + 4,0 + 7,5 + 3,0 + 3,0 + 7,5 + 3,0 + 13,5
+= 71,0
+
+Premissas críticas violadas (P01, P03, P04, P05, P15): nenhuma → sem limite de 40
+Demais premissas violadas: P07, PU05 → −10
+Pesos redistribuídos: nenhum; os doze eixos foram avaliados
+
+Nota final = 71,0 − 10 = 61,0 → Atenção
+
+Confiança: 6 de 12 eixos medidos (A2, A3, A5, A7, A9, A12) = 50%, e todas as premissas críticas avaliadas → Média</div>
+
+  <h3>Registro da medição</h3>
+  <p class="meta">Scripts em <code>docs/prompts/maintainability-tools/</code>, rodados da raiz do projeto, com <code>PYTHONIOENCODING=utf-8</code> (Python 3.10.4, SDK .NET 10.0.404). A régua de cada script está no cabeçalho dele.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Comando</th><th>Resultado</th></tr></thead>
+    <tbody>
+      <tr><td><code>dotnet build Bks.Engine.slnx</code> (em <code>app/dotnet/</code>)</td><td>0 avisos, 0 erros</td></tr>
+      <tr><td><code>dotnet test --solution Bks.Engine.slnx</code> (Docker local, Testcontainers)</td><td>total 458, falhou 0, ignorados 0, 1 min 17 s</td></tr>
+      <tr><td><code>python docs/prompts/maintainability-tools/measure_methods.py app/dotnet/src/Bks.Engine --top 15</code></td><td>172 métodos; ≤ 15 linhas 86,0%; ≤ 30 linhas 100%; ≤ 4 parâmetros 97,7%; ≤ 4 decisões 91,9%; aninhamento ≤ 1 93,6%; os três limites do nível 5 80,8%; máximo 30 linhas, 6 parâmetros (construtores de <code>BksRequestHeader</code> e <code>BksError</code>)</td></tr>
+      <tr><td><code>python docs/prompts/maintainability-tools/measure_surface.py app/dotnet/src/Bks.Engine app/dotnet/tests/Bks.Engine.Tests/PublicApi/Bks.Engine.publicapi.txt</code></td><td>77 tipos de topo: 28 públicos, 49 internos; lista aprovada 155 (T 28, M 39, P 48, F 40); genéricos públicos de aridade 3: <code>BksTransactionBuilder</code>, <code>BksTransactionalExecutor</code>; interfaces públicas de 1 a 3 membros; fora do repertório: reflexão 7, <code>object</code> 6, bloqueio síncrono 1, <code>catch (Exception)</code> 8, <code>Interlocked</code> 6, variância 1, <code>Func</code> de ordem superior 1</td></tr>
+      <tr><td><code>python docs/prompts/maintainability-tools/measure_references.py app/dotnet BksErrorOrigin CancellationCause Reportable BksError PostgreSqlConnection BksDatabase ISptRunner ICatalogReader IIdempotencyStore ActionGateway</code></td><td><code>BksErrorOrigin</code> em 11 arquivos de <code>src/</code>, 6 de teste, 1 do exemplo; <code>BksError</code> em 22 de <code>src/</code>; <code>PostgreSqlConnection</code> em 4; <code>BksDatabase</code> em 3</td></tr>
+      <tr><td><code>python docs/prompts/maintainability-tools/measure_references.py app/dotnet --hotspots --top 12</code></td><td>68 arquivos com histórico em 14 commits; o máximo é 3 commits (<code>CompleteExecution.cs</code>, <code>BksTransactionalExecutor.cs</code>, <code>BksSession.cs</code>, entre outros). Histórico curto: sinal fraco de hotspot</td></tr>
+      <tr><td><code>git rev-parse HEAD:app/dotnet/src/Bks.Engine</code></td><td><code>8cb3453b0f7fb10b28c97c936b90046e27577f6c</code>, para reaproveitar as medições se a árvore não mudar</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 5. CENÁRIOS DE MUDANÇA -->
+<section>
+  <h2>4. Cenários de mudança</h2>
+
+  <h3>Cenário 1 — Compensar a exceção do executor depois do <code>Execute</code> commitado <span class="tag na">informado pelo projeto (STATUS, "O que trava"; ADR-054, item 3)</span></h3>
+  <ul>
+    <li><strong>Arquivos afetados (2 a 3 em <code>src/</code>):</strong> <code>Sessions/Transactions/BksTransactionalExecutor.cs</code> (o <code>catch</code> de <code>RunAsync</code>), <code>Internal/Pipeline/TransactionErrors.cs</code> (a causa) e, se a decisão do <code>Confirm</code> pedir, <code>Internal/Pipeline/ActionGateway.cs</code> (<code>ShouldCompensate</code>). Fora de <code>src/</code>: <code>CompensationTests.cs</code>, <code>ExecutorFlowTests.cs</code>, <code>README.md</code> § Compensação e <code>ARCHITECTURE.md</code> § A compensação.</li>
+    <li><strong>Caminho de leitura (4 saltos):</strong> <code>BksSession.ExecuteAsync</code> → <code>CompleteExecution.ExecuteAsync</code> (onde a exceção vira <code>50002</code>, linha 42) → <code>TransactionRegistration.RunAsync</code> → <code>BksTransactionalExecutor.RunAsync</code> (o filtro da linha 62) → <code>ActionGateway.ShouldCompensate</code>.</li>
+    <li><strong>Fora do repertório no caminho:</strong> filtro de exceção com estado (<code>when (ct.IsCancellationRequested &amp;&amp; gateway.ShouldCompensate(null))</code>) e o <code>CompensateAsync</code> que recebe dois <code>Func</code> (<code>ActionGateway.cs:40-44</code>).</li>
+    <li><strong>Riscos de regressão:</strong> compensar duas vezes quando o próprio <code>CancelAsync</code> lança; compensar a exceção depois de o <code>Confirm</code> commitar, que o ADR-039 §2 manda devolver como sucesso; quebrar a ordem de captura com a <code>OperationCanceledException</code>; a chave em 3 passar a vir da etapa 2 do log, e não do motor.</li>
+  </ul>
+
+  <h3>Cenário 2 — Causa <code>Infrastructure</code> no cancelamento, origem <code>Application</code> e fonte declarada pela <code>spt</code> <span class="tag na">informado pelo projeto (STATUS; ADR-055; regra 67)</span></h3>
+  <ul>
+    <li><strong>Arquivos afetados (5 em <code>src/</code>):</strong> <code>Sessions/Results/BksErrorOrigin.cs</code>, <code>Sessions/Results/BksError.cs</code>, <code>Internal/Pipeline/TransactionErrors.cs</code>, <code>Internal/Pipeline/CompleteExecution.cs</code> (linha 161, a causa entregue ao gateway) e <code>Internal/Pipeline/SptReply.cs</code> (<code>DeclaredError</code> sem <code>Source</code>, linha 64). Fora de <code>src/</code>: <code>Bks.Engine.publicapi.txt</code>, <code>VOCABULARIO.md</code>, <code>samples/…/Gym/StudentExecutor.cs:26</code> e os executores da suíte que usam <code>Engine</code>.</li>
+    <li><strong>Caminho de leitura (3 saltos):</strong> <code>CompleteExecution.RunExecutorAsync</code> → <code>ActionGateway.CancellationCause</code> → <code>BksTransactionalExecutor.RunAsync</code>; para a fonte, <code>ActionGateway.Replied</code> → <code>SptReply.Translate</code> → <code>SptReply.ErrorOf</code>.</li>
+    <li><strong>Fora do repertório no caminho:</strong> <code>[CallerMemberName]</code> e <code>[CallerFilePath]</code> no construtor público de <code>BksError</code>.</li>
+    <li><strong>Riscos de regressão:</strong> mudança de superfície (valor novo de enum e membro novo em <code>BksError</code>); a <code>spt</code> lê o <code>type</code> da causa como texto no <code>Cancel</code> (<code>BksTransactionEnvelope.cs:33-37</code>) e passa a receber <code>Infrastructure</code>; o par reportável depende de existir um <code>Business</code> na coleção (<code>CompleteExecution.cs:203-206</code>).</li>
+  </ul>
+
+  <h3>Cenário 3 — A 4b: replay da resposta guardada e cache da idempotência <span class="tag na">proposto pelo avaliador, a partir do roteiro do STATUS e dos ADR-036 e ADR-053</span></h3>
+  <ul>
+    <li><strong>Arquivos afetados (8 a 9 em <code>src/</code>, estimado):</strong> <code>Internal/Pipeline/CompleteExecution.cs</code> (<code>PrepareAsync</code>, <code>ClaimAsync</code> e o atalho do replay antes do executor), <code>Internal/Ports/IIdempotencyStore.cs</code>, <code>Internal/Database/PostgreSql/PostgreSqlIdempotencyStore.cs</code>, <code>Hosting/BksEngineOptions.cs</code>, <code>Hosting/BksEngineServiceCollectionExtensions.cs</code>, uma porta de cache e o padrão dela, <code>Diagnostics/BksDiagnostics.cs</code> e <code>Internal/Pipeline/TransactionErrors.cs</code>.</li>
+    <li><strong>Caminho de leitura (6 saltos):</strong> <code>BksSession.ExecuteAsync</code> → <code>CompleteExecution.ExecuteAsync</code> → <code>PrepareAsync</code> → <code>ClaimKeyAsync</code> → <code>ClaimAsync</code> → <code>IIdempotencyStore</code> → <code>PostgreSqlIdempotencyStore.RunAsync</code>.</li>
+    <li><strong>Fora do repertório no caminho:</strong> genéricos privados aninhados (<code>Admission&lt;TIn, TOut&gt;</code>, <code>Prepared&lt;TIn, TOut&gt;</code>) e o estado da chave lido como inteiro mágico (<code>outcome.Value != 0</code>, <code>CompleteExecution.cs:141</code>).</li>
+    <li><strong>Riscos de regressão:</strong> o <code>CompleteExecution</code> já tem 11 métodos e nove papéis; o replay precisa pular o executor e manter o <code>TransactionId</code> e o reportável; o <code>ExecutionPathTests</code> passa a quebrar se o atalho entrar no caminho do runner.</li>
+  </ul>
+
+  <h3>Cenário 4 — SQL Server como segundo banco <span class="tag na">informado pelo projeto (ADR-035 e ADR-041: minor depois do 1.0.0)</span></h3>
+  <ul>
+    <li><strong>Arquivos afetados (2 editados em <code>src/</code> mais pasta nova):</strong> <code>Hosting/BksDatabase.cs</code> e <code>Hosting/BksEngineServiceCollectionExtensions.cs</code> (os dois pontos de escolha, linhas 121-138), mais <code>Internal/Database/SqlServer/</code> espelhando os seis arquivos do PostgreSQL. Fora de <code>src/</code>: <code>Bks.Engine.csproj</code> (pacote novo, com aprovação), <code>PACOTES.md</code> e a configuração da guarda de transporte.</li>
+    <li><strong>Caminho de leitura (2 saltos):</strong> <code>AddBksEngine</code> → <code>AdapterOf</code> / <code>ConnectionPolicyOf</code>; o pipeline não muda.</li>
+    <li><strong>Fora do repertório no caminho:</strong> nenhuma.</li>
+    <li><strong>Riscos de regressão:</strong> o <code>p_context</code> sai como JSON pensado para <code>jsonb</code> (<code>ActionMask.cs:37-38</code>) e o <code>CALL</code> com parâmetro por nome <code>=&gt;</code> é sintaxe do PostgreSQL; o mapeamento de SQLSTATE de <code>PostgreSqlErrors.cs</code> precisa de um par para os números do SQL Server; a escolha do banco está em dois <code>switch</code> (M21).</li>
+  </ul>
+</section>
+
+<!-- 6. ACHADOS -->
+<section>
+  <h2>5. Achados</h2>
+  <p class="meta">21 achados: 1 Alta, 10 Média, 10 Baixa. Caminhos relativos a <code>app/dotnet/src/Bks.Engine/</code>, salvo indicação.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>ID</th><th>Eixo</th><th>Severidade</th><th>Evidência</th><th>Princípio e referência</th><th>Sugestão</th></tr></thead>
+    <tbody>
+      <tr><td>M01</td><td>A8</td><td><span class="tag sev-alta">Alta</span></td><td><code>Sessions/Transactions/BksTransactionalExecutor.cs:62</code> captura só a <code>OperationCanceledException</code>. A exceção do executor do consumidor depois do <code>Execute</code> commitado sobe até <code>Internal/Pipeline/CompleteExecution.cs:42-46</code> e vira <code>50002</code> sem <code>Cancel</code>: o efeito do <code>Execute</code> fica no banco. Contraria o ADR-054, item 3. O <code>ARCHITECTURE.md:418</code> documenta o <code>50002</code> como "exceção de porta, fábrica ou executor"; o único teste de exceção é o de antes do <code>Execute</code> (<code>tests/…/Internal/Pipeline/ExecutorFlowTests.cs:115</code>).</td><td>Tratar o erro num ponto só, dentro do módulo que conhece o estado — Ousterhout, <em>A Philosophy of Software Design</em>; exceções na fronteira da API — Cwalina, Barton e Abrams, <em>Framework Design Guidelines</em> (3ª ed.)</td><td>No <code>RunAsync</code>, um segundo <code>catch (Exception) when (exception is not OperationCanceledException &amp;&amp; gateway.ShouldCompensate(null))</code> que chama <code>CompensateAsync</code> com o <code>50002</code> como causa e devolve a falha. Fixar em ADR o caso da exceção depois do <code>Confirm</code>, que o ADR-039 §2 trata como sucesso. Um teste por action sobrescrita.</td></tr>
+      <tr><td>M02</td><td>A8</td><td><span class="tag sev-media">Média</span></td><td><code>Internal/Pipeline/CompleteExecution.cs:161</code> entrega ao gateway o <code>Reportable()</code> (<code>:208-209</code>), um <code>Business</code> com o <code>60999</code> das options, como causa do <code>Cancel</code> no cancelamento. O ADR-055, item 1, manda um <code>Infrastructure</code> da faixa 50000. O <code>ARCHITECTURE.md:646</code> descreve o comportamento antigo.</td><td>Um erro, um significado: consistência do tratamento de erro — ISO/IEC 25010, analisabilidade; linguagem ubíqua — Evans, <em>Domain-Driven Design</em></td><td><code>TransactionErrors.Cancelled()</code> com <code>Infrastructure</code> e código próprio, entregue ao <code>ActionGateway</code> no lugar do reportável; atualizar o <code>ARCHITECTURE.md</code> § A compensação.</td></tr>
+      <tr><td>M03</td><td>A12</td><td><span class="tag sev-media">Média</span></td><td><code>Sessions/Results/BksErrorOrigin.cs:4-20</code> não tem <code>Application</code>. O consumidor não tem origem para a própria recusa e usa <code>Engine</code>: <code>samples/Bks.Engine.Sample.Api/Gym/StudentExecutor.cs:26</code>. Contraria o ADR-055, item 2.</td><td>Superfície que permite o uso correto — Bloch, "How to Design a Good API and Why it Matters"</td><td>Acrescentar <code>Application = 5</code>, com XML doc, na lista aprovada e no <code>VOCABULARIO.md</code>; trocar as recusas da aplicação no exemplo e na suíte.</td></tr>
+      <tr><td>M04</td><td>A12</td><td><span class="tag sev-media">Média</span></td><td><code>Sessions/Results/BksError.cs:15-16,22</code>: a fonte só nasce de <code>[CallerMemberName]</code> e <code>[CallerFilePath]</code>, e os dois parâmetros opcionais ficam na assinatura pública. O erro declarado pela <code>spt</code> sai com a fonte do motor, porque <code>Internal/Pipeline/SptReply.cs:55,64</code> não lê o <code>source</code>. Regra 67 da FEAT sem implementação e sem teste.</td><td>Não vazar o mecanismo pela assinatura pública — Cwalina, Barton e Abrams, <em>Framework Design Guidelines</em>; módulo profundo esconde a implementação — Ousterhout</td><td>Um membro interno que cria o erro com fonte explícita (por exemplo, <code>BksError.WithSource</code> <code>internal</code>, ou <code>Source { get; init; }</code> se o consumidor também precisar) e <code>DeclaredError</code> com <code>Source</code>. Teste que cobra a fonte da <code>spt</code>. Decidir antes da publicação.</td></tr>
+      <tr><td>M05</td><td>A8 · P07</td><td><span class="tag sev-media">Média</span></td><td><code>Internal/Contract/SchemaReader.cs:18</code> bloqueia sobre <code>JsonSchema.FromJsonAsync</code>, sem token, na primeira leitura de cada schema, dentro da requisição. <code>:20-23</code> captura toda exceção e devolve <code>null</code>, que vira <code>50102</code> sem o tipo da exceção no span.</td><td>Bloqueio síncrono sobre assíncrono e erro engolido — <em>Framework Design Guidelines</em> (exceções); premissa P07</td><td><code>ConcurrentDictionary&lt;string, Lazy&lt;Task&lt;JsonSchema?&gt;&gt;&gt;</code> com <code>ReadAsync(text, ct)</code> aguardado pelo <code>MessageContract</code>, e o tipo da exceção marcado no span como faz <code>TransactionTelemetry.TagException</code>.</td></tr>
+      <tr><td>M06</td><td>A2 · PU05</td><td><span class="tag sev-media">Média</span></td><td><code>Internal/Domain/ActionMask.cs:15</code> — <code>Compose(BksAction action, bool writesLog, bool ruleInSpt)</code>; <code>Internal/Pipeline/SptReply.cs:14</code> — <code>Translate&lt;T&gt;(…, bool writesLog, …)</code>. A chamada <code>ActionMask.Compose(action, row.WritesLog, row.RuleInSpt)</code> (<code>ActionGateway.cs:78</code>) não diz qual <code>bool</code> é qual.</td><td>Flag argument — Fowler, <em>Refactoring</em> (2ª ed.); interfaces de unidade pequenas — Visser et al., <em>Building Maintainable Software</em>; critério G11 do ADR-041</td><td>Passar a <code>CatalogEntry</code>, que já carrega as três declarações, ou um <code>record</code> <code>CatalogFlags</code>. Duas assinaturas e três chamadas.</td></tr>
+      <tr><td>M07</td><td>A12</td><td><span class="tag sev-media">Média</span></td><td>Os códigos são literais <code>int</code> em fábricas internas: <code>Internal/Pipeline/TransactionErrors.cs:9-40</code>, <code>Internal/Session/SessionErrors.cs:9-28</code>, <code>Internal/Database/PostgreSql/PostgreSqlErrors.cs</code>. Quem consome e quer tratar <code>40008</code> ou <code>50104</code> repete o número; a única tabela é o <code>ARCHITECTURE.md:403-433</code>.</td><td>Superfície que torna o uso correto fácil — Bloch; constantes públicas no lugar de números mágicos — <em>Framework Design Guidelines</em></td><td>Uma classe pública <code>BksErrorCodes</code> em <code>Sessions.Results</code>, com uma constante documentada por código, usada pelas fábricas internas. Entra na lista aprovada antes do 1.0.0.</td></tr>
+      <tr><td>M08</td><td>A10</td><td><span class="tag sev-media">Média</span></td><td><code>app/dotnet/README.md:6-8</code> diz que "a sessão ainda não a executa". A seção Stack (<code>README.md:348-351</code>) omite <code>Dapper</code> e <code>NJsonSchema</code> (<code>Bks.Engine.csproj:19-20</code>), com o <code>Newtonsoft.Json</code> transitivo do ADR-053. A troca de porta só mostra o registro (<code>README.md:93-96</code>), sem a classe.</td><td>README como primeiro contato e documentação que confere com o código — Ousterhout (comentários e documentação de intenção); ADR-041 §2</td><td>Tirar o aviso de estado, completar a Stack e acrescentar um adaptador de porta de 10 linhas, por exemplo um <code>IBksSecretProvider</code> lendo do <code>IConfiguration</code>.</td></tr>
+      <tr><td>M09</td><td>A4</td><td><span class="tag sev-media">Média</span></td><td><code>Internal/Pipeline/ActionGateway.cs:40-44</code>: <code>CompensateAsync&lt;T&gt;</code> recebe <code>Func&lt;BksError, BksActionMessage&gt;</code> e <code>Func&lt;BksError, BksSptCall&lt;T&gt;, CancellationToken, Task&lt;BksResult&lt;T&gt;&gt;&gt;</code>; <code>BksTransactionalExecutor.cs:87-88</code> passa uma lambda que fecha sobre o envelope; <code>Bind</code> (<code>ActionGateway.cs:68-94</code>) devolve uma closure com contador. O pleno segue três funções anônimas para entender um <code>Cancel</code>, e o <code>ARCHITECTURE.md</code> explica o papel, não a forma.</td><td>Carga cognitiva e chunking — Hermans, <em>The Programmer's Brain</em>; complexidade acidental — Ousterhout</td><td>Separar decisão e chamada: o gateway expõe <code>ShouldCompensate(cause)</code> e <code>Bind(Cancel, message)</code>, e a base chama <code>CancelAsync</code> em sequência, sem <code>Func</code> de ordem superior.</td></tr>
+      <tr><td>M10</td><td>A6</td><td><span class="tag sev-media">Média</span></td><td><code>Internal/Pipeline/CompleteExecution.cs:16</code> declara nove responsabilidades (registro, uso concorrente, autorização, catálogo, chave, contexto, contrato, <code>[20]</code> e <code>[40]</code>) em 219 linhas e 11 métodos, e é um dos arquivos mais alterados. A 4b, a 4c e a 4d entram nele.</td><td>Divergent change — Fowler, <em>Refactoring</em>; hotspots — Tornhill, <em>Software Design X-Rays</em></td><td>Antes da 4b, extrair a etapa <code>[20]</code> (<code>ClaimKeyAsync</code>, <code>ClaimAsync</code> e o <code>FailAsync</code> de <code>RunExecutorAsync</code>) para uma classe interna própria em <code>Internal/Pipeline/</code>, fora do caminho do runner.</td></tr>
+      <tr><td>M11</td><td>A7</td><td><span class="tag sev-media">Média</span></td><td>Não há teste de exceção depois do <code>Execute</code> (M01) nem da fonte do erro da <code>spt</code> (M04; STATUS). <code>tests/…/Architecture/MethodLengthTests.cs:14-18</code> mede só 2 arquivos, embora o critério do ADR-041 §4 valha para todo método do motor; hoje os 172 passam, mas sem guarda.</td><td>Testes como especificação executável; fitness functions — <code>knowledge/wiki/architecture/architecture-fitness-functions.md</code> (vault)</td><td>Os testes de M01 e M04, e o <code>Measured</code> do <code>MethodLengthTests</code> trocado pela árvore inteira de <code>src/</code>.</td></tr>
+      <tr><td>M12</td><td>A10</td><td><span class="tag sev-baixa">Baixa</span></td><td><code>ARCHITECTURE.md:654</code> fala em "sete saltos", e a tabela numera de 1 a 8 (<code>:656-665</code>). <code>ARCHITECTURE.md:646</code> mantém a causa <code>Business</code> revogada pelo ADR-055. <code>Internal/Pipeline/TransactionTelemetry.cs:22</code> põe a XML doc de <code>TagRefusal</code> sobre <code>StartStep</code>.</td><td>Comentário que contradiz o código — Ousterhout</td><td>Numerar passagens ou métodos, não os dois; corrigir junto com M02; mover a XML doc.</td></tr>
+      <tr><td>M13</td><td>A10</td><td><span class="tag sev-baixa">Baixa</span></td><td>Não há <code>CHANGELOG.md</code>, e o <code>Bks.Engine.csproj:3-9</code> não declara <code>Version</code>. As quebras pré-1.0 (ADR-054, ADR-055) só existem nos ADRs.</td><td>Semantic Versioning 2.0.0; ADR-041 §2</td><td>Abrir o <code>CHANGELOG.md</code> com a seção <code>[Unreleased]</code> já agora e declarar <code>&lt;Version&gt;0.x&lt;/Version&gt;</code> até o 1.0.0.</td></tr>
+      <tr><td>M14</td><td>A4</td><td><span class="tag sev-baixa">Baixa</span></td><td><code>Internal/Contract/TransactionRegistration.cs:23</code> declara <code>ITransactionBinding&lt;in TIn, TOut&gt;</code>, mas o <code>Admit</code> exige o tipo exato (<code>CompleteExecution.cs:61-62</code>): a contravariância não é usada.</td><td>Construção fora do repertório sem uso — Hermans; speculative generality — Fowler</td><td>Tirar o <code>in</code>.</td></tr>
+      <tr><td>M15</td><td>A3</td><td><span class="tag sev-baixa">Baixa</span></td><td>Duas das sete passagens são finas: <code>TransactionRegistration.cs:44-46</code> só converte os tipos, e o <code>ExecuteAsync</code> padrão (<code>BksTransactionalExecutor.cs:32-36</code>) só chama o delegate. O caminho está no teto do ADR-039 §10, com a 4d (<code>[10]</code> e <code>[50]</code>) ainda por vir.</td><td>Pass-through methods — Ousterhout</td><td>Manter o teto do <code>ExecutionPathTests</code> como regra da 4d: etapa nova roda antes ou depois do executor, nunca entre a sessão e o runner.</td></tr>
+      <tr><td>M16</td><td>A11</td><td><span class="tag sev-baixa">Baixa</span></td><td>Evento de erro gravado igual em <code>Internal/Session/SessionTelemetry.cs:48-65</code> e <code>Internal/Pipeline/TransactionTelemetry.cs:52-69</code>; o reportável criado em <code>Internal/Session/SessionErrors.cs:27-28</code> e em <code>Internal/Pipeline/CompleteExecution.cs:208-209</code>; três instâncias de opções web do JSON (<code>BksActionMessage.cs:9</code>, <code>SptReply.cs:12</code>, <code>ContractMatcher.cs:36</code>).</td><td>Regra única, sem cópia — Visser et al.; DRY com critério — Metz, "The Wrong Abstraction"</td><td>Um <code>ErrorEvents.Record(activity, errors)</code> interno; o reportável só em <code>SessionErrors</code>; uma instância estática das opções JSON do motor, que o batimento também usa.</td></tr>
+      <tr><td>M17</td><td>A9</td><td><span class="tag sev-baixa">Baixa</span></td><td>Duas instâncias de <code>ActivitySource("Bks.Engine")</code>: <code>Internal/Session/SessionTelemetry.cs:17</code> e <code>Internal/Pipeline/TransactionTelemetry.cs:15</code>. O critério da stack pede uma por componente.</td><td>OpenTelemetry — Semantic Conventions; <code>stacks/dotnet.md</code>, Observabilidade</td><td>Uma classe interna dona do <code>ActivitySource</code> e do <code>Meter</code>, lida pelas duas telemetrias.</td></tr>
+      <tr><td>M18</td><td>A8</td><td><span class="tag sev-baixa">Baixa</span></td><td>Códigos criados fora das fábricas de erro: <code>PostgreSqlCatalogReader.cs:45-48</code> (<code>50101</code>, <code>50102</code>), <code>ActionMask.cs:19-20</code> (<code>40006</code>), <code>InMemorySecretProvider.cs:24</code>. O downcast <code>(PostgreSqlConnection)connection.Value!</code> se repete sem guarda em <code>PostgreSqlCatalogReader.cs:31</code>, <code>PostgreSqlIdempotencyStore.cs:64</code> e <code>PostgreSqlSptRunner.cs:23</code>.</td><td>Um padrão único de erro — rubrica A8; conversão num método nomeado — critério G05 do ADR-041</td><td>Mover os códigos para <code>TransactionErrors</code> e <code>PostgreSqlErrors</code>; <code>PostgreSqlConnection.Of(IDatabaseConnection)</code> com a guarda de tipo.</td></tr>
+      <tr><td>M19</td><td>A12</td><td><span class="tag sev-baixa">Baixa</span></td><td><code>Sessions/Transactions/BksActionMessage.cs:18</code> — <code>From(object body)</code> põe <code>object</code> na superfície e recusa texto só em execução. O STATUS registra o nome como "sem regra na FEAT".</td><td>Tipagem forte na API pública — <em>Framework Design Guidelines</em>; uso correto fácil — Bloch</td><td><code>From&lt;TBody&gt;(TBody body) where TBody : class</code>: a chamada do consumidor não muda, por inferência. A recusa do envelope segue em execução.</td></tr>
+      <tr><td>M20</td><td>A1</td><td><span class="tag sev-baixa">Baixa</span></td><td>Métodos privados com nome de estado: <code>RuledAsync</code> e <code>ConfirmedAsync</code> (<code>BksTransactionalExecutor.cs:69,77</code>), <code>Replied</code> (<code>ActionGateway.cs:96</code>), <code>Reported</code> e <code>WithReportable</code> (<code>CompleteExecution.cs:191,203</code>), <code>AuthorizedRowAsync</code> (<code>:96</code>). O nome não diz que o método chama a <code>spt</code> ou o banco.</td><td>Nomes que revelam a intenção — Martin, <em>Clean Code</em>; Hermans, <em>The Programmer's Brain</em></td><td>Verbos: <code>ValidateAndRuleAsync</code>, <code>ConfirmOrKeepAsync</code>, <code>TranslateReply</code>, <code>AddReportable</code>, <code>AuthorizeAndReadCatalogAsync</code>.</td></tr>
+      <tr><td>M21</td><td>A6</td><td><span class="tag sev-baixa">Baixa</span></td><td>A escolha do banco está em dois pontos: <code>Hosting/BksEngineServiceCollectionExtensions.cs:121-132</code> (<code>AdapterOf</code>, com <code>if</code>) e <code>:134-138</code> (<code>ConnectionPolicyOf</code>, com <code>switch</code>). O SQL Server muda os dois.</td><td>Shotgun surgery — Fowler, <em>Refactoring</em></td><td>Um método por banco que registra adaptador e política juntos, chamado de um <code>switch</code> só.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 7. PLANO DE MELHORIA -->
+<section>
+  <h2>6. Plano de melhoria</h2>
+  <p class="meta">Ordenado por ganho estimado ÷ esforço (Baixo = 1, Médio = 2). Cada nível num eixo vale peso ÷ 4 pontos; premissa corrigida devolve 5. A ação projeta ganho só no eixo do achado que resolve. Fora da ordem, por risco: a ação 6 corrige o único achado Alta e é pré-requisito da 4b no STATUS. Faça-a primeiro.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>#</th><th>Ação</th><th>Achados</th><th>Eixo / premissa</th><th class="num">Ganho (pts)</th><th>Esforço</th><th class="num">Nota projetada</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Trocar os <code>bool</code> de <code>ActionMask.Compose</code> e <code>SptReply.Translate</code> pela <code>CatalogEntry</code></td><td>M06</td><td>PU05</td><td class="num">+5,0</td><td>Baixo</td><td class="num">66,0</td></tr>
+      <tr><td>2</td><td><code>SchemaReader</code> assíncrono, com token e tipo da exceção no span</td><td>M05</td><td>P07</td><td class="num">+5,0</td><td>Baixo</td><td class="num">71,0</td></tr>
+      <tr><td>3</td><td>README sem o aviso de estado, Stack completa e exemplo de adaptador; tabela de saltos e XML doc corrigidas; <code>CHANGELOG.md</code> aberto</td><td>M08, M12, M13</td><td>A10 4→5</td><td class="num">+2,5</td><td>Baixo</td><td class="num">73,5</td></tr>
+      <tr><td>4</td><td>Compensação em sequência, sem <code>Func</code> de ordem superior; tirar o <code>in</code> de <code>ITransactionBinding</code></td><td>M09, M14</td><td>A4 4→5</td><td class="num">+2,5</td><td>Baixo</td><td class="num">76,0</td></tr>
+      <tr><td>5</td><td>Superfície antes do 1.0.0: <code>BksErrorOrigin.Application</code>, fonte explícita no <code>BksError</code>, <code>BksErrorCodes</code>, <code>From&lt;TBody&gt;</code></td><td>M03, M04, M07, M19</td><td>A12 4→5</td><td class="num">+4,5</td><td>Médio</td><td class="num">80,5</td></tr>
+      <tr><td>6</td><td>Compensar a exceção depois do <code>Execute</code> e usar a causa <code>Infrastructure</code> no cancelamento, com os testes que faltam e o <code>MethodLengthTests</code> sobre toda a árvore</td><td>M01, M02, M11</td><td>A8 3→4, A7 4→5</td><td class="num">+4,0</td><td>Médio</td><td class="num">84,5</td></tr>
+      <tr><td>7</td><td>Uma fonte de telemetria, um gravador de evento de erro, um reportável, uma instância de opções JSON</td><td>M16, M17</td><td>A11 4→5, A9 4→5</td><td class="num">+2,0</td><td>Baixo</td><td class="num">86,5</td></tr>
+      <tr><td>8</td><td>Renomear os métodos privados com nome de estado</td><td>M20</td><td>A1 4→5</td><td class="num">+2,0</td><td>Baixo</td><td class="num">88,5</td></tr>
+      <tr><td>9</td><td>Códigos nas fábricas de erro; <code>PostgreSqlConnection.Of</code> com guarda</td><td>M18</td><td>A8 4→5</td><td class="num">+1,5</td><td>Baixo</td><td class="num">90,0</td></tr>
+      <tr><td>10</td><td>Extrair a etapa <code>[20]</code> do <code>CompleteExecution</code> e unificar a escolha do banco, antes da 4b</td><td>M10, M21</td><td>A6 3→4</td><td class="num">+2,0</td><td>Médio</td><td class="num">92,0</td></tr>
+    </tbody>
+  </table></div>
+  <p class="meta">A3 não tem ação com ganho: sete passagens é o teto decidido no ADR-039 §10, e o M15 só protege o teto. A meta do ADR-041 §5, 85 ou mais, chega depois das ações 1 a 7.</p>
+</section>
+
+<!-- 8. PONTOS FORTES -->
+<section>
+  <h2>7. Pontos fortes (preservar na próxima versão)</h2>
+  <ul>
+    <li><strong>Arquitetura conferida por teste.</strong> Pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, lista aprovada, vocabulário, orçamento de comentário, tipo interno no lugar, espelho da suíte, baseline de pacotes, caminho de execução e tamanho de método, todos em <code>tests/Bks.Engine.Tests/Architecture/</code>. É a <em>fitness function</em> do vault (<code>knowledge/wiki/architecture/architecture-fitness-functions.md</code>) aplicada.</li>
+    <li><strong>Métodos curtos de verdade.</strong> 172 métodos, nenhum acima de 30 linhas, 86% com até 15; o maior arquivo tem 219 linhas.</li>
+    <li><strong>Superfície pequena e fechada.</strong> 28 tipos públicos, interfaces de 1 a 3 membros, <code>BksExecutor</code> com construtor <code>private protected</code>, <code>RunAsync</code> <code>internal sealed override</code>; 49 tipos internos fora do contrato, com <code>InternalsVisibleTo</code> só para a suíte.</li>
+    <li><strong>O executor do consumidor tem um método.</strong> Só <code>ApplyRuleAsync</code> é abstrato (<code>BksTransactionalExecutor.cs:29</code>); os executores do exemplo têm 14 linhas, e o envelope, 13. A ordem, o <code>try</code> e a compensação são da base.</li>
+    <li><strong>Erro como valor, num formato só.</strong> <code>BksResult&lt;T&gt;</code> sem construtor público, falha sem erro recusada (<code>BksResult.cs:41-50</code>), par técnico e reportável, um código por capacidade e a tabela código → causa → onde olhar no <code>ARCHITECTURE.md</code>.</li>
+    <li><strong>Comportamento pelo dado, sem flag no tipo.</strong> Log, idempotência e lugar da regra saem da linha do catálogo (<code>ICatalogReader.cs:14-23</code>); ligar o log de um código não pede recompilação.</li>
+    <li><strong>Contexto da transação imutável.</strong> <code>BksTransactionContext</code> só com <code>init</code>, montado uma vez, sem <code>AsyncLocal</code>; o <code>TransactionId</code> volta no resultado.</li>
+    <li><strong>Segurança no detalhe.</strong> <code>BksSecret</code> não se revela no texto, os valores sensíveis da recusa são trocados por <code>***</code> (<code>TransactionTelemetry.cs:36-47</code>), a mensagem do banco não chega ao resultado (<code>PostgreSqlErrors.cs</code>) e a política exige SSL fora de <code>localhost</code>.</li>
+    <li><strong>Composição sem I/O e validada.</strong> <code>AddBksEngine</code> recusa options inválidas e a segunda chamada, registra o padrão por <code>TryAdd</code> e não cria provider de telemetria.</li>
+    <li><strong>O porquê está escrito.</strong> 55 ADRs no formato de Nygard, com alternativas descartadas, e um <code>ARCHITECTURE.md</code> que cita o ADR de cada decisão.</li>
+  </ul>
+</section>
+
+<!-- 9. DECISÕES QUESTIONÁVEIS -->
+<section>
+  <h2>8. Decisões registradas que merecem revisão</h2>
+  <p class="meta">Não penalizadas na nota, por estarem justificadas.</p>
+  <ul>
+    <li><strong>Código como texto e tipos repetidos na execução</strong> (ADR-053, item 4). <code>ExecuteAsync&lt;TIn, TOut&gt;("GYM.STUDENT.CREATE", …)</code> repete os tipos do <code>AddBksTransaction&lt;TIn, TEnvelope, TOut&gt;</code>. O erro de tipo só aparece em execução, como <code>40003</code>. O exemplo repete os tipos uma terceira vez em <code>MapTransaction&lt;TIn, TOut&gt;</code> (<code>samples/…/Gym/GymModule.cs:22,31</code>). Uma constante tipada por transação, devolvida ou declarada junto do registro, levaria o erro para a compilação sem sair do repertório.</li>
+    <li><strong>Base com três parâmetros genéricos e restrições aninhadas</strong> (ADR-054, item 15, por alinhamento ao NQuantic). A consulta escreve <code>BksTransactionalExecutor&lt;X, Y, Y&gt;</code> (<code>samples/…/Gym/StudentExecutor.cs:10</code>), e o <code>.Executor&lt;T&gt;()</code> pede <code>TExecutor : BksExecutor&lt;TEnvelope, TOut&gt;</code> com <code>TEnvelope : BksTransactionEnvelope&lt;TOut&gt;</code>. O <code>stacks/dotnet.md</code> põe isso fora do repertório. Vale medir no treinamento quanto o pleno tropeça nos genéricos.</li>
+    <li><strong><code>IBksSecretProvider.GetSecretAsync</code> sem uso pelo motor</strong> (ADR-047, item 4). Só <code>GetConnectionStringAsync</code> é chamado (<code>BksSessionFactory.cs:89</code>). Todo adaptador do consumidor implementa um método morto. O próprio ADR-053 recusou o <code>IBksCipher</code> com o argumento de que tipo público sem uso vira contrato imutável.</li>
+    <li><strong>Um pacote só, com <code>Npgsql</code>, <code>Dapper</code>, <code>NJsonSchema</code> e o <code>Newtonsoft.Json</code> transitivo</strong> (ADR-033, ADR-053). Com o SQL Server, o <code>Microsoft.Data.SqlClient</code> entra para todo consumidor. O ADR-033 já aponta a saída e o custo: separar o pacote sobe a major.</li>
+    <li><strong>Localização de serviço na sessão</strong> (ADR-048, item 3). <code>BksSession.ExecuteAsync</code> resolve sete serviços do escopo e cria um <code>CompleteExecution</code> por chamada (<code>BksSession.cs:43-60</code>). Quem lê não vê as dependências do núcleo numa assinatura de construtor injetado.</li>
+    <li><strong>Spans <code>step.20</code> e <code>step.40</code> sem namespace</strong> (ADR-044, do NQuantic). Os demais nomes começam por <code>bks.</code>. As Semantic Conventions do OpenTelemetry recomendam namespace, e a FEAT de telemetria é o momento de decidir.</li>
+    <li><strong><code>BksExecutionMode</code> e <code>BksDatabase</code> com um valor só.</strong> Os dois têm uso previsto, a 4c e o SQL Server, mas entram na superfície antes do uso. É o mesmo argumento do <code>IBksCipher</code> recusado.</li>
+  </ul>
+</section>
+
+<footer>
+  Gerado pela skill bks-maintainability-review · Rubrica: eixos A1–A12, premissas P01–P18 · Persona: dev pleno (3–5 anos), calibrada pelo vault
+</footer>
+
+</main>
+</body>
+</html>
