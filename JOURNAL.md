@@ -7,6 +7,28 @@
 
 ---
 
+## 2026-12-02 · TASKs 097 e 098: a forma interna
+
+A TASK-097 escreveu em vermelho os cenários 81 a 85, e o teto de 30 linhas passou a medir a árvore inteira.
+A TASK-098 levou a `CatalogEntry` a `Internal/Domain/`, deu a linha inteira à máscara e ao tradutor, tirou
+os `Func` da compensação, deu nome de verbo aos seis métodos privados e deixou uma instância só de opções
+de JSON, o `EngineJson.Web`: `dotnet build` com `0 Aviso(s) · 0 Erro(s)` e `dotnet test` com
+`total: 589 · falhou: 0 · ignorados: 0`. Segue a TASK-099, o SQL do motor.
+
+### Consumo da sessão
+
+A sessão cobre as TASKs 096 a 098; a tabela substitui a do save anterior, na entrada da 096.
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 172 | 54.911 | 196.548 | 11.796.135 | 12.047.766 | US$ 9,2372 |
+| **TOTAL** | **172** | **54.911** | **196.548** | **11.796.135** | **12.047.766** | **US$ 9,2372** |
+
+Acumulado do processo: 941.055.747 tokens, US$ 702,3231. Estimativa pela tabela local de preços, não a
+fatura.
+
+---
+
 ## 2026-12-02 · TASK-096: o schema lido sem bloqueio, e a suíte de volta ao verde
 
 A TASK-096 passou na primeira tentativa do LOOP-4. O `SchemaReader.ReadAsync` lê cada texto uma vez,
@@ -14,16 +36,6 @@ também sob concorrência, e o batimento ficou assíncrono até o `CompleteExecu
 `await` do motor levam `ConfigureAwait(false)`, e o `ITransactionBinding` perdeu o `in`. Com o Docker
 iniciado à mão, o build fechou com `0 Aviso(s) · 0 Erro(s)` e a suíte com `total: 581 · falhou: 0 · ignorados: 0`.
 Segue a TASK-097.
-
-### Consumo da sessão
-
-| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
-|---|---:|---:|---:|---:|---:|---:|
-| claude-opus-5-5 | 118 | 27.331 | 143.544 | 6.618.219 | 6.789.212 | US$ 5,4284 |
-| **TOTAL** | **118** | **27.331** | **143.544** | **6.618.219** | **6.789.212** | **US$ 5,4284** |
-
-Acumulado do processo: 935.797.193 tokens, US$ 698,5143. Estimativa pela tabela local de preços, não a
-fatura.
 
 ---
 

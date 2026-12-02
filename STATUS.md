@@ -3,8 +3,8 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-02, T-09 do plano de fechamento em curso: TASKs 088 a 096 da emenda da 4a
-> concluídas, suíte verde; próximo passo, a TASK-097
+> Última atualização: 2026-12-02, T-09 do plano de fechamento em curso: TASKs 088 a 098 da emenda da 4a
+> concluídas, suíte verde; próximo passo, a TASK-099
 
 ---
 
@@ -13,19 +13,20 @@
 **O motor conduz a transação inteira no PostgreSQL, com compensação, e a suíte está toda verde.** A base
 chama o `Cancel` quando algo falha depois do `Execute`, inclusive numa exceção, confere a saída contra o
 `output_schema` e recusa a corrida na mesma chave com `40008`. O schema é lido sem bloquear a thread, e todo
-`await` do motor leva `ConfigureAwait(false)`. O trace mostra a transação por etapa, com um span por chamada de
+`await` do motor leva `ConfigureAwait(false)`. A linha do catálogo é tipo de domínio, a compensação corre
+sem função de ordem superior e o motor tem uma instância só de opções de JSON. O trace mostra a transação por etapa, com um span por chamada de
 `spt`. O caminho da sessão ao runner tem 6 métodos do motor, documentado salto a salto no
 `ARCHITECTURE.md`, e nenhum método do runner ou do batimento passa de 30 linhas. A API de exemplo tem as
 seis transações dos três domínios, com o `sql/` delas provado pela suíte. A TASK-087 validou a execução de ponta a ponta, e a 4a está concluída. A emenda dela, aprovada em
 2026-12-01, corrige o que a 4a entregou diferente das decisões e aplica o backlog antes da 4b: as TASKs
-088 a 096 estão feitas, e faltam as 097 a 105.
+088 a 098 estão feitas, e faltam as 099 a 105.
 
 ---
 
 ## Fase atual
 
-**Emenda da 4a em implementação: TASKs 088 a 096 concluídas, a última em 2026-12-02, com
-`total: 581 · falhou: 0 · ignorados: 0`; faltam as TASKs 097 a 105.**
+**Emenda da 4a em implementação: TASKs 088 a 098 concluídas, a última em 2026-12-02, com
+`total: 589 · falhou: 0 · ignorados: 0`; faltam as TASKs 099 a 105.**
 
 ### Emenda da 4a: o concluído e o que vem
 
@@ -42,12 +43,13 @@ Concluído, com build `0 Aviso(s) · 0 Erro(s)` em cada task:
 | 094 | `Application = 5`, `BksError.Declared` com a fonte da `spt`, `From<T>` | 565 · 0 |
 | 095 | testes do schema assíncrono, da guarda de `ConfigureAwait` e da variância, em vermelho | 581 · 6 previstas |
 | 096 | `SchemaReader.ReadAsync` sem bloqueio, batimento assíncrono, `ConfigureAwait(false)` nos 46 `await`, `ITransactionBinding` sem `in` | 581 · 0 |
+| 097 | testes da forma interna, em vermelho; o teto de 30 linhas mede a árvore inteira | 589 · 6 previstas |
+| 098 | `CatalogEntry` em `Internal/Domain/`, compensação sem `Func`, nomes de verbo, `EngineJson.Web` | 589 · 0 |
 
 O que vem, na ordem do índice:
 
 | TASK | O que faz |
 |---|---|
-| 097 e 098 | forma interna: `ActionMask.Compose` e `SptReply.Translate` pela `CatalogEntry`, que vai a `Internal/Domain/`; compensação em sequência; a parte de JSON da C12. A 098 ajusta o `BksErrorCodesTests`, que chama `ActionMask.Compose` com os `bool` |
 | 099 e 100 | SQL do motor, S1 a S5 |
 | 101 e 102 | API de exemplo, A1 a A9 |
 | 103 | comentários da suíte em português |
@@ -123,7 +125,7 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 | FEAT de composição e sessão | **concluída**: TASKs 029 a 042 |
 | FEAT de esquema SQL | **concluída**: TASKs 043 a 058; as mudanças da 4a entraram pelas TASKs 059 e 060 |
 | FEAT 4a, executor e caminho feliz | **concluída em 2026-11-24**: TASKs 059 a 087; índice em `specs/tasks/INDEX-transacao-executor.md` |
-| Emenda da 4a | **aprovada em 2026-12-01**: regras 85 a 120, `CA-83` a `CA-118`, cenários 67 a 96, bordas `E21` a `E27`; TASKs 088 a 096 concluídas, 097 a 105 pendentes; índice em `specs/tasks/INDEX-correcoes-4a.md` |
+| Emenda da 4a | **aprovada em 2026-12-01**: regras 85 a 120, `CA-83` a `CA-118`, cenários 67 a 96, bordas `E21` a `E27`; TASKs 088 a 098 concluídas, 099 a 105 pendentes; índice em `specs/tasks/INDEX-correcoes-4a.md` |
 | FEATs 4b, 4c e 4d | a especificar; a 4c herda o modo pendente que exige log e o estorno de linha de log sem chave |
 | FEATs de telemetria e de publicação e documentação | a especificar |
 
@@ -141,7 +143,7 @@ LOOP-4, na ordem do índice, com o Docker no ar.
 
 ### Canônico e TASKs da emenda
 
-Os arquivos `specs/tasks/TASK-088` a `096` são mais novos que o CONTEXT v23, mas só pelo Status de
+Os arquivos `specs/tasks/TASK-088` a `098` são mais novos que o CONTEXT v23, mas só pelo Status de
 conclusão: nenhuma decisão nova. O `/bks:canonize` pode esperar o fim da emenda, na TASK-105.
 
 ### Revisão do canônico e do PRD
@@ -223,14 +225,14 @@ extensão de arquivo de chave. Para passar código assim, use um script num arqu
 O caminho até o 1.0.0 está em `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, § 5, com o prompt
 de cada tarefa em § 4.
 
-1. **T-09**: com o Docker no ar, `/bks:loop` sobre a TASK-097 e depois uma task por vez, na ordem de `specs/tasks/INDEX-correcoes-4a.md`, mostrando build e testes ao
+1. **T-09**: com o Docker no ar, `/bks:loop` sobre a TASK-099 e depois uma task por vez, na ordem de `specs/tasks/INDEX-correcoes-4a.md`, mostrando build e testes ao
    fim de cada uma.
 2. **T-10 a T-15**: as FEATs 4b, 4c, 4d e a de telemetria. Só com elas, a revisão, a publicação e a
    avaliação final de 85 ou mais, sai o 1.0.0.
 
 **Depois do 1.0.0:** SQL Server, como minor, pelos `ADR-035` e `ADR-041`.
 
-**Git:** o trabalho de 2026-12-01 e 2026-12-02, da T-08 à TASK-096, está commitado no `master` local, um commit por task. Nada foi enviado ao `origin`, que
+**Git:** o trabalho de 2026-12-01 e 2026-12-02, da T-08 à TASK-098, está commitado no `master` local, um commit por task. Nada foi enviado ao `origin`, que
 segue vazio. O branch local é `master`. O `outputs/run/status-canvas.md`, um espelho gerado e desatualizado
 do STATUS, segue sem rastreio, à espera de decisão do autor.
 
@@ -254,6 +256,9 @@ notas de redação, nos `ADR-056` e `057`, entram na TASK-104.
 | `BksError.Source` ganha `private init`, para a fábrica `Declared` gravar a fonte | TASK-094, Status |
 | O teste de span filtra pelo `TraceId` do próprio teste: o `ActivityListener` é global | TASK-095, Status |
 | O `SchemaReader` guarda um `Lazy<Task<JsonSchema>>` por texto; o token só interrompe a espera, pelo `WaitAsync` | TASK-096, Status; `ARCHITECTURE.md` |
+| O `ActionMaskTests` muda só na 098, quando a assinatura com a `CatalogEntry` passa a compilar | TASK-097, Status |
+| O gateway chama o `CancelAsync` protegido pela entrada `internal` `CancelThroughAsync` da base | TASK-098, Status; `ARCHITECTURE.md` |
+| `EngineJson.Web` fica em `Internal/Contract/`, com o `DefaultJsonTypeInfoResolver` explícito para o `GetTypeInfo` do batimento | TASK-098, Status; `ARCHITECTURE.md` |
 | O `await using` do runner vira declaração com descarte configurado; o `CommandDefinition` do catálogo vai para variável local, porque o detector corta o comando no `{` | TASK-096, Status |
 
 As decisões de implementação da 4a, registradas aqui até 2026-11-24, estão na tabela desta seção no
