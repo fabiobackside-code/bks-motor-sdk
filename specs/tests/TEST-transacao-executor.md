@@ -5,8 +5,9 @@
   aprovada antes em 2026-11-17, ajustada no mesmo dia por este TEST (especificação de teste) e revista
   em 2026-11-21)
 - **Projeto:** bks-motor-sdk
-- **Status:** Emenda aprovada em 2026-12-01: cenários 67 a 96 e bordas `E21`
-  a `E27`, sobre a FEAT emendada e aprovada em 2026-12-01. A parte original: Reaprovado em 2026-11-22, com o executor único (ADR-054). Aprovado antes em 2026-11-17 e
+- **Status:** Concluído em 2026-12-02: os cenários 67 a 96 e as bordas `E21` a `E27` da emenda, aprovados
+  em 2026-12-01, têm teste verde ou inspeção registrada nas TASKs 088 a 105;
+  `total: 644 · falhou: 0 · ignorados: 0`. A parte original: Reaprovado em 2026-11-22, com o executor único (ADR-054). Aprovado antes em 2026-11-17 e
   revisto em 2026-11-21. Em 2026-11-24, o cenário 19 passou a violar valores, e não tipos, por escolha do
   autor
 - **Criado:** 2026-11-17

@@ -5,8 +5,9 @@ relacionada: [ADR-054, ADR-053, ADR-039, ADR-002, ADR-003, ADR-005, ADR-006, ADR
 
 - **Bounded Context:** Execução de transação — do código registrado até a `spt` confirmada, ou
   compensada quando algo falha depois do `Execute`
-- **Status:** Emenda aprovada em 2026-12-01, a implementar nas TASKs 088 a 105: regras 85 a 120 e `CA-83` a
-  `CA-118`. A parte original foi concluída em 2026-11-24 (TASKs 059 a 087); `0 Aviso(s)`, `total: 458 · falhou: 0 · ignorados: 0`. Reaprovada em 2026-11-22, com o executor único (ADR-054). Aprovada antes em 2026-11-17, com
+- **Status:** Concluída em 2026-12-02, com a emenda: regras 85 a 120 e `CA-83` a `CA-118`, aprovadas em
+  2026-12-01 e implementadas nas TASKs 088 a 105; `0 Aviso(s) · 0 Erro(s)`,
+  `total: 644 · falhou: 0 · ignorados: 0`. A parte original foi concluída em 2026-11-24 (TASKs 059 a 087); `0 Aviso(s)`, `total: 458 · falhou: 0 · ignorados: 0`. Reaprovada em 2026-11-22, com o executor único (ADR-054). Aprovada antes em 2026-11-17, com
   as decisões do autor do mesmo dia, ajustada no mesmo dia pelo TEST (especificação de teste) e revista
   em 2026-11-21
 - **Projeto:** bks-motor-sdk

@@ -7,7 +7,7 @@ relacionada: [ADR-054, ADR-055, ADR-056, ADR-057, ADR-058, ADR-059, ADR-060]
 **Test Spec:** `specs/tests/TEST-transacao-executor.md`, cenários 67 a 96 e bordas `E21` a `E27`
 **Backlog:** `outputs/maintainability/backlog-1.0.0.md`, coluna "antes da 4b"
 **TASKs:** 088 a 105
-**Status:** aprovado em 2026-12-01
+**Status:** concluído em 2026-12-02; aprovado em 2026-12-01
 
 <!-- bks-escrita: ignorar -->
 
