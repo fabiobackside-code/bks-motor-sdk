@@ -98,7 +98,8 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
     }
 
     /// <summary>O motor com todo código da convenção, sobre as portas reais envolvidas pelo gravador.</summary>
-    public ServiceProvider Engine(NpgsqlConnection database, string? applicationName = null, int? defaultFailureCode = null)
+    public ServiceProvider Engine(
+        NpgsqlConnection database, string? applicationName = null, int? defaultFailureCode = null, Action<IServiceCollection>? configure = null)
     {
         var services = new ServiceCollection();
         var options = SessionTestKit.Options(new()
@@ -107,6 +108,7 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
         });
         services.AddBksEngine(defaultFailureCode is { } code ? options with { DefaultFailureCode = code } : options);
         Register(services);
+        configure?.Invoke(services);
         services.AddSingleton(Calls).AddSingleton(Parity);
         services.AddScoped<PostgreSqlSptRunner>();
         services.AddScoped<PostgreSqlIdempotencyStore>();

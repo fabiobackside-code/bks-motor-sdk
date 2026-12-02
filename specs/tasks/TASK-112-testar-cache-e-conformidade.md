@@ -12,7 +12,19 @@ relacionada: [ADR-040, ADR-048, ADR-054]
 **Método semântico alvo:** Assert — cache
 **Agente:** implementador
 **Dependências:** TASK-111
-**Status:** Pendente
+**Status:** Em andamento em 2026-12-02, tentativa 1 do LOOP-4. Escritos `TestIdempotencyCache`, com
+os modos de responder, cair, lançar e esperar o cancelamento; `IdempotencyCacheTests`, com os cenários 12 a
+17 e 20 e as bordas `E4` e `E5`; a classe base `IdempotencyCacheConformance` e a classe que a roda contra
+um cache em memória, verde. O kit ganhou o gancho `configure` no `Engine`. Build com
+`0 Aviso(s) · 0 Erro(s)`; testes com `total: 704 · falhou: 15 · concluído com êxito: 689 · ignorados: 0`:
+- 11 previstos, de `IdempotencyCacheTests`: a etapa ainda não consulta o cache;
+- 4 **não previstos**, de `ErrorMappingTests`: passam sozinhos (`total: 7 · falhou: 0`) e falham na suíte
+  inteira, com `50105` no lugar de `50103` e de `Business`. Não é o teste do cancelamento: sem ele, três
+  seguem falhando. A causa não foi achada; é o primeiro passo da próxima sessão, antes da TASK-113.
+
+Ponto para o autor: o construtor de `BksIdempotencyLookup` não é público, e quem copia a suíte de
+conformidade não consegue montar a consulta. A suíte usa reflexão no construtor interno. A alternativa é
+tornar o construtor público, o que muda a superfície aprovada.
 
 ---
 
