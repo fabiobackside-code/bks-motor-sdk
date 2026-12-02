@@ -4,7 +4,7 @@
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
 > Última atualização: 2026-12-02, T-09 do plano de fechamento concluída: emenda da 4a fechada nas TASKs
-> 088 a 105, suíte verde; próximo passo, o `/bks:canonize` e depois a T-10
+> 088 a 105, suíte verde; CONTEXT v24 consolidado; próximo passo, a T-10
 
 ---
 
@@ -29,7 +29,7 @@ tipo, roda o `crypt` também sem conta e grava o `confirmed` sempre explícito. 
 ## Fase atual
 
 **Emenda da 4a concluída em 2026-12-02: TASKs 088 a 105. Build sem cache com `0 Aviso(s) · 0 Erro(s)` e
-`total: 644 · falhou: 0 · concluído com êxito: 644 · ignorados: 0`. Próximo: `/bks:canonize`, depois a T-10.**
+`total: 644 · falhou: 0 · concluído com êxito: 644 · ignorados: 0`. CONTEXT v24 consolidado. Próximo: a T-10.**
 
 ### Emenda da 4a: o concluído
 
@@ -118,7 +118,7 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | **v23**, rascunho, de 2026-12-01; absorve a emenda da 4a aprovada; nenhuma pergunta em aberto |
+| CONTEXT | **v24**, rascunho, de 2026-12-02; registra a emenda da 4a entregue; nenhuma pergunta em aberto |
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, 27 tarefas em seis fases; T-00 a T-08 concluídas |
 | PRD (documento de requisitos do produto) | **v14**, rascunho, de 2026-12-01, sobre o CONTEXT v22; ganha `RN50`, as constantes de código, e `NF38`, o recurso assíncrono; o recorte em FEATs não muda |
 | FEAT das guardas | **concluída**: TASKs 001 a 028 |
@@ -133,17 +133,9 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 
 ## O que trava
 
-### Canônico defasado pela emenda
-
-O CONTEXT v23 é anterior ao fim da emenda: 23 arquivos de `specs/` e `decisions/` são mais novos que ele,
-entre eles a FEAT e o TEST da 4a, agora concluídos, as TASKs 088 a 105 e as notas de redação dos `ADR-056`
-e `057`. As decisões que nasceram nas TASKs, como o `CHECK` só no médico, a isenção `SampleApi*` da guarda
-da faixa `622xx` e o SQL documentado na § 10 do `ARCHITECTURE.md` do motor, também não estão lá. Destrava:
-`/bks:canonize`, antes da T-10.
-
 ### Revisão do canônico e do PRD
 
-O CONTEXT v23 e o PRD v14 estão em rascunho, à espera da revisão do autor.
+O CONTEXT v24 e o PRD v14 estão em rascunho, à espera da revisão do autor.
 
 ### Parecer de manutenibilidade: as três aplicações em Atenção
 
@@ -220,8 +212,7 @@ extensão de arquivo de chave. Para passar código assim, use um script num arqu
 O caminho até o 1.0.0 está em `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, § 5, com o prompt
 de cada tarefa em § 4.
 
-1. **`/bks:canonize`**: reconsolidar o CONTEXT com a emenda concluída.
-2. **T-10 a T-15**: as FEATs 4b, 4c, 4d e a de telemetria. Só com elas, a revisão, a publicação e a
+1. **T-10 a T-15**: as FEATs 4b, 4c, 4d e a de telemetria. Só com elas, a revisão, a publicação e a
    avaliação final de 85 ou mais, sai o 1.0.0.
 
 **Depois do 1.0.0:** SQL Server, como minor, pelos `ADR-035` e `ADR-041`.
@@ -366,7 +357,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 
 | O que | Onde |
 |---|---|
-| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v23, rascunho**, em dia; critério em `docs/prompts/prompt-canonize-2026-12-01c.md` |
+| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v24, rascunho**, em dia; critério em `docs/prompts/prompt-canonize-2026-12-02.md` |
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md` |
 | PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v13, rascunho**, sobre o CONTEXT v21 |
 | Versões anteriores | `docs/history/` — CONTEXT v1 a v21, PRD v1 e v3 a v12, FEATs de guardas v1 |

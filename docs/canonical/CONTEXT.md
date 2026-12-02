@@ -1,8 +1,8 @@
 ---
 projeto: bks-motor-sdk
-version: 23
+version: 24
 status: rascunho
-atualizado: 2026-12-01
+atualizado: 2026-12-02
 fontes:
   - docs/input/notas/ADOCAO-NQUANTIC.md
   - docs/input/notas/ADOCAO-NQUANTIC-V3.md
@@ -101,7 +101,7 @@ Contexto canônico consolidado. Fonte para o `/prd` e, depois, o `/spec`.
 Este documento não introduz decisão: consolida o que já está fechado nas notas de
 `docs/input/notas/`, nos ADRs 001 a 060, nas três FEATs concluídas — `FEAT-guardas-de-arquitetura`,
 `FEAT-composicao-e-sessao` e `FEAT-esquema-sql` — e na `FEAT-transacao-executor`, a 4a, concluída em
-2026-11-24, com a emenda aprovada em 2026-12-01. Onde a fonte é omissa, o ponto aparece em **Perguntas em aberto**, nunca preenchido por inferência.
+2026-11-24 e, com a emenda aprovada em 2026-12-01, em 2026-12-02. Onde a fonte é omissa, o ponto aparece em **Perguntas em aberto**, nunca preenchido por inferência.
 
 As mudanças de cada versão anterior estão no arquivo dela em `docs/history/`: a da v19 para a v20 — a 4a
 concluída e o ADR-055 —, em `docs/history/CONTEXT-v20-2026-12-01.md`; a da v21 para a v22 — os ADR-059 e
@@ -112,26 +112,26 @@ o esquema SQL concluído e o ADR-052 —, em `docs/history/CONTEXT-v18-2026-11-2
 esquema SQL e os ADR-049 a 051 —, em `docs/history/CONTEXT-v17-2026-11-17.md`; a da v15 para a v16, em
 `CONTEXT-v16-2026-11-16.md`; as anteriores, de `CONTEXT-v3` a `CONTEXT-v15`.
 
-## O que mudou desde v22
+## O que mudou desde v23
 
-A v23 absorve a emenda da 4a, especificada e aprovada em 2026-12-01 na `FEAT-transacao-executor`, regras
-85 a 120. A emenda não abre decisão nova: dá forma às dos ADR-054 a 060 e aplica a coluna "antes da 4b" do
-backlog aprovado. Nenhuma das mudanças tem código ainda; entram pelas TASKs 088 a 105.
+A v24 registra a emenda da 4a implementada. As TASKs 088 a 105 entregaram as regras 85 a 120 em
+2026-12-02, e a `FEAT-transacao-executor` e o `TEST-transacao-executor` estão concluídos, com
+`total: 644 · falhou: 0 · ignorados: 0` [specs/tasks/TASK-105-validar-emenda.md]. Nenhum ADR novo. O
+que a v23 descrevia como "a emenda corrige" passa a descrever o motor entregue, e os artefatos que a
+emenda entregou saem da lista de pendentes.
 
-| O que mudou | v22 | v23 | Fonte |
+| O que mudou | v23 | v24 | Fonte |
 |---|---|---|---|
-| exceção do executor entre o commit do `Execute` e o do `Confirm` | compensa, a corrigir | compensa com a causa `50002`, e a chave conclui com ela; vale para a ação `ExecuteAsync` depois da `spt` e para a `ConfirmAsync` antes da `spt` | FEAT regra 85 |
-| onde o log guarda o `50203` | "o log grava o mesmo código" | em `info_cancel -> 'input' -> 'error' ->> 'code'`; o log não ganha coluna, e o esquema não muda | FEAT regra 86 |
-| como a fonte da `spt` chega ao erro | construtor `internal` | fábrica `internal` nomeada do `BksError`; uma sobrecarga do construtor seria escolhida sem aviso | FEAT regra 88 |
-| `ToConfirmMessage` padrão sob o `From<T>` | "as chamadas compilam sem mudança" | usa uma fábrica `internal` não genérica; o `TOut` não ganha restrição | FEAT regra 89 |
-| constantes de código | tipo, nome e padrão a fixar | `BksErrorCodes`, em `Bks.Engine.Sessions.Results`, 35 constantes nomeadas pelo significado, com os códigos do SQL do motor | FEAT regra 90 |
-| recurso assíncrono | regras 21 e 23 da skill a cumprir | leitura do schema assíncrona; `ConfigureAwait(false)` com guarda | FEAT regras 93 e 94 |
-| forma interna | — | `CatalogEntry` em `Internal/Domain/`; uma `JsonSerializerOptions`; teto de 30 linhas na árvore toda | FEAT regras 96, 99 e 100 |
-| extração da `[20]` do `CompleteExecution` | na emenda, pelo plano | junto da 4b, pelo backlog, por decisão do autor | FEAT § Emenda; `INDEX-correcoes-4a.md` |
+| estado da emenda | aprovada, sem código | entregue: compensação da exceção com `50002`, `50203`, `Application`, fonte da `spt`, `From<T>`, `BksErrorCodes`, schema assíncrono, `ConfigureAwait(false)`, forma interna, SQL do motor e API de exemplo | TASKs 088 a 105, Status |
+| testes da API de exemplo | "só teste manual, sem teste automatizado" | a suíte referencia o projeto do exemplo e testa as recusas, a forma dos tipos e o `sql/` dele; o exemplo segue sem teste próprio | FEAT regras 110 a 114; TASK-101, Status, decisão do autor; ADR-037 |
+| guarda da faixa `622xx` | nenhum código da faixa na suíte | os arquivos `SampleApi*` ficam fora, porque conferem os códigos da academia | TASK-101, Status, decisão do autor; TEST, cenário 94 |
+| `CHECK` do `confirmed` | um por tabela, no aluno e no médico | só no médico, `confirmed OR transaction_id IS NOT NULL`; no aluno o `transaction_id` já é `NOT NULL` e não há linha a proibir | TASK-101, Status, decisão do autor; TEST, cenário 92 |
+| data de referência do exemplo | o `Program.cs` registra um provedor | o `CalendarReferenceDate`, sobre o `TimeProvider`; sem provedor, o `StudentExecutor` lança, porque é falha de composição | TASK-102, Status |
+| onde mora o porquê do SQL | "`ARCHITECTURE.md` de `app/sql/`" | a § 10 do `app/dotnet/ARCHITECTURE.md`, mais o `README.md` de `app/sql/`; não há `ARCHITECTURE.md` próprio do SQL | TASK-104, Status, decisão do autor; TEST, cenário 87 |
+| notas de redação | dos ADR-056 e 058, na TASK-104 | aplicadas nos ADR-056, 057 e 058; a do 058 entrou no canonize de 2026-12-02, por decisão do autor, porque a FEAT só pedia as do 056 e 057 | ADR-056, ADR-057, ADR-058, § Nota de redação |
+| regras 21 e 23 da `bks-dotnet-solutions` | defeitos com ação marcada | cumpridas, com guarda de `ConfigureAwait` | TASK-096, Status |
 
-Nada contradiz o material de `docs/input/`. Duas frases da v22 ficam mais precisas, não revogadas: a do
-ADR-056, sobre o construtor, e a do ADR-058, sobre as chamadas que compilam sem mudança. As duas ganham
-nota de redação na TASK-104.
+Nada contradiz o material de `docs/input/`.
 
 **Contagem:** nenhuma pergunta em aberto. Divergências com skills: 1, a exceção do `IOptions<T>`.
 
@@ -362,7 +362,7 @@ essa mudança é de quem aquece o cache. [ADR-030, ADR-040]
 | | Decisão |
 |---|---|
 | Projeto | `app/dotnet/samples/Bks.Engine.Sample.Api`, Minimal API, na solution `Bks.Engine.slnx` |
-| Uso | **só teste manual**: chamadas num `.http` versionado ao lado do projeto; sem teste automatizado, sem contêiner |
+| Uso | **teste manual** pelo `.http` versionado ao lado do projeto, sem contêiner. O exemplo não tem teste próprio; a suíte do motor referencia o projeto dele e testa as recusas, a forma dos tipos e o `sql/` [FEAT-transacao-executor regras 110 a 114; TASK-101, Status] |
 | Superfície | **só a pública**: referência por projeto ao `Bks.Engine`, sem `InternalsVisibleTo`. O que o exemplo não consegue fazer com o público é lacuna na superfície |
 | Pacote | `IsPackable` falso; não é entregável, e o `pack` segue gerando um pacote só |
 | Dependências | o ASP.NET Core vem pelo SDK Web; nenhum `PackageReference`. Linha própria, vazia, em `PACOTES.md` |
@@ -378,6 +378,7 @@ essa mudança é de quem aquece o cache. [ADR-030, ADR-040]
 | Exposição | toda recusa sai `422`, com a coleção de erros — código, natureza e mensagem, na ordem do motor —; a fonte vai só ao log, como no `DebugNqSdkAPI` [ADR-048] |
 | Entrega da 4a | um `POST` por transação: `/wallet/password/validate`, `/wallet/balance`, `/gym/students`, `/gym/workout`, `/clinic/doctors` e `/clinic/schedule`. O `sql/` tem doze scripts no topo da pasta, pela ordem do nome: o `pgcrypto`, os schemas `wallet`, `gym` e `clinic`, as seis `spt`, o catálogo e a carga. Só as duas que gravam leem o `Idempotency-Key` [TASK-084, Status] |
 | Recusas | a senha inválida e a conta que não existe recusam com o mesmo `62101`, sem dizer qual das duas; `62102`, conta não encontrada no saldo; `62201`, o aluno abaixo de 14 anos na data de referência, a regra do `ApplyRuleAsync`; `62202`, o dia sem treino; `62203`, o aluno sem nome; `62301`, o médico já cadastrado, nos dois pontos de regra da `spt`, com o índice único `uq_doctor_registry` na corrida; `62302`, o médico que não existe [TASK-084, Status; autor, 2026-11-24] |
+| Depois da emenda | a data de referência vem do `CalendarReferenceDate`, registrado no `Program.cs`, e o `StudentExecutor` não lê o relógio; o `PasswordInput` é classe, sem a senha no texto; sem conta, a `spt` roda o `crypt` contra um hash `bf` fixo; o `confirmed` não tem padrão, e o médico tem o `CHECK` `ck_doctor_confirmed`; as `spt` seguem o template, com o `routine` no `50500`; as duas que gravam têm tipo de validação próprio [TASK-102, Status] |
 | Carga | no tenant `demo`, o do `appsettings.json`: as contas `acc-001` e `acc-002`, o treino de segunda a sexta, os médicos `CRM-SP-100001` e `CRM-SP-100002` e uma consulta de cada [TASK-084, Status; autor, 2026-11-24] |
 
 Não substitui o critério do release, em que a solução consumidora usa o **pacote publicado**.
@@ -808,8 +809,8 @@ vai à `spt` e ao log. `From` recusa `string` e o próprio envelope. [ADR-039]
 `From` é genérico, `From<T>(T body)` com `T : notnull`, e não expõe `object` na superfície; as chamadas
 existentes compilam sem mudança, pela inferência. As guardas contra texto e contra o envelope seguem dentro
 do método, e o corpo fica guardado como `object` num membro `internal`, porque o batimento contra o
-`input_schema` confere o tipo em tempo de execução. A 4a entregou `From(object)`; a troca entra na emenda
-da 4a. [ADR-058 itens 2 e 3]
+`input_schema` confere o tipo em tempo de execução. A 4a entregou `From(object)`; a emenda o trocou pelo
+`From<T>`, no código e na lista aprovada. [ADR-058 itens 2 e 3; TASK-094, Status]
 
 A exceção é o `ToConfirmMessage` padrão: ele passa a saída de `TOut`, sem restrição, e a chamada a
 `From<T>` geraria o aviso `CS8714`, que o build trata como erro. O padrão usa uma fábrica `internal` não
@@ -1437,7 +1438,7 @@ converter. [COLECAO-DE-ERROS.md §1, §2]
 | interno — de onde veio | `Origin` | `Engine` · `SqlRuntime` · `SqlTransaction` · `SqlBusiness` · `Network` · `Application` |
 
 `Application` é a origem do erro que o código do consumidor produz, como a recusa do `ApplyRuleAsync`.
-`Engine` fica para o que o próprio motor recusa. O valor entra por task, antes da 4b. [ADR-055 item 2]
+`Engine` fica para o que o próprio motor recusa. O valor entrou na emenda da 4a. [ADR-055 item 2; TASK-094, Status]
 
 O erro do motor carrega, além dos dois eixos, código, mensagem e fonte. **Não há campo de
 exposição** — a política é do cliente. [COLECAO-DE-ERROS.md §9]
@@ -1502,7 +1503,7 @@ número: `IdempotencyKeyAlreadyRegistered` para o `40008`, `CallCancelledBeforeC
 São 35 constantes: as do C# e também as do SQL do motor, `50500`, `50600`, `60600` a `60604` e `60999`,
 que o pacote entrega e o consumidor recebe. O padrão de `DefaultFailureCode` passa à constante do `60999`.
 Um teste de arquitetura recusa número de código solto no motor. A lista completa está na regra 90 da
-FEAT. [FEAT-transacao-executor regras 90 e 91]
+FEAT, e o tipo foi entregue na emenda da 4a. [FEAT-transacao-executor regras 90 e 91; TASK-090, Status]
 
 `[AUTOR]` **A faixa numérica é convenção de organização, não árbitro.** O `type` declarado pela
 `spt` manda; o motor não reescreve a classificação de quem ele chama. [COLECAO-DE-ERROS.md §10]
@@ -1837,11 +1838,11 @@ supersede ADR-003; ADR-039 supersede parcial do ADR-005]
 | exceção do executor do consumidor depois do `Execute` commitado, antes do `Confirm` | commitado | a base do executor chama o `CancelAsync` [ADR-054 item 3] |
 | chamada cancelada entre o `Execute` e o `Confirm` | commitado | a base chama o `CancelAsync` com um token vivo e a causa `50203`, e relança o cancelamento [ADR-055 item 1, ADR-057] |
 
-A 4a entregou a exceção do terceiro caso sem compensar: ela vira `50002`, e o log fica executado, sem
-`Confirm`. A emenda corrige: a base chama o `CancelAsync` com a causa `50002`, a chave conclui em 3 com
+A 4a entregou a exceção do terceiro caso sem compensar: ela virava `50002`, e o log ficava executado, sem
+`Confirm`. A emenda corrigiu, na TASK-092: a base chama o `CancelAsync` com a causa `50002`, a chave conclui em 3 com
 ela, e a resposta é o `50002` com o par reportável. Vale para a exceção da ação `ExecuteAsync` depois da
 `spt` e da `ConfirmAsync` antes da `spt` do `Confirm`; depois do commit do `Confirm`, não compensa. A causa
-do quarto caso foi entregue como o `Business` padrão das options, e troca pelo `50203`: a chave do código
+do quarto caso foi entregue como o `Business` padrão das options, e a emenda a trocou pelo `50203`: a chave do código
 com idempotência conclui em 3 com ele, qualquer que seja o `DefaultFailureCode`. O log guarda o código em
 `info_cancel -> 'input' -> 'error' ->> 'code'`, onde já guarda o erro da compensação, sem coluna nova.
 [ADR-054 item 3, ADR-055, ADR-057, FEAT-transacao-executor regras 85 e 86]
@@ -2155,7 +2156,10 @@ Não são perguntas: as decisões que os governam estão fechadas, e eles fecham
 Saíram da lista os valores do estado da chave, os códigos das recusas de estorno e o índice do estorno
 ativo, fixados pelo ADR-049, e o template da `spt` e o DDL do log, da chave, da trilha e do catálogo,
 entregues pela `FEAT-esquema-sql` em `app/sql/postgresql/`. Com a 4a saíram o código da procedure
-inexistente, `50103`, e os da ação sem chamada à `spt` e da segunda chamada, `50201` e `50202`.
+inexistente, `50103`, e os da ação sem chamada à `spt` e da segunda chamada, `50201` e `50202`. Com a
+emenda, em 2026-12-02, saíram o `From<T>`, o `50203`, a fábrica da fonte da `spt`, o `BksErrorCodes`, o
+`Application`, a compensação da exceção do executor e o porquê da chave e da trilha sem chave
+estrangeira [TASKs 088 a 105, Status].
 
 | Artefato | Governado por |
 |---|---|
@@ -2166,15 +2170,8 @@ inexistente, `50103`, e os da ação sem chamada à `spt` e da segunda chamada, 
 | suíte de conformidade do cache e o cache em memória da API de exemplo | § A idempotência |
 | atributos de telemetria do acerto no cache | § A idempotência, § Telemetria |
 | nomes públicos do envelope, da semente do envelope e do contexto da transação, que ainda não estão no `VOCABULARIO.md` nem na FEAT | § Ações no envelope, § TXC e composição, ADR-058 item 1 |
-| `BksActionMessage.From<T>(T body)` no lugar do `From(object)`, no código e na lista aprovada, e a fábrica não genérica do `ToConfirmMessage` | § Ações no envelope, ADR-058 itens 2 e 3; na emenda da 4a, TASKs 093 e 094 |
 | códigos das recusas de decisão: cabeçalho divergente, `Confirm` sobre `Cancelled`, `Cancel` sobre `Reversed` | § Quem decide, e a decisão repetida; § Faixas de código |
 | código do erro de `[50]` crítica que falhou | § Steps, § Faixas de código |
-| a causa `50203` do `Cancel` no cancelamento da chamada, no código, na tabela de códigos do `ARCHITECTURE.md` e no `VOCABULARIO.md` | § Escopo transacional e quem compensa, ADR-057; TASKs 091 e 092 |
-| a fábrica `internal` do `BksError` com a fonte declarada pela `spt`, e o teste da regra 67 | § Origem no código e resultado único, ADR-056; TASKs 093 e 094 |
-| o `BksErrorCodes` no código, na lista aprovada e no `VOCABULARIO.md`; nome, namespace e padrão já fixados | § Faixas de código, ADR-059 item 4; TASKs 089 e 090 |
-| o porquê da chave e da trilha sem chave estrangeira, e os dois porquês da TASK-053, no `ARCHITECTURE.md` e no README de `app/sql/` | § A chave de idempotência e a trilha, ADR-060 item 3; TASK-104 |
-| o valor `Application` no `BksErrorOrigin`, na lista aprovada e no `VOCABULARIO.md` | § Os dois eixos, ADR-055 item 2; TASKs 093 e 094 |
-| a compensação da exceção do executor depois do `Execute` commitado | § Escopo transacional e quem compensa, ADR-054 item 3; TASKs 091 e 092 |
 
 ---
 
@@ -2198,14 +2195,10 @@ O modo `motor` foi conferido contra o projeto e não diverge. Ele traz a chave o
 uma base de executor só, as três declarações do catálogo, a regra no `ApplyRuleAsync` ou na `spt`, a
 compensação da base e a origem `Application`.
 
-**Onde o motor diverge e a skill está certa.** Duas regras de recurso da `bks-dotnet-solutions` o motor
-ainda não cumpre, e a emenda da 4a as corrige, nas TASKs 095 e 096, com guarda de arquitetura para o
-`ConfigureAwait(false)`. Não são aprendizado nem exceção: são
-defeitos com ação marcada.
-- **Regra 21:** proíbe bloqueio síncrono, e o `SchemaReader` bloqueia.
-- **Regra 23:** pede `ConfigureAwait(false)` em todo `await` de biblioteca, e nenhum `await` do motor o usa.
-
-[`outputs/maintainability/backlog-1.0.0.md`, ações C3 e C4]
+**As regras 21 e 23 da `bks-dotnet-solutions` passaram a valer no motor** com a emenda da 4a: o
+`SchemaReader` lê o schema sem bloqueio, e todo `await` do motor leva `ConfigureAwait(false)`, com guarda de
+arquitetura [TASK-096, Status]. Eram defeitos do motor, não aprendizado nem exceção, e não são mais
+divergência.
 
 No resto a `bks-dotnet-solutions` não diverge: pipeline explícito, sem MediatR, Result Pattern e TXC
 por parâmetro continuam como ela prescreve. O `bks.spt.exec` abre no `ActionGateway`, e o adaptador
@@ -2277,7 +2270,8 @@ PostgreSQL não abre span, como pede a `references/stored-procedures.md`.
    escolha, não erro. O que a v4 adotou vale pelos ADR-014 a 018; o que a v6 adotou, pelos ADR-019 a
    021; o que a v7 adotou, pelos ADR-023 a 026; o que a v9 adotou, pelos ADR-028 a 030; o que a v13 adotou do 3.0.0, pelos ADR-039, 040 e 042 a 044; o que a v14 fixou na forma da sessão e do exemplo, pelos ADR-046 e 047; o que a v15 alinhou ao NQ 3.x, pelo ADR-048; o que a v17 alinhou ao esquema e ao NQ 3.2.0, pelos ADR-049 e 050; o que a v19 adotou do 4.0.0, pelo
    ADR-054; o que a v20 fechou depois da 4a, pelo ADR-055; o que a v21 fechou antes da emenda da 4a, pelos
-   ADR-056 a 058; o que a v22 fechou com o backlog de melhoria, pelos ADR-059 e 060. Nada vale
+   ADR-056 a 058; o que a v22 fechou com o backlog de melhoria, pelos ADR-059 e 060; a v24 registra a emenda da 4a
+entregue, sem ADR novo. Nada vale
    por vir do NQuantic
 4. **pesquisa técnica** — insumo
 
