@@ -12,7 +12,14 @@ relacionada: [ADR-040, ADR-048, ADR-054]
 **Método semântico alvo:** Assert — forma dos tipos
 **Agente:** implementador
 **Dependências:** nenhuma
-**Status:** Pendente
+**Status:** Concluída em 2026-12-02, na primeira tentativa do LOOP-4. Os testes leem os tipos novos por
+reflexão, e a suíte compila sem eles; o registro usa um `DispatchProxy` como adaptador. A lista aprovada
+ganhou as 22 linhas da superfície nova. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
+`total: 663 · falhou: 21 · concluído com êxito: 642 · ignorados: 0`, todos os 21 previstos:
+- 17 de `IdempotencyCacheShapeTests` e `IdempotencyCacheRegistrationTests`: os tipos, o registro e os nomes
+  de telemetria não existem;
+- 3 de `BksErrorCodesTests`: as duas constantes novas e a lista exata de constantes;
+- 1 de `ApprovedSurfaceTests.NoViolation_InRealCode`: a lista tem linhas sem membro.
 
 ---
 
@@ -40,10 +47,10 @@ Os testes novos falham porque os tipos e as constantes não existem; o vermelho 
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 18, 19, 24, 25, 27
-- [ ] Os testes que já existiam seguem verdes, exceto o vermelho previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 18, 19, 24, 25, 27
+- [x] Os testes que já existiam seguem verdes, exceto o vermelho previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
