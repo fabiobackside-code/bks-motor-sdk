@@ -72,6 +72,21 @@ public static class BksDiagnostics
     /// <summary>Desfecho que a consulta da chave achou, no span da chave.</summary>
     public const string IdempotencyOutcomeTag = "bks.idempotency.outcome";
 
+    /// <summary>Resposta do cache de idempotência, no span da chave, só com cache registrado.</summary>
+    public const string IdempotencyCacheOutcomeTag = "bks.idempotency.cache.outcome";
+
+    /// <summary>Marca, no span da chave, a resposta que veio de uma chamada anterior.</summary>
+    public const string IdempotencyReplayTag = "bks.idempotency.replay";
+
+    /// <summary>O cache achou a chave.</summary>
+    public const string IdempotencyCacheHit = "hit";
+
+    /// <summary>O cache não tinha a chave.</summary>
+    public const string IdempotencyCacheMiss = "miss";
+
+    /// <summary>O cache falhou.</summary>
+    public const string IdempotencyCacheFailed = "failed";
+
     /// <summary>Nome da <c>spt</c> chamada.</summary>
     public const string ProcedureTag = "bks.procedure";
 

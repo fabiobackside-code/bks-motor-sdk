@@ -46,4 +46,6 @@ a confronta com os tipos exportados; o teste não guarda cópia dela.
 | porta de autorização | `IBksAuthorizer` | `Bks.Engine.Extensibility` | entregue |
 | porta de cifra | `IBksCipher` | `Bks.Engine.Extensibility` | planejado |
 | porta de data de referência | `IBksReferenceDateProvider` | `Bks.Engine.Extensibility` | entregue |
-| cache de idempotência na frente do banco | `IBksIdempotencyCache` | `Bks.Engine.Extensibility` | planejado |
+| cache de idempotência na frente do banco | `IBksIdempotencyCache` | `Bks.Engine.Extensibility` | entregue |
+| o que identifica a chave na consulta ao cache | `BksIdempotencyLookup` | `Bks.Engine.Extensibility` | entregue |
+| desfecho final de uma chave no cache | `BksIdempotencyEntry` | `Bks.Engine.Extensibility` | entregue |

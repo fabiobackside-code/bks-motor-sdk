@@ -12,7 +12,12 @@ relacionada: [ADR-040, ADR-048, ADR-054]
 **Método semântico alvo:** Create — porta e registro
 **Agente:** implementador
 **Dependências:** TASK-106
-**Status:** Pendente
+**Status:** Concluída em 2026-12-02, na primeira tentativa do LOOP-4. Criados `IBksIdempotencyCache`,
+`BksIdempotencyLookup` e `BksIdempotencyEntry`; o registro guarda o cache como singleton e a criticidade
+num `IdempotencyCacheRegistration` interno; o segundo registro lança `BksCompositionException`. As
+constantes `ExecutionInProgress` e `CriticalIdempotencyCacheFailed` e os cinco nomes de telemetria entraram;
+o `VOCABULARIO.md` marca o cache como entregue. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
+`total: 663 · falhou: 0 · concluído com êxito: 663 · ignorados: 0`.
 
 ---
 
@@ -43,10 +48,10 @@ Os cenários 18, 19, 24, 25 e 27 passam; a suíte inteira fica verde.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 18, 19, 24, 25, 27
-- [ ] Os testes que já existiam seguem verdes, exceto o vermelho previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 18, 19, 24, 25, 27
+- [x] Os testes que já existiam seguem verdes, exceto o vermelho previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

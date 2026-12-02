@@ -30,6 +30,9 @@ public static class BksErrorCodes
     /// <summary>Sessão com uma execução já em curso.</summary>
     public const int ConcurrentSessionUse = 40009;
 
+    /// <summary>Chave de idempotência cuja chamada ainda está em execução ou aguardando decisão.</summary>
+    public const int ExecutionInProgress = 40010;
+
     /// <summary>Falha inesperada na abertura da sessão.</summary>
     public const int UnexpectedSessionFailure = 50001;
 
@@ -68,6 +71,9 @@ public static class BksErrorCodes
 
     /// <summary>Compensação que falhou.</summary>
     public const int CompensationFailed = 50204;
+
+    /// <summary>Cache de idempotência declarado crítico que não respondeu.</summary>
+    public const int CriticalIdempotencyCacheFailed = 50301;
 
     /// <summary>Falha inesperada dentro da <c>spt</c>.</summary>
     public const int SptUnexpectedFailure = 50500;

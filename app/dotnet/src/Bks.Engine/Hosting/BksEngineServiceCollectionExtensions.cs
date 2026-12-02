@@ -4,6 +4,7 @@ using Bks.Engine.Diagnostics;
 using Bks.Engine.Extensibility;
 using Bks.Engine.Internal.Contract;
 using Bks.Engine.Internal.Database.PostgreSql;
+using Bks.Engine.Internal.Pipeline;
 using Bks.Engine.Internal.Ports;
 using Bks.Engine.Internal.Session;
 using Bks.Engine.Sessions;
@@ -94,6 +95,21 @@ public static class BksEngineServiceCollectionExtensions
     public static IServiceCollection AddBksReferenceDateProvider<T>(this IServiceCollection services, ServiceLifetime lifetime = ServiceLifetime.Scoped)
         where T : class, IBksReferenceDateProvider =>
         Replace<IBksReferenceDateProvider, T>(services, lifetime);
+
+    /// <summary>Registra o cache de idempotência do consumidor, que o motor só lê; o padrão é não crítico.</summary>
+    public static IServiceCollection AddBksIdempotencyCache<TCache>(this IServiceCollection services, bool critical = false)
+        where TCache : class, IBksIdempotencyCache
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        if (services.Any(descriptor => descriptor.ServiceType == typeof(IBksIdempotencyCache)))
+        {
+            throw new BksCompositionException("O cache de idempotência já foi registrado neste IServiceCollection.");
+        }
+
+        services.AddSingleton<IBksIdempotencyCache, TCache>();
+        services.AddSingleton(new IdempotencyCacheRegistration(critical));
+        return services;
+    }
 
     private static IServiceCollection Replace<TPort, TAdapter>(IServiceCollection services, ServiceLifetime lifetime)
         where TPort : class
