@@ -1,6 +1,6 @@
 # Retomada — reenvio e cache, depois da TASK-111
 
-**Onde parou:** a FEAT `specs/features/FEAT-idempotencia-replay-cache.md` está aprovada, com 42 regras. As
+**Onde parou:** a especificação de feature (FEAT) `specs/features/FEAT-idempotencia-replay-cache.md` está aprovada, com 42 regras. As
 TASKs 106 a 111 estão concluídas, e a TASK-112 está em andamento, com os testes do cache escritos. Último
 commit de código: `b49ec89`.
 
