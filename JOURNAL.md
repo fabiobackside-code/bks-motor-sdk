@@ -7,6 +7,28 @@
 
 ---
 
+## 2026-12-02 · TASKs 102 a 105: a emenda da 4a fechada
+
+A TASK-102 corrigiu a API de exemplo e fechou as 20 falhas da 101. A 103 traduziu 173 linhas de comentário
+da suíte, e a 104 documentou a emenda: códigos com constante, doze guardas, os porquês do SQL e as notas de
+redação dos `ADR-056` e `057`. A 105 validou tudo com um build sem cache, `0 Aviso(s) · 0 Erro(s)`, e
+`total: 644 · falhou: 0 · ignorados: 0`; a FEAT e o TEST da 4a estão concluídos. Libera o `/bks:canonize`
+e, depois dele, a T-10, a FEAT 4b.
+
+### Consumo da sessão
+
+A sessão cobre as TASKs 096 a 105; a tabela substitui a do save anterior, na entrada das 099 a 101.
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 526 | 188.397 | 612.592 | 55.210.566 | 56.012.081 | US$ 38,4438 |
+| **TOTAL** | **526** | **188.397** | **612.592** | **55.210.566** | **56.012.081** | **US$ 38,4438** |
+
+Acumulado do processo: 985.020.062 tokens, US$ 731,5296. Estimativa pela tabela local de preços, não a
+fatura.
+
+---
+
 ## 2026-12-02 · TASKs 099 a 101: o SQL do motor e a API de exemplo em vermelho
 
 A TASK-099 escreveu em vermelho os testes do SQL do motor, e a TASK-100 os fechou: constantes de estado,
@@ -14,18 +36,6 @@ um bloco por transição no `spx_log_transaction`, a rotina e a linha no `50500`
 amostras, com `total: 614 · falhou: 0 · ignorados: 0`. A TASK-101 escreveu os testes da API de exemplo,
 com a suíte referenciando o projeto dela: `total: 644 · falhou: 20 · ignorados: 0`, as 20 previstas.
 Segue a TASK-102, que corrige o exemplo.
-
-### Consumo da sessão
-
-A sessão cobre as TASKs 096 a 101; a tabela substitui a do save anterior, na entrada das 097 e 098.
-
-| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
-|---|---:|---:|---:|---:|---:|---:|
-| claude-opus-5-5 | 332 | 122.138 | 457.834 | 32.544.447 | 33.124.751 | US$ 23,9057 |
-| **TOTAL** | **332** | **122.138** | **457.834** | **32.544.447** | **33.124.751** | **US$ 23,9057** |
-
-Acumulado do processo: 962.132.732 tokens, US$ 716,9915. Estimativa pela tabela local de preços, não a
-fatura.
 
 ---
 

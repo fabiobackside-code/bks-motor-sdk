@@ -3,8 +3,8 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-02, T-09 do plano de fechamento em curso: TASKs 088 a 101 da emenda da 4a
-> concluídas; a suíte tem as 20 falhas previstas da TASK-101; próximo passo, a TASK-102
+> Última atualização: 2026-12-02, T-09 do plano de fechamento concluída: emenda da 4a fechada nas TASKs
+> 088 a 105, suíte verde; próximo passo, o `/bks:canonize` e depois a T-10
 
 ---
 
@@ -19,18 +19,19 @@ rotina e a linha que falharam. O trace mostra a transação por etapa, com um sp
 `spt`. O caminho da sessão ao runner tem 6 métodos do motor, documentado salto a salto no
 `ARCHITECTURE.md`, e nenhum método do runner ou do batimento passa de 30 linhas. A API de exemplo tem as
 seis transações dos três domínios, com o `sql/` delas provado pela suíte, e a suíte agora exercita os
-tipos reais do exemplo. A TASK-087 validou a execução de ponta a ponta, e a 4a está concluída. A emenda dela, aprovada em
-2026-12-01, corrige o que a 4a entregou diferente das decisões e aplica o backlog antes da 4b: as TASKs
-088 a 101 estão feitas, e faltam as 102 a 105.
+tipos reais do exemplo. O exemplo lê a data de referência de um provedor, não mostra a senha no texto do
+tipo, roda o `crypt` também sem conta e grava o `confirmed` sempre explícito. A TASK-087 validou a execução de ponta a ponta, e a 4a está concluída. A emenda dela, aprovada em
+2026-12-01, corrigiu o que a 4a entregou diferente das decisões e aplicou o backlog antes da 4b: as TASKs
+088 a 105 estão feitas, e a FEAT e o TEST estão concluídos.
 
 ---
 
 ## Fase atual
 
-**Emenda da 4a em implementação: TASKs 088 a 101 concluídas, a última em 2026-12-02, com
-`total: 644 · falhou: 20 · ignorados: 0`, as 20 previstas para a TASK-102; faltam as TASKs 102 a 105.**
+**Emenda da 4a concluída em 2026-12-02: TASKs 088 a 105. Build sem cache com `0 Aviso(s) · 0 Erro(s)` e
+`total: 644 · falhou: 0 · concluído com êxito: 644 · ignorados: 0`. Próximo: `/bks:canonize`, depois a T-10.**
 
-### Emenda da 4a: o concluído e o que vem
+### Emenda da 4a: o concluído
 
 Concluído, com build `0 Aviso(s) · 0 Erro(s)` em cada task:
 
@@ -50,17 +51,12 @@ Concluído, com build `0 Aviso(s) · 0 Erro(s)` em cada task:
 | 099 | testes do SQL do motor e da forma das rotinas, em vermelho; orçamento de comentário no SQL | 614 · previstas |
 | 100 | constantes de estado, um bloco por transição, `p_rows` no lugar da variável só escrita, `routine` no `50500`, erro do `Cancel` nas amostras | 614 · 0 |
 | 101 | testes da API de exemplo, em vermelho; a suíte referencia o projeto do exemplo | 644 · 20 previstas |
+| 102 | API de exemplo: data do provedor, `PasswordInput` classe, `crypt` sem conta, `confirmed` sem padrão, `CHECK` do médico, `spt` no template, tipos de validação, `KeyOf` | 644 · 0 |
+| 103 | 173 linhas de comentário da suíte em português | 644 · 0 |
+| 104 | documentação: códigos com constante, doze guardas, porquês do SQL, notas de redação nos `ADR-056` e `057` | 644 · 0 |
+| 105 | validação de ponta a ponta; FEAT, TEST e índice concluídos | 644 · 0 |
 
-O que vem, na ordem do índice:
-
-| TASK | O que faz |
-|---|---|
-| 102 | API de exemplo, A1 a A9: fecha as 20 falhas da TASK-101 |
-| 103 | comentários da suíte em português |
-| 104 | documentação da emenda: tabela de códigos no `ARCHITECTURE.md`, notas de redação dos `ADR-056` e `057`, `README`s do `app/sql/` |
-| 105 | validação de ponta a ponta |
-
-Depois da emenda: T-10 a T-15, as FEATs 4b, 4c, 4d e a de telemetria, até o 1.0.0. Antes dela, a
+Agora: T-10 a T-15, as FEATs 4b, 4c, 4d e a de telemetria, até o 1.0.0. Antes dela, a
 **implementação da 4a, `FEAT-transacao-executor`: TASKs 059 a 087, todas as 29 concluídas.** Verificações de
 2026-11-23 e 2026-11-24, com o Docker no ar:
 
@@ -128,8 +124,8 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 | FEAT das guardas | **concluída**: TASKs 001 a 028 |
 | FEAT de composição e sessão | **concluída**: TASKs 029 a 042 |
 | FEAT de esquema SQL | **concluída**: TASKs 043 a 058; as mudanças da 4a entraram pelas TASKs 059 e 060 |
-| FEAT 4a, executor e caminho feliz | **concluída em 2026-11-24**: TASKs 059 a 087; índice em `specs/tasks/INDEX-transacao-executor.md` |
-| Emenda da 4a | **aprovada em 2026-12-01**: regras 85 a 120, `CA-83` a `CA-118`, cenários 67 a 96, bordas `E21` a `E27`; TASKs 088 a 098 concluídas, 102 a 105 pendentes; índice em `specs/tasks/INDEX-correcoes-4a.md` |
+| FEAT 4a, executor e caminho feliz | **concluída em 2026-11-24**, e com a emenda em 2026-12-02: TASKs 059 a 105; índices em `specs/tasks/INDEX-transacao-executor.md` e `INDEX-correcoes-4a.md` |
+| Emenda da 4a | **concluída em 2026-12-02**, aprovada em 2026-12-01: regras 85 a 120, `CA-83` a `CA-118`, cenários 67 a 96, bordas `E21` a `E27`; TASKs 088 a 105; índice em `specs/tasks/INDEX-correcoes-4a.md` |
 | FEATs 4b, 4c e 4d | a especificar; a 4c herda o modo pendente que exige log e o estorno de linha de log sem chave |
 | FEATs de telemetria e de publicação e documentação | a especificar |
 
@@ -137,20 +133,13 @@ primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
 
 ## O que trava
 
-### A emenda da 4a, a implementar
+### Canônico defasado pela emenda
 
-A FEAT emendada corrige os três comportamentos da 4a diferentes das decisões e aplica a coluna "antes da
-4b" do backlog: dez ações do motor e a parte de JSON de uma décima primeira, dez da API de exemplo e seis
-do SQL. A extração da `[20]` do `CompleteExecution` e a `IInFlightMark` ficaram com a 4b, por decisão do
-autor nesta sessão; o checklist da T-08 no plano foi corrigido para isso. As TASKs 088 a 105 rodam pelo
-LOOP-4, na ordem do índice, com o Docker no ar.
-
-### Canônico e TASKs da emenda
-
-Quinze arquivos de `specs/` são mais novos que o CONTEXT v23: as `TASK-088` a `101` pelo Status de
-conclusão, e o `TEST-transacao-executor.md` por duas notas da TASK-101, a isenção dos testes `SampleApi*`
-na guarda da faixa `622xx` e o `CHECK` do `confirmed` só no médico. O `/bks:canonize` pode esperar o fim da
-emenda, na TASK-105.
+O CONTEXT v23 é anterior ao fim da emenda: 23 arquivos de `specs/` e `decisions/` são mais novos que ele,
+entre eles a FEAT e o TEST da 4a, agora concluídos, as TASKs 088 a 105 e as notas de redação dos `ADR-056`
+e `057`. As decisões que nasceram nas TASKs, como o `CHECK` só no médico, a isenção `SampleApi*` da guarda
+da faixa `622xx` e o SQL documentado na § 10 do `ARCHITECTURE.md` do motor, também não estão lá. Destrava:
+`/bks:canonize`, antes da T-10.
 
 ### Revisão do canônico e do PRD
 
@@ -231,14 +220,13 @@ extensão de arquivo de chave. Para passar código assim, use um script num arqu
 O caminho até o 1.0.0 está em `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, § 5, com o prompt
 de cada tarefa em § 4.
 
-1. **T-09**: com o Docker no ar, `/bks:loop` sobre a TASK-102 e depois uma task por vez, na ordem de `specs/tasks/INDEX-correcoes-4a.md`, mostrando build e testes ao
-   fim de cada uma.
+1. **`/bks:canonize`**: reconsolidar o CONTEXT com a emenda concluída.
 2. **T-10 a T-15**: as FEATs 4b, 4c, 4d e a de telemetria. Só com elas, a revisão, a publicação e a
    avaliação final de 85 ou mais, sai o 1.0.0.
 
 **Depois do 1.0.0:** SQL Server, como minor, pelos `ADR-035` e `ADR-041`.
 
-**Git:** o trabalho de 2026-12-01 e 2026-12-02, da T-08 à TASK-101, está commitado no `master` local, um commit por task. Nada foi enviado ao `origin`, que
+**Git:** o trabalho de 2026-12-01 e 2026-12-02, da T-08 à TASK-105, está commitado no `master` local, um commit por task. Nada foi enviado ao `origin`, que
 segue vazio. O branch local é `master`. O `outputs/run/status-canvas.md`, um espelho gerado e desatualizado
 do STATUS, segue sem rastreio, à espera de decisão do autor.
 
@@ -247,7 +235,7 @@ do STATUS, segue sem rastreio, à espera de decisão do autor.
 ## Decisões desta sessão
 
 Nenhum ADR novo: as escolhas abaixo dão forma a decisões fechadas e ficaram na FEAT emendada. As duas
-notas de redação, nos `ADR-056` e `057`, entram na TASK-104.
+notas de redação, nos `ADR-056` e `057`, entraram na TASK-104.
 
 | Decisão | Onde ficou |
 |---|---|
@@ -270,6 +258,11 @@ notas de redação, nos `ADR-056` e `057`, entram na TASK-104.
 | A suíte referencia o projeto `Bks.Engine.Sample.Api`, sem pacote novo | TASK-101, Status |
 | A guarda da faixa `622xx` isenta os arquivos `SampleApi*` | TASK-101, Status; TEST, cenário 94; TASK-088 |
 | O `CHECK` do `confirmed` fica só no médico, `confirmed OR transaction_id IS NOT NULL` | TASK-101, Status; TEST, cenário 92 |
+| O `StudentExecutor` lança `InvalidOperationException` sem provedor de data: é falha de composição | TASK-102, Status |
+| A `320` recusa no `Validate`; o teste confere `RAISE` onde o `Execute` recusa, e nenhum `RETURN` | TASK-102, Status |
+| As seis `spt` do exemplo levam o `routine` no `50500`, como o template | TASK-102, Status |
+| O porquê do SQL fica na § 10 do `app/dotnet/ARCHITECTURE.md`, sem `app/sql/ARCHITECTURE.md` | TASK-104, Status; TEST, cenário 87 |
+| O cenário 95 do TEST usa `62905` | TASK-104, Status |
 | O `await using` do runner vira declaração com descarte configurado; o `CommandDefinition` do catálogo vai para variável local, porque o detector corta o comando no `{` | TASK-096, Status |
 
 As decisões de implementação da 4a, registradas aqui até 2026-11-24, estão na tabela desta seção no
@@ -381,7 +374,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | Documentos normativos | `docs/canonical/PACOTES.md` (sem o cache distribuído; DI, `Npgsql` e `Testcontainers.PostgreSql` com versão) e `docs/canonical/VOCABULARIO.md` (34 tipos, 28 `entregue`) |
 | Código | `app/dotnet/` — solution, API de exemplo em `samples/Bks.Engine.Sample.Api/`, `Bks.Engine` com a composição em `Hosting/` e `Diagnostics/`, o resultado em `Sessions/Results/`, a sessão em `Sessions/`, as portas em `Extensibility/`, a abertura em `Internal/Session/`, as portas internas em `Internal/Ports/` e a política do PostgreSQL em `Internal/Database/PostgreSql/`, e `Internal/` no layout do 3.0.0; `Bks.Engine.Tests` com o leitor de documentos, as guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, baseline de pacotes, orçamento de comentário e vocabulário |
 | Scripts SQL | `app/sql/postgresql/` — `tables/`, `functions/`, `procedures/`, `version/`, `verify/`, `templates/`, `samples/` e `migrations/` vazia; o roteiro em `app/sql/README.md` |
-| Tasks | `specs/tasks/TASK-001` a `TASK-087` — concluídas da 4a pendentes; índice em `INDEX-transacao-executor.md` |
+| Tasks | `specs/tasks/TASK-001` a `TASK-105`, todas concluídas; índices da 4a em `INDEX-transacao-executor.md` e `INDEX-correcoes-4a.md` |
 | Decisões | `decisions/ADR-001.md` a `ADR-060.md` |
 | Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
 | Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-12-01c.md` |
