@@ -128,10 +128,10 @@ internal sealed class FakeCatalog(PortLog log, CatalogEntry row) : ICatalogReade
 
 internal sealed class FakeKeyStore(PortLog log) : IIdempotencyStore
 {
-    public Task<BksResult<int>> ReadOutcomeAsync(BksTransactionContext context, CancellationToken ct)
+    public Task<BksResult<KeyOutcome>> ReadAsync(BksTransactionContext context, CancellationToken ct)
     {
         log.KeyCalls++;
-        return Task.FromResult(BksResult<int>.Success(0));
+        return Task.FromResult(BksResult<KeyOutcome>.Success(KeyOutcome.Absent));
     }
 
     public Task<BksResult<int>> RequestAsync(BksTransactionContext context, CancellationToken ct)

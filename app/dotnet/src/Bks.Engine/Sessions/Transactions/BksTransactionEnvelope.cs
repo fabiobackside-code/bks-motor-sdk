@@ -33,7 +33,7 @@ public abstract class BksTransactionEnvelope<TOut>
         return BksActionMessage.From(new
         {
             Compensation = true,
-            Error = new { Type = cause.Type.ToString(), cause.Code, cause.Message, cause.Source },
+            Error = new { Type = cause.Type.ToString(), cause.Code, cause.Message, cause.Source, Origin = cause.Origin.ToString() },
         });
     }
 }

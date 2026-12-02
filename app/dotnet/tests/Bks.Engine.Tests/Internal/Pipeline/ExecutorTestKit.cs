@@ -126,11 +126,11 @@ internal sealed class RecordingKeyStore(FlowLog flow) : IIdempotencyStore
 {
     public int Calls { get; private set; }
 
-    public Task<BksResult<int>> ReadOutcomeAsync(BksTransactionContext context, CancellationToken ct)
+    public Task<BksResult<KeyOutcome>> ReadAsync(BksTransactionContext context, CancellationToken ct)
     {
         Calls++;
         flow.Add($"key-read:{context.IdempotencyKey}");
-        return Task.FromResult(BksResult<int>.Success(0));
+        return Task.FromResult(BksResult<KeyOutcome>.Success(KeyOutcome.Absent));
     }
 
     public Task<BksResult<int>> RequestAsync(BksTransactionContext context, CancellationToken ct)

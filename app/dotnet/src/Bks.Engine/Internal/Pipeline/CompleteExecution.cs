@@ -131,15 +131,16 @@ internal sealed class CompleteExecution(
 
     private async Task<BksResult<bool>> ClaimAsync(BksTransactionContext context, Activity? activity, CancellationToken ct)
     {
-        var outcome = await ports.Keys.ReadOutcomeAsync(context, ct).ConfigureAwait(false);
+        var outcome = await ports.Keys.ReadAsync(context, ct).ConfigureAwait(false);
         if (!outcome.IsSuccess)
         {
             return BksResult<bool>.Failure(outcome.Errors);
         }
 
-        activity?.SetTag(BksDiagnostics.IdempotencyOutcomeTag, outcome.Value);
+        var found = outcome.Value!;
+        activity?.SetTag(BksDiagnostics.IdempotencyOutcomeTag, found.Outcome);
 
-        if (outcome.Value != 0)
+        if (found.Outcome != 0)
         {
             return BksResult<bool>.Failure(TransactionErrors.KeyAlreadyUsed(context.TransactionCode));
         }

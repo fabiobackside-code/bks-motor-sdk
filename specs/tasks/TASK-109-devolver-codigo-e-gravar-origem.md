@@ -12,7 +12,12 @@ relacionada: [ADR-040, ADR-048, ADR-054]
 **Método semântico alvo:** Apply — leitura e gravação da chave
 **Agente:** implementador
 **Dependências:** TASK-108
-**Status:** Pendente
+**Status:** Concluída em 2026-12-02, na segunda tentativa do LOOP-4. A primeira não compilou: o
+`CompleteExecution` desreferenciava o desfecho anulável (`CS8602`). A `bks.fcn_idempotency` devolve o
+`transaction_code` e o script remove a função antes de criá-la; a porta interna troca o `ReadOutcomeAsync`
+pelo `ReadAsync`, que devolve o `KeyOutcome` com estado, código, `TransactionId`, dados brutos e erro; o
+`FailAsync` e o `ToCancelMessage` padrão gravam `origin`. Os três dublês da porta acompanharam. Build com
+`0 Aviso(s) · 0 Erro(s)`; testes com `total: 667 · falhou: 0 · concluído com êxito: 667 · ignorados: 0`.
 
 ---
 
@@ -41,10 +46,10 @@ Os cenários 9 e 11 passam; a suíte inteira fica verde.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 9, 11
-- [ ] Os testes que já existiam seguem verdes, exceto o vermelho previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 9, 11
+- [x] Os testes que já existiam seguem verdes, exceto o vermelho previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

@@ -498,10 +498,10 @@ internal sealed class RecordingSptRunner(ISptRunner inner, CallLog log) : ISptRu
 
 internal sealed class CountingKeyStore(IIdempotencyStore inner, CallLog log) : IIdempotencyStore
 {
-    public async Task<BksResult<int>> ReadOutcomeAsync(BksTransactionContext context, CancellationToken ct)
+    public async Task<BksResult<KeyOutcome>> ReadAsync(BksTransactionContext context, CancellationToken ct)
     {
         log.AddKeyCall();
-        var outcome = await inner.ReadOutcomeAsync(context, ct);
+        var outcome = await inner.ReadAsync(context, ct);
         if (log.AfterKeyRead is { } after)
         {
             await after();
