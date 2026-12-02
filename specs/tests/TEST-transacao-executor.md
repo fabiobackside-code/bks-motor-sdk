@@ -1444,6 +1444,10 @@ Then  o banco recusa com check_violation
 | a do aluno |
 | a do médico |
 
+O `CHECK` vale só para o médico: `confirmed OR transaction_id IS NOT NULL`. No aluno o
+`transaction_id` já é `NOT NULL` e não há linha a proibir, então a tabela do aluno passa só pela
+falta de `DEFAULT` e pelo `NOT NULL`.
+
 **Critério de aceite coberto:** `CA-109`.
 
 ### Cenário 93 — `spt` e chamadas do exemplo conformes — integração e inspeção
@@ -1478,6 +1482,9 @@ Given o bks_test.sql e tests/Bks.Engine.Tests/
 Then  nenhum código 62200 a 62299 aparece
 And   os códigos de teste estão em 629xx
 ```
+
+Os arquivos `SampleApi*` da suíte ficam fora da inspeção: eles testam a API de exemplo e conferem os
+códigos `622xx` dela, como pedem os cenários 89 e 93.
 
 **Critério de aceite coberto:** `CA-115`.
 

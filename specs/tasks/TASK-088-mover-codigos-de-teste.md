@@ -16,6 +16,8 @@ relacionada: [ADR-054]
 passaram a `629xx` em nove arquivos: `bks_test.sql` e oito da suíte; nenhum era código da API de exemplo.
 O `TestCodeRangeTests` cobre o cenário 94. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
 `total: 459 · falhou: 0 · ignorados: 0`.
+Na TASK-101, a guarda passou a isentar os arquivos `SampleApi*`, que testam a API de exemplo e usam os
+códigos `622xx` dela.
 
 ---
 
