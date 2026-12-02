@@ -12,23 +12,27 @@ public sealed class MethodLengthTests
 {
     private const int Ceiling = 30;
 
-    private static readonly string[] Measured =
-    [
-        "src/Bks.Engine/Internal/Database/PostgreSql/PostgreSqlSptRunner.cs",
-        "src/Bks.Engine/Internal/Contract/ContractMatcher.cs",
-    ];
+    private static readonly string[] Exempted = [];
 
     [Fact]
-    public void RunnerAndMatcher_HaveNoMethodAboveTheCeiling()
+    public void EngineTree_HasNoMethodAboveTheCeiling()
     {
         var files = SourceTree.ReadEngineSources(AppContext.BaseDirectory)
-            .Where(file => Measured.Contains(file.RelativePath, StringComparer.Ordinal))
+            .Where(file => file.RelativePath.StartsWith("src/Bks.Engine/", StringComparison.Ordinal))
             .ToList();
 
-        Assert.Equal(Measured.Length, files.Count);
+        Assert.NotEmpty(files);
         var above = files.SelectMany(file => MethodLength.Above(file.Content, Ceiling)
-            .Select(method => $"{file.RelativePath}: {method.Name} com {method.Lines} linhas")).ToList();
+                .Where(method => !Exempted.Contains($"{file.RelativePath}:{method.Name}", StringComparer.Ordinal))
+                .Select(method => $"{file.RelativePath}: {method.Name} com {method.Lines} linhas"))
+            .ToList();
         Assert.True(above.Count == 0, string.Join("; ", above));
+    }
+
+    [Fact]
+    public void ExemptionList_IsEmpty()
+    {
+        Assert.Empty(Exempted);
     }
 
     [Fact]
