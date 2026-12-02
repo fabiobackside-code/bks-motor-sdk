@@ -3,10 +3,6 @@
 Componente .NET 10 que padroniza o fluxo transacional de APIs e serviços sobre banco relacional,
 falando com o banco só por stored procedure. É biblioteca: não tem host nem ponto de entrada.
 
-> Estado atual: as dez guardas de arquitetura, a composição do motor e a abertura da sessão existem,
-> com telemetria. A transação está em construção: os tipos públicos dela existem, mas a sessão ainda não
-> a executa.
-
 ## Motor e exemplo
 
 Esta pasta tem duas coisas, e só uma delas é o produto:
@@ -266,6 +262,15 @@ chave nula, vazia ou só com espaços recusa com `Contract` `40007`. No código 
 informada é ignorada. Toda falha traz o erro técnico primeiro e, por último, o `Business` padrão das
 options, salvo quando já há um `Business`.
 
+Cada código do motor tem uma constante em `BksErrorCodes`, e o consumidor trata o código por ela:
+
+```csharp
+if (!result.IsSuccess && result.Errors.Any(error => error.Code == BksErrorCodes.IdempotencyKeyAlreadyRegistered))
+{
+    return Results.Conflict();
+}
+```
+
 O motor confere a mensagem de `ToInputMessage` contra o `input_schema` do catálogo. O corpo que não bate
 com o schema, por propriedade que falta, que sobra ou de tipo errado, recusa com `Contract` `40004`. O
 payload que viola o schema recusa com um `Contract` `40005` por violação, e o schema que não se lê, com
@@ -312,7 +317,10 @@ A base não compensa em três casos:
 - a saída do `Confirm` fora do `output_schema`, porque o `Confirm` já commitou. A resposta é `50107`.
 
 Quando a chamada é cancelada entre o `Execute` e o `Confirm`, a base chama o `CancelAsync` com um token
-que não está cancelado e depois deixa a `OperationCanceledException` seguir.
+que não está cancelado e depois deixa a `OperationCanceledException` seguir. A causa passada ao `Cancel` é o
+`Infrastructure` `50203`, `BksErrorCodes.CallCancelledBeforeConfirm`, e não o `Business` padrão das
+options. A exceção do executor no mesmo intervalo também compensa, com a causa `50002`, que é também a
+resposta.
 
 ## Telemetria
 
@@ -332,14 +340,17 @@ em erro. Payload, saída e senha não entram em span.
 
 ## As guardas de arquitetura
 
-`dotnet test` roda, junto dos testes do motor, dez guardas que conferem a estrutura:
+`dotnet test` roda, junto dos testes do motor, doze guardas que conferem a estrutura:
 
 - cada pasta só usa o que o papel dela permite, e o driver de banco fica no adaptador;
 - porta é assíncrona, e a superfície pública fica nas seis áreas, com o prefixo `Bks`;
 - só entra pacote aprovado em `docs/canonical/PACOTES.md`, na versão escrita;
 - todo tipo público consta de `docs/canonical/VOCABULARIO.md`, e todo membro público consta de
   `tests/Bks.Engine.Tests/PublicApi/Bks.Engine.publicapi.txt` e tem documentação XML;
-- comentário tem até cinco linhas, sem marca de severidade nem ponteiro para documento;
+- comentário tem até cinco linhas, sem marca de severidade nem ponteiro para documento, no C# e no SQL do
+  motor;
+- código de erro do motor nasce da constante de `BksErrorCodes`, nunca de número solto;
+- todo `await` do motor leva `ConfigureAwait(false)`;
 - tipo interno mora em `Internal/`, e a árvore de testes espelha a de código.
 
 Quem acrescenta tipo, membro público ou pacote atualiza o documento ou a lista na mesma mudança; senão a
@@ -347,5 +358,6 @@ guarda reprova.
 
 ## Stack
 
-.NET 10 · `Microsoft.Extensions.DependencyInjection.Abstractions` ·
-`OpenTelemetry.Api.ProviderBuilderExtensions` · `Npgsql` · xUnit v3 com `Assert` nativo.
+.NET 10 · `Microsoft.Extensions.DependencyInjection.Abstractions` 10.0.14 ·
+`OpenTelemetry.Api.ProviderBuilderExtensions` 1.19.1 · `Npgsql` 10.0.3 · `NJsonSchema` 11.6.1 ·
+`Dapper` 2.1.89 · xUnit v3 com `Assert` nativo.

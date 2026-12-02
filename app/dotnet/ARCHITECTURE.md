@@ -81,7 +81,7 @@ porta pública. O adaptador é do consumidor.
 
 ## 3. Guardas de arquitetura
 
-Dez guardas, em `tests/Bks.Engine.Tests/Architecture/`, conferem a estrutura antes do primeiro tipo
+Doze guardas, em `tests/Bks.Engine.Tests/Architecture/`, conferem a estrutura antes do primeiro tipo
 público. Uma regra sem guarda executável é intenção, e intenção não sobrevive à pressa.
 
 | Guarda | Inspeciona | Por quê |
@@ -91,11 +91,13 @@ público. Uma regra sem guarda executável é intenção, e intenção não sobr
 | pureza de porta | interfaces de `Extensibility` | porta é assíncrona e não expõe transporte |
 | superfície pública | tipos exportados | a superfície tem seis áreas, prefixo e nenhum material de chave |
 | baseline de pacotes | `PackageReference` de todo `.csproj` | só entra pacote aprovado, na versão escrita |
-| orçamento de comentário | `//` e `///` | decisão mora aqui, não no código |
+| orçamento de comentário | `//` e `///`, e o `--` do SQL do motor | decisão mora aqui, não no código |
 | vocabulário | tipos exportados contra `VOCABULARIO.md` | o léxico é lei, e o código o segue |
 | superfície aprovada | membros públicos contra a lista e o XML | toda mudança de superfície aparece na revisão |
 | tipo interno no lugar | tipos de topo não públicos | o que não é superfície mora em `Internal/` |
 | espelho da suíte | pastas de `tests/.../Internal/` | o teste fica onde a peça está |
+| código de erro por constante | literais numéricos de código no motor | o código nasce de `BksErrorCodes`, e o consumidor o trata pelo mesmo nome |
+| `ConfigureAwait` | todo `await` e `await using` do motor | a biblioteca não depende do contexto de sincronização do consumidor |
 
 > *Decisão: as guardas vivem no projeto de teste, em `Architecture/`, e entram antes do código (ADR-018).*
 
@@ -108,7 +110,7 @@ público. Uma regra sem guarda executável é intenção, e intenção não sobr
 **Como cada guarda é provada.** Um detector estático devolve a lista de violações, e três testes o
 cercam: nenhuma violação no código real; a violação plantada é recusada; o legítimo parecido passa.
 Sem o segundo, uma guarda quebrada passa verde para sempre; sem o terceiro, vira ruído e é desligada.
-`GuardInventoryTests` confere o conjunto: dez detectores, os três testes de cada, nenhum teste pulado e
+`GuardInventoryTests` confere o conjunto: doze detectores, os três testes de cada, nenhum teste pulado e
 nenhum nome de `PACOTES.md` copiado em literal nos detectores. Foi provado por mutação: com um literal
 plantado e um teste renomeado, ele falha.
 
@@ -415,32 +417,36 @@ aparece na telemetria da idempotência.
 Cada recusa do `ExecuteAsync` tem um código fixo, e o código diz onde procurar a causa. A tabela vale
 para o modo completo; a coluna do meio é o que provoca o erro, e a última, o que conferir primeiro:
 
-| Código | Natureza | Causa | Onde olhar |
-|---|---|---|---|
-| `40002` | `Contract` | o código não tem registro na composição | o `AddBksTransaction` do host |
-| `40003` | `Contract` | `TIn` ou `TOut` diferentes dos do registro | a chamada de `ExecuteAsync` contra o registro |
-| `40004` | `Contract` | o tipo do corpo da mensagem não bate com o `input_schema` | o `ToInputMessage` do envelope e o `input_schema` do catálogo |
-| `40005` | `Contract` | o payload viola o `input_schema`, um erro por violação | o valor enviado; a mensagem nomeia a violação |
-| `40006` | `Contract` | duas transicionadoras na mesma máscara | o `ActionMask.Compose`; o executor do consumidor não provoca |
-| `40007` | `Contract` | chave nula, vazia ou só com espaços no código com `uses_idempotency` | a chave passada ao `ExecuteAsync` |
-| `40008` | `Contract` | chave já registrada, inclusive na corrida de duas sessões | `bks.idempotency` e o span `bks.idempotency.check` |
-| `40009` | `Contract` | a mesma sessão usada por duas chamadas ao mesmo tempo | o host, que compartilhou a sessão |
-| `50002` | `Infrastructure` | exceção inesperada de porta, fábrica ou executor | o tipo da exceção no span `bks.transaction.execute` |
-| `50101` | `Infrastructure` | o código sem linha ativa no catálogo | `bks.transaction_catalog`, coluna `active` |
-| `50102` | `Infrastructure` | schema ilegível ou `spt_name` fora do formato | os schemas e o `spt_name` da linha do catálogo |
-| `50103` | `Infrastructure` | a `spt` do catálogo não existe no banco | o `spt_name` contra as procedures instaladas |
-| `50104` | `Infrastructure` | o tempo limite da `spt` esgotou | o `timeout_seconds` do catálogo; a chave fica em 1 para a apuração |
-| `50105` | `Infrastructure` | falha do banco sem envelope, a conexão inclusive | o log do banco; a mensagem dele não chega ao resultado |
-| `50106` | `Infrastructure` | o retorno da `spt` fora do contrato | o `p_error` e o `transaction_id` que a `spt` devolveu |
-| `50107` | `Infrastructure` | a saída da `spt` fora do `output_schema` | o `p_payload_out` contra o `output_schema` |
-| `50201` | `Infrastructure` | a transicionadora devolveu sucesso sem chamar a `spt` | a action sobrescrita no executor |
-| `50202` | `Infrastructure` | a action chamou a `spt` duas vezes | a action sobrescrita no executor |
-| `50204` | `Infrastructure` | o `Cancel` da compensação falhou | o span `bks.spt.exec` do `Cancel` e a linha do log |
-| `70002` | `Security` | a autorização negou o código | o `IBksAuthorizer` e o motivo no span |
+| Código | Constante em `BksErrorCodes` | Natureza | Causa | Onde olhar |
+|---|---|---|---|---|
+| `40002` | `TransactionNotRegistered` | `Contract` | o código não tem registro na composição | o `AddBksTransaction` do host |
+| `40003` | `TransactionTypesMismatch` | `Contract` | `TIn` ou `TOut` diferentes dos do registro | a chamada de `ExecuteAsync` contra o registro |
+| `40004` | `BodyTypeMismatch` | `Contract` | o tipo do corpo da mensagem não bate com o `input_schema` | o `ToInputMessage` do envelope e o `input_schema` do catálogo |
+| `40005` | `PayloadViolatesInputSchema` | `Contract` | o payload viola o `input_schema`, um erro por violação | o valor enviado; a mensagem nomeia a violação |
+| `40006` | `TwoTransitionsInMask` | `Contract` | duas transicionadoras na mesma máscara | o `ActionMask.Compose`; o executor do consumidor não provoca |
+| `40007` | `IdempotencyKeyRequired` | `Contract` | chave nula, vazia ou só com espaços no código com `uses_idempotency` | a chave passada ao `ExecuteAsync` |
+| `40008` | `IdempotencyKeyAlreadyRegistered` | `Contract` | chave já registrada, inclusive na corrida de duas sessões | `bks.idempotency` e o span `bks.idempotency.check` |
+| `40009` | `ConcurrentSessionUse` | `Contract` | a mesma sessão usada por duas chamadas ao mesmo tempo | o host, que compartilhou a sessão |
+| `50002` | `UnexpectedExecutionFailure` | `Infrastructure` | exceção inesperada de porta, fábrica ou executor | o tipo da exceção no span `bks.transaction.execute` |
+| `50101` | `CatalogEntryNotFound` | `Infrastructure` | o código sem linha ativa no catálogo | `bks.transaction_catalog`, coluna `active` |
+| `50102` | `CatalogEntryUnreadable` | `Infrastructure` | schema ilegível ou `spt_name` fora do formato | os schemas e o `spt_name` da linha do catálogo |
+| `50103` | `SptNotFound` | `Infrastructure` | a `spt` do catálogo não existe no banco | o `spt_name` contra as procedures instaladas |
+| `50104` | `SptTimeout` | `Infrastructure` | o tempo limite da `spt` esgotou | o `timeout_seconds` do catálogo; a chave fica em 1 para a apuração |
+| `50105` | `DatabaseFailure` | `Infrastructure` | falha do banco sem envelope, a conexão inclusive | o log do banco; a mensagem dele não chega ao resultado |
+| `50106` | `SptReplyOutOfContract` | `Infrastructure` | o retorno da `spt` fora do contrato | o `p_error` e o `transaction_id` que a `spt` devolveu |
+| `50107` | `OutputViolatesOutputSchema` | `Infrastructure` | a saída da `spt` fora do `output_schema` | o `p_payload_out` contra o `output_schema` |
+| `50201` | `TransitionWithoutSptCall` | `Infrastructure` | a transicionadora devolveu sucesso sem chamar a `spt` | a action sobrescrita no executor |
+| `50202` | `SecondSptCall` | `Infrastructure` | a action chamou a `spt` duas vezes | a action sobrescrita no executor |
+| `50203` | `CallCancelledBeforeConfirm` | `Infrastructure` | o token da chamada cancelado entre o `Execute` e o `Confirm`; é a causa do `Cancel` | quem cancelou o token; a chave em 3 e o `info_cancel` do log com o código |
+| `50204` | `CompensationFailed` | `Infrastructure` | o `Cancel` da compensação falhou | o span `bks.spt.exec` do `Cancel` e a linha do log |
+| `70002` | `NotAuthorized` | `Security` | a autorização negou o código | o `IBksAuthorizer` e o motivo no span |
 
-O erro que a `spt` declara no `p_error` chega com o código dela, como o `60100` da nota de exemplo, e com a
-origem `SqlBusiness` ou `SqlTransaction`. Os blocos do template devolvem `50500`, na falha inesperada
-dentro da `spt`, e `50600`, na chamada sem o bit de log a uma `spt` que grava.
+O consumidor trata um código pela constante, e não pelo número, como no `README.md`. O erro que a `spt`
+declara no `p_error` chega com o código dela, como o `60100` da nota de exemplo, e com a
+origem `SqlBusiness` ou `SqlTransaction`. Os blocos do template devolvem dois códigos. O `50500`,
+`SptUnexpectedFailure`, vem da falha inesperada dentro da `spt`, com o `sqlstate` e o `routine`, a rotina e
+a linha que falharam, sem a mensagem do banco. O `50600`, `SptCalledWithoutLog`, vem da chamada sem o bit
+de log a uma `spt` que grava.
 
 > *Decisão: os códigos da transação e a origem de cada erro foram aprovados junto com o contrato do executor (ADR-053).*
 
@@ -682,7 +688,8 @@ preserva o id.
 
 ### O caminho salto a salto
 
-Do `ExecuteAsync` da sessão ao driver são sete saltos, e cada um acrescenta alguma coisa à chamada:
+Do `ExecuteAsync` da sessão ao runner são oito saltos, um por método, e cada um acrescenta alguma coisa à
+chamada:
 
 | Salto | Método | O que acrescenta |
 |---|---|---|
@@ -858,6 +865,17 @@ recusa em parâmetro seria traduzida como desfecho de negócio e esconderia o de
 Os estados operacionais do motor, como execução desconhecida e compensação falhada, não viram coluna:
 são apurados pela chave, pela trilha e pelo log.
 
+A trilha repete a chave primária da chave, com tenant, canal e chave, e não tem chave estrangeira para
+ela; o esquema não tem nenhuma. A chave estrangeira cobraria uma busca no índice da chave a cada `INSERT`
+na trilha, e as duas tabelas são escritas em toda transação com idempotência, dentro da `spt`. Quem
+garante a ligação são as `spx` do motor, as únicas que escrevem nas duas.
+
+Daí vem uma regra para quem limpa: a chave e a trilha dela saem juntas, na mesma transação de banco. A
+chave apagada sem a trilha, quando reusada, continuaria a sequência antiga, e a recuperação leria as duas
+trilhas misturadas. O motor não entrega a limpeza; o serviço de retenção do consumidor herda essa regra.
+
+> *Decisão: sem chave estrangeira entre a chave e a trilha, e limpeza das duas juntas (ADR-060).*
+
 ### As duas etapas do log
 
 A `spt` escreve o log pela `bks.spx_log_transaction`, em duas chamadas por action: a etapa 1 antes do
@@ -914,7 +932,16 @@ etapa 2 e `COMMIT`. O motor depende dessa forma para chamar qualquer transação
 A guarda recusa com `50600` a chamada que transita sem o bit de registro, quando a `spt` grava. A action
 sem transição, a `0` ou o bit de registro sozinho, não faz nada. O registro e o negócio rodam num bloco só
 com `EXCEPTION`, e a recusa de negócio é uma exceção lançada depois de preencher `p_status`: assim a
-falha desfaz também o log. A falha que não preencheu `p_status` volta como `Infrastructure` `50500`.
+falha desfaz também o log. A recusa sobrevive ao desfazer porque variável e parâmetro de `PL/pgSQL` não
+voltam no `ROLLBACK` do bloco; só os dados voltam. A falha que não preencheu `p_status` volta como
+`Infrastructure` `50500`, com o `routine` tirado do `PG_EXCEPTION_CONTEXT`.
+
+A etapa 1 do registro que devolve `p_rows = 0` encerra a `spt` sem erro e sem gravar. É a chamada
+repetida, que a guarda da etapa 1 já reconheceu: ela devolve o desfecho, e não uma recusa.
+
+O erro em `jsonb` é montado por `jsonb_build_object`, em cada ponto, sem função própria. A montagem já é
+uma linha, e uma função de `PL/pgSQL` acrescentaria uma chamada por erro e mais um objeto de banco para
+instalar e versionar.
 
 O `Validate` e o `Execute` têm um ponto de regra, que só age quando o motor manda
 `{"bks": {"rule_in_spt": true}}` em `p_context`. O motor tira o valor do catálogo; a `spt` não lê o

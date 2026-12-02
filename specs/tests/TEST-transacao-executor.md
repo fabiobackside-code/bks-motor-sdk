@@ -1367,6 +1367,9 @@ And   a documentação XML de TransactionTelemetry está sobre o membro que desc
 And   o writing_guard passa nos quatro arquivos
 ```
 
+O `ARCHITECTURE.md` do SQL é a § 10 do `app/dotnet/ARCHITECTURE.md`, onde a arquitetura do esquema já
+mora; `app/sql/` não tem `ARCHITECTURE.md` próprio.
+
 **Critérios de aceite cobertos:** `CA-102`, `CA-103` e `CA-104`.
 
 ### Cenário 88 — Superfície e vocabulário depois da emenda — arquitetura
@@ -1498,9 +1501,9 @@ Then  a chave conclui em 3 com <código>
 
 | n | spt | com ou sem | código |
 |---|---|---|---|
-| 1 | `spt_sample_note_reversal`, 920 | com `62205` | `62205` |
+| 1 | `spt_sample_note_reversal`, 920 | com `62905` | `62905` |
 | 2 | `spt_sample_note_reversal`, 920 | sem | `60999` |
-| 3 | `spt_sample_note_read`, 930 | com `62205` | `62205` |
+| 3 | `spt_sample_note_read`, 930 | com `62905` | `62905` |
 | 4 | `spt_sample_note_read`, 930 | sem | `60999` |
 
 ```gherkin

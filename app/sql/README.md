@@ -67,6 +67,11 @@ transação que não chegou a estado terminal, ou seja, chave com estado 1, pend
 decisão. Apagar essa chave permitiria executar a mesma transação duas vezes. O log de negócio é
 histórico permanente e não entra na limpeza.
 
+A chave e a trilha dela saem juntas, na mesma transação de banco, nunca uma sem a outra. A trilha não tem
+chave estrangeira para a chave, para que a escrita dela não pague uma busca no índice da chave em toda
+transação com idempotência. Por isso o banco não impede a trilha órfã, e a chave reusada depois de apagada
+sem a trilha continuaria a sequência antiga, misturando as duas na recuperação.
+
 ## Recusas do estorno
 
 A `bks.spx_reverse_transaction` recusa em `p_error`, com `type` `Business` e `source` igual ao nome
@@ -111,12 +116,16 @@ mesma assinatura e conduz o resto: validação, idempotência, registro e decis�
 4. Não mexa no registro nem na guarda. As duas etapas do log, a recusa `50600` da chamada sem o bit de
    registro e o `COMMIT` são o contrato com o motor.
 5. Para recusar, preencha `p_status` e `p_error` com o código de negócio e lance uma exceção. O bloco com
-   `EXCEPTION` desfaz o que já foi escrito, log incluído, e devolve a recusa.
+   `EXCEPTION` desfaz o que já foi escrito, log incluído, e devolve a recusa. A recusa sobrevive porque
+   variável e parâmetro de `PL/pgSQL` não voltam no desfazer; só os dados voltam. Monte o `p_error` com
+   `jsonb_build_object`, como o template: a montagem é uma linha, e o motor não instala função para ela.
 6. Cadastre a transação em `bks.transaction_catalog`, com o nome da `spt`, os contratos, o tempo limite
    e as três declarações descritas abaixo.
 
 A chamada sem transição, com a action `0` ou só com o bit de registro, não faz nada e devolve
-`p_status` 0. A validação sozinha também não grava: o bloco `Validate` sai antes do registro.
+`p_status` 0. A validação sozinha também não grava: o bloco `Validate` sai antes do registro. A etapa 1 do
+registro que devolve `p_rows = 0` encerra a `spt` sem erro e sem gravar: é a chamada repetida, e ela
+devolve o desfecho, e não uma recusa.
 
 O bloco com `EXCEPTION` envolve do registro da etapa 1 ao da etapa 2, e o `COMMIT` fica fora dele: o
 PostgreSQL não aceita `COMMIT` dentro de bloco com `EXCEPTION`. Por isso a `spt` é chamada por `CALL`,
