@@ -12,7 +12,19 @@ relacionada: [ADR-037, ADR-046, ADR-054, ADR-055]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** TASK-101
-**Status:** Pendente
+**Status:** Concluída em 2026-12-02, na primeira tentativa do LOOP-4. O `StudentExecutor` lê a data só do
+contexto, que o `CalendarReferenceDate` preenche a partir do `TimeProvider` registrado no `Program.cs` por
+`AddBksReferenceDateProvider`; sem provedor, ele lança `InvalidOperationException`, porque é falha de
+composição, não de negócio. Os tipos de validação são `StudentValidation` e `DoctorValidation`, registros
+vazios: o `Validate` das duas `spt` não traz dado. O `CHECK` conferido contra o DDL é só o do médico,
+`ck_doctor_confirmed CHECK (confirmed OR transaction_id IS NOT NULL)`. O hash fixo do `crypt` usa custo 6,
+o mesmo do `gen_salt('bf')` da carga. Além da linha do template, as seis `spt` ganharam o `routine` no
+`50500`, como o template da TASK-100, e a `110` também recusa com `RAISE`. A `320` recusa no `Validate`, e
+o `Execute` dela não tem recusa; o teste do cenário 93 passou a conferir que todo `p_status` atribuído no
+`Execute` das consultas é seguido de `RAISE`, sem `RETURN`, em vez de exigir um `RAISE` onde não há o que
+recusar. O teste do `Program.cs` confere o `AddBksReferenceDateProvider<`, o nome do registro. O `.http`
+não mudou: os corpos já passavam no `input_schema`. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
+`total: 644 · falhou: 0 · ignorados: 0`.
 
 ---
 
@@ -45,10 +57,10 @@ Os cenários 70, 89 a 93 passam. A suíte segue verde.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes: 70 (exemplo), 89, 90, 91, 92 e 93
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes: 70 (exemplo), 89, 90, 91, 92 e 93
+- [x] Os testes que já existiam seguem verdes
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

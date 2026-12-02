@@ -171,8 +171,8 @@ public sealed class SptTemplateTests
     {
         var execute = Block(SampleApiRefusalTests.SampleSource(script), "-- [bloco] Execute", "-- [bloco] Confirm");
 
-        Assert.Matches(new Regex(@"\bRAISE\b"), execute);
         Assert.DoesNotMatch(new Regex(@"\bRETURN\s*;"), execute);
+        Assert.Equal(Regex.Matches(execute, @"\bp_status\s*:=").Count, Regex.Matches(execute, @"\bRAISE\b").Count);
     }
 
     private const string BusinessRefusalLine = "-- Recusa de negócio: preencha p_status e p_error e lance a exceção que desfaz o bloco.";

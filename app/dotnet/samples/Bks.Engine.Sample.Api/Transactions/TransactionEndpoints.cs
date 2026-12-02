@@ -35,14 +35,6 @@ public static class TransactionEndpoints
         return result.IsSuccess ? Results.Ok(result.Value) : FailureResults.From(result.Errors, logger);
     }
 
-    private static string? KeyOf(HttpRequest request, KeyRule key)
-    {
-        if (key == KeyRule.None)
-        {
-            return null;
-        }
-
-        var value = request.Headers[KeyHeader].ToString();
-        return value.Length == 0 ? null : value;
-    }
+    private static string? KeyOf(HttpRequest request, KeyRule key) =>
+        key == KeyRule.None ? null : RequestHeaders.Optional(request, KeyHeader);
 }

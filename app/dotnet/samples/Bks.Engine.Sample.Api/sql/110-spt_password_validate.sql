@@ -33,6 +33,7 @@ DECLARE
     v_transition integer := p_action & (c_execute | c_confirm | c_cancel);
     v_register   boolean := (p_action & c_register) <> 0 AND v_transition <> 0;
     v_rows       integer;
+    v_context    text;
     v_account    text := p_payload ->> 'account_id';
     v_password   text := p_payload ->> 'password';
     v_valid      boolean;
@@ -80,11 +81,15 @@ BEGIN
               INTO v_valid
               FROM wallet.account AS a
              WHERE a.tenant_id = p_tenant_id AND a.account_id = v_account;
+            IF NOT FOUND THEN
+                -- Sem conta, o crypt roda contra um hash bf fixo: o tempo não diz se a conta existe.
+                PERFORM crypt(v_password, '$2a$06$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy');
+            END IF;
             IF NOT coalesce(v_valid, false) THEN
                 p_status := 62101;
                 p_error := jsonb_build_object('type', 'Business', 'code', 62101,
                     'message', 'Conta ou senha inválida.', 'source', c_source);
-                RETURN;
+                RAISE EXCEPTION 'recusa 62101';
             END IF;
             p_payload_out := jsonb_build_object('valid', true);
         END IF;
@@ -110,10 +115,13 @@ BEGIN
         END IF;
     EXCEPTION
         WHEN OTHERS THEN
+            -- Recusa de negócio: preencha p_status e p_error e lance a exceção que desfaz o bloco.
             IF p_status = 0 THEN
+                GET STACKED DIAGNOSTICS v_context = PG_EXCEPTION_CONTEXT;
                 p_status := 50500;
                 p_error := jsonb_build_object('type', 'Infrastructure', 'code', 50500,
-                    'message', 'A spt falhou de forma inesperada.', 'source', c_source, 'sqlstate', SQLSTATE);
+                    'message', 'A spt falhou de forma inesperada.', 'source', c_source, 'sqlstate', SQLSTATE,
+                    'routine', array_to_string(regexp_match(v_context, 'function ([^(\s]+)\([^)]*\) (line \d+)'), ' '));
             END IF;
             p_payload_out := NULL;
             RETURN;

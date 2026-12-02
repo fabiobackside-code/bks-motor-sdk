@@ -12,9 +12,9 @@ VALUES ('demo', 1, 'Peito e tríceps', ARRAY['supino reto', 'crucifixo', 'tríce
        ('demo', 5, 'Corpo inteiro', ARRAY['levantamento terra', 'flexão', 'prancha'])
 ON CONFLICT ON CONSTRAINT pk_workout DO NOTHING;
 
-INSERT INTO clinic.doctor (tenant_id, registry, name)
-VALUES ('demo', 'CRM-SP-100001', 'Dra. Beatriz Lima'),
-       ('demo', 'CRM-SP-100002', 'Dr. Carlos Souza')
+INSERT INTO clinic.doctor (tenant_id, registry, name, confirmed)
+VALUES ('demo', 'CRM-SP-100001', 'Dra. Beatriz Lima', true),
+       ('demo', 'CRM-SP-100002', 'Dr. Carlos Souza', true)
 ON CONFLICT ON CONSTRAINT uq_doctor_registry DO NOTHING;
 
 INSERT INTO clinic.appointment (tenant_id, registry, patient_name, starts_at)

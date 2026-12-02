@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS gym.student (
     transaction_id bigint  NOT NULL,
     name           text    NOT NULL,
     birth_date     date    NOT NULL,
-    confirmed      boolean NOT NULL DEFAULT false,
+    confirmed      boolean NOT NULL,
     CONSTRAINT pk_student PRIMARY KEY (tenant_id, transaction_id)
 );
 

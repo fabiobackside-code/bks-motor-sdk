@@ -16,7 +16,8 @@ public static class RequestHeaders
             credential: null,
             headers: null);
 
-    private static string? Optional(HttpRequest request, string name)
+    /// <summary>O valor do cabeçalho, ou nulo quando ele falta ou vem vazio.</summary>
+    internal static string? Optional(HttpRequest request, string name)
     {
         var value = request.Headers[name].ToString();
         return value.Length == 0 ? null : value;

@@ -7,8 +7,9 @@ CREATE TABLE IF NOT EXISTS clinic.doctor (
     registry       text    NOT NULL,
     name           text    NOT NULL,
     transaction_id bigint,
-    confirmed      boolean NOT NULL DEFAULT true,
+    confirmed      boolean NOT NULL,
     CONSTRAINT pk_doctor PRIMARY KEY (doctor_id),
+    CONSTRAINT ck_doctor_confirmed CHECK (confirmed OR transaction_id IS NOT NULL),
     CONSTRAINT uq_doctor_registry UNIQUE (tenant_id, registry)
 );
 
@@ -30,6 +31,7 @@ COMMENT ON COLUMN clinic.doctor.registry IS 'Registro profissional do médico.';
 COMMENT ON COLUMN clinic.doctor.name IS 'Nome do médico.';
 COMMENT ON COLUMN clinic.doctor.transaction_id IS 'Transação que cadastrou o médico; nula na carga de exemplo.';
 COMMENT ON COLUMN clinic.doctor.confirmed IS 'Se o cadastro já foi efetivado; o Execute grava falso e o Confirm, verdadeiro.';
+COMMENT ON CONSTRAINT ck_doctor_confirmed ON clinic.doctor IS 'Médico sem transação, o da carga, só entra confirmado.';
 COMMENT ON TABLE clinic.appointment IS 'Consulta marcada com um médico.';
 COMMENT ON COLUMN clinic.appointment.appointment_id IS 'Identificador da consulta.';
 COMMENT ON COLUMN clinic.appointment.tenant_id IS 'Tenant dono da consulta.';

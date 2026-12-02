@@ -120,7 +120,12 @@ public sealed class SampleApiSqlTests(PostgreSqlFixture fixture)
         return rows;
     }
 
-    public sealed record PasswordInput(string AccountId, string Password);
+    public sealed class PasswordInput(string accountId, string password)
+    {
+        public string AccountId { get; } = accountId;
+
+        public string Password { get; } = password;
+    }
 
     public sealed record PasswordCheck([property: JsonPropertyName("valid")] bool Valid);
 

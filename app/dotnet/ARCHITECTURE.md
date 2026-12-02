@@ -40,6 +40,11 @@ O `Bks.Engine.csproj` declara `InternalsVisibleTo` só para `Bks.Engine.Tests`: 
 internas e leem o estado interno da sessão. A API de exemplo não entra nessa lista e usa só a superfície
 pública; o que ela não consegue fazer com o público é lacuna da superfície.
 
+O `Bks.Engine.Tests` referencia o projeto da API de exemplo, sem pacote novo. Os testes `SampleApi*`
+exercitam os tipos reais dela, os executores, o `PasswordInput` e o `sql/`, em vez de cópias que poderiam
+divergir. Por isso esses arquivos ficam fora da guarda que proíbe a faixa `622xx` na suíte: eles conferem
+os códigos da academia.
+
 ## 2. Áreas e papéis de pasta
 
 Seis áreas públicas, pelo papel do consumidor. O resto é `internal`, em `Internal/`, com uma pergunta

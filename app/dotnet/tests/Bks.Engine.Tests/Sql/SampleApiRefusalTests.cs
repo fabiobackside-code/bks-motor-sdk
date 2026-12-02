@@ -79,7 +79,7 @@ public sealed class SampleApiRefusalTests(PostgreSqlFixture fixture)
     [Fact]
     public void Program_RegistersAReferenceDateProvider()
     {
-        Assert.Contains("IBksReferenceDateProvider", SampleSource("Program.cs"), StringComparison.Ordinal);
+        Assert.Contains("AddBksReferenceDateProvider<", SampleSource("Program.cs"), StringComparison.Ordinal);
     }
 
     /// <summary>A text file of the sample API, by its path under the project folder.</summary>

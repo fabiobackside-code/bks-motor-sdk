@@ -19,14 +19,20 @@ domínio. Cada transação é um `POST` com a entrada no corpo:
 
 Cada transação tem quatro tipos, na pasta do domínio: a entrada, o envelope, a saída e o executor. O
 executor deriva de `BksTransactionalExecutor<TEnvelope, TValidation, TOut>` e percorre `Validate`,
-`Execute` e `Confirm`, cada um chamando a `spt` do catálogo. O envelope manda a entrada à `spt` como veio
+`Execute` e `Confirm`, cada um chamando a `spt` do catálogo. As duas transações que gravam têm um quinto
+tipo, o da validação, `StudentValidation` e `DoctorValidation`, para o que o `Validate` devolve não se
+confundir com a saída. Nas consultas, o `Validate` não traz dado, e o executor devolve a validação como
+veio. O envelope manda a entrada à `spt` como veio
 do cliente. O `WalletModule`, o `GymModule` e o `ClinicModule` registram as transações com
 `AddBksTransaction` e mapeiam as rotas.
 
 As duas transações que gravam mostram, lado a lado, os dois lugares da regra de negócio:
 
 - **Cadastrar aluno** tem a regra no `ApplyRuleAsync` do executor. O aluno precisa ter 14 anos na data de
-  referência da transação; abaixo disso, a recusa é `62201`, antes do `Execute`.
+  referência da transação; abaixo disso, a recusa é `62201`, com origem `Application`, antes do
+  `Execute`. A data vem do provedor que o `Program.cs` registra com `AddBksReferenceDateProvider`, o
+  `CalendarReferenceDate`: a data local do `TimeProvider` da aplicação, lida uma vez na abertura da
+  sessão. O executor não lê o relógio; sem provedor registrado, ele falha.
 - **Cadastrar médico** tem a regra na `spt`, e o `ApplyRuleAsync` só devolve a validação, porque o
   motor não o chama. A `spt` recusa o registro já cadastrado no tenant com `62301`, nos dois pontos de
   regra do template. O do `Validate` consulta a tabela e recusa cedo, sem gravar. O do `Execute` grava
@@ -49,7 +55,15 @@ Cada linha do catálogo declara três colunas, e o motor age por elas:
 | `CLINIC.SCHEDULE.GET` | `false` | `false` | `false` |
 
 As quatro consultas não gravam log nem chave. A validação de senha é uma delas, e por isso a senha não
-chega ao `bks.business_log`; ela também não entra em span nem no log da API. As duas que gravam exigem o
+chega ao `bks.business_log`; ela também não entra em span nem no log da API, e o `PasswordInput` é uma
+classe sem `ToString` que a mostre. Quando a conta não existe, a `spt` calcula o `crypt` contra um hash
+`bf` fixo e recusa com o mesmo `62101` da senha errada, para o tempo de resposta não dizer se a conta
+existe.
+
+As `spt` seguem o template do motor. A recusa de negócio no `Execute` preenche `p_status` e `p_error` e
+lança a exceção que desfaz o bloco, sem `RETURN`. O `confirmed` do aluno e do médico não tem valor
+padrão: toda gravação diz o valor. O médico tem ainda o `CHECK` `ck_doctor_confirmed`,
+`confirmed OR transaction_id IS NOT NULL`, porque o da carga, sem transação, só entra confirmado. As duas que gravam exigem o
 cabeçalho `Idempotency-Key`: sem ele, o motor recusa com `40007`. As consultas não leem o cabeçalho.
 
 Os erros de negócio das `spt` ficam na faixa de cada domínio: `62100` a `62199` na carteira, `62200` a
