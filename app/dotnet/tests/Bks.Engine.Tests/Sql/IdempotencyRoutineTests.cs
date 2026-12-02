@@ -41,6 +41,21 @@ public sealed class IdempotencyRoutineTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
+    public async Task FcnIdempotency_ReturnsTheTransactionCode_AndNullForAnAbsentKey()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        await WriteKeyAsync(connection, Tenant, 1);
+
+        var present = await ScalarAsync<string>(connection,
+            "SELECT transaction_code FROM bks.fcn_idempotency(p_tenant_id => 'acme', p_channel => 'wallet', p_idempotency_key => 'k-1')");
+        var absent = await ScalarAsync<bool>(connection,
+            "SELECT transaction_code IS NULL AND outcome = 0 FROM bks.fcn_idempotency(p_tenant_id => 'acme', p_channel => 'wallet', p_idempotency_key => 'k-none')");
+
+        Assert.Equal("note", present);
+        Assert.True(absent);
+    }
+
+    [Fact]
     public async Task SpxIdempotency_WritesStateAndAppendsOneAttemptPerCall()
     {
         await using var connection = await _kit.CreateInstalledDatabaseAsync();
