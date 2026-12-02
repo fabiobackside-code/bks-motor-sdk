@@ -3,9 +3,8 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-02, T-09 do plano de fechamento concluída: emenda da 4a fechada nas TASKs
-> 088 a 105, suíte verde; CONTEXT v24 consolidado; próximo passo, a T-10
-
+> Última atualização: 2026-12-02, T-11 em curso: a FEAT de reenvio e cache aprovada, TASKs 106 a 111
+> concluídas, TASK-112 em andamento com quatro falhas não previstas no `ErrorMappingTests`
 ---
 
 ## Em uma frase
@@ -209,19 +208,14 @@ extensão de arquivo de chave. Para passar código assim, use um script num arqu
 
 ## Próximo passo
 
-O caminho até o 1.0.0 está em `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, § 5, com o prompt
-de cada tarefa em § 4.
-
-1. **T-10 a T-15**: as FEATs 4b, 4c, 4d e a de telemetria. Só com elas, a revisão, a publicação e a
-   avaliação final de 85 ou mais, sai o 1.0.0.
-
-**Depois do 1.0.0:** SQL Server, como minor, pelos `ADR-035` e `ADR-041`.
-
-**Git:** o trabalho de 2026-12-01 e 2026-12-02, da T-08 à TASK-105, está commitado no `master` local, um commit por task. Nada foi enviado ao `origin`, que
-segue vazio. O branch local é `master`. O `outputs/run/status-canvas.md`, um espelho gerado e desatualizado
-do STATUS, segue sem rastreio, à espera de decisão do autor.
-
----
+1. **Achar a interferência no `ErrorMappingTests`.** Quatro testes passam sozinhos e falham na suíte
+   inteira desde a TASK-112, com `50105` no lugar de `50103` e de `Business`. Não é o teste do
+   cancelamento no cache. Só depois disso a TASK-112 fecha.
+2. **Decidir o construtor de `BksIdempotencyLookup`**: hoje é interno, e a suíte de conformidade, que o
+   consumidor copia, o chama por reflexão. Torná-lo público muda a superfície aprovada.
+3. **TASK-113 a TASK-117**: o cache na etapa da chave, a saída da `IInFlightMark`, o cache da API de
+   exemplo, a documentação e a validação. Índice em `specs/tasks/INDEX-idempotencia-replay-cache.md`.
+4. **T-12 a T-15** do plano: as FEATs 4c, 4d e a de telemetria.
 
 ## Decisões desta sessão
 

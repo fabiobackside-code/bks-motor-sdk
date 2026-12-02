@@ -7,6 +7,22 @@
 
 ---
 
+## 2026-12-02 · Reenvio e cache: especificação aprovada e TASKs 106 a 111
+
+O canonize gerou o CONTEXT v24 e a nota de redação do ADR-058. A FEAT de reenvio e cache foi aprovada com
+as decisões do autor:
+- a chave só guarda o que a chamada devolveu, e o log guarda o estado da transação;
+- `40010` para a chave em andamento ou aguardando decisão;
+- `40008` só para a corrida e para a chave de outro código;
+- o cache só é lido, com `50301` quando o cache crítico cai.
+
+O TEST e as TASKs 106 a 117 foram aprovados. As TASKs 106 a 111 entregaram os tipos do cache, o código da
+transação na consulta da chave, a origem no erro gravado e o reenvio pelo banco, com a etapa `[20]`
+extraída. A suíte estava verde em `total: 684 · falhou: 0`. A TASK-112 ficou em andamento: quatro testes
+do `ErrorMappingTests` falham só na suíte inteira, e a causa trava a TASK-113.
+
+---
+
 ## 2026-12-02 · TASKs 102 a 105: a emenda da 4a fechada
 
 A TASK-102 corrigiu a API de exemplo e fechou as 20 falhas da 101. A 103 traduziu 173 linhas de comentário
