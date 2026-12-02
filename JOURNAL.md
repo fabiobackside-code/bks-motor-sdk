@@ -7,6 +7,26 @@
 
 ---
 
+## 2026-12-02 · TASK-096: o schema lido sem bloqueio, e a suíte de volta ao verde
+
+A TASK-096 passou na primeira tentativa do LOOP-4. O `SchemaReader.ReadAsync` lê cada texto uma vez,
+também sob concorrência, e o batimento ficou assíncrono até o `CompleteExecution` e o `ActionGateway`. Os 46
+`await` do motor levam `ConfigureAwait(false)`, e o `ITransactionBinding` perdeu o `in`. Com o Docker
+iniciado à mão, o build fechou com `0 Aviso(s) · 0 Erro(s)` e a suíte com `total: 581 · falhou: 0 · ignorados: 0`.
+Segue a TASK-097.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 118 | 27.331 | 143.544 | 6.618.219 | 6.789.212 | US$ 5,4284 |
+| **TOTAL** | **118** | **27.331** | **143.544** | **6.618.219** | **6.789.212** | **US$ 5,4284** |
+
+Acumulado do processo: 935.797.193 tokens, US$ 698,5143. Estimativa pela tabela local de preços, não a
+fatura.
+
+---
+
 ## 2026-12-01 · TASK-095: o recurso assíncrono em vermelho
 
 A TASK-095 escreveu os cenários 78 a 80 e a borda `E27`, com a guarda nova de `ConfigureAwait(false)`, a
