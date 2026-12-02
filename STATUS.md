@@ -208,6 +208,8 @@ extensão de arquivo de chave. Para passar código assim, use um script num arqu
 
 ## Próximo passo
 
+Roteiro de retomada: `docs/prompts/prompt-retomada-2026-12-02.md`.
+
 1. **Achar a interferência no `ErrorMappingTests`.** Quatro testes passam sozinhos e falham na suíte
    inteira desde a TASK-112, com `50105` no lugar de `50103` e de `Business`. Não é o teste do
    cancelamento no cache. Só depois disso a TASK-112 fecha.

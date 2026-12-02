@@ -21,6 +21,9 @@ transação na consulta da chave, a origem no erro gravado e o reenvio pelo banc
 extraída. A suíte estava verde em `total: 684 · falhou: 0`. A TASK-112 ficou em andamento: quatro testes
 do `ErrorMappingTests` falham só na suíte inteira, e a causa trava a TASK-113.
 
+Depois da revisão de segurança, o autor fixou a regra 42: a chave é de quem a gera e a encaminha, e o
+motor só a registra e confere. O roteiro de retomada está em `docs/prompts/prompt-retomada-2026-12-02.md`.
+
 ---
 
 ## 2026-12-02 · TASKs 102 a 105: a emenda da 4a fechada
