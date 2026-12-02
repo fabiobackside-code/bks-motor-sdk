@@ -51,7 +51,7 @@ internal sealed class BksSession(SessionOpening opening) : IBksSession, IInFligh
             new ExecutionPorts(
                 services.GetRequiredService<IBksAuthorizer>(),
                 services.GetRequiredService<ICatalogReader>(),
-                services.GetRequiredService<IIdempotencyStore>(),
+                new IdempotencyStep(services.GetRequiredService<IIdempotencyStore>()),
                 services.GetRequiredService<ISptRunner>(),
                 services.GetRequiredService),
             this);

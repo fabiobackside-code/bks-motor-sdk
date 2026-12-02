@@ -8,6 +8,6 @@ namespace Bks.Engine.Internal.Pipeline;
 internal sealed record ExecutionPorts(
     IBksAuthorizer Authorizer,
     ICatalogReader Catalog,
-    IIdempotencyStore Keys,
+    IdempotencyStep Keys,
     ISptRunner Runner,
     Func<Type, object> ExecutorOf);

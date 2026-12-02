@@ -45,6 +45,17 @@ public sealed partial class ExecutionPathTests
     }
 
     [Fact]
+    public void CompleteExecution_LeavesTheKeyAndTheCacheToTheIdempotencyStep()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            SourceTree.FindDotnetRoot(AppContext.BaseDirectory), "src/Bks.Engine/Internal/Pipeline/CompleteExecution.cs"));
+
+        Assert.All(new[] { "IIdempotencyStore", "IBksIdempotencyCache", "Keys.ReadAsync(", "Keys.RequestAsync(" }, forbidden =>
+            Assert.DoesNotContain(forbidden, source, StringComparison.Ordinal));
+        Assert.Contains("Keys.ClaimAsync<TOut>(", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Path_IsTheOneOfTheArchitectureDocument()
     {
         var documented = DocumentedPath();

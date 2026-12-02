@@ -74,6 +74,7 @@ public sealed class BksErrorCodesTests
         ["IdempotencyKeyRequired"] = () => TransactionErrors.KeyRequired("X"),
         ["IdempotencyKeyAlreadyRegistered"] = () => TransactionErrors.KeyAlreadyUsed("X"),
         ["ConcurrentSessionUse"] = TransactionErrors.ConcurrentUse,
+        ["ExecutionInProgress"] = () => TransactionErrors.ExecutionInProgress("X"),
         ["UnexpectedSessionFailure"] = SessionErrors.Unexpected,
         ["UnexpectedExecutionFailure"] = TransactionErrors.Unexpected,
         ["CatalogEntryUnreadable"] = ContractErrors.UnreadableSchema,

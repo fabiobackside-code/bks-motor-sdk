@@ -37,7 +37,9 @@ internal sealed class CompleteExecution(
         try
         {
             var prepared = await PrepareAsync(request, admitted.Value!, ct).ConfigureAwait(false);
-            var result = prepared.IsSuccess ? await RunExecutorAsync(prepared.Value!, ct).ConfigureAwait(false) : BksResult<TOut>.Failure(prepared.Errors);
+            var result = !prepared.IsSuccess
+                ? BksResult<TOut>.Failure(prepared.Errors)
+                : prepared.Value!.Answer ?? await RunExecutorAsync(prepared.Value, ct).ConfigureAwait(false);
             return Report(activity, result);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -88,10 +90,8 @@ internal sealed class CompleteExecution(
             return BksResult<Prepared<TIn, TOut>>.Failure(violations);
         }
 
-        var claimed = row.Value!.UsesIdempotency ? await ClaimKeyAsync(context, ct).ConfigureAwait(false) : BksResult<bool>.Success(true);
-        return claimed.IsSuccess
-            ? BksResult<Prepared<TIn, TOut>>.Success(new Prepared<TIn, TOut>(admission, context, row.Value, envelope, input))
-            : BksResult<Prepared<TIn, TOut>>.Failure(claimed.Errors);
+        var answer = row.Value!.UsesIdempotency ? await ports.Keys.ClaimAsync<TOut>(context, ct).ConfigureAwait(false) : null;
+        return BksResult<Prepared<TIn, TOut>>.Success(new Prepared<TIn, TOut>(admission, context, row.Value, envelope, input, answer));
     }
 
     private async Task<BksResult<CatalogEntry>> AuthorizeAndReadCatalogAsync<TIn>(ExecutionRequest<TIn> request, CancellationToken ct)
@@ -114,46 +114,6 @@ internal sealed class CompleteExecution(
         return row.IsSuccess && row.Value!.UsesIdempotency && string.IsNullOrWhiteSpace(request.IdempotencyKey)
             ? BksResult<CatalogEntry>.Failure(TransactionErrors.KeyRequired(request.Code))
             : row;
-    }
-
-    private async Task<BksResult<bool>> ClaimKeyAsync(BksTransactionContext context, CancellationToken ct)
-    {
-        using var step = PipelineStep.Open(BksDiagnostics.Step20SpanName, context.TransactionCode);
-        using var activity = TransactionTelemetry.StartKeyCheck(context.IdempotencyKey);
-        var claimed = await ClaimAsync(context, activity, ct).ConfigureAwait(false);
-        if (!claimed.IsSuccess)
-        {
-            TransactionTelemetry.MarkFailure(activity);
-        }
-
-        return step.Close(claimed);
-    }
-
-    private async Task<BksResult<bool>> ClaimAsync(BksTransactionContext context, Activity? activity, CancellationToken ct)
-    {
-        var outcome = await ports.Keys.ReadAsync(context, ct).ConfigureAwait(false);
-        if (!outcome.IsSuccess)
-        {
-            return BksResult<bool>.Failure(outcome.Errors);
-        }
-
-        var found = outcome.Value!;
-        activity?.SetTag(BksDiagnostics.IdempotencyOutcomeTag, found.Outcome);
-
-        if (found.Outcome != 0)
-        {
-            return BksResult<bool>.Failure(TransactionErrors.KeyAlreadyUsed(context.TransactionCode));
-        }
-
-        var rows = await ports.Keys.RequestAsync(context, ct).ConfigureAwait(false);
-        if (!rows.IsSuccess)
-        {
-            return BksResult<bool>.Failure(rows.Errors);
-        }
-
-        return rows.Value == 0
-            ? BksResult<bool>.Failure(TransactionErrors.KeyAlreadyUsed(context.TransactionCode))
-            : BksResult<bool>.Success(true);
     }
 
     private async Task<BksResult<TOut>> RunExecutorAsync<TIn, TOut>(Prepared<TIn, TOut> prepared, CancellationToken ct)
@@ -217,5 +177,6 @@ internal sealed class CompleteExecution(
         BksTransactionContext Context,
         CatalogEntry Row,
         BksTransactionEnvelope<TOut> Envelope,
-        BksActionMessage Input);
+        BksActionMessage Input,
+        BksResult<TOut>? Answer);
 }
