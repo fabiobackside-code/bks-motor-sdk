@@ -140,6 +140,43 @@ public sealed class SptTemplateTests
         Assert.DoesNotMatch(new Regex(@"\bSQLERRM\b|MESSAGE_TEXT", RegexOptions.IgnoreCase), handler);
     }
 
+    public static TheoryData<string> SampleApiSpts => new()
+    {
+        "sql/110-spt_password_validate.sql",
+        "sql/120-spt_balance_get.sql",
+        "sql/210-spt_student_create.sql",
+        "sql/220-spt_workout_get.sql",
+        "sql/310-spt_doctor_create.sql",
+        "sql/320-spt_schedule_get.sql",
+    };
+
+    [Theory]
+    [MemberData(nameof(SampleApiSpts))]
+    public void SampleApiSpt_FollowsTheTemplate(string script)
+    {
+        var source = SampleApiRefusalTests.SampleSource(script);
+
+        var positions = BlockMarkers.Select(marker => source.IndexOf(marker, StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(-1, positions);
+        Assert.Equal(positions.OrderBy(position => position), positions);
+        Assert.Matches(new Regex(@"p_payload\s*->\s*'error'"), Block(source, "-- [bloco] Cancel", "-- [bloco] COMMIT"));
+        Assert.Contains(BusinessRefusalLine, Block(source, "WHEN OTHERS THEN", "-- [bloco] COMMIT"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("sql/120-spt_balance_get.sql")]
+    [InlineData("sql/220-spt_workout_get.sql")]
+    [InlineData("sql/320-spt_schedule_get.sql")]
+    public void SampleApiQuery_RefusesInTheExecute_WithRaise(string script)
+    {
+        var execute = Block(SampleApiRefusalTests.SampleSource(script), "-- [bloco] Execute", "-- [bloco] Confirm");
+
+        Assert.Matches(new Regex(@"\bRAISE\b"), execute);
+        Assert.DoesNotMatch(new Regex(@"\bRETURN\s*;"), execute);
+    }
+
+    private const string BusinessRefusalLine = "-- Recusa de negócio: preencha p_status e p_error e lance a exceção que desfaz o bloco.";
+
     private static string ReadScript(string relative) => File.ReadAllText(Path.Combine(SqlTestKit.ScriptRoot, relative));
 
     private static string Block(string template, string startMarker, string endMarker)

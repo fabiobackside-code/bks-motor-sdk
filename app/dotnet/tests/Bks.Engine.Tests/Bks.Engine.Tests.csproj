@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Bks.Engine\Bks.Engine.csproj" />
+    <ProjectReference Include="..\..\samples\Bks.Engine.Sample.Api\Bks.Engine.Sample.Api.csproj" />
   </ItemGroup>
 
 </Project>

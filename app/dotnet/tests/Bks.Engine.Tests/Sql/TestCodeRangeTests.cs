@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -10,6 +11,9 @@ public sealed partial class TestCodeRangeTests
 {
     private const string SuiteFolder = "tests/Bks.Engine.Tests";
 
+    // Os testes da API de exemplo conferem os códigos dela, que são dessa faixa.
+    private const string SampleApiTests = "SampleApi";
+
     [Fact]
     public void Suite_DoesNotUse_TheSampleApiRange()
     {
@@ -19,6 +23,7 @@ public sealed partial class TestCodeRangeTests
         var offenders = Directory.EnumerateFiles(suite, "*.*", SearchOption.AllDirectories)
             .Where(path => path.EndsWith(".cs") || path.EndsWith(".sql"))
             .Where(path => !IsBuildOutput(Path.GetRelativePath(suite, path)))
+            .Where(path => !Path.GetFileName(path).StartsWith(SampleApiTests, StringComparison.Ordinal))
             .Where(path => SampleApiRange().IsMatch(File.ReadAllText(path)))
             .Select(path => Path.GetRelativePath(suite, path))
             .ToList();

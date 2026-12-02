@@ -12,7 +12,25 @@ relacionada: [ADR-037, ADR-046, ADR-054, ADR-055]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** TASK-094 e TASK-100
-**Status:** Pendente
+**Status:** Concluída em 2026-12-02, na primeira tentativa do LOOP-4, com três decisões do autor nesta
+sessão: o `Bks.Engine.Tests` referencia o projeto `Bks.Engine.Sample.Api`, sem pacote novo, e os testes
+exercitam os tipos reais do exemplo; a guarda da faixa `622xx` isenta os arquivos `SampleApi*`, que
+conferem os códigos do próprio exemplo; e o `CHECK` do `confirmed` fica só no médico,
+`confirmed OR transaction_id IS NOT NULL`, porque no aluno o `transaction_id` já é `NOT NULL` e não há
+linha a proibir. Criados `SampleApiRefusalTests` e `SampleApiShapeTests`; o `SptTemplateTests` ganhou a
+conformidade das seis `spt` do exemplo e o `RAISE` das três consultas, 120, 220 e 320. O aluno sem nome
+usa `"   "`, porque o `minLength` do `input_schema` recusa o texto vazio com `40005` antes da `spt`.
+Build com `0 Aviso(s) · 0 Erro(s)`; testes com `total: 644 · falhou: 20 · ignorados: 0`, todos previstos:
+- cenário 89: o `StudentExecutor` ainda recorre ao `DateTime.UtcNow`, e o `Program.cs` não registra
+  provedor de data; as sete recusas sobre a base e o `62201` com o dublê de data já passam;
+- cenário 90: o `ToString` do `PasswordInput`, um `record`, imprime a senha;
+- cenário 91: a conta inexistente não passa pelo `crypt` contra um hash `bf` fixo;
+- cenário 92: o `confirmed` tem `DEFAULT` nas duas tabelas, o `INSERT` sem ele passa, e o médico não tem
+  `CHECK`;
+- cenário 93: as seis `spt` sem a linha do template no handler; as três consultas recusam com `RETURN`;
+  `TValidation` igual a `TOut` no aluno e no médico; o `KeyOf` repete a regra do cabeçalho opcional; os
+  corpos do `.http` já passam no `input_schema`;
+- cenário 70, parte do exemplo: já passa, nenhum executor cria erro com origem `Engine`.
 
 ---
 
@@ -42,10 +60,10 @@ Os testes novos falham pelo estado de hoje. As recusas que já se comportam como
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes: 70 (exemplo), 89, 90, 91, 92 e 93
-- [ ] Os testes que já existiam seguem verdes; os novos falham pelo motivo previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes: 70 (exemplo), 89, 90, 91, 92 e 93
+- [x] Os testes que já existiam seguem verdes; os novos falham pelo motivo previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

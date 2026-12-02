@@ -123,7 +123,7 @@ PostgreSQL não aceita `COMMIT` dentro de bloco com `EXCEPTION`. Por isso a `spt
 fora de transação aberta. Falha inesperada, que não preencheu `p_status`, volta como `Infrastructure`
 `50500`, com o `SQLSTATE` e sem a mensagem do banco, que pode carregar dado da transação. O campo
 `routine` diz onde a falha nasceu: a primeira rotina do `PG_EXCEPTION_CONTEXT`, com nome e linha, como
-`bks.spx_idempotency line 20`.
+`bks.spx_idempotency line N`.
 
 ### As três declarações do catálogo
 
