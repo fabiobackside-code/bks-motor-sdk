@@ -94,16 +94,19 @@ public sealed class HappyPathTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
-    public async Task KeyAlreadyRegistered_Returns40008_AndLeavesEverythingAsItWas()
+    public async Task KeyAlreadyConcluded_ReplaysTheFirstSuccess_AndLeavesEverythingAsItWas()
     {
         await using var database = await _kit.CreateDatabaseAsync();
         using var engine = _kit.Engine(database);
-        Assert.True((await NoteAsync(engine, "olá", "k-24")).IsSuccess);
+        var first = await NoteAsync(engine, "olá", "k-24");
+        Assert.True(first.IsSuccess, Errors(first));
         var before = await RowsAsync(database);
 
         var result = await NoteAsync(engine, "olá", "k-24");
 
-        PipelineTestKit.AssertFailure(result, BksErrorType.Contract, 40008);
+        Assert.True(result.IsSuccess, Errors(result));
+        Assert.Equal(first.Value, result.Value);
+        Assert.Equal(first.TransactionId, result.TransactionId);
         Assert.Equal(before, await RowsAsync(database));
         Assert.Equal(2, await KeyStatusAsync(database, "k-24"));
     }

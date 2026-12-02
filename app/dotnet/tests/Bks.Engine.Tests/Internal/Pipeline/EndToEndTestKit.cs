@@ -45,6 +45,8 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
     public const string ReadThrows = "TEST.READ.THROWS";
     public const string CancelFailsThrows = "TEST.CANCEL.FAILS.THROWS";
     public const string Source = "TEST.SOURCE";
+    public const string OtherCode = "SAMPLE.NOTE.OTHER";
+    public const string MissingSpt = "TEST.SPT.MISSING";
 
     public const string NoteSchema = PipelineTestKit.NoteInputSchema;
 
@@ -90,6 +92,8 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
         await WriteCatalogAsync(database, ThrowsBeforeConfirm);
         await WriteCatalogAsync(database, ReadThrows, "bks_sample.spt_sample_note_read", ReadSchema, false, false);
         await WriteCatalogAsync(database, CancelFailsThrows, "bks_test.spt_test_cancel_fails");
+        await WriteCatalogAsync(database, OtherCode);
+        await WriteCatalogAsync(database, MissingSpt, "bks_test.spt_test_missing");
         return database;
     }
 
@@ -197,6 +201,25 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
                                FROM bks.business_log WHERE transaction_id = {transactionId?.ToString() ?? "NULL"}), 'none')
             """);
 
+    /// <summary>Grava a chave à mão, no tenant e no canal da convenção.</summary>
+    public static Task WriteKeyAsync(
+        NpgsqlConnection database, string key, short status, string code = Note, long? transactionId = null, string? rawData = null, string? error = null) =>
+        SqlTestKit.ExecuteAsync(database, $"""
+            INSERT INTO bks.idempotency (tenant_id, channel, idempotency_key, transaction_code, status, transaction_id, raw_data, error)
+            VALUES ('acme', 'wallet', '{key}', '{code}', {status}, {transactionId?.ToString() ?? "NULL"},
+                    {Json(rawData)}, {Json(error)})
+            """);
+
+    /// <summary>A chave, a trilha, o log e a nota, como texto, para conferir que nada mudou.</summary>
+    public static Task<string> SnapshotAsync(NpgsqlConnection database) =>
+        SqlTestKit.ScalarAsync<string>(database, """
+            SELECT concat_ws(' | ',
+                (SELECT coalesce(jsonb_agg(to_jsonb(i) ORDER BY i.idempotency_key), '[]')::text FROM bks.idempotency AS i),
+                (SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.idempotency_key, a.sequence), '[]')::text FROM bks.idempotency_attempt AS a),
+                (SELECT coalesce(jsonb_agg(to_jsonb(l) ORDER BY l.transaction_id), '[]')::text FROM bks.business_log AS l),
+                (SELECT count(*)::text FROM bks_sample.note))
+            """);
+
     /// <summary>A máscara do Cancel vem depois da máscara do Execute nas chamadas gravadas.</summary>
     public static void AssertCancelAfterExecute(IReadOnlyList<int> masks, int execute, int cancel)
     {
@@ -209,11 +232,15 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
 
     private static string Bool(bool value) => value ? "true" : "false";
 
+    private static string Json(string? value) => value is null ? "NULL" : $"'{value.Replace("'", "''", StringComparison.Ordinal)}'::jsonb";
+
     private static void Register(IServiceCollection services)
     {
         services
             .AddBksTransaction<NoteText, NoteEnvelope, Created>(Note, NoteOf<ApprovingNote>)
             .AddBksTransaction<NoteText, NoteEnvelope, Created>(NoKey, NoteOf<ApprovingNote>)
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(OtherCode, NoteOf<ApprovingNote>)
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(MissingSpt, NoteOf<ApprovingNote>)
             .AddBksTransaction<NoteText, NoteEnvelope, Created>(NoLog, NoteOf<ApprovingNote>)
             .AddBksTransaction<NoteText, NoteEnvelope, Created>(RefusingRule, NoteOf<RefusingNote>)
             .AddBksTransaction<NoteText, NoteEnvelope, Created>(NoCall, NoteOf<NoCallNote>)

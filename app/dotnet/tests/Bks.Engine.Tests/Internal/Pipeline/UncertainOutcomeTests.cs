@@ -91,7 +91,7 @@ public sealed class UncertainOutcomeTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
-    public async Task ResendAfterTheConfirmTimeout_Returns40008_AndTheKeyStaysAt1()
+    public async Task ResendAfterTheConfirmTimeout_Returns40010_AndTheKeyStaysAt1()
     {
         await using var database = await _kit.CreateDatabaseAsync();
         using var engine = _kit.Engine(database);
@@ -99,7 +99,7 @@ public sealed class UncertainOutcomeTests(PostgreSqlFixture fixture)
 
         var result = await NoteAsync(engine, "olá", "k-e9", SleepConfirm);
 
-        PipelineTestKit.AssertFailure(result, BksErrorType.Contract, 40008);
+        PipelineTestKit.AssertFailure(result, BksErrorType.Contract, BksErrorCodes.ExecutionInProgress);
         Assert.Equal("1,", await KeyStateAsync(database, "k-e9"));
     }
 

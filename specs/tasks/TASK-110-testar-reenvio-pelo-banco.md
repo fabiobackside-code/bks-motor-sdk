@@ -12,7 +12,16 @@ relacionada: [ADR-040, ADR-048, ADR-054]
 **Método semântico alvo:** Assert — reenvio
 **Agente:** implementador
 **Dependências:** TASK-109
-**Status:** Pendente
+**Status:** Concluída em 2026-12-02, na segunda tentativa do LOOP-4. A primeira não compilou: a
+constante `Other` colidia com o namespace `Bks.Engine.Other`, e passou a `OtherCode`. O `ReplayTests` é novo;
+o kit ganhou os códigos `SAMPLE.NOTE.OTHER` e `TEST.SPT.MISSING`, a gravação da chave à mão e o retrato da
+chave, da trilha, do log e da nota. A recusa de infraestrutura do cenário 2, caso b, usa a `spt`
+inexistente (`50103`) no lugar do `50105`, porque é a falha de infraestrutura que a nota provoca sem dublê.
+Build com `0 Aviso(s) · 0 Erro(s)`; testes com `total: 682 · falhou: 13 · concluído com êxito: 669 ·
+ignorados: 0`, todos os 13 previstos: os 11 do reenvio e os dois testes reescritos.
+
+Já passam, como o Status antecipava: a chave de outro código, nos dois casos, porque todo reenvio ainda
+sai `40008`; a mesma chave em outro canal (`E3`); e a consulta sem chave (`E6`).
 
 ---
 
@@ -41,10 +50,10 @@ Os testes novos e os dois reescritos falham: o motor ainda recusa todo reenvio c
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 1 a 8, 10; bordas `E1` a `E3` e `E6`
-- [ ] Os testes que já existiam seguem verdes, exceto o vermelho previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 1 a 8, 10; bordas `E1` a `E3` e `E6`
+- [x] Os testes que já existiam seguem verdes, exceto o vermelho previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
