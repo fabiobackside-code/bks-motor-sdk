@@ -213,6 +213,8 @@ extensão de arquivo de chave. Para passar código assim, use um script num arqu
    cancelamento no cache. Só depois disso a TASK-112 fecha.
 2. **Decidir o construtor de `BksIdempotencyLookup`**: hoje é interno, e a suíte de conformidade, que o
    consumidor copia, o chama por reflexão. Torná-lo público muda a superfície aprovada.
+   Decidido em 2026-12-02: a chave é de quem a gera e a encaminha; o motor só a registra e confere, e
+   não a prende ao usuário (regra 42 da FEAT). O README diz isso na TASK-116.
 3. **TASK-113 a TASK-117**: o cache na etapa da chave, a saída da `IInFlightMark`, o cache da API de
    exemplo, a documentação e a validação. Índice em `specs/tasks/INDEX-idempotencia-replay-cache.md`.
 4. **T-12 a T-15** do plano: as FEATs 4c, 4d e a de telemetria.

@@ -222,6 +222,15 @@ Cobre do PRD:
 41. O cache acha a entrada pela consulta inteira, com o código de transação. A chave de outro código
     não acha entrada no cache, vai ao banco e cai na regra 39.
 
+### Quem responde pela chave
+
+42. **A chave é de responsabilidade de quem a gera e a encaminha ao motor.** Cabe a quem a gera fazê-la
+    imprevisível e própria de quem a usa. O motor só registra e confere a chave, e com isso pode usar o
+    cache. A chave não guarda o usuário: o reenvio da mesma chave por outro usuário do mesmo canal
+    devolve a resposta da primeira chamada, depois de a autorização liberar o código. O README do motor
+    diz isso a quem consome. *(autor, 2026-12-02, depois de a revisão de segurança apontar o reenvio entre
+    usuários)*
+
 ---
 
 ## Entidades e tipos

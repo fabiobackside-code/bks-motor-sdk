@@ -357,7 +357,7 @@ Inspeção: `README.md` e `ARCHITECTURE.md` do motor descrevem o reenvio, o cach
 | # | Situação | Resultado esperado |
 |---|---|---|
 | `E1` | reenvio com entrada diferente da primeira, mesma chave e mesmo código | devolve a resposta da primeira chamada: a chave manda, não a entrada |
-| `E2` | reenvio do sucesso numa sessão nova, de outro usuário do mesmo canal | devolve a mesma resposta; a autorização roda antes e decide |
+| `E2` | reenvio do sucesso numa sessão nova, de outro usuário do mesmo canal | devolve a mesma resposta; a autorização roda antes e decide, e a chave é responsabilidade de quem a gera (regra 42 da FEAT) |
 | `E3` | mesma chave em canal diferente | chave ausente: executa como chamada nova |
 | `E4` | cache aquecido com entrada de outro `TransactionId` que o do banco | o motor devolve o que o cache disse; a suíte de conformidade é quem prova o contrato, não o motor |
 | `E5` | cache devolve sucesso com `null` para chave concluída no banco | vai ao banco e devolve o reenvio |
