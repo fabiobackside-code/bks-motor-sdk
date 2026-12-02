@@ -3,7 +3,7 @@
 - **Feature:** marco `F2` — o reenvio e o cache, parte 4b da especificação de feature (FEAT) de transação do release 1.0.0
 - **Arquivo de feature:** `specs/features/FEAT-idempotencia-replay-cache.md` (aprovada em 2026-12-02)
 - **Projeto:** bks-motor-sdk
-- **Status:** Em aprovação
+- **Status:** Aprovado em 2026-12-02
 - **Criado:** 2026-12-02
 
 ---
