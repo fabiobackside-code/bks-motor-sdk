@@ -1,18 +1,18 @@
 namespace Bks.Engine.Tests.Architecture.Samples;
 
-/// <summary>Type whose surface the approved-surface guard compares with a sample list.</summary>
+/// <summary>Tipo cuja superfície a guarda da superfície aprovada compara com uma lista de amostra.</summary>
 public static class BksSampleApproved
 {
-    /// <summary>The only member.</summary>
+    /// <summary>O único membro.</summary>
     public static string Describe(int count) => count.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
 
-/// <summary>Enum whose surface is the type and its value, without the runtime field.</summary>
+/// <summary>Enum cuja superfície é o tipo e o valor, sem o campo do runtime.</summary>
 public enum BksSampleApprovedKind
 {
-    /// <summary>The only value.</summary>
+    /// <summary>O único valor.</summary>
     Only = 0,
 }
 
-/// <summary>Delegate whose surface is the type alone, without the members the runtime implements.</summary>
+/// <summary>Delegate cuja superfície é só o tipo, sem os membros que o runtime implementa.</summary>
 public delegate int BksSampleApprovedCall(int count);

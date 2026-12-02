@@ -12,7 +12,12 @@ relacionada: [ADR-021]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** TASK-098 e TASK-102
-**Status:** Pendente
+**Status:** Concluída em 2026-12-02, na primeira tentativa do LOOP-4. Traduzidas 173 linhas de comentário
+em 37 arquivos de `tests/Bks.Engine.Tests/`, todas de uma linha só, `///` ou `//`: 171 mudaram de texto e
+duas, `Task.` e `ValueTask.`, ficaram iguais. A conferência foi por varredura das linhas de comentário
+sem marcador de português e, depois, sem palavra comum do inglês; o `bks_test.sql` já estava em
+português. Nenhum nome de teste, mensagem de detector ou código mudou. Build com `0 Aviso(s) · 0 Erro(s)`;
+testes com `total: 644 · falhou: 0 · ignorados: 0`.
 
 ---
 
@@ -36,10 +41,10 @@ O cenário 86 passa por inspeção, e a suíte segue verde.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes: 86
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes: 86
+- [x] Os testes que já existiam seguem verdes
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

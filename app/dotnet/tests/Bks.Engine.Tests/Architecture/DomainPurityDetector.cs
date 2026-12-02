@@ -6,10 +6,10 @@ using Bks.Engine.Tests.Architecture.Sources;
 
 namespace Bks.Engine.Tests.Architecture;
 
-/// <summary>Domain purity guard: each <c>using</c> must be allowed by the role of the file's folder.</summary>
+/// <summary>Guarda da pureza de domínio: cada <c>using</c> precisa ser permitido pelo papel da pasta do arquivo.</summary>
 internal static class DomainPurityDetector
 {
-    /// <summary>The violations in <paramref name="files"/>; files outside <c>src/Bks.Engine/</c> are not inspected.</summary>
+    /// <summary>As violações em <paramref name="files"/>; arquivo fora de <c>src/Bks.Engine/</c> não é inspecionado.</summary>
     public static IReadOnlyList<string> Inspect(IEnumerable<SourceFile> files, IReadOnlyList<FolderRole> roles) =>
         files.SelectMany(file => InspectFile(file, roles)).ToList();
 

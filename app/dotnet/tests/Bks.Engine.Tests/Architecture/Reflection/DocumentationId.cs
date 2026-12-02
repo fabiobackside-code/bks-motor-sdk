@@ -6,13 +6,13 @@ using System.Runtime.CompilerServices;
 
 namespace Bks.Engine.Tests.Architecture.Reflection;
 
-/// <summary>The C# documentation ID of a type or member: the key of the XML documentation file.</summary>
+/// <summary>O ID de documentação C# de um tipo ou membro: a chave do arquivo de documentação XML.</summary>
 internal static class DocumentationId
 {
     private const BindingFlags Declared =
         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
 
-    /// <summary>The IDs of <paramref name="type"/> and of its public and protected members.</summary>
+    /// <summary>Os IDs de <paramref name="type"/> e dos membros públicos e protegidos dele.</summary>
     public static IEnumerable<string> OfSurface(Type type) =>
         type.GetMembers(Declared)
             .Where(IsSurface)
@@ -29,7 +29,7 @@ internal static class DocumentationId
             _ => false,
         };
 
-    // The delegate's constructor, Invoke, BeginInvoke and EndInvoke come from the runtime, without XML documentation.
+    // O construtor, o Invoke, o BeginInvoke e o EndInvoke do delegate vêm do runtime, sem documentação XML.
     private static bool IsRuntimeImplemented(MethodBase method) =>
         (method.MethodImplementationFlags & MethodImplAttributes.CodeTypeMask) == MethodImplAttributes.Runtime;
 

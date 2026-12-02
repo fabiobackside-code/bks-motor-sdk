@@ -9,7 +9,7 @@ namespace Bks.Engine.Tests.Sql;
 
 public sealed class SptTemplateTests
 {
-    /// <summary>The block markers the template declares, in the order the blocks must appear.</summary>
+    /// <summary>Os marcadores de bloco que o template declara, na ordem em que os blocos precisam aparecer.</summary>
     public static readonly IReadOnlyList<string> BlockMarkers =
     [
         "-- [bloco] Validate",

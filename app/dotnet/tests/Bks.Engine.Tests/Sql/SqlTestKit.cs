@@ -9,14 +9,14 @@ using Xunit;
 
 namespace Bks.Engine.Tests.Sql;
 
-/// <summary>Creates clean databases in the container and applies the engine scripts to them.</summary>
+/// <summary>Cria bases limpas no contêiner e aplica nelas os scripts do motor.</summary>
 internal sealed class SqlTestKit(PostgreSqlFixture fixture)
 {
     private static readonly string[] InstallFolders = ["tables", "functions", "procedures", "version"];
 
     private const string SamplesFolder = "samples";
 
-    /// <summary>The <c>app/sql/postgresql/</c> directory, next to <c>app/dotnet/</c>.</summary>
+    /// <summary>O diretório <c>app/sql/postgresql/</c>, ao lado de <c>app/dotnet/</c>.</summary>
     public static string ScriptRoot
     {
         get
@@ -26,7 +26,7 @@ internal sealed class SqlTestKit(PostgreSqlFixture fixture)
         }
     }
 
-    /// <summary>An open connection, without transaction, to a new empty database.</summary>
+    /// <summary>Uma conexão aberta, sem transação, com uma base nova e vazia.</summary>
     public async Task<NpgsqlConnection> CreateDatabaseAsync()
     {
         var name = $"t_{Guid.NewGuid():N}";
@@ -43,7 +43,7 @@ internal sealed class SqlTestKit(PostgreSqlFixture fixture)
         return connection;
     }
 
-    /// <summary>A new database with the installation applied and, on request, the samples.</summary>
+    /// <summary>Uma base nova com a instalação aplicada e, a pedido, as amostras.</summary>
     public async Task<NpgsqlConnection> CreateInstalledDatabaseAsync(bool withSamples = false)
     {
         var connection = await CreateDatabaseAsync();
@@ -56,7 +56,7 @@ internal sealed class SqlTestKit(PostgreSqlFixture fixture)
         return connection;
     }
 
-    /// <summary>Applies <c>tables/</c>, <c>functions/</c>, <c>procedures/</c> and <c>version/</c>, in order.</summary>
+    /// <summary>Aplica <c>tables/</c>, <c>functions/</c>, <c>procedures/</c> e <c>version/</c>, nessa ordem.</summary>
     public static async Task InstallAsync(NpgsqlConnection connection)
     {
         if (!Directory.Exists(ScriptRoot))
@@ -70,7 +70,7 @@ internal sealed class SqlTestKit(PostgreSqlFixture fixture)
         }
     }
 
-    /// <summary>Runs every script of one folder by its numeric prefix; a missing or empty folder runs nothing.</summary>
+    /// <summary>Roda cada script de uma pasta pelo prefixo numérico; pasta ausente ou vazia não roda nada.</summary>
     public static async Task ApplyFolderAsync(NpgsqlConnection connection, string folder)
     {
         foreach (var script in ScriptsOf(folder))
@@ -80,11 +80,11 @@ internal sealed class SqlTestKit(PostgreSqlFixture fixture)
         }
     }
 
-    /// <summary>The <c>sql/</c> folder of the sample API, under <c>app/dotnet/samples/</c>.</summary>
+    /// <summary>A pasta <c>sql/</c> da API de exemplo, sob <c>app/dotnet/samples/</c>.</summary>
     public static string SampleApiRoot =>
         Path.Combine(SourceTree.FindDotnetRoot(AppContext.BaseDirectory), "samples", "Bks.Engine.Sample.Api", "sql");
 
-    /// <summary>A new database with the installation and the sample API's <c>sql/</c>, without the engine samples.</summary>
+    /// <summary>Uma base nova com a instalação e o <c>sql/</c> da API de exemplo, sem as amostras do motor.</summary>
     public async Task<NpgsqlConnection> CreateSampleApiDatabaseAsync()
     {
         var connection = await CreateInstalledDatabaseAsync();
@@ -92,7 +92,7 @@ internal sealed class SqlTestKit(PostgreSqlFixture fixture)
         return connection;
     }
 
-    /// <summary>Runs the scripts at the top of the sample API's <c>sql/</c>, by their numeric prefix.</summary>
+    /// <summary>Roda os scripts da raiz do <c>sql/</c> da API de exemplo, pelo prefixo numérico.</summary>
     public static async Task ApplySampleApiAsync(NpgsqlConnection connection)
     {
         if (!Directory.Exists(SampleApiRoot))
@@ -111,10 +111,10 @@ internal sealed class SqlTestKit(PostgreSqlFixture fixture)
         }
     }
 
-    /// <summary>The suite's own <c>bks_test</c> script, copied next to the test assembly.</summary>
+    /// <summary>O script <c>bks_test</c> da própria suíte, copiado ao lado do assembly de teste.</summary>
     public static string TestProceduresScript => Path.Combine(AppContext.BaseDirectory, "Sql", "Scripts", "bks_test.sql");
 
-    /// <summary>A new database with the installation, the samples and the <c>bks_test</c> procedures.</summary>
+    /// <summary>Uma base nova com a instalação, as amostras e as procedures do <c>bks_test</c>.</summary>
     public async Task<NpgsqlConnection> CreateTestProceduresDatabaseAsync()
     {
         var connection = await CreateInstalledDatabaseAsync(withSamples: true);
@@ -122,21 +122,21 @@ internal sealed class SqlTestKit(PostgreSqlFixture fixture)
         return connection;
     }
 
-    /// <summary>Applies <c>bks_test.sql</c> to a database that already has the installation and the samples.</summary>
+    /// <summary>Aplica o <c>bks_test.sql</c> a uma base que já tem a instalação e as amostras.</summary>
     public static async Task ApplyTestProceduresAsync(NpgsqlConnection connection)
     {
         await using var command = new NpgsqlCommand(await File.ReadAllTextAsync(TestProceduresScript), connection);
         await command.ExecuteNonQueryAsync();
     }
 
-    /// <summary>Runs one statement and returns the number of affected rows.</summary>
+    /// <summary>Roda um comando e devolve o número de linhas afetadas.</summary>
     public static async Task<int> ExecuteAsync(NpgsqlConnection connection, string sql)
     {
         await using var command = new NpgsqlCommand(sql, connection);
         return await command.ExecuteNonQueryAsync();
     }
 
-    /// <summary>Runs one query and returns its single value.</summary>
+    /// <summary>Roda uma consulta e devolve o valor único dela.</summary>
     public static async Task<T> ScalarAsync<T>(NpgsqlConnection connection, string sql)
     {
         await using var command = new NpgsqlCommand(sql, connection);

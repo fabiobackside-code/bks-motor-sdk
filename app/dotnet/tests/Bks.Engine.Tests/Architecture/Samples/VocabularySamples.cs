@@ -1,17 +1,17 @@
 namespace Bks.Engine.Sessions;
 
-/// <summary>Type missing from the sample dictionary.</summary>
+/// <summary>Tipo que falta no dicionário de amostra.</summary>
 public sealed class BksSampleAbsent;
 
-/// <summary>Type still "planejado" in the sample dictionary.</summary>
+/// <summary>Tipo ainda "planejado" no dicionário de amostra.</summary>
 public sealed class BksEarly;
 
-/// <summary>Type listed under another namespace in the sample dictionary.</summary>
+/// <summary>Tipo listado sob outro namespace no dicionário de amostra.</summary>
 public sealed class BksMoved;
 
-/// <summary>Type that matches its sample dictionary line.</summary>
+/// <summary>Tipo que confere com a linha dele no dicionário de amostra.</summary>
 public sealed class BksMatch;
 
-/// <summary>Generic type matched by arity.</summary>
-/// <typeparam name="T">The value.</typeparam>
+/// <summary>Tipo genérico conferido pela aridade.</summary>
+/// <typeparam name="T">O valor.</typeparam>
 public sealed class BksSampleResult<T>;

@@ -16,17 +16,17 @@ using static Bks.Engine.Tests.Internal.Pipeline.PipelineTestKit;
 
 namespace Bks.Engine.Tests.Internal.Database.PostgreSql;
 
-/// <summary>The engine over a test database: the installation, the samples, the <c>bks_test</c> procedures and a catalog row.</summary>
+/// <summary>O motor sobre uma base de teste: a instalação, as amostras, as procedures do <c>bks_test</c> e uma linha do catálogo.</summary>
 internal sealed class AdapterTestKit(PostgreSqlFixture fixture)
 {
     public const string SampleNote = "bks_sample.spt_sample_note";
 
     private readonly SqlTestKit _sql = new(fixture);
 
-    /// <summary>A new database with the test procedures; the caller writes the catalog row.</summary>
+    /// <summary>Uma base nova com as procedures de teste; quem chama grava a linha do catálogo.</summary>
     public Task<NpgsqlConnection> CreateDatabaseAsync() => _sql.CreateTestProceduresDatabaseAsync();
 
-    /// <summary>The engine's connection string to the same database, with pooling on.</summary>
+    /// <summary>A string de conexão do motor com a mesma base, com o pool ligado.</summary>
     public string EngineConnectionString(NpgsqlConnection database, string? applicationName = null) =>
         new NpgsqlConnectionStringBuilder(fixture.ServerConnectionString)
         {
@@ -34,10 +34,10 @@ internal sealed class AdapterTestKit(PostgreSqlFixture fixture)
             ApplicationName = applicationName ?? "bks-engine-tests",
         }.ConnectionString;
 
-    /// <summary>A connection string to a port where nothing listens.</summary>
+    /// <summary>Uma string de conexão para uma porta onde nada escuta.</summary>
     public static string ClosedPortConnectionString => "Host=127.0.0.1;Port=1;Database=bks;Username=bks;Timeout=2";
 
-    /// <summary>The engine with the note registered, without doubles: the ports are the engine's own.</summary>
+    /// <summary>O motor com a nota registrada, sem dublês: as portas são as do próprio motor.</summary>
     public static ServiceProvider EngineOver(string connectionString, Action<IServiceCollection>? configure = null)
     {
         var services = new ServiceCollection();
@@ -48,7 +48,7 @@ internal sealed class AdapterTestKit(PostgreSqlFixture fixture)
         return services.BuildServiceProvider();
     }
 
-    /// <summary>Writes the active catalog row of the code, with the note's input schema and the three columns.</summary>
+    /// <summary>Grava a linha ativa do catálogo do código, com o schema de entrada da nota e as três colunas.</summary>
     public static Task WriteCatalogAsync(
         NpgsqlConnection database,
         string code = Note,
@@ -67,7 +67,7 @@ internal sealed class AdapterTestKit(PostgreSqlFixture fixture)
                  {Bool(active)}, {timeoutSeconds}, {Bool(writesLog)}, {Bool(usesIdempotency)}, {Bool(ruleInSpt)})
             """);
 
-    /// <summary>Opens a session on the engine and runs the code with the note's input.</summary>
+    /// <summary>Abre uma sessão no motor e roda o código com a entrada da nota.</summary>
     public static async Task<BksResult<NoteOutput>> RunAsync(ServiceProvider engine, string key, string code = Note)
     {
         var opened = await SessionTestKit.OpenAsync(engine);
@@ -76,7 +76,7 @@ internal sealed class AdapterTestKit(PostgreSqlFixture fixture)
         return await session.ExecuteAsync<NoteInput, NoteOutput>(code, Hello, key, TestContext.Current.CancellationToken);
     }
 
-    /// <summary>Opens a session and hands back its internal view, for the tests that call a port directly.</summary>
+    /// <summary>Abre uma sessão e devolve a visão interna dela, para os testes que chamam uma porta direto.</summary>
     public static async Task<BksSession> OpenAsync(ServiceProvider engine)
     {
         var opened = await SessionTestKit.OpenAsync(engine);
@@ -84,18 +84,18 @@ internal sealed class AdapterTestKit(PostgreSqlFixture fixture)
         return Assert.IsType<BksSession>(opened.Value);
     }
 
-    /// <summary>The rows of the note and of the log, to prove a refused call wrote nothing.</summary>
+    /// <summary>As linhas da nota e do log, para provar que a chamada recusada não gravou nada.</summary>
     public static Task<long> WrittenRowsAsync(NpgsqlConnection database) =>
         SqlTestKit.ScalarAsync<long>(database, "SELECT (SELECT count(*) FROM bks_sample.note) + (SELECT count(*) FROM bks.business_log)");
 
-    /// <summary>The state of the key in <c>bks.idempotency</c>.</summary>
+    /// <summary>O estado da chave em <c>bks.idempotency</c>.</summary>
     public static Task<int> KeyStatusAsync(NpgsqlConnection database, string key) =>
         SqlTestKit.ScalarAsync<int>(database, $"SELECT status FROM bks.idempotency WHERE idempotency_key = '{key}'");
 
     private static string Bool(bool value) => value ? "true" : "false";
 }
 
-/// <summary>Records the commands Npgsql runs while it is alive; the physical connection open is not a command.</summary>
+/// <summary>Registra os comandos que o Npgsql roda enquanto está vivo; abrir a conexão física não é comando.</summary>
 internal sealed class CommandCounter : IDisposable
 {
     private readonly ActivityListener _listener;
@@ -137,7 +137,7 @@ internal sealed class CommandCounter : IDisposable
     public void Dispose() => _listener.Dispose();
 }
 
-/// <summary>Registers the note's envelope and executor under another code, for the test procedures.</summary>
+/// <summary>Registra o envelope e o executor da nota sob outro código, para as procedures de teste.</summary>
 internal static class NoteRegistration
 {
     public static IServiceCollection AddBksTransactionOf(this IServiceCollection services, string code) =>

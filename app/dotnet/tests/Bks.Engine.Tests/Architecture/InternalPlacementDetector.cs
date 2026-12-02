@@ -7,12 +7,12 @@ using Bks.Engine.Tests.Architecture.Reflection;
 
 namespace Bks.Engine.Tests.Architecture;
 
-/// <summary>Internal placement guard: a non-public top-level type lives under <c>Bks.Engine.Internal</c>.</summary>
+/// <summary>Guarda do lugar do interno: tipo de topo não público fica sob <c>Bks.Engine.Internal</c>.</summary>
 internal static class InternalPlacementDetector
 {
     private const string InternalArea = "Bks.Engine.Internal";
 
-    /// <summary>The violations among <paramref name="types"/>; nested and compiler-generated types do not count.</summary>
+    /// <summary>As violações entre os <paramref name="types"/>; tipo aninhado e tipo gerado pelo compilador não contam.</summary>
     public static IReadOnlyList<string> Inspect(IEnumerable<Type> types) =>
         types
             .Where(type => !type.IsNested && !type.IsPublic && !IsCompilerGenerated(type))

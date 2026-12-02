@@ -13,13 +13,13 @@ using Xunit;
 
 namespace Bks.Engine.Tests.Internal.Pipeline;
 
-/// <summary>The note over a recording runner and key store, for the tests that go past the contract.</summary>
+/// <summary>A nota sobre um runner e um repositório de chave que gravam as chamadas, para os testes que passam do contrato.</summary>
 internal static class ExecutorTestKit
 {
-    /// <summary>The read of the note: no log, no idempotency.</summary>
+    /// <summary>A leitura da nota: sem log e sem idempotência.</summary>
     public static CatalogEntry ReadRow(bool ruleInSpt = false) => PipelineTestKit.NoteRow(false, false, ruleInSpt);
 
-    /// <summary>A provider with the note, the recording runner and, when given, the recording key store.</summary>
+    /// <summary>Um provedor com a nota, o runner que grava e, quando dado, o repositório de chave que grava.</summary>
     public static ServiceProvider Build(
         RecordingRunner runner,
         CatalogEntry? row = null,
@@ -37,7 +37,7 @@ internal static class ExecutorTestKit
             configure?.Invoke(services);
         });
 
-    /// <summary>The p_context matches the rule mode of the catalog row.</summary>
+    /// <summary>O p_context confere com o modo de regra da linha do catálogo.</summary>
     public static void AssertRuleContext(SptCall call, bool ruleInSpt)
     {
         var expected = JsonNode.Parse($$$"""{"bks": {"rule_in_spt": {{{(ruleInSpt ? "true" : "false")}}}}}""");
@@ -45,7 +45,7 @@ internal static class ExecutorTestKit
     }
 }
 
-/// <summary>The order in which the doubles and the executors were called.</summary>
+/// <summary>A ordem em que os dublês e os executores foram chamados.</summary>
 internal sealed class FlowLog
 {
     private readonly List<string> _events = [];
@@ -70,7 +70,7 @@ internal sealed class FlowLog
     }
 }
 
-/// <summary>Records every call; answers with <see cref="Respond"/>, and holds the Execute while asked to.</summary>
+/// <summary>Grava toda chamada; responde com <see cref="Respond"/> e segura o Execute enquanto pedido.</summary>
 internal sealed class RecordingRunner(FlowLog? flow = null) : ISptRunner
 {
     public const long GeneratedId = 41;
@@ -121,7 +121,7 @@ internal sealed class RecordingRunner(FlowLog? flow = null) : ISptRunner
     }
 }
 
-/// <summary>A key store that finds every key absent, grants state 1, and records the key it was asked for.</summary>
+/// <summary>Um repositório de chave que acha toda chave ausente, concede o estado 1 e grava a chave pedida.</summary>
 internal sealed class RecordingKeyStore(FlowLog flow) : IIdempotencyStore
 {
     public int Calls { get; private set; }

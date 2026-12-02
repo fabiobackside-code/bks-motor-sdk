@@ -6,10 +6,10 @@ using Bks.Engine.Tests.Architecture.Reflection;
 
 namespace Bks.Engine.Tests.Architecture;
 
-/// <summary>Approved surface guard: the public surface equals the approved list, and every member is documented.</summary>
+/// <summary>Guarda da superfície aprovada: a superfície pública é igual à lista aprovada, e todo membro tem documentação.</summary>
 internal static class ApprovedSurfaceDetector
 {
-    /// <summary>The violations of <paramref name="exported"/> against the list and the documentation; order and blank lines do not count.</summary>
+    /// <summary>As violações de <paramref name="exported"/> contra a lista e a documentação; ordem e linha em branco não contam.</summary>
     public static IReadOnlyList<string> Inspect(
         IEnumerable<Type> exported,
         IEnumerable<string> approvedLines,
@@ -25,7 +25,7 @@ internal static class ApprovedSurfaceDetector
         return missing.Concat(stale).Concat(undocumented).Order(StringComparer.Ordinal).ToList();
     }
 
-    /// <summary>The member IDs present in an XML documentation file.</summary>
+    /// <summary>Os IDs de membro presentes num arquivo de documentação XML.</summary>
     public static IReadOnlySet<string> ReadDocumented(string xml) =>
         XDocument.Parse(xml)
             .Descendants("member")

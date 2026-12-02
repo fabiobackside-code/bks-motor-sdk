@@ -131,7 +131,7 @@ public sealed class SampleNoteTests(PostgreSqlFixture fixture)
             "SELECT (error ->> 'code')::int FROM bks.idempotency WHERE idempotency_key = 'k-46'"));
     }
 
-    /// <summary>A note executed with the key in state 1, not yet confirmed.</summary>
+    /// <summary>Uma nota executada com a chave no estado 1, ainda não confirmada.</summary>
     public static async Task<long> ExecutedNoteAsync(NpgsqlConnection connection, string key)
     {
         await WriteKeyAsync(connection, key, 1);
@@ -139,7 +139,7 @@ public sealed class SampleNoteTests(PostgreSqlFixture fixture)
         return (long)executed["p_transaction_id"]!;
     }
 
-    /// <summary>A note executed and confirmed, with the key concluded.</summary>
+    /// <summary>Uma nota executada e confirmada, com a chave concluída.</summary>
     public static async Task<long> ConfirmedNoteAsync(NpgsqlConnection connection, string key)
     {
         var id = await ExecutedNoteAsync(connection, key);

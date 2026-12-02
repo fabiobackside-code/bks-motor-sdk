@@ -88,7 +88,7 @@ public sealed class SampleDoctorRaceTests(PostgreSqlFixture fixture)
             Task.FromResult(BksResult<DoctorCreated>.Success(validation));
     }
 
-    /// <summary>Records every call and holds each Validate until all the sessions have validated.</summary>
+    /// <summary>Grava toda chamada e segura cada Validate até todas as sessões terem validado.</summary>
     private sealed class ValidateGate(int sessions)
     {
         private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);

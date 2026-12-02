@@ -5,13 +5,13 @@ using System.Text.RegularExpressions;
 
 namespace Bks.Engine.Tests.Architecture.Sources;
 
-/// <summary>A <c>using</c> directive and the namespace it brings in.</summary>
+/// <summary>Uma diretiva <c>using</c> e o namespace que ela traz.</summary>
 internal sealed record UsingDirective(int Line, string Namespace, string Text);
 
-/// <summary>Reads the <c>using</c> directives of a C# file: plain, <c>static</c>, alias and <c>global</c>.</summary>
+/// <summary>Lê as diretivas <c>using</c> de um arquivo C#: simples, <c>static</c>, alias e <c>global</c>.</summary>
 internal static partial class UsingDirectiveReader
 {
-    /// <summary>The directives of <paramref name="content"/>, in order.</summary>
+    /// <summary>As diretivas de <paramref name="content"/>, em ordem.</summary>
     public static IReadOnlyList<UsingDirective> Read(string content) =>
         content.Split('\n')
             .Select((line, index) => (Match: Directive().Match(line), Line: index + 1))
@@ -19,7 +19,7 @@ internal static partial class UsingDirectiveReader
             .Select(item => new UsingDirective(item.Line, Target(item.Match.Groups["target"].Value), item.Match.Value.Trim()))
             .ToList();
 
-    /// <summary>True when <paramref name="ns"/> is <paramref name="prefix"/> or a namespace below it.</summary>
+    /// <summary>Verdadeiro quando <paramref name="ns"/> é <paramref name="prefix"/> ou um namespace abaixo dele.</summary>
     public static bool IsUnder(string ns, string prefix) =>
         ns == prefix || ns.StartsWith(prefix + ".", StringComparison.Ordinal);
 

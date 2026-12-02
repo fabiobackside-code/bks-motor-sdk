@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace Bks.Engine.Tests.Architecture.Documents;
 
-/// <summary>Reads the normative documents of <c>docs/canonical/</c> that the guards depend on.</summary>
+/// <summary>Lê os documentos normativos de <c>docs/canonical/</c> de que as guardas dependem.</summary>
 internal static class NormativeDocumentReader
 {
     public const string PackagesFileName = "PACOTES.md";
@@ -21,7 +21,7 @@ internal static class NormativeDocumentReader
     private const string PendingVersion = "a fixar";
     private const string NoFolder = "em nenhuma pasta";
 
-    /// <summary>Parses the markdown of <c>PACOTES.md</c>.</summary>
+    /// <summary>Lê o markdown do <c>PACOTES.md</c>.</summary>
     public static PackagesDocument ParsePackages(string markdown)
     {
         var packages = new List<PackageEntry>();
@@ -56,7 +56,7 @@ internal static class NormativeDocumentReader
         return new PackagesDocument(packages, forbidden, roles, transport, exceptions);
     }
 
-    /// <summary>Parses the markdown of <c>VOCABULARIO.md</c>.</summary>
+    /// <summary>Lê o markdown do <c>VOCABULARIO.md</c>.</summary>
     public static VocabularyDocument ParseVocabulary(string markdown)
     {
         var entries = ReadRows(markdown)
@@ -67,11 +67,11 @@ internal static class NormativeDocumentReader
         return new VocabularyDocument(entries);
     }
 
-    /// <summary>Finds <c>PACOTES.md</c> walking up from <paramref name="startDirectory"/> and parses it.</summary>
+    /// <summary>Acha o <c>PACOTES.md</c> subindo a partir de <paramref name="startDirectory"/> e o lê.</summary>
     public static PackagesDocument LoadPackages(string startDirectory) =>
         ParsePackages(File.ReadAllText(Find(startDirectory, PackagesFileName)));
 
-    /// <summary>Finds <c>VOCABULARIO.md</c> walking up from <paramref name="startDirectory"/> and parses it.</summary>
+    /// <summary>Acha o <c>VOCABULARIO.md</c> subindo a partir de <paramref name="startDirectory"/> e o lê.</summary>
     public static VocabularyDocument LoadVocabulary(string startDirectory) =>
         ParseVocabulary(File.ReadAllText(Find(startDirectory, VocabularyFileName)));
 

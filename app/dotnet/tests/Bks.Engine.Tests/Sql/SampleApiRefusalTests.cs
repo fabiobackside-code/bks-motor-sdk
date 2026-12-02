@@ -82,7 +82,7 @@ public sealed class SampleApiRefusalTests(PostgreSqlFixture fixture)
         Assert.Contains("AddBksReferenceDateProvider<", SampleSource("Program.cs"), StringComparison.Ordinal);
     }
 
-    /// <summary>A text file of the sample API, by its path under the project folder.</summary>
+    /// <summary>Um arquivo de texto da API de exemplo, pelo caminho sob a pasta do projeto.</summary>
     public static string SampleSource(string relative) =>
         File.ReadAllText(Path.Combine(SourceTree.FindDotnetRoot(AppContext.BaseDirectory), "samples", "Bks.Engine.Sample.Api", relative));
 

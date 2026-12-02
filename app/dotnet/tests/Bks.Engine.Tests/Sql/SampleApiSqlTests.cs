@@ -142,7 +142,7 @@ public sealed class SampleApiSqlTests(PostgreSqlFixture fixture)
             Task.FromResult(BksResult<PasswordCheck>.Success(validation));
     }
 
-    /// <summary>Every span of the engine's source, kept by a listener that tolerates the parallel suites.</summary>
+    /// <summary>Todo span da fonte do motor, guardado por um listener que tolera as suítes em paralelo.</summary>
     private sealed class ConcurrentSpans : IDisposable
     {
         private readonly ConcurrentQueue<Activity> _stopped = new();

@@ -8,14 +8,14 @@ using Bks.Engine.Tests.Architecture.Sources;
 
 namespace Bks.Engine.Tests.Architecture;
 
-/// <summary>Package baseline guard: each project references only its approved packages, at the documented version.</summary>
+/// <summary>Guarda da base de pacotes: cada projeto referencia só os pacotes aprovados, na versão documentada.</summary>
 internal static class PackageBaselineDetector
 {
     private const string PendingVersion = "a fixar";
 
     private sealed record PackageReference(string Name, string? Version);
 
-    /// <summary>The violations of the <c>.csproj</c> files; the project name is the file name.</summary>
+    /// <summary>As violações dos arquivos <c>.csproj</c>; o nome do projeto é o nome do arquivo.</summary>
     public static IReadOnlyList<string> Inspect(IEnumerable<SourceFile> projects, PackagesDocument document) =>
         projects.SelectMany(project => InspectProject(project, document)).ToList();
 

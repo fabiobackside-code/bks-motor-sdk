@@ -54,7 +54,7 @@ public sealed class MethodLengthTests
     }
 }
 
-/// <summary>The lines of each method in a C# source, from the signature to the end of the body.</summary>
+/// <summary>As linhas de cada método de um fonte C#, da assinatura ao fim do corpo.</summary>
 internal static partial class MethodLength
 {
     public sealed record Method(string Name, int Lines, string Body);

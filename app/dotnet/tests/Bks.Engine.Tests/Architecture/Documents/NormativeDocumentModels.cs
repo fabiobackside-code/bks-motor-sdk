@@ -2,16 +2,16 @@ using System.Collections.Generic;
 
 namespace Bks.Engine.Tests.Architecture.Documents;
 
-/// <summary>An approved package of a project; <c>Version</c> is null while still "a fixar".</summary>
+/// <summary>Um pacote aprovado de um projeto; <c>Version</c> é nulo enquanto está "a fixar".</summary>
 internal sealed record PackageEntry(string Project, string Name, string? Version);
 
-/// <summary>A folder role and the namespace prefixes its files may reference.</summary>
+/// <summary>Um papel de pasta e os prefixos de namespace que os arquivos dela podem referenciar.</summary>
 internal sealed record FolderRole(string Name, IReadOnlyList<string> Folders, IReadOnlyList<string> AllowedPrefixes);
 
-/// <summary>A namespace confined to the listed folders; an empty list means no folder at all.</summary>
+/// <summary>Um namespace confinado às pastas listadas; lista vazia quer dizer nenhuma pasta.</summary>
 internal sealed record NamespaceConfinement(string Namespace, IReadOnlyList<string> AllowedFolders);
 
-/// <summary>The parsed content of <c>PACOTES.md</c>.</summary>
+/// <summary>O conteúdo lido do <c>PACOTES.md</c>.</summary>
 internal sealed record PackagesDocument(
     IReadOnlyList<PackageEntry> Packages,
     IReadOnlyList<string> ForbiddenPackages,
@@ -19,15 +19,15 @@ internal sealed record PackagesDocument(
     IReadOnlyList<NamespaceConfinement> TransportBoundary,
     IReadOnlyList<NamespaceConfinement> NamedExceptions);
 
-/// <summary>Delivery state of a vocabulary entry.</summary>
+/// <summary>O estado de entrega de uma entrada do vocabulário.</summary>
 internal enum VocabularyState
 {
     Planned,
     Delivered,
 }
 
-/// <summary>One public type of the vocabulary.</summary>
+/// <summary>Um tipo público do vocabulário.</summary>
 internal sealed record VocabularyEntry(string Role, string Type, string Namespace, VocabularyState State);
 
-/// <summary>The parsed content of <c>VOCABULARIO.md</c>.</summary>
+/// <summary>O conteúdo lido do <c>VOCABULARIO.md</c>.</summary>
 internal sealed record VocabularyDocument(IReadOnlyList<VocabularyEntry> Entries);

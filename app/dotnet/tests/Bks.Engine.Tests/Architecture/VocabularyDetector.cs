@@ -5,10 +5,10 @@ using Bks.Engine.Tests.Architecture.Documents;
 
 namespace Bks.Engine.Tests.Architecture;
 
-/// <summary>Vocabulary guard: exported types and <c>VOCABULARIO.md</c> say the same thing.</summary>
+/// <summary>Guarda do vocabulário: os tipos exportados e o <c>VOCABULARIO.md</c> dizem a mesma coisa.</summary>
 internal static class VocabularyDetector
 {
-    /// <summary>The violations between <paramref name="exported"/> and <paramref name="entries"/>; nested types do not count.</summary>
+    /// <summary>As violações entre <paramref name="exported"/> e <paramref name="entries"/>; tipo aninhado não conta.</summary>
     public static IReadOnlyList<string> Inspect(IEnumerable<Type> exported, IReadOnlyList<VocabularyEntry> entries)
     {
         var types = exported.Where(type => !type.IsNested).ToList();

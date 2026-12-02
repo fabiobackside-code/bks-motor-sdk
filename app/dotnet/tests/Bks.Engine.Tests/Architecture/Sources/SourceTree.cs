@@ -5,14 +5,14 @@ using System.Linq;
 
 namespace Bks.Engine.Tests.Architecture.Sources;
 
-/// <summary>Locates <c>app/dotnet/</c> from the test output and reads the component sources.</summary>
+/// <summary>Acha <c>app/dotnet/</c> a partir da saída dos testes e lê os fontes do componente.</summary>
 internal static class SourceTree
 {
     public const string EnginePrefix = "src/Bks.Engine/";
 
     private const string DotnetRootMarker = "Bks.Engine.slnx";
 
-    /// <summary>The <c>app/dotnet/</c> directory, found walking up from <paramref name="startDirectory"/>.</summary>
+    /// <summary>O diretório <c>app/dotnet/</c>, achado subindo a partir de <paramref name="startDirectory"/>.</summary>
     public static string FindDotnetRoot(string startDirectory)
     {
         for (var directory = new DirectoryInfo(startDirectory); directory is not null; directory = directory.Parent)
@@ -26,7 +26,7 @@ internal static class SourceTree
         throw new DirectoryNotFoundException($"{DotnetRootMarker} not found above {startDirectory}.");
     }
 
-    /// <summary>Every <c>.cs</c> file under <c>src/Bks.Engine/</c>, outside <c>bin/</c> and <c>obj/</c>.</summary>
+    /// <summary>Todo arquivo <c>.cs</c> sob <c>src/Bks.Engine/</c>, fora de <c>bin/</c> e <c>obj/</c>.</summary>
     public static IReadOnlyList<SourceFile> ReadEngineSources(string startDirectory)
     {
         var root = FindDotnetRoot(startDirectory);
@@ -38,7 +38,7 @@ internal static class SourceTree
             .ToList();
     }
 
-    /// <summary>Every <c>.csproj</c> under <c>app/dotnet/</c>, outside <c>bin/</c> and <c>obj/</c>.</summary>
+    /// <summary>Todo <c>.csproj</c> sob <c>app/dotnet/</c>, fora de <c>bin/</c> e <c>obj/</c>.</summary>
     public static IReadOnlyList<SourceFile> ReadProjects(string startDirectory)
     {
         var root = FindDotnetRoot(startDirectory);
@@ -49,7 +49,7 @@ internal static class SourceTree
             .ToList();
     }
 
-    /// <summary>The subfolders of <paramref name="relativeRoot"/>, relative to it; empty when it does not exist.</summary>
+    /// <summary>As subpastas de <paramref name="relativeRoot"/>, relativas a ela; vazio quando ela não existe.</summary>
     public static IReadOnlyList<string> ReadFolders(string startDirectory, string relativeRoot)
     {
         var root = Path.Combine(FindDotnetRoot(startDirectory), relativeRoot);
@@ -64,7 +64,7 @@ internal static class SourceTree
             .ToList();
     }
 
-    /// <summary>The path inside <c>src/Bks.Engine/</c>, or null when the file is outside it.</summary>
+    /// <summary>O caminho dentro de <c>src/Bks.Engine/</c>, ou nulo quando o arquivo está fora dele.</summary>
     public static string? EngineRelative(SourceFile file) =>
         file.RelativePath.StartsWith(EnginePrefix, StringComparison.Ordinal)
             ? file.RelativePath[EnginePrefix.Length..]

@@ -6,7 +6,7 @@ using Bks.Engine.Tests.Architecture.Sources;
 
 namespace Bks.Engine.Tests.Architecture;
 
-/// <summary>Comment budget guard: blocks up to five lines, with no severity mark, document pointer or spec code.</summary>
+/// <summary>Guarda do orçamento de comentário: blocos de até cinco linhas, sem marca de severidade, ponteiro para documento ou código de spec.</summary>
 internal static partial class CommentBudgetDetector
 {
     private const int MaxBlockLines = 5;
@@ -15,14 +15,14 @@ internal static partial class CommentBudgetDetector
 
     private sealed record CommentLine(int Number, string Text);
 
-    /// <summary>The violations in <paramref name="files"/>; files outside <c>src/Bks.Engine/</c> are not inspected.</summary>
+    /// <summary>As violações em <paramref name="files"/>; arquivo fora de <c>src/Bks.Engine/</c> não é inspecionado.</summary>
     public static IReadOnlyList<string> Inspect(IEnumerable<SourceFile> files) =>
         files
             .Where(file => SourceTree.EngineRelative(file) is not null)
             .SelectMany(file => Blocks(file.Content, "//").SelectMany(block => InspectBlock(file.RelativePath, block)))
             .ToList();
 
-    /// <summary>The violations in the SQL <paramref name="files"/>, whose comments start with <c>--</c>.</summary>
+    /// <summary>As violações nos <paramref name="files"/> de SQL, cujo comentário começa com <c>--</c>.</summary>
     public static IReadOnlyList<string> InspectSql(IEnumerable<SourceFile> files) =>
         files
             .Where(file => file.RelativePath.EndsWith(".sql", StringComparison.OrdinalIgnoreCase))

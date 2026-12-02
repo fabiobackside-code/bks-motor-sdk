@@ -19,7 +19,7 @@ using Xunit;
 
 namespace Bks.Engine.Tests.Internal.Pipeline;
 
-/// <summary>The engine over a test database, with the codes of the convention and a recorder around the real ports.</summary>
+/// <summary>O motor sobre uma base de teste, com os códigos da convenção e um gravador em volta das portas reais.</summary>
 internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
 {
     public const string Note = "SAMPLE.NOTE";
@@ -64,7 +64,7 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
 
     public ParityProbe Parity { get; } = new();
 
-    /// <summary>A new database with the test procedures and every code of the convention in the catalog.</summary>
+    /// <summary>Uma base nova com as procedures de teste e todo código da convenção no catálogo.</summary>
     public async Task<NpgsqlConnection> CreateDatabaseAsync()
     {
         var database = await _adapter.CreateDatabaseAsync();
@@ -93,7 +93,7 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
         return database;
     }
 
-    /// <summary>The engine with every code of the convention, over the real ports wrapped by the recorder.</summary>
+    /// <summary>O motor com todo código da convenção, sobre as portas reais envolvidas pelo gravador.</summary>
     public ServiceProvider Engine(NpgsqlConnection database, string? applicationName = null, int? defaultFailureCode = null)
     {
         var services = new ServiceCollection();
@@ -111,7 +111,7 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
         return services.BuildServiceProvider();
     }
 
-    /// <summary>Cancels the token of the call right after the Execute's spt returns.</summary>
+    /// <summary>Cancela o token da chamada logo depois que a spt do Execute volta.</summary>
     public void CancelAfterExecute(CancellationTokenSource call) =>
         Calls.AfterSpt = async spt =>
         {
@@ -121,7 +121,7 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
             }
         };
 
-    /// <summary>Opens a session with the given header, or the convention's, and runs one code.</summary>
+    /// <summary>Abre uma sessão com o cabeçalho dado, ou o da convenção, e roda um código.</summary>
     public static async Task<BksResult<TOut>> RunAsync<TIn, TOut>(
         ServiceProvider engine, string code, TIn input, string? key, BksRequestHeader? header = null, CancellationToken? ct = null)
     {
@@ -131,16 +131,16 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
         return await session.ExecuteAsync<TIn, TOut>(code, input, key, ct ?? TestContext.Current.CancellationToken);
     }
 
-    /// <summary>Runs the note with the text.</summary>
+    /// <summary>Roda a nota com o texto.</summary>
     public static Task<BksResult<Created>> NoteAsync(
         ServiceProvider engine, string text, string? key, string code = Note, CancellationToken? ct = null) =>
         RunAsync<NoteText, Created>(engine, code, new NoteText(text), key, ct: ct);
 
-    /// <summary>Runs the read of the note for the transaction.</summary>
+    /// <summary>Roda a leitura da nota da transação.</summary>
     public static Task<BksResult<ReadNote>> ReadAsync(ServiceProvider engine, long transactionId, string? key, string code = Read) =>
         RunAsync<NoteId, ReadNote>(engine, code, new NoteId(transactionId), key);
 
-    /// <summary>Writes the active row of the code; the columns default to the note's.</summary>
+    /// <summary>Grava a linha ativa do código; as colunas, por padrão, são as da nota.</summary>
     public static Task WriteCatalogAsync(
         NpgsqlConnection database,
         string code,
@@ -159,14 +159,14 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
                  true, {timeoutSeconds}, {Bool(writesLog)}, {Bool(usesIdempotency)}, {Bool(ruleInSpt)})
             """);
 
-    /// <summary>Replaces the input schema of the code.</summary>
+    /// <summary>Troca o schema de entrada do código.</summary>
     public static Task ReplaceSchemaAsync(NpgsqlConnection database, string code, string inputSchema) =>
         SqlTestKit.ExecuteAsync(database, $"""
             UPDATE bks.transaction_catalog SET input_schema = '{inputSchema.Replace("'", "''", StringComparison.Ordinal)}'::jsonb
              WHERE transaction_code = '{code}'
             """);
 
-    /// <summary>Replaces the output schema of the code.</summary>
+    /// <summary>Troca o schema de saída do código.</summary>
     public static Task ReplaceOutputSchemaAsync(NpgsqlConnection database, string code, string outputSchema) =>
         SqlTestKit.ExecuteAsync(database, $"""
             UPDATE bks.transaction_catalog SET output_schema = '{outputSchema.Replace("'", "''", StringComparison.Ordinal)}'::jsonb
@@ -176,28 +176,28 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
     public static Task<long> CountAsync(NpgsqlConnection database, string table, string where = "true") =>
         SqlTestKit.ScalarAsync<long>(database, $"SELECT count(*) FROM {table} WHERE {where}");
 
-    /// <summary>The log row as status and the reversal mark: <c>P,R</c>, <c>C,-</c>, or <c>none</c> without a row.</summary>
+    /// <summary>A linha do log como estado e marca de estorno: <c>P,R</c>, <c>C,-</c>, ou <c>none</c> sem linha.</summary>
     public static Task<string> LogStateAsync(NpgsqlConnection database, long? transactionId) =>
         SqlTestKit.ScalarAsync<string>(database, $"""
             SELECT coalesce((SELECT status || CASE WHEN reversed_at IS NULL THEN ',-' ELSE ',R' END
                                FROM bks.business_log WHERE transaction_id = {transactionId?.ToString() ?? "NULL"}), 'none')
             """);
 
-    /// <summary>The key as status and the error code: <c>2,</c>, <c>3,62903</c>, or <c>none</c> without a row.</summary>
+    /// <summary>A chave como estado e código de erro: <c>2,</c>, <c>3,62903</c>, ou <c>none</c> sem linha.</summary>
     public static Task<string> KeyStateAsync(NpgsqlConnection database, string key) =>
         SqlTestKit.ScalarAsync<string>(database, $"""
             SELECT coalesce((SELECT status || ',' || coalesce(error ->> 'code', '')
                                FROM bks.idempotency WHERE idempotency_key = '{key}'), 'none')
             """);
 
-    /// <summary>The log's <c>info_cancel -> 'input' -> 'error' ->> 'code'</c>, or <c>none</c> without a row.</summary>
+    /// <summary>O <c>info_cancel -> 'input' -> 'error' ->> 'code'</c> do log, ou <c>none</c> sem linha.</summary>
     public static Task<string> CancelCauseCodeAsync(NpgsqlConnection database, long? transactionId) =>
         SqlTestKit.ScalarAsync<string>(database, $"""
             SELECT coalesce((SELECT info_cancel -> 'input' -> 'error' ->> 'code'
                                FROM bks.business_log WHERE transaction_id = {transactionId?.ToString() ?? "NULL"}), 'none')
             """);
 
-    /// <summary>The Cancel mask comes after the Execute mask in the recorded calls.</summary>
+    /// <summary>A máscara do Cancel vem depois da máscara do Execute nas chamadas gravadas.</summary>
     public static void AssertCancelAfterExecute(IReadOnlyList<int> masks, int execute, int cancel)
     {
         var index = masks.ToList().IndexOf(execute);
@@ -427,7 +427,7 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
     }
 }
 
-/// <summary>Every call the engine made to the spt and to the key port, across the sessions of one test.</summary>
+/// <summary>Toda chamada que o motor fez à spt e à porta da chave, nas sessões de um teste.</summary>
 internal sealed class CallLog
 {
     private readonly List<SptCall> _calls = [];
@@ -448,10 +448,10 @@ internal sealed class CallLog
 
     public int KeyCalls => Volatile.Read(ref _keyCalls);
 
-    /// <summary>Runs after each spt call returns, before the engine sees the outcome.</summary>
+    /// <summary>Roda depois que cada chamada à spt volta, antes de o motor ver o desfecho.</summary>
     public Func<SptCall, Task>? AfterSpt { get; set; }
 
-    /// <summary>Runs after each read of the key's outcome, before the engine sees it.</summary>
+    /// <summary>Roda depois de cada leitura do desfecho da chave, antes de o motor vê-lo.</summary>
     public Func<Task>? AfterKeyRead { get; set; }
 
     public void Add(SptCall call)
@@ -475,7 +475,7 @@ internal sealed class CallLog
     }
 }
 
-/// <summary>How many times the parity code that keeps the rule in the spt called its ApplyRuleAsync.</summary>
+/// <summary>Quantas vezes o código de paridade que deixa a regra na spt chamou o ApplyRuleAsync dele.</summary>
 internal sealed class ParityProbe
 {
     public int RuleCalls { get; set; }

@@ -7,12 +7,12 @@ using Bks.Engine.Tests.Architecture.Reflection;
 
 namespace Bks.Engine.Tests.Architecture;
 
-/// <summary>Port purity guard: every port method is asynchronous and exposes no transport or driver type.</summary>
+/// <summary>Guarda da pureza de porta: todo método de porta é assíncrono e não expõe tipo de transporte nem de driver.</summary>
 internal static class PortPurityDetector
 {
     private static readonly Type[] AsyncReturns = [typeof(Task), typeof(Task<>), typeof(ValueTask), typeof(ValueTask<>)];
 
-    /// <summary>The violations of the methods declared by <paramref name="ports"/>.</summary>
+    /// <summary>As violações dos métodos declarados pelas <paramref name="ports"/>.</summary>
     public static IReadOnlyList<string> Inspect(IEnumerable<Type> ports, IReadOnlyList<string> confinedNamespaces) =>
         ports
             .SelectMany(port => port.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))

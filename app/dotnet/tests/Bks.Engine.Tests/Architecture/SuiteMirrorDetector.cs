@@ -4,10 +4,10 @@ using System.Linq;
 
 namespace Bks.Engine.Tests.Architecture;
 
-/// <summary>Suite mirror guard: every folder of the test <c>Internal/</c> has its pair in the source <c>Internal/</c>.</summary>
+/// <summary>Guarda do espelho da suíte: toda pasta do <c>Internal/</c> dos testes tem par no <c>Internal/</c> do fonte.</summary>
 internal static class SuiteMirrorDetector
 {
-    /// <summary>The test folders without a source pair; both lists are relative to their <c>Internal/</c>.</summary>
+    /// <summary>As pastas de teste sem par no fonte; as duas listas são relativas ao <c>Internal/</c> de cada uma.</summary>
     public static IReadOnlyList<string> Inspect(IEnumerable<string> sourceFolders, IEnumerable<string> testFolders)
     {
         var source = sourceFolders.ToHashSet(StringComparer.Ordinal);

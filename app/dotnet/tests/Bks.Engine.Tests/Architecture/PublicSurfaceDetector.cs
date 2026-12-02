@@ -5,7 +5,7 @@ using Bks.Engine.Tests.Architecture.Reflection;
 
 namespace Bks.Engine.Tests.Architecture;
 
-/// <summary>Public surface guard: exported types live in the public areas, carry the prefix and expose no key material.</summary>
+/// <summary>Guarda da superfície pública: tipo exportado fica nas áreas públicas, leva o prefixo e não expõe material de chave.</summary>
 internal static class PublicSurfaceDetector
 {
     private const string InternalArea = "Bks.Engine.Internal";
@@ -21,7 +21,7 @@ internal static class PublicSurfaceDetector
         "Bks.Engine.Extensibility",
     ];
 
-    /// <summary>The violations of <paramref name="exported"/>; nested types are judged by their declaring type.</summary>
+    /// <summary>As violações de <paramref name="exported"/>; tipo aninhado é julgado pelo tipo que o declara.</summary>
     public static IReadOnlyList<string> Inspect(IEnumerable<Type> exported, IReadOnlyList<string> confinedNamespaces) =>
         exported
             .Where(type => !type.IsNested)

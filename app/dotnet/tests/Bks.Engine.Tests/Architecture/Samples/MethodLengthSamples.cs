@@ -2,7 +2,7 @@ using System.Linq;
 
 namespace Bks.Engine.Tests.Architecture.Samples;
 
-/// <summary>Sources planted for the method length test: one method of 31 lines, the others within the ceiling.</summary>
+/// <summary>Fontes plantados para o teste do tamanho de método: um método de 31 linhas, os outros dentro do teto.</summary>
 internal static class MethodLengthSamples
 {
     public static readonly string Planted = $$"""

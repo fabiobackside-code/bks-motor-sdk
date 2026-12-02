@@ -6,7 +6,7 @@ using NpgsqlTypes;
 
 namespace Bks.Engine.Tests.Sql;
 
-/// <summary>Arguments of one <c>bks.spx_log_transaction</c> call; the header is the scenario's.</summary>
+/// <summary>Os argumentos de uma chamada a <c>bks.spx_log_transaction</c>; o cabeçalho é o do cenário.</summary>
 internal sealed record LogCall(
     short Stage,
     short Action,
@@ -20,7 +20,7 @@ internal sealed record LogCall(
     DateOnly? ReferenceDate = null,
     long? ReversalOf = null);
 
-/// <summary>Calls the engine routines by named parameters and reads back their output row.</summary>
+/// <summary>Chama as rotinas do motor por parâmetro nomeado e lê a linha de saída delas.</summary>
 internal static class SqlRoutines
 {
     public const string Tenant = "acme";
@@ -39,7 +39,7 @@ internal static class SqlRoutines
 
     public static readonly DateOnly ReferenceDate = new(2026, 11, 17);
 
-    /// <summary>One call to <c>bks.spx_log_transaction</c>; returns the output row by parameter name.</summary>
+    /// <summary>Uma chamada a <c>bks.spx_log_transaction</c>; devolve a linha de saída pelo nome do parâmetro.</summary>
     public static async Task<IReadOnlyDictionary<string, object?>> LogAsync(NpgsqlConnection connection, LogCall call)
     {
         await using var command = new NpgsqlCommand("""
@@ -65,14 +65,14 @@ internal static class SqlRoutines
         return await ReadRowAsync(command);
     }
 
-    /// <summary>The <c>transaction_id</c> of a new pending transaction, from the Execute stage 1.</summary>
+    /// <summary>O <c>transaction_id</c> de uma transação pendente nova, da etapa 1 do Execute.</summary>
     public static async Task<long> ExecuteStageOneAsync(NpgsqlConnection connection, string key, string? input = null)
     {
         var row = await LogAsync(connection, new LogCall(1, ExecuteRegister, key, Input: input ?? """{"text": "olá"}""", ReferenceDate: ReferenceDate));
         return (long)row["p_transaction_id"]!;
     }
 
-    /// <summary>One call to <c>bks.spx_recover_transaction</c>, by id or, with a null id, by the key.</summary>
+    /// <summary>Uma chamada a <c>bks.spx_recover_transaction</c>, pelo id ou, com id nulo, pela chave.</summary>
     public static async Task<IReadOnlyDictionary<string, object?>> RecoverAsync(
         NpgsqlConnection connection, long? transactionId, string? key = null, string? channel = Channel)
     {
@@ -88,7 +88,7 @@ internal static class SqlRoutines
         return await ReadRowAsync(command);
     }
 
-    /// <summary>One call to a <c>spt</c> with the template signature; returns its output row.</summary>
+    /// <summary>Uma chamada a uma <c>spt</c> com a assinatura do template; devolve a linha de saída dela.</summary>
     public static async Task<IReadOnlyDictionary<string, object?>> SptAsync(
         NpgsqlConnection connection, string procedure, short action, string key, string payload, long? transactionId = null,
         string? context = null)
@@ -115,7 +115,7 @@ internal static class SqlRoutines
         return await ReadRowAsync(command);
     }
 
-    /// <summary>The note, log, key and trail tables as one text, to prove a call changed nothing.</summary>
+    /// <summary>As tabelas da nota, do log, da chave e da trilha num texto só, para provar que a chamada não mudou nada.</summary>
     public static Task<string> SnapshotAsync(NpgsqlConnection connection) =>
         SqlTestKit.ScalarAsync<string>(connection, """
             SELECT concat_ws(' | ',
@@ -125,7 +125,7 @@ internal static class SqlRoutines
                 (SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.idempotency_key, a.sequence), '[]')::text FROM bks.idempotency_attempt AS a))
             """);
 
-    /// <summary>One call to <c>bks.spx_reverse_transaction</c>: marks the original, or undoes the mark.</summary>
+    /// <summary>Uma chamada a <c>bks.spx_reverse_transaction</c>: marca a original, ou desfaz a marca.</summary>
     public static async Task<IReadOnlyDictionary<string, object?>> ReverseAsync(
         NpgsqlConnection connection, long original, long reversal, bool undo = false)
     {
@@ -141,7 +141,7 @@ internal static class SqlRoutines
         return await ReadRowAsync(command);
     }
 
-    /// <summary>One call to <c>bks.spx_idempotency</c> for the scenario's key.</summary>
+    /// <summary>Uma chamada a <c>bks.spx_idempotency</c> com a chave do cenário.</summary>
     public static async Task WriteKeyAsync(
         NpgsqlConnection connection, string key, short status, short action = Execute, long? transactionId = null,
         string? rawData = null, string? error = null, string? channel = Channel)

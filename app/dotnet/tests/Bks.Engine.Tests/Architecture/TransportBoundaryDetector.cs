@@ -5,10 +5,10 @@ using Bks.Engine.Tests.Architecture.Sources;
 
 namespace Bks.Engine.Tests.Architecture;
 
-/// <summary>Transport boundary guard: a confined namespace is referenced only from the folders it lists.</summary>
+/// <summary>Guarda da fronteira de transporte: namespace confinado só é referenciado das pastas que ele lista.</summary>
 internal static class TransportBoundaryDetector
 {
-    /// <summary>The violations in <paramref name="files"/>; files outside <c>src/Bks.Engine/</c> are not inspected.</summary>
+    /// <summary>As violações em <paramref name="files"/>; arquivo fora de <c>src/Bks.Engine/</c> não é inspecionado.</summary>
     public static IReadOnlyList<string> Inspect(
         IEnumerable<SourceFile> files,
         IReadOnlyList<NamespaceConfinement> confinements) =>

@@ -18,14 +18,14 @@ using Xunit;
 
 namespace Bks.Engine.Tests.Internal.Pipeline;
 
-/// <summary>The note registered over doubled internal ports, and what each double recorded.</summary>
+/// <summary>A nota registrada sobre portas internas dubladas, e o que cada dublê gravou.</summary>
 internal static class PipelineTestKit
 {
     public const string Note = "SAMPLE.NOTE";
 
     public static readonly NoteInput Hello = new("olá");
 
-    /// <summary>The note's input schema: the text, and nothing else.</summary>
+    /// <summary>O schema de entrada da nota: o texto, e nada mais.</summary>
     public const string NoteInputSchema = """
         {
           "$schema": "http://json-schema.org/draft-07/schema#",
@@ -36,11 +36,11 @@ internal static class PipelineTestKit
         }
         """;
 
-    /// <summary>The note's catalog row: log and idempotency on, the rule in the application.</summary>
+    /// <summary>A linha do catálogo da nota: log e idempotência ligados, a regra na aplicação.</summary>
     public static CatalogEntry NoteRow(bool writesLog = true, bool usesIdempotency = true, bool ruleInSpt = false) =>
         new(Note, 1, "bks_sample.spt_sample_note", NoteInputSchema, "{}", 30, writesLog, usesIdempotency, ruleInSpt);
 
-    /// <summary>A provider with the engine, the note and the doubles; the authorizer is replaced when given.</summary>
+    /// <summary>Um provedor com o motor, a nota e os dublês; o autorizador é trocado quando dado.</summary>
     public static ServiceProvider Build(
         PortLog log, CatalogEntry? row = null, IBksAuthorizer? authorizer = null, Action<IServiceCollection>? configure = null)
     {
@@ -66,7 +66,7 @@ internal static class PipelineTestKit
         return services.BuildServiceProvider();
     }
 
-    /// <summary>Opens a session with the default header and runs the note.</summary>
+    /// <summary>Abre uma sessão com o cabeçalho padrão e roda a nota.</summary>
     public static async Task<BksResult<TOut>> ExecuteAsync<TOut>(
         ServiceProvider provider, string? key, string code = Note, CancellationToken? ct = null)
     {
@@ -76,7 +76,7 @@ internal static class PipelineTestKit
         return await session.ExecuteAsync<NoteInput, TOut>(code, Hello, key, ct ?? TestContext.Current.CancellationToken);
     }
 
-    /// <summary>The failure has the technical error first and the options' default Business last.</summary>
+    /// <summary>A falha traz o erro técnico primeiro e o Business padrão das options por último.</summary>
     public static void AssertFailure<T>(BksResult<T> result, BksErrorType type, int code)
     {
         Assert.False(result.IsSuccess);
@@ -103,7 +103,7 @@ internal static class PipelineTestKit
     }
 }
 
-/// <summary>How many times each doubled port and the envelope factory were called.</summary>
+/// <summary>Quantas vezes cada porta dublada e a fábrica do envelope foram chamadas.</summary>
 internal sealed class PortLog
 {
     public int CatalogCalls { get; set; }
@@ -156,7 +156,7 @@ internal sealed class FakeRunner(PortLog log) : ISptRunner
     }
 }
 
-/// <summary>Records every call and authorizes, or refuses with the given reason.</summary>
+/// <summary>Grava toda chamada e autoriza, ou recusa com o motivo dado.</summary>
 internal sealed class RecordingAuthorizer(string? refusal = null) : IBksAuthorizer
 {
     public List<(BksIdentity Identity, string Code, BksAction Action)> Calls { get; } = [];
@@ -176,7 +176,7 @@ internal sealed class ThrowingAuthorizer : IBksAuthorizer
         throw new InvalidOperationException("autorizador quebrado");
 }
 
-/// <summary>Captures the engine's stopped spans while it is alive.</summary>
+/// <summary>Captura os spans encerrados do motor enquanto está vivo.</summary>
 internal sealed class SpanCapture : IDisposable
 {
     private readonly ActivityListener _listener;
