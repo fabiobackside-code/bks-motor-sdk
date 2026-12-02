@@ -43,7 +43,7 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
     private async Task<BksResult<int>> RunAsync(BksTransactionContext context, string sql, short? status, string? error, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var connection = await session.GetAsync(ct);
+        var connection = await session.GetAsync(ct).ConfigureAwait(false);
         if (!connection.IsSuccess)
         {
             return BksResult<int>.Failure(connection.Errors);
@@ -62,7 +62,7 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
         try
         {
             var value = await PostgreSqlConnection.Of(connection.Value!).Npgsql.ExecuteScalarAsync<int?>(
-                new CommandDefinition(sql, parameters, cancellationToken: ct));
+                new CommandDefinition(sql, parameters, cancellationToken: ct)).ConfigureAwait(false);
             return BksResult<int>.Success(value ?? 0);
         }
         catch (Exception exception) when (PostgreSqlErrors.IsDriverFailure(exception))

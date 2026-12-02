@@ -106,10 +106,10 @@ public sealed class ContractMatchTests
     {
         public int Rounds { get; private set; }
 
-        public IReadOnlyList<BksError> Match(string inputSchema, Type bodyType)
+        public Task<IReadOnlyList<BksError>> MatchAsync(string inputSchema, Type bodyType, System.Threading.CancellationToken ct)
         {
             Rounds++;
-            return [];
+            return Task.FromResult<IReadOnlyList<BksError>>([]);
         }
     }
 }

@@ -19,7 +19,7 @@ internal sealed class BksSessionFactory(BksEngineOptions options, IServiceScopeF
     {
         using var activity = SessionTelemetry.StartOpen(header.Channel);
         var started = Stopwatch.GetTimestamp();
-        var result = await OpenCoreAsync(header, ct);
+        var result = await OpenCoreAsync(header, ct).ConfigureAwait(false);
         SessionTelemetry.RecordOpen(activity, header.Channel, result, Stopwatch.GetElapsedTime(started));
         return result;
     }
@@ -33,10 +33,10 @@ internal sealed class BksSessionFactory(BksEngineOptions options, IServiceScopeF
         }
 
         var opening = new SessionOpening(header, scopes.CreateAsyncScope());
-        var error = await RunGuardedAsync(opening, ct);
+        var error = await RunGuardedAsync(opening, ct).ConfigureAwait(false);
         if (error is not null)
         {
-            await opening.Scope.DisposeAsync();
+            await opening.Scope.DisposeAsync().ConfigureAwait(false);
             return Fail(error);
         }
 
@@ -47,14 +47,14 @@ internal sealed class BksSessionFactory(BksEngineOptions options, IServiceScopeF
     {
         try
         {
-            return await ResolveIdentityAsync(opening, ct)
-                ?? await GetConnectionStringAsync(opening, ct)
+            return await ResolveIdentityAsync(opening, ct).ConfigureAwait(false)
+                ?? await GetConnectionStringAsync(opening, ct).ConfigureAwait(false)
                 ?? CheckConnectionString(opening)
-                ?? await ResolveReferenceDateAsync(opening, ct);
+                ?? await ResolveReferenceDateAsync(opening, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
-            await opening.Scope.DisposeAsync();
+            await opening.Scope.DisposeAsync().ConfigureAwait(false);
             throw;
         }
         catch (Exception exception)
@@ -66,7 +66,7 @@ internal sealed class BksSessionFactory(BksEngineOptions options, IServiceScopeF
 
     private async Task<BksError?> ResolveIdentityAsync(SessionOpening opening, CancellationToken ct)
     {
-        var result = await opening.Require<IBksIdentityResolver>().ResolveAsync(opening.Header, ct);
+        var result = await opening.Require<IBksIdentityResolver>().ResolveAsync(opening.Header, ct).ConfigureAwait(false);
         if (!result.IsSuccess)
         {
             SessionTelemetry.TagRefusal("resolver_refused");
@@ -86,7 +86,7 @@ internal sealed class BksSessionFactory(BksEngineOptions options, IServiceScopeF
     private static async Task<BksError?> GetConnectionStringAsync(SessionOpening opening, CancellationToken ct)
     {
         using var span = SessionTelemetry.StartSecret();
-        var result = await opening.Require<IBksSecretProvider>().GetConnectionStringAsync(ct);
+        var result = await opening.Require<IBksSecretProvider>().GetConnectionStringAsync(ct).ConfigureAwait(false);
         if (!result.IsSuccess)
         {
             return SessionErrors.ConnectionStringUnavailable();
@@ -107,7 +107,7 @@ internal sealed class BksSessionFactory(BksEngineOptions options, IServiceScopeF
             return null;
         }
 
-        var result = await provider.GetReferenceDateAsync(opening.Identity!, ct);
+        var result = await provider.GetReferenceDateAsync(opening.Identity!, ct).ConfigureAwait(false);
         if (!result.IsSuccess)
         {
             return SessionErrors.ReferenceDateUnavailable();

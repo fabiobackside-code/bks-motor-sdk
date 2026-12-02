@@ -17,12 +17,12 @@ internal sealed class PostgreSqlConnector : IDatabaseConnector
         var connection = new NpgsqlConnection(connectionString.Reveal());
         try
         {
-            await connection.OpenAsync(ct);
+            await connection.OpenAsync(ct).ConfigureAwait(false);
             return BksResult<IDatabaseConnection>.Success(new PostgreSqlConnection(connection));
         }
         catch (Exception exception) when (PostgreSqlErrors.IsDriverFailure(exception))
         {
-            await connection.DisposeAsync();
+            await connection.DisposeAsync().ConfigureAwait(false);
             return BksResult<IDatabaseConnection>.Failure(PostgreSqlErrors.Unreachable(exception));
         }
     }

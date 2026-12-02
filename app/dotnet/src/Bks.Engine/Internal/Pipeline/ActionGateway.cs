@@ -49,7 +49,7 @@ internal sealed class ActionGateway(
         try
         {
             var call = Bind<T>(BksAction.Cancel, message(cause));
-            cancelled = call.Checked(await cancel(cause, call.Call, live));
+            cancelled = call.Checked(await cancel(cause, call.Call, live).ConfigureAwait(false));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -77,8 +77,8 @@ internal sealed class ActionGateway(
             }
 
             using var activity = TransactionTelemetry.StartSpt(row.SptName, action);
-            var ran = await runner.RunAsync(CallOf(action, shape.Value!, message), ct);
-            var replied = ran.IsSuccess ? Replied<T>(action, ran.Value!) : BksResult<T>.Failure(ran.Errors);
+            var ran = await runner.RunAsync(CallOf(action, shape.Value!, message), ct).ConfigureAwait(false);
+            var replied = ran.IsSuccess ? await RepliedAsync<T>(action, ran.Value!, ct).ConfigureAwait(false) : BksResult<T>.Failure(ran.Errors);
             if (!replied.IsSuccess)
             {
                 TransactionTelemetry.MarkFailure(activity);
@@ -88,10 +88,10 @@ internal sealed class ActionGateway(
         });
     }
 
-    private BksResult<T> Replied<T>(BksAction action, SptOutcome outcome)
+    private async Task<BksResult<T>> RepliedAsync<T>(BksAction action, SptOutcome outcome, CancellationToken ct)
     {
         Record(action, outcome);
-        var violations = OutputViolations(action, outcome);
+        var violations = await OutputViolationsAsync(action, outcome, ct).ConfigureAwait(false);
         return violations.Count > 0 ? BksResult<T>.Failure(violations) : SptReply.Translate<T>(action, row.WritesLog, outcome);
     }
 
@@ -121,8 +121,8 @@ internal sealed class ActionGateway(
         _confirmed |= action == BksAction.Confirm;
     }
 
-    private IReadOnlyList<BksError> OutputViolations(BksAction action, SptOutcome outcome) =>
+    private Task<IReadOnlyList<BksError>> OutputViolationsAsync(BksAction action, SptOutcome outcome, CancellationToken ct) =>
         outcome.Status == 0 && (action == BksAction.Execute || action == BksAction.Confirm) && !string.IsNullOrWhiteSpace(outcome.PayloadOut)
-            ? contract.CheckOutput(row, outcome.PayloadOut)
-            : [];
+            ? contract.CheckOutputAsync(row, outcome.PayloadOut, ct)
+            : Task.FromResult<IReadOnlyList<BksError>>([]);
 }

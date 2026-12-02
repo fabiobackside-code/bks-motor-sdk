@@ -12,7 +12,15 @@ relacionada: [ADR-053]
 **Método semântico alvo:** Apply — leitura do schema
 **Agente:** implementador
 **Dependências:** TASK-095
-**Status:** Pendente
+**Status:** Concluída em 2026-12-02, na primeira tentativa do LOOP-4. O `SchemaReader` guarda um
+`Lazy<Task<JsonSchema>>` por texto: a leitura roda uma vez, e o token da chamada só interrompe a espera, pelo
+`WaitAsync`. A exceção do leitor marca `bks.exception.type` no span e devolve nulo, que segue `50102`.
+`IContractMatcher.MatchAsync`, `MessageContract.CheckAsync` e `CheckOutputAsync` passaram a assíncronos, até o
+`CompleteExecution` e o `ActionGateway`. Os 46 `await` levam `ConfigureAwait(false)`; os `await using` do runner
+viraram declaração e descarte configurado, e o `CommandDefinition` do leitor do catálogo foi para uma variável
+local, porque o detector corta o comando no `{` do objeto anônimo. Ajustados também o `CountingMatcher` e o
+teste de `ActionMessageTests` que chamava o `Check`. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
+`total: 581 · falhou: 0 · ignorados: 0`, com o Docker no ar.
 
 ---
 
@@ -41,10 +49,10 @@ Os cenários 78, 79 e 80 e a borda `E27` passam. A suíte segue verde.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes: 78, 79 e 80; borda `E27`
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes: 78, 79 e 80; borda `E27`
+- [x] Os testes que já existiam seguem verdes
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

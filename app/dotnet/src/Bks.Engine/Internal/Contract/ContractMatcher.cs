@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using System.Threading;
+using System.Threading.Tasks;
 using Bks.Engine.Sessions.Results;
 using NJsonSchema;
 
@@ -12,9 +14,9 @@ namespace Bks.Engine.Internal.Contract;
 /// <summary>O batimento pelo <c>NJsonSchema</c>: nomes como o serializador do motor os escreve, por comparação ordinal.</summary>
 internal sealed class ContractMatcher(SchemaReader reader) : IContractMatcher
 {
-    public IReadOnlyList<BksError> Match(string inputSchema, Type bodyType)
+    public async Task<IReadOnlyList<BksError>> MatchAsync(string inputSchema, Type bodyType, CancellationToken ct)
     {
-        var schema = reader.Read(inputSchema);
+        var schema = await reader.ReadAsync(inputSchema, ct).ConfigureAwait(false);
         if (schema is null)
         {
             return [ContractErrors.UnreadableSchema()];

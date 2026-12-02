@@ -25,7 +25,7 @@ internal sealed class SessionConnection(BksSecret connectionString, IServiceProv
             return BksResult<IDatabaseConnection>.Success(_connection);
         }
 
-        var opened = await services.GetRequiredService<IDatabaseConnector>().OpenAsync(connectionString, ct);
+        var opened = await services.GetRequiredService<IDatabaseConnector>().OpenAsync(connectionString, ct).ConfigureAwait(false);
         if (opened.IsSuccess)
         {
             _connection = opened.Value;
@@ -39,7 +39,7 @@ internal sealed class SessionConnection(BksSecret connectionString, IServiceProv
         var connection = Interlocked.Exchange(ref _connection, null);
         if (connection is not null)
         {
-            await connection.DisposeAsync();
+            await connection.DisposeAsync().ConfigureAwait(false);
         }
     }
 }

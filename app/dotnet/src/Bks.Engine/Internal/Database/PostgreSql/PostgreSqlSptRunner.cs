@@ -14,17 +14,19 @@ internal sealed class PostgreSqlSptRunner(ISessionConnection session) : ISptRunn
     public async Task<BksResult<SptOutcome>> RunAsync(SptCall call, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(call);
-        var connection = await session.GetAsync(ct);
+        var connection = await session.GetAsync(ct).ConfigureAwait(false);
         if (!connection.IsSuccess)
         {
             return BksResult<SptOutcome>.Failure(connection.Errors);
         }
 
-        await using var command = CommandOf(PostgreSqlConnection.Of(connection.Value!).Npgsql, call);
+        var command = CommandOf(PostgreSqlConnection.Of(connection.Value!).Npgsql, call);
+        await using var commandDisposal = command.ConfigureAwait(false);
         try
         {
-            await using var reader = await command.ExecuteReaderAsync(ct);
-            await reader.ReadAsync(ct);
+            var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using var readerDisposal = reader.ConfigureAwait(false);
+            await reader.ReadAsync(ct).ConfigureAwait(false);
             return BksResult<SptOutcome>.Success(new SptOutcome(
                 reader.IsDBNull(reader.GetOrdinal("p_status")) ? 0 : reader.GetInt32(reader.GetOrdinal("p_status")),
                 TextOf(reader, "p_payload_out"),

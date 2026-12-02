@@ -63,8 +63,8 @@ internal sealed class BksSession(SessionOpening opening) : IBksSession, IInFligh
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
         {
-            await Connection.DisposeAsync();
-            await opening.Scope.DisposeAsync();
+            await Connection.DisposeAsync().ConfigureAwait(false);
+            await opening.Scope.DisposeAsync().ConfigureAwait(false);
         }
     }
 }

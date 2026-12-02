@@ -20,7 +20,7 @@ internal interface ITransactionRegistration
 }
 
 /// <summary>O registro visto pelos tipos de entrada e saída: cria o envelope e conduz o executor do código.</summary>
-internal interface ITransactionBinding<in TIn, TOut>
+internal interface ITransactionBinding<TIn, TOut>
 {
     BksTransactionEnvelope<TOut> CreateEnvelope(BksEnvelopeSeed seed, TIn input);
 

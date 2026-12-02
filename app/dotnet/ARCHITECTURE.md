@@ -570,6 +570,13 @@ reflexão a cada chamada seria custo sem informação nova. A versão só serve 
 schema também é lido uma vez por conteúdo, pelo `SchemaReader`, e a validação da instância reaproveita
 o schema lido.
 
+A leitura do schema é assíncrona e não bloqueia a thread. Cem execuções simultâneas com o cache vazio
+disparam uma leitura só por texto, e as demais esperam por ela. O token da chamada interrompe a espera
+sem cancelar a leitura que as outras execuções aguardam. Quando o texto não se lê, o tipo da exceção do
+leitor vai para o span em `bks.exception.type`, e a resposta segue `50102`. Todo `await` do motor leva
+`ConfigureAwait(false)`, porque a biblioteca não sabe em que contexto de sincronização o consumidor roda;
+um teste de arquitetura recusa o `await` sem ele.
+
 `MessageContract` é o serviço registrado no contêiner que o núcleo chama. O batimento em si fica atrás de
 `IContractMatcher`, o ponto de troca que a suíte usa para contar as rodadas.
 

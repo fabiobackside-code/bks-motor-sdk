@@ -2,6 +2,8 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Bks.Engine.Internal.Ports;
 using Bks.Engine.Sessions.Results;
 using Bks.Engine.Sessions.Transactions;
@@ -14,17 +16,22 @@ internal sealed class MessageContract(IContractMatcher matcher, SchemaReader rea
     private readonly ConcurrentDictionary<(string Code, int Version, Type Body), IReadOnlyList<BksError>> _matches = new();
 
     /// <summary>Os erros do contrato da mensagem; vazio quando ela passa.</summary>
-    public IReadOnlyList<BksError> Check(CatalogEntry row, BksActionMessage message)
+    public async Task<IReadOnlyList<BksError>> CheckAsync(CatalogEntry row, BksActionMessage message, CancellationToken ct)
     {
         var bodyType = message.Body.GetType();
-        var matched = _matches.GetOrAdd((row.TransactionCode, row.Version, bodyType), _ => matcher.Match(row.InputSchema, bodyType));
-        return matched.Count > 0 ? matched : Validate(row.InputSchema, message);
+        var key = (row.TransactionCode, row.Version, bodyType);
+        if (!_matches.TryGetValue(key, out var matched))
+        {
+            matched = _matches.GetOrAdd(key, await matcher.MatchAsync(row.InputSchema, bodyType, ct).ConfigureAwait(false));
+        }
+
+        return matched.Count > 0 ? matched : await ValidateAsync(row.InputSchema, message, ct).ConfigureAwait(false);
     }
 
     /// <summary>A saída da <c>spt</c> contra o <c>output_schema</c>: um <c>50107</c> com as violações, ou vazio.</summary>
-    public IReadOnlyList<BksError> CheckOutput(CatalogEntry row, string payloadOut)
+    public async Task<IReadOnlyList<BksError>> CheckOutputAsync(CatalogEntry row, string payloadOut, CancellationToken ct)
     {
-        var schema = reader.Read(row.OutputSchema);
+        var schema = await reader.ReadAsync(row.OutputSchema, ct).ConfigureAwait(false);
         if (schema is null)
         {
             return [ContractErrors.UnreadableSchema()];
@@ -36,9 +43,9 @@ internal sealed class MessageContract(IContractMatcher matcher, SchemaReader rea
             : [ContractErrors.OutputViolation(string.Join(", ", violations.Select(violation => $"{violation.Path} {violation.Kind}")))];
     }
 
-    private IReadOnlyList<BksError> Validate(string inputSchema, BksActionMessage message)
+    private async Task<IReadOnlyList<BksError>> ValidateAsync(string inputSchema, BksActionMessage message, CancellationToken ct)
     {
-        var schema = reader.Read(inputSchema);
+        var schema = await reader.ReadAsync(inputSchema, ct).ConfigureAwait(false);
         if (schema is null)
         {
             return [ContractErrors.UnreadableSchema()];

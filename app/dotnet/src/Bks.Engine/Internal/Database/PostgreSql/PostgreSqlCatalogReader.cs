@@ -22,18 +22,18 @@ internal sealed partial class PostgreSqlCatalogReader(ISessionConnection session
 
     public async Task<BksResult<CatalogEntry>> ReadAsync(string transactionCode, CancellationToken ct)
     {
-        var connection = await session.GetAsync(ct);
+        var connection = await session.GetAsync(ct).ConfigureAwait(false);
         if (!connection.IsSuccess)
         {
             return BksResult<CatalogEntry>.Failure(connection.Errors);
         }
 
         var npgsql = PostgreSqlConnection.Of(connection.Value!).Npgsql;
+        var query = new CommandDefinition(ActiveRow, new { code = transactionCode }, cancellationToken: ct);
         CatalogEntry? row;
         try
         {
-            row = await npgsql.QuerySingleOrDefaultAsync<CatalogEntry>(
-                new CommandDefinition(ActiveRow, new { code = transactionCode }, cancellationToken: ct));
+            row = await npgsql.QuerySingleOrDefaultAsync<CatalogEntry>(query).ConfigureAwait(false);
         }
         catch (Exception exception) when (PostgreSqlErrors.IsDriverFailure(exception))
         {

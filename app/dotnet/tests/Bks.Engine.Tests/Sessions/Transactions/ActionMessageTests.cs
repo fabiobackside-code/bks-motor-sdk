@@ -1,6 +1,8 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using Bks.Engine.Internal.Contract;
 using Bks.Engine.Sessions.Results;
 using Bks.Engine.Sessions.Transactions;
@@ -55,13 +57,13 @@ public sealed class ActionMessageTests
     }
 
     [Fact]
-    public void From_KeepsAValueBody_AndTheMatchRefusesItAgainstAnObjectSchema()
+    public async Task From_KeepsAValueBody_AndTheMatchRefusesItAgainstAnObjectSchema()
     {
         var message = BksActionMessage.From(42);
         using var provider = PipelineTestKit.Build(new PortLog());
         using var scope = provider.CreateScope();
 
-        var errors = scope.ServiceProvider.GetRequiredService<MessageContract>().Check(PipelineTestKit.NoteRow(), message);
+        var errors = await scope.ServiceProvider.GetRequiredService<MessageContract>().CheckAsync(PipelineTestKit.NoteRow(), message, CancellationToken.None);
 
         Assert.Equal(42, message.Body);
         Assert.Contains(errors, error => error.Code == BksErrorCodes.BodyTypeMismatch);
