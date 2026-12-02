@@ -16,16 +16,21 @@ CREATE OR REPLACE PROCEDURE bks.spx_idempotency(
 LANGUAGE plpgsql
 AS $$
 DECLARE
+    c_pending  constant smallint := 1;
+    c_done     constant smallint := 2;
+    c_failed   constant smallint := 3;
+    c_waiting  constant smallint := 4;
     v_channel  text := coalesce(p_channel, '');
     v_current  smallint;
+    v_current_transaction_id bigint;
     v_sequence integer;
 BEGIN
-    IF p_status IS NULL OR p_status NOT BETWEEN 1 AND 4 THEN
+    IF p_status IS NULL OR p_status NOT BETWEEN c_pending AND c_waiting THEN
         RAISE EXCEPTION 'bks.spx_idempotency: p_status % fora de 1 a 4', p_status
             USING ERRCODE = '22023';
     END IF;
 
-    SELECT i.status INTO v_current
+    SELECT i.status, i.transaction_id INTO v_current, v_current_transaction_id
     FROM bks.idempotency AS i
     WHERE i.tenant_id = p_tenant_id
       AND i.channel = v_channel
@@ -33,7 +38,7 @@ BEGIN
     FOR UPDATE;
 
     IF NOT FOUND THEN
-        IF p_status IN (2, 3) THEN
+        IF p_status IN (c_done, c_failed) THEN
             RAISE EXCEPTION 'bks.spx_idempotency: p_status % numa chave ausente', p_status
                 USING ERRCODE = '22023';
         END IF;
@@ -47,10 +52,10 @@ BEGIN
             p_rows := 0;
             RETURN;
         END IF;
-    ELSIF v_current IN (2, 3) THEN
+    ELSIF v_current IN (c_done, c_failed) THEN
         RAISE EXCEPTION 'bks.spx_idempotency: p_status % numa chave já concluída com %', p_status, v_current
             USING ERRCODE = '22023';
-    ELSIF p_status = 1 THEN
+    ELSIF p_status = c_pending THEN
         -- Pedir de novo uma chave existente não muda nada nem grava trilha.
         p_rows := 0;
         RETURN;
@@ -58,9 +63,9 @@ BEGIN
         UPDATE bks.idempotency AS i
         SET status         = p_status,
             transaction_id = coalesce(p_transaction_id, i.transaction_id),
-            raw_data       = CASE WHEN p_status = 2 THEN p_raw_data ELSE i.raw_data END,
-            error          = CASE WHEN p_status = 3 THEN p_error ELSE i.error END,
-            completed_at   = CASE WHEN p_status IN (2, 3) THEN now() ELSE i.completed_at END
+            raw_data       = CASE WHEN p_status = c_done THEN p_raw_data ELSE i.raw_data END,
+            error          = CASE WHEN p_status = c_failed THEN p_error ELSE i.error END,
+            completed_at   = CASE WHEN p_status IN (c_done, c_failed) THEN now() ELSE i.completed_at END
         WHERE i.tenant_id = p_tenant_id
           AND i.channel = v_channel
           AND i.idempotency_key = p_idempotency_key;
@@ -76,9 +81,7 @@ BEGIN
         (tenant_id, channel, idempotency_key, sequence, action, status, transaction_id, code, message)
     VALUES
         (p_tenant_id, v_channel, p_idempotency_key, v_sequence, p_action, p_status,
-         coalesce(p_transaction_id, (SELECT i.transaction_id FROM bks.idempotency AS i
-                                      WHERE i.tenant_id = p_tenant_id AND i.channel = v_channel
-                                        AND i.idempotency_key = p_idempotency_key)),
+         coalesce(p_transaction_id, v_current_transaction_id),
          (p_error ->> 'code')::integer, p_error ->> 'message');
 
     p_rows := 1;

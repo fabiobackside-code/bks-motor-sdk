@@ -121,7 +121,9 @@ A chamada sem transição, com a action `0` ou só com o bit de registro, não f
 O bloco com `EXCEPTION` envolve do registro da etapa 1 ao da etapa 2, e o `COMMIT` fica fora dele: o
 PostgreSQL não aceita `COMMIT` dentro de bloco com `EXCEPTION`. Por isso a `spt` é chamada por `CALL`,
 fora de transação aberta. Falha inesperada, que não preencheu `p_status`, volta como `Infrastructure`
-`50500`, com o `SQLSTATE` e sem a mensagem do banco, que pode carregar dado da transação.
+`50500`, com o `SQLSTATE` e sem a mensagem do banco, que pode carregar dado da transação. O campo
+`routine` diz onde a falha nasceu: a primeira rotina do `PG_EXCEPTION_CONTEXT`, com nome e linha, como
+`bks.spx_idempotency line 20`.
 
 ### As três declarações do catálogo
 

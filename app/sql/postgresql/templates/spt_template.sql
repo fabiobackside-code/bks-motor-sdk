@@ -34,6 +34,7 @@ DECLARE
     v_transition integer := p_action & (c_execute | c_confirm | c_cancel);
     v_register   boolean := (p_action & c_register) <> 0 AND v_transition <> 0;
     v_rows       integer;
+    v_context    text;
     v_rule_in_spt boolean := coalesce((p_context -> 'bks' ->> 'rule_in_spt')::boolean, false);
 BEGIN
     p_status := 0;
@@ -114,9 +115,11 @@ BEGIN
         WHEN OTHERS THEN
             -- Recusa de negócio: preencha p_status e p_error e lance a exceção que desfaz o bloco.
             IF p_status = 0 THEN
+                GET STACKED DIAGNOSTICS v_context = PG_EXCEPTION_CONTEXT;
                 p_status := 50500;
                 p_error := jsonb_build_object('type', 'Infrastructure', 'code', 50500,
-                    'message', 'A spt falhou de forma inesperada.', 'source', c_source, 'sqlstate', SQLSTATE);
+                    'message', 'A spt falhou de forma inesperada.', 'source', c_source, 'sqlstate', SQLSTATE,
+                    'routine', array_to_string(regexp_match(v_context, 'function ([^(\s]+)\([^)]*\) (line \d+)'), ' '));
             END IF;
             p_payload_out := NULL;
             RETURN;

@@ -12,7 +12,17 @@ relacionada: [ADR-016, ADR-052, ADR-060]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** TASK-099
-**Status:** Pendente
+**Status:** Concluída em 2026-12-02, na primeira tentativa do LOOP-4. O `LogRoutineTests` e o
+`IdempotencyRoutineTests` estavam verdes antes, na suíte da TASK-099, e seguem verdes depois, sem mudança de
+asserção. A `spx_idempotency` declara `c_pending`, `c_done`, `c_failed` e `c_waiting` e lê o
+`transaction_id` junto com o estado, no `FOR UPDATE`, no lugar da subconsulta. A `spx_log_transaction`
+declara `c_cancel`, `c_done` e `c_failed`, fica em três blocos marcados, Execute, Confirm e Cancel, e
+passa o próprio `p_rows` à `spx_idempotency`: um `CALL` dentro do PL/pgSQL não aceita omitir o `INOUT`,
+mesmo com `DEFAULT`, conferido no PostgreSQL 18, e o `p_rows` já vale 1 nesse ponto. O template e as
+`spt` 910, 920 e 930 leem o `PG_EXCEPTION_CONTEXT` no `50500` e gravam `routine` com nome e linha; a 920
+e a 930 passam o `p_payload -> 'error'` à etapa 2 do `Cancel`. A guarda de comentário não acusou nada no
+SQL. O `app/sql/README.md` ganhou o campo `routine`. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
+`total: 614 · falhou: 0 · ignorados: 0`, com o Docker no ar.
 
 ---
 
@@ -40,10 +50,10 @@ Os cenários 95 e 96 passam. O `LogRoutineTests` e o `IdempotencyRoutineTests` s
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes: 95 e 96
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes: 95 e 96
+- [x] Os testes que já existiam seguem verdes
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
