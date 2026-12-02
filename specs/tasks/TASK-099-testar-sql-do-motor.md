@@ -12,7 +12,23 @@ relacionada: [ADR-016, ADR-052, ADR-060]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** TASK-088
-**Status:** Pendente
+**Status:** Concluída em 2026-12-02, na primeira tentativa do LOOP-4. Antes dos testes novos, o
+`LogRoutineTests` e o `IdempotencyRoutineTests` rodaram verdes, na suíte de `total: 589 · falhou: 0`: são a
+regressão da TASK-100. Criados `SampleNoteReadTests`, para a 930, e `RoutineShapeTests`, que lê o corpo das
+`spx` no `pg_proc`; o `SampleReversalTests` ganhou os casos da 920; o `SptTemplateTests` passou a conferir o
+template, a 910, a 920 e a 930; o `CommentBudgetDetector` ganhou o `InspectSql`, com prefixo `--`, e o
+`CommentBudgetTests`, os três testes sobre `app/sql/postgresql/`. O código de erro dos casos é `62905`, e
+não o `62205` da tabela do cenário 95, porque a faixa `622xx` é da API de exemplo e a guarda da TASK-088
+recusa o número na suíte. O `50500` é provocado por um `Confirm` com chave ausente, que faz a
+`spx_idempotency` falhar com `22023`. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
+`total: 614 · falhou: 14 · ignorados: 0`, todos previstos:
+- cenário 95: o `Cancel` com erro no payload, na 920 e na 930, conclui a chave com `60999`; os casos sem
+  erro já passam; as duas `spx` comparam estado e ação por literal (`p_status IN (2, 3)`,
+  `v_transition NOT IN (2, 4, 8)`); a `spx_idempotency` relê a chave numa subconsulta; a
+  `spx_log_transaction` não tem os blocos marcados por transição e escreve o `v_key_rows` sem lê-lo;
+- cenário 96: o `p_error` do `50500` não tem `routine`; os quatro scripts não leem o `PG_EXCEPTION_CONTEXT`;
+  a 920 e a 930 não passam o `p_payload -> 'error'` ao registro do `Cancel`; a guarda de comentário no SQL
+  já passa, sem bloco acima de cinco linhas.
 
 ---
 
@@ -40,10 +56,10 @@ Os testes novos falham pelo estado de hoje. O `LogRoutineTests` e o `Idempotency
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes: 95 e 96
-- [ ] Os testes que já existiam seguem verdes; os novos falham pelo motivo previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes: 95 e 96
+- [x] Os testes que já existiam seguem verdes; os novos falham pelo motivo previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

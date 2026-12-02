@@ -1,6 +1,8 @@
 using System;
+using System.IO;
 using System.Linq;
 using Bks.Engine.Tests.Architecture.Sources;
+using Bks.Engine.Tests.Sql;
 using Xunit;
 
 namespace Bks.Engine.Tests.Architecture;
@@ -68,6 +70,34 @@ public sealed class CommentBudgetTests
         var file = new SourceFile("samples/Bks.Engine.Sample.Api/Program.cs", "// [ADR-001] Ver ARCHITECTURE.md");
 
         Assert.Empty(CommentBudgetDetector.Inspect([file]));
+    }
+
+    [Fact]
+    public void NoViolation_InEngineSql()
+    {
+        var root = SqlTestKit.ScriptRoot;
+        var files = Directory.EnumerateFiles(root, "*.sql", SearchOption.AllDirectories)
+            .Select(path => new SourceFile(Path.GetRelativePath(root, path).Replace('\\', '/'), File.ReadAllText(path)))
+            .ToList();
+
+        Assert.NotEmpty(files);
+        Assert.Empty(CommentBudgetDetector.InspectSql(files));
+    }
+
+    [Fact]
+    public void DetectsPlanted_SqlBlockAboveFiveLines()
+    {
+        var block = string.Join('\n', Enumerable.Range(1, 6).Select(line => $"    -- linha {line}"));
+
+        Assert.Single(CommentBudgetDetector.InspectSql([new SourceFile("procedures/sample.sql", block)]));
+    }
+
+    [Fact]
+    public void AcceptsLegitimate_SqlBlockOfFiveLines()
+    {
+        var block = string.Join('\n', Enumerable.Range(1, 5).Select(line => $"    -- linha {line}"));
+
+        Assert.Empty(CommentBudgetDetector.InspectSql([new SourceFile("procedures/sample.sql", block)]));
     }
 
     private static SourceFile Planted(string content) =>

@@ -100,6 +100,48 @@ public sealed class SptTemplateTests
         Assert.DoesNotContain("transaction_catalog", template, StringComparison.OrdinalIgnoreCase);
     }
 
+    public static TheoryData<string> Conforming => new()
+    {
+        "templates/spt_template.sql",
+        "samples/910-spt_sample_note.sql",
+        "samples/920-spt_sample_note_reversal.sql",
+        "samples/930-spt_sample_note_read.sql",
+    };
+
+    [Theory]
+    [MemberData(nameof(Conforming))]
+    public void Spt_HasTheTemplateBlocks_InOrder(string script)
+    {
+        var source = ReadScript(script);
+
+        var positions = BlockMarkers.Select(marker => source.IndexOf(marker, StringComparison.Ordinal)).ToList();
+
+        Assert.DoesNotContain(-1, positions);
+        Assert.Equal(positions.OrderBy(position => position), positions);
+    }
+
+    [Theory]
+    [MemberData(nameof(Conforming))]
+    public void Spt_CancelPassesThePayloadError_ToTheRegisterStageTwo(string script)
+    {
+        var cancelToCommit = Block(ReadScript(script), "-- [bloco] Cancel", "-- [bloco] COMMIT");
+
+        Assert.Matches(new Regex(@"p_payload\s*->\s*'error'"), cancelToCommit);
+    }
+
+    [Theory]
+    [MemberData(nameof(Conforming))]
+    public void Spt_Unexpected50500_CarriesTheRoutine_FromTheExceptionContext(string script)
+    {
+        var handler = Block(ReadScript(script), "WHEN OTHERS THEN", "-- [bloco] COMMIT");
+
+        Assert.Matches(new Regex(@"PG_EXCEPTION_CONTEXT", RegexOptions.IgnoreCase), handler);
+        Assert.Matches(new Regex(@"'routine'"), handler);
+        Assert.DoesNotMatch(new Regex(@"\bSQLERRM\b|MESSAGE_TEXT", RegexOptions.IgnoreCase), handler);
+    }
+
+    private static string ReadScript(string relative) => File.ReadAllText(Path.Combine(SqlTestKit.ScriptRoot, relative));
+
     private static string Block(string template, string startMarker, string endMarker)
     {
         var start = template.IndexOf(startMarker, StringComparison.Ordinal);

@@ -33,6 +33,24 @@ public sealed class SampleReversalTests(PostgreSqlFixture fixture)
         Assert.Equal($"P|t|{original}", await RowAsync(connection, reversal, "reversal_of"));
     }
 
+    [Theory]
+    [InlineData(""", "error": {"type": "Business", "code": 62905, "message": "m", "source": "s"}""", 62905)]
+    [InlineData("", 60999)]
+    public async Task Cancel_ConcludesTheKey_WithThePayloadError_WhenPresent(string error, int code)
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync(withSamples: true);
+        var original = await SampleNoteTests.ConfirmedNoteAsync(connection, "k-95-0");
+        await WriteKeyAsync(connection, "k-95-920", 1);
+        var payload = $$"""{"original_transaction_id": {{original}}{{error}}}""";
+        var executed = await SptAsync(connection, Reversal, ExecuteRegister, "k-95-920", payload);
+
+        var cancelled = await SptAsync(connection, Reversal, CancelRegister, "k-95-920", payload, (long)executed["p_transaction_id"]!);
+
+        Assert.Equal(0, cancelled["p_status"]);
+        Assert.Equal("3|" + code, await SqlTestKit.ScalarAsync<string>(connection,
+            "SELECT status || '|' || (error ->> 'code') FROM bks.idempotency WHERE idempotency_key = 'k-95-920'"));
+    }
+
     private static Task<string> RowAsync(NpgsqlConnection connection, long id, string link) =>
         SqlTestKit.ScalarAsync<string>(connection, $"""
             SELECT status || '|' || (reversed_at IS NOT NULL)::text::char || '|' || coalesce({link}::text, '')

@@ -19,7 +19,14 @@ internal static partial class CommentBudgetDetector
     public static IReadOnlyList<string> Inspect(IEnumerable<SourceFile> files) =>
         files
             .Where(file => SourceTree.EngineRelative(file) is not null)
-            .SelectMany(file => Blocks(file.Content).SelectMany(block => InspectBlock(file.RelativePath, block)))
+            .SelectMany(file => Blocks(file.Content, "//").SelectMany(block => InspectBlock(file.RelativePath, block)))
+            .ToList();
+
+    /// <summary>The violations in the SQL <paramref name="files"/>, whose comments start with <c>--</c>.</summary>
+    public static IReadOnlyList<string> InspectSql(IEnumerable<SourceFile> files) =>
+        files
+            .Where(file => file.RelativePath.EndsWith(".sql", StringComparison.OrdinalIgnoreCase))
+            .SelectMany(file => Blocks(file.Content, "--").SelectMany(block => InspectBlock(file.RelativePath, block)))
             .ToList();
 
     private static IEnumerable<string> InspectBlock(string path, IReadOnlyList<CommentLine> block)
@@ -45,12 +52,12 @@ internal static partial class CommentBudgetDetector
         : SpecCode().IsMatch(text) ? "a spec code"
         : null;
 
-    private static IEnumerable<IReadOnlyList<CommentLine>> Blocks(string content)
+    private static IEnumerable<IReadOnlyList<CommentLine>> Blocks(string content, string prefix)
     {
         var block = new List<CommentLine>();
         foreach (var (line, index) in content.Split('\n').Select((line, index) => (line.TrimStart(), index)))
         {
-            if (line.StartsWith("//", StringComparison.Ordinal))
+            if (line.StartsWith(prefix, StringComparison.Ordinal))
             {
                 block.Add(new CommentLine(index + 1, line));
                 continue;
