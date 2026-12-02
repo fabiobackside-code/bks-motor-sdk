@@ -48,7 +48,7 @@ public abstract class BksTransactionalExecutor<TEnvelope, TValidation, TOut> : B
     {
         try
         {
-            var ruled = await RuledAsync(envelope, input, gateway, ct).ConfigureAwait(false);
+            var ruled = await ValidateAndRuleAsync(envelope, input, gateway, ct).ConfigureAwait(false);
             if (!ruled.IsSuccess)
             {
                 return BksResult<TOut>.Failure(ruled.Errors);
@@ -56,7 +56,7 @@ public abstract class BksTransactionalExecutor<TEnvelope, TValidation, TOut> : B
 
             var execute = gateway.Bind<TOut>(BksAction.Execute, input);
             var executed = execute.Checked(await ExecuteAsync(envelope, execute.Call, ct).ConfigureAwait(false));
-            var result = executed.IsSuccess ? await ConfirmedAsync(envelope, executed, gateway, ct).ConfigureAwait(false) : executed;
+            var result = executed.IsSuccess ? await ConfirmOrKeepAsync(envelope, executed, gateway, ct).ConfigureAwait(false) : executed;
             return result.IsSuccess ? result : await CompensateAsync(envelope, gateway, result, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested && gateway.ShouldCompensate(null))
@@ -71,7 +71,7 @@ public abstract class BksTransactionalExecutor<TEnvelope, TValidation, TOut> : B
         }
     }
 
-    private async Task<BksResult<TValidation>> RuledAsync(
+    private async Task<BksResult<TValidation>> ValidateAndRuleAsync(
         TEnvelope envelope, BksActionMessage input, ActionGateway gateway, CancellationToken ct)
     {
         var validate = gateway.Bind<TValidation>(BksAction.Validate, input);
@@ -79,7 +79,7 @@ public abstract class BksTransactionalExecutor<TEnvelope, TValidation, TOut> : B
         return !validated.IsSuccess || gateway.RuleInSpt ? validated : await ApplyRuleAsync(envelope, validated.Value!, ct).ConfigureAwait(false);
     }
 
-    private async Task<BksResult<TOut>> ConfirmedAsync(
+    private async Task<BksResult<TOut>> ConfirmOrKeepAsync(
         TEnvelope envelope, BksResult<TOut> executed, ActionGateway gateway, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -90,7 +90,11 @@ public abstract class BksTransactionalExecutor<TEnvelope, TValidation, TOut> : B
     }
 
     private Task<BksResult<TOut>> CompensateAsync(TEnvelope envelope, ActionGateway gateway, BksResult<TOut> failure, CancellationToken ct) =>
-        gateway.CompensateAsync(failure, envelope.ToCancelMessage, (cause, persist, live) => CancelAsync(envelope, cause, persist, live), ct);
+        gateway.CompensateAsync(this, envelope, failure, ct);
+
+    /// <summary>A entrada do gateway no <c>CancelAsync</c>, que é protegido.</summary>
+    internal Task<BksResult<TOut>> CancelThroughAsync(TEnvelope envelope, BksError cause, BksSptCall<TOut> persist, CancellationToken ct) =>
+        CancelAsync(envelope, cause, persist, ct);
 
     /// <summary>Compensa chamando a <c>spt</c> com <c>Cancel</c>; recebe o primeiro erro da falha.</summary>
     protected virtual Task<BksResult<TOut>> CancelAsync(TEnvelope envelope, BksError cause, BksSptCall<TOut> persist, CancellationToken ct)

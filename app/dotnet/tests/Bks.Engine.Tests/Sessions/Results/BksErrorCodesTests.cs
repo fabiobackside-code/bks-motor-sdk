@@ -68,7 +68,7 @@ public sealed class BksErrorCodesTests
         ["TransactionTypesMismatch"] = () => TransactionErrors.TypesMismatch("X"),
         ["BodyTypeMismatch"] = () => ContractErrors.BodyMismatch("d"),
         ["PayloadViolatesInputSchema"] = () => ContractErrors.PayloadViolation("v"),
-        ["TwoTransitionsInMask"] = () => ActionMask.Compose(BksAction.Execute | BksAction.Confirm, writesLog: false, ruleInSpt: false).Errors[0],
+        ["TwoTransitionsInMask"] = () => ActionMask.Compose(BksAction.Execute | BksAction.Confirm, new CatalogEntry("T-MASK", 1, "bks.spt_mask", "{}", "{}", 30, false, false, false)).Errors[0],
         ["IdempotencyKeyRequired"] = () => TransactionErrors.KeyRequired("X"),
         ["IdempotencyKeyAlreadyRegistered"] = () => TransactionErrors.KeyAlreadyUsed("X"),
         ["ConcurrentSessionUse"] = TransactionErrors.ConcurrentUse,

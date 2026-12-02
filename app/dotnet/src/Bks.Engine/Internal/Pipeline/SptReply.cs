@@ -1,5 +1,7 @@
 using System;
 using System.Text.Json;
+using Bks.Engine.Internal.Contract;
+using Bks.Engine.Internal.Domain;
 using Bks.Engine.Internal.Ports;
 using Bks.Engine.Sessions.Results;
 using Bks.Engine.Sessions.Transactions;
@@ -9,9 +11,7 @@ namespace Bks.Engine.Internal.Pipeline;
 /// <summary>O retorno da <c>spt</c> como resultado: a saída no tipo da action, ou o erro que ela declarou.</summary>
 internal static class SptReply
 {
-    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
-
-    public static BksResult<T> Translate<T>(BksAction action, bool writesLog, SptOutcome outcome)
+    public static BksResult<T> Translate<T>(BksAction action, CatalogEntry row, SptOutcome outcome)
     {
         if (outcome.Status != 0)
         {
@@ -20,7 +20,7 @@ internal static class SptReply
                 : BksResult<T>.Failure(TransactionErrors.ReplyOutOfContract("p_error ilegível ou com type desconhecido"));
         }
 
-        if (action == BksAction.Execute && writesLog && outcome.TransactionId <= 0)
+        if (action == BksAction.Execute && row.WritesLog && outcome.TransactionId <= 0)
         {
             return BksResult<T>.Failure(TransactionErrors.ReplyOutOfContract("Execute com log sem transaction_id"));
         }
@@ -37,7 +37,7 @@ internal static class SptReply
 
         try
         {
-            return BksResult<T>.Success(JsonSerializer.Deserialize<T>(payloadOut, Web)!);
+            return BksResult<T>.Success(JsonSerializer.Deserialize<T>(payloadOut, EngineJson.Web)!);
         }
         catch (JsonException)
         {
@@ -49,7 +49,7 @@ internal static class SptReply
     {
         try
         {
-            var declared = string.IsNullOrWhiteSpace(error) ? null : JsonSerializer.Deserialize<DeclaredError>(error, Web);
+            var declared = string.IsNullOrWhiteSpace(error) ? null : JsonSerializer.Deserialize<DeclaredError>(error, EngineJson.Web);
             return declared is { Message: not null } && Enum.TryParse<BksErrorType>(declared.Type, ignoreCase: false, out var type)
                 && Enum.IsDefined(type)
                 ? BksError.Declared(type, type == BksErrorType.Business ? BksErrorOrigin.SqlBusiness : BksErrorOrigin.SqlTransaction, declared.Code, declared.Message, declared.Source)

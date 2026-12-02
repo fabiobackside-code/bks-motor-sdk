@@ -339,6 +339,9 @@ Três portas em `Internal/Ports/` separam o pipeline do banco, e a suíte as dub
 | `ISptRunner` | chama a `spt` e devolve status, saída, erro e `transaction_id` |
 | `IIdempotencyStore` | consulta o desfecho da chave e pede o estado 1 |
 
+A linha do catálogo, `CatalogEntry`, é tipo de domínio, em `Internal/Domain/`: a máscara e o tradutor
+da `spt` a recebem inteira, em vez de um `bool` por declaração, e o domínio não depende da porta que a lê.
+
 A implementação das três é o adaptador PostgreSQL, em `Internal/Database/PostgreSql/`, que o
 `AddBksEngine` registra quando `Database` é `PostgreSql`. Nenhuma recebe conexão por parâmetro: a conexão
 é da sessão.
@@ -556,7 +559,9 @@ referencia o pacote; o `Newtonsoft.Json`, que ele traz, não aparece no código 
 
 - **O batimento** compara o tipo do corpo da mensagem com o schema. Cada propriedade do schema tem de
   existir no tipo, com tipo JSON compatível, e o tipo não pode ter propriedade a mais. O nome comparado é
-  o que o `JsonSerializerDefaults.Web` escreve, `[JsonPropertyName]` incluído, por comparação ordinal.
+  o que o `JsonSerializerDefaults.Web` escreve, `[JsonPropertyName]` incluído, por comparação ordinal. O
+  motor cria uma instância só dessas opções, `EngineJson.Web`, e a mensagem da action, o tradutor da `spt`
+  e o batimento usam a mesma; um teste de arquitetura recusa uma segunda.
   Qualquer divergência vira um `40004`, com a lista do que falta, do que sobra e do tipo que não bate.
 - **A validação da instância** roda a cada execução sobre o JSON que a mensagem vai levar. Cada violação
   vira um `40005`.
@@ -648,6 +653,10 @@ esperado, `Cancelled` como alvo e o `transaction_id` do `Execute`. A causa é o 
 a mensagem é a de `ToCancelMessage(cause)`. A resposta é a falha original. O `Cancel` que falha, ou que
 lança, acrescenta o `50204`, e o log e a chave ficam como o banco os deixou.
 
+O gateway compensa em sequência, sem receber função. Ele recebe o executor e o envelope e chama o
+`CancelAsync` pela entrada interna `CancelThroughAsync`, já que o `CancelAsync` é protegido. Assim o
+caminho do `Cancel` se lê de cima para baixo no `CompensateAsync`, sem closure entre a base e o gateway.
+
 No código com log e idempotência, o motor não conclui a chave depois da compensação. Quem a conclui em 3
 é a etapa 2 do log, no bloco `Cancel` da `spt`, com o `error` da mensagem. Por isso a chave registra a
 causa, e não o `60999`.
@@ -683,7 +692,7 @@ Do `ExecuteAsync` da sessão ao driver são sete saltos, e cada um acrescenta al
 
 As etapas anteriores ao `Execute` rodam em sequência, e não aninhadas. Autorização, catálogo, chave,
 contexto e contrato ficam no `PrepareAsync`, que já retornou quando o executor começa. O `Validate` e a
-regra ficam no `RuledAsync`, e o `Confirm`, no `ConfirmedAsync`. Por isso nenhum deles aparece entre a
+regra ficam no `ValidateAndRuleAsync`, e o `Confirm`, no `ConfirmOrKeepAsync`. Por isso nenhum deles aparece entre a
 sessão e o runner.
 
 O gateway não envolve a action. O `Bind` devolve a chamada amarrada, a base a entrega à action, e o

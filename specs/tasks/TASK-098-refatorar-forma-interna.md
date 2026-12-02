@@ -12,7 +12,17 @@ relacionada: [ADR-039, ADR-053]
 **Método semântico alvo:** n/a
 **Agente:** implementador
 **Dependências:** TASK-097
-**Status:** Pendente
+**Status:** Concluída em 2026-12-02, na primeira tentativa do LOOP-4, com a suíte verde antes e depois.
+A `CatalogEntry` foi para `Internal/Domain/CatalogEntry.cs`, e o `ICatalogReader` a devolve.
+`ActionMask.Compose(action, row)` e `SptReply.Translate<T>(action, row, outcome)` recebem a linha.
+`ActionGateway.CompensateAsync` recebe o executor, o envelope, a falha e o token, e chama o `CancelAsync`
+pela entrada `internal` `CancelThroughAsync` da base, porque ele é protegido. Os nomes passaram a
+`ValidateAndRuleAsync`, `ConfirmOrKeepAsync`, `TranslateReplyAsync`, `AuthorizeAndReadCatalogAsync`,
+`AddReportable` e `Report`. As opções de JSON são uma só, `EngineJson.Web`, em `Internal/Contract/`, com o
+`DefaultJsonTypeInfoResolver` explícito, porque o batimento chama `GetTypeInfo`. O `ActionMaskTests` e o
+`BksErrorCodesTests` passaram a montar a `CatalogEntry`, sem mudar asserção. O `ARCHITECTURE.md` ganhou a
+`CatalogEntry` no domínio, a compensação sem função, a instância única de JSON e os nomes novos. Build com
+`0 Aviso(s) · 0 Erro(s)`; testes com `total: 589 · falhou: 0 · ignorados: 0`, com o Docker no ar.
 
 ---
 
@@ -41,10 +51,10 @@ Os cenários 81 a 85 passam, e os testes que já existiam seguem verdes sem muda
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado (manualmente ou por teste)
-- [ ] Cenários do `TEST-transacao-executor.md` correspondentes: 81, 82, 83, 84 e 85
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado (manualmente ou por teste)
+- [x] Cenários do `TEST-transacao-executor.md` correspondentes: 81, 82, 83, 84 e 85
+- [x] Os testes que já existiam seguem verdes
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

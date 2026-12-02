@@ -11,7 +11,7 @@ public sealed class ActionMaskTests
     [Fact]
     public void TwoTransitioners_Return40006()
     {
-        var shape = ActionMask.Compose(BksAction.Execute | BksAction.Confirm, writesLog: true, ruleInSpt: false);
+        var shape = ActionMask.Compose(BksAction.Execute | BksAction.Confirm, RowOf(writesLog: true, ruleInSpt: false));
 
         Assert.False(shape.IsSuccess);
         var error = Assert.Single(shape.Errors);
@@ -30,7 +30,7 @@ public sealed class ActionMaskTests
     [InlineData(BksAction.Cancel, false, 8, "Executed", "Cancelled")]
     public void EachAction_HasTheMaskAndTheStates(BksAction action, bool writesLog, int mask, string? expected, string? target)
     {
-        var shape = ActionMask.Compose(action, writesLog, ruleInSpt: false);
+        var shape = ActionMask.Compose(action, RowOf(writesLog, ruleInSpt: false));
 
         Assert.True(shape.IsSuccess);
         Assert.Equal(mask, shape.Value!.Mask);
@@ -43,9 +43,12 @@ public sealed class ActionMaskTests
     [InlineData(false)]
     public void Context_CarriesTheRuleMode(bool ruleInSpt)
     {
-        var shape = ActionMask.Compose(BksAction.Execute, writesLog: true, ruleInSpt);
+        var shape = ActionMask.Compose(BksAction.Execute, RowOf(writesLog: true, ruleInSpt));
 
         var expected = JsonNode.Parse($$$"""{"bks": {"rule_in_spt": {{{(ruleInSpt ? "true" : "false")}}}}}""");
         Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(shape.Value!.ContextJson)));
     }
+
+    private static CatalogEntry RowOf(bool writesLog, bool ruleInSpt) =>
+        new("T-MASK", 1, "bks.spt_mask", "{}", "{}", 30, writesLog, UsesIdempotency: false, ruleInSpt);
 }

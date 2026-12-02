@@ -2,6 +2,7 @@ using System;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Bks.Engine.Internal.Domain;
 using Bks.Engine.Internal.Ports;
 using Bks.Engine.Sessions.Results;
 using Dapper;

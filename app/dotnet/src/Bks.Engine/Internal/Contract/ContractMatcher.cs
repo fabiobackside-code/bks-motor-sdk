@@ -35,7 +35,7 @@ internal sealed class ContractMatcher(SchemaReader reader) : IContractMatcher
 
     private static Dictionary<string, Type> WrittenProperties(Type bodyType)
     {
-        var info = JsonSerializerOptions.Web.GetTypeInfo(bodyType);
+        var info = EngineJson.Web.GetTypeInfo(bodyType);
         return info.Kind == JsonTypeInfoKind.Object
             ? info.Properties.Where(property => property.Get is not null)
                 .ToDictionary(property => property.Name, property => property.PropertyType, StringComparer.Ordinal)

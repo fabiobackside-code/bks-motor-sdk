@@ -31,12 +31,10 @@ internal sealed class ActionGateway(
         && cause?.Code != BksErrorCodes.SptTimeout
         && !(_confirmed && (cause is null || cause.Code == BksErrorCodes.OutputViolatesOutputSchema));
 
-    /// <summary>Chama o <c>Cancel</c> quando a falha pede, com token vivo, e devolve a falha, mais o <c>50204</c> se ele falhar.</summary>
-    public async Task<BksResult<T>> CompensateAsync<T>(
-        BksResult<T> failure,
-        Func<BksError, BksActionMessage> message,
-        Func<BksError, BksSptCall<T>, CancellationToken, Task<BksResult<T>>> cancel,
-        CancellationToken ct)
+    /// <summary>Chama o <c>Cancel</c> do executor quando a falha pede, com token vivo, e devolve a falha, mais o <c>50204</c> se ele falhar.</summary>
+    public async Task<BksResult<TOut>> CompensateAsync<TEnvelope, TValidation, TOut>(
+        BksTransactionalExecutor<TEnvelope, TValidation, TOut> executor, TEnvelope envelope, BksResult<TOut> failure, CancellationToken ct)
+        where TEnvelope : BksTransactionEnvelope<TOut>
     {
         var cause = failure.Errors[0];
         if (!ShouldCompensate(cause))
@@ -45,18 +43,18 @@ internal sealed class ActionGateway(
         }
 
         var live = ct.IsCancellationRequested ? CancellationToken.None : ct;
-        BksResult<T> cancelled;
+        BksResult<TOut> cancelled;
         try
         {
-            var call = Bind<T>(BksAction.Cancel, message(cause));
-            cancelled = call.Checked(await cancel(cause, call.Call, live).ConfigureAwait(false));
+            var call = Bind<TOut>(BksAction.Cancel, envelope.ToCancelMessage(cause));
+            cancelled = call.Checked(await executor.CancelThroughAsync(envelope, cause, call.Call, live).ConfigureAwait(false));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            cancelled = BksResult<T>.Failure(TransactionErrors.CompensationFailed());
+            cancelled = BksResult<TOut>.Failure(TransactionErrors.CompensationFailed());
         }
 
-        return cancelled.IsSuccess ? failure : BksResult<T>.Failure([.. failure.Errors, TransactionErrors.CompensationFailed()]);
+        return cancelled.IsSuccess ? failure : BksResult<TOut>.Failure([.. failure.Errors, TransactionErrors.CompensationFailed()]);
     }
 
     /// <summary>Amarra a action à sua chamada: guarda o uso, compõe a máscara, abre o span, chama o runner e traduz a resposta.</summary>
@@ -70,7 +68,7 @@ internal sealed class ActionGateway(
                 return BksResult<T>.Failure(TransactionErrors.SecondCall(action));
             }
 
-            var shape = ActionMask.Compose(action, row.WritesLog, row.RuleInSpt);
+            var shape = ActionMask.Compose(action, row);
             if (!shape.IsSuccess)
             {
                 return BksResult<T>.Failure(shape.Errors);
@@ -78,7 +76,7 @@ internal sealed class ActionGateway(
 
             using var activity = TransactionTelemetry.StartSpt(row.SptName, action);
             var ran = await runner.RunAsync(CallOf(action, shape.Value!, message), ct).ConfigureAwait(false);
-            var replied = ran.IsSuccess ? await RepliedAsync<T>(action, ran.Value!, ct).ConfigureAwait(false) : BksResult<T>.Failure(ran.Errors);
+            var replied = ran.IsSuccess ? await TranslateReplyAsync<T>(action, ran.Value!, ct).ConfigureAwait(false) : BksResult<T>.Failure(ran.Errors);
             if (!replied.IsSuccess)
             {
                 TransactionTelemetry.MarkFailure(activity);
@@ -88,11 +86,11 @@ internal sealed class ActionGateway(
         });
     }
 
-    private async Task<BksResult<T>> RepliedAsync<T>(BksAction action, SptOutcome outcome, CancellationToken ct)
+    private async Task<BksResult<T>> TranslateReplyAsync<T>(BksAction action, SptOutcome outcome, CancellationToken ct)
     {
         Record(action, outcome);
         var violations = await OutputViolationsAsync(action, outcome, ct).ConfigureAwait(false);
-        return violations.Count > 0 ? BksResult<T>.Failure(violations) : SptReply.Translate<T>(action, row.WritesLog, outcome);
+        return violations.Count > 0 ? BksResult<T>.Failure(violations) : SptReply.Translate<T>(action, row, outcome);
     }
 
     private SptCall CallOf(BksAction action, ActionShape shape, BksActionMessage message) => new(

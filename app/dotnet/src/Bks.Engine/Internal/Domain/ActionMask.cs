@@ -12,7 +12,7 @@ internal static class ActionMask
     private const BksAction Transitioners = BksAction.Execute | BksAction.Confirm | BksAction.Cancel;
 
     /// <summary>A forma da chamada da action; duas transicionadoras na mesma máscara recusam com <c>40006</c>.</summary>
-    public static BksResult<ActionShape> Compose(BksAction action, bool writesLog, bool ruleInSpt)
+    public static BksResult<ActionShape> Compose(BksAction action, CatalogEntry row)
     {
         if (BitOperations.PopCount((uint)(action & Transitioners)) > 1)
         {
@@ -21,9 +21,9 @@ internal static class ActionMask
         }
 
         var transitions = (action & Transitioners) != 0;
-        var mask = (int)action | (writesLog && transitions ? Register : 0);
+        var mask = (int)action | (row.WritesLog && transitions ? Register : 0);
         var (expected, target) = StatesOf(action & Transitioners);
-        return BksResult<ActionShape>.Success(new ActionShape(mask, expected, target, ContextOf(ruleInSpt)));
+        return BksResult<ActionShape>.Success(new ActionShape(mask, expected, target, ContextOf(row.RuleInSpt)));
     }
 
     private static (string? Expected, string? Target) StatesOf(BksAction transition) => transition switch

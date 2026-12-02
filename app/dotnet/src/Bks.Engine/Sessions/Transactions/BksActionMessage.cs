@@ -1,13 +1,12 @@
 using System;
 using System.Text.Json;
+using Bks.Engine.Internal.Contract;
 
 namespace Bks.Engine.Sessions.Transactions;
 
 /// <summary>A mensagem de uma action, que o motor serializa uma vez e leva à <c>spt</c> e ao log.</summary>
 public sealed class BksActionMessage
 {
-    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
-
     private string? _json;
 
     private BksActionMessage(object body) => Body = body;
@@ -36,7 +35,7 @@ public sealed class BksActionMessage
         return new BksActionMessage(body);
     }
 
-    internal string ToJson() => _json ??= JsonSerializer.Serialize(Body, Body.GetType(), Web);
+    internal string ToJson() => _json ??= JsonSerializer.Serialize(Body, Body.GetType(), EngineJson.Web);
 
     private static bool IsEnvelope(Type type)
     {

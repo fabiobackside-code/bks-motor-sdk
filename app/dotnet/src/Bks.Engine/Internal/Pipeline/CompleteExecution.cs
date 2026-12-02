@@ -7,6 +7,7 @@ using Bks.Engine.Diagnostics;
 using Bks.Engine.Extensibility;
 using Bks.Engine.Hosting;
 using Bks.Engine.Internal.Contract;
+using Bks.Engine.Internal.Domain;
 using Bks.Engine.Internal.Ports;
 using Bks.Engine.Sessions.Results;
 using Bks.Engine.Sessions.Transactions;
@@ -30,19 +31,19 @@ internal sealed class CompleteExecution(
         var admitted = Admit<TIn, TOut>(request);
         if (!admitted.IsSuccess)
         {
-            return Reported(activity, BksResult<TOut>.Failure(admitted.Errors));
+            return Report(activity, BksResult<TOut>.Failure(admitted.Errors));
         }
 
         try
         {
             var prepared = await PrepareAsync(request, admitted.Value!, ct).ConfigureAwait(false);
             var result = prepared.IsSuccess ? await RunExecutorAsync(prepared.Value!, ct).ConfigureAwait(false) : BksResult<TOut>.Failure(prepared.Errors);
-            return Reported(activity, result);
+            return Report(activity, result);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             TransactionTelemetry.TagException(exception);
-            return Reported(activity, BksResult<TOut>.Failure(TransactionErrors.Unexpected()));
+            return Report(activity, BksResult<TOut>.Failure(TransactionErrors.Unexpected()));
         }
         finally
         {
@@ -72,7 +73,7 @@ internal sealed class CompleteExecution(
     private async Task<BksResult<Prepared<TIn, TOut>>> PrepareAsync<TIn, TOut>(
         ExecutionRequest<TIn> request, Admission<TIn, TOut> admission, CancellationToken ct)
     {
-        var row = await AuthorizedRowAsync(request, ct).ConfigureAwait(false);
+        var row = await AuthorizeAndReadCatalogAsync(request, ct).ConfigureAwait(false);
         if (!row.IsSuccess)
         {
             return BksResult<Prepared<TIn, TOut>>.Failure(row.Errors);
@@ -93,7 +94,7 @@ internal sealed class CompleteExecution(
             : BksResult<Prepared<TIn, TOut>>.Failure(claimed.Errors);
     }
 
-    private async Task<BksResult<CatalogEntry>> AuthorizedRowAsync<TIn>(ExecutionRequest<TIn> request, CancellationToken ct)
+    private async Task<BksResult<CatalogEntry>> AuthorizeAndReadCatalogAsync<TIn>(ExecutionRequest<TIn> request, CancellationToken ct)
     {
         var authorized = await ports.Authorizer.AuthorizeAsync(request.Identity, request.Code, CompleteMask, ct).ConfigureAwait(false);
         if (!authorized.IsSuccess || !authorized.Value)
@@ -188,19 +189,19 @@ internal sealed class CompleteExecution(
         Mode = BksExecutionMode.Complete,
     };
 
-    private BksResult<TOut> Reported<TOut>(Activity? activity, BksResult<TOut> result)
+    private BksResult<TOut> Report<TOut>(Activity? activity, BksResult<TOut> result)
     {
         if (result.IsSuccess)
         {
             return result;
         }
 
-        var reported = WithReportable(result);
+        var reported = AddReportable(result);
         TransactionTelemetry.RecordFailure(activity, reported.Errors);
         return reported;
     }
 
-    private BksResult<TOut> WithReportable<TOut>(BksResult<TOut> failure) =>
+    private BksResult<TOut> AddReportable<TOut>(BksResult<TOut> failure) =>
         failure.Errors.Any(error => error.Type == BksErrorType.Business)
             ? failure
             : BksResult<TOut>.Failure([.. failure.Errors, Reportable()]) with { TransactionId = failure.TransactionId };
