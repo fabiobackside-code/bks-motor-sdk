@@ -1,5 +1,4 @@
 using System;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Bks.Engine.Extensibility;
@@ -85,9 +84,7 @@ public abstract class IdempotencyCacheConformance
         Assert.NotEmpty(found.Errors);
     }
 
-    /// <summary>A consulta que o motor monta; o construtor não é público, porque só o motor a cria.</summary>
+    /// <summary>A consulta que o motor monta para a chave.</summary>
     protected static BksIdempotencyLookup LookupOf(string tenant, string channel, string key, string code) =>
-        (BksIdempotencyLookup)typeof(BksIdempotencyLookup)
-            .GetConstructor(BindingFlags.NonPublic | BindingFlags.Instance, [typeof(string), typeof(string), typeof(string), typeof(string)])!
-            .Invoke([tenant, channel, key, code]);
+        new(tenant, channel, key, code);
 }

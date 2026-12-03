@@ -123,7 +123,9 @@ Cobre do PRD:
     - falha: o cache está fora do ar. Exceção lançada pelo cache conta como falha, exceto o
       cancelamento da chamada, que segue sendo relançado. *(autor, 2026-12-02)*
 17. `BksIdempotencyLookup` traz o que identifica a chave: `TenantId`, `Channel`, `IdempotencyKey` e
-    `TransactionCode`. É `sealed record`, criado só pelo motor.
+    `TransactionCode`. É `sealed record`, com construtor público que recusa argumento nulo. O motor
+    monta a consulta de cada chamada e nunca aceita uma vinda de fora; o construtor público serve a
+    quem testa o próprio cache. *(autor, 2026-12-03)*
 18. `BksIdempotencyEntry` só expressa desfecho final, por duas fábricas: `Succeeded(long? transactionId,
     string rawData)` e `Failed(long? transactionId, BksError error)`. Não há como o cache responder
     "em andamento" nem "aguardando decisão": esses estados vão sempre ao banco. `rawData` é o texto JSON
@@ -238,7 +240,7 @@ Cobre do PRD:
 | Tipo | Onde | Forma |
 |---|---|---|
 | `IBksIdempotencyCache` | `Bks.Engine.Extensibility` | interface pública, uma operação `FindAsync` |
-| `BksIdempotencyLookup` | `Bks.Engine.Extensibility` | `sealed record`, construtor `internal` |
+| `BksIdempotencyLookup` | `Bks.Engine.Extensibility` | `sealed record`, construtor público com os quatro campos |
 | `BksIdempotencyEntry` | `Bks.Engine.Extensibility` | `sealed record`, duas fábricas, `IsSuccess`, `TransactionId`, `RawData`, `Error` |
 | `AddBksIdempotencyCache<TCache>(bool critical = false)` | `Bks.Engine.Hosting` | extensão de `IServiceCollection` |
 | `BksErrorCodes.ExecutionInProgress`, `CriticalIdempotencyCacheFailed` | `Bks.Engine.Sessions.Results` | constantes |

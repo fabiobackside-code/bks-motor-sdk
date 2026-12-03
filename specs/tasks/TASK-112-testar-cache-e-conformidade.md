@@ -25,9 +25,8 @@ do Npgsql. Os testes novos levaram a soma acima do `max_connections` de 100 do c
 `AdapterTestKit.EngineConnectionString` passou a fechar a ociosa em 5 s, com poda a cada 1 s. O motor não
 mudou.
 
-Ponto para o autor: o construtor de `BksIdempotencyLookup` não é público, e quem copia a suíte de
-conformidade não consegue montar a consulta. A suíte usa reflexão no construtor interno. A alternativa é
-tornar o construtor público, o que muda a superfície aprovada.
+O construtor de `BksIdempotencyLookup` virou público por decisão do autor em 2026-12-03, emenda da regra 17.
+A suíte de conformidade passou a montar a consulta pelo construtor, sem reflexão.
 
 ---
 

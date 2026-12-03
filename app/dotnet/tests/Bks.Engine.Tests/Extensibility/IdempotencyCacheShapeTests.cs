@@ -28,14 +28,32 @@ public sealed class IdempotencyCacheShapeTests
     }
 
     [Fact]
-    public void Lookup_IsASealedRecord_WithoutPublicConstructor_CarryingTheKeyAndTheCode()
+    public void Lookup_IsASealedRecord_WithAPublicConstructor_CarryingTheKeyAndTheCode()
     {
         var lookup = EngineType(LookupTypeName);
 
         Assert.True(lookup.IsSealed && IsRecord(lookup), "BksIdempotencyLookup deve ser sealed record");
-        Assert.Empty(lookup.GetConstructors(BindingFlags.Public | BindingFlags.Instance));
+        var constructor = Assert.Single(lookup.GetConstructors(BindingFlags.Public | BindingFlags.Instance));
+        Assert.Equal([typeof(string), typeof(string), typeof(string), typeof(string)],
+            constructor.GetParameters().Select(parameter => parameter.ParameterType));
         Assert.All(new[] { "TenantId", "Channel", "IdempotencyKey", "TransactionCode" }, name =>
             Assert.Equal(typeof(string), lookup.GetProperty(name)?.PropertyType));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Lookup_RefusesANullArgument(int position)
+    {
+        var arguments = new object?[] { "acme", "wallet", "k-1", "SAMPLE.NOTE" };
+        arguments[position] = null;
+        var constructor = Assert.Single(EngineType(LookupTypeName).GetConstructors(BindingFlags.Public | BindingFlags.Instance));
+
+        var thrown = Assert.Throws<TargetInvocationException>(() => constructor.Invoke(arguments));
+
+        Assert.IsType<ArgumentNullException>(thrown.InnerException);
     }
 
     [Fact]

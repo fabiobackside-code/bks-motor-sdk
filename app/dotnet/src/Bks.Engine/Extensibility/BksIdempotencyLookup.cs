@@ -1,10 +1,17 @@
+using System;
+
 namespace Bks.Engine.Extensibility;
 
 /// <summary>O que identifica a chave na consulta ao cache.</summary>
 public sealed record BksIdempotencyLookup
 {
-    internal BksIdempotencyLookup(string tenantId, string channel, string idempotencyKey, string transactionCode)
+    /// <summary>A consulta de uma chave; o canal pode ser vazio, nenhum argumento pode ser nulo.</summary>
+    public BksIdempotencyLookup(string tenantId, string channel, string idempotencyKey, string transactionCode)
     {
+        ArgumentNullException.ThrowIfNull(tenantId);
+        ArgumentNullException.ThrowIfNull(channel);
+        ArgumentNullException.ThrowIfNull(idempotencyKey);
+        ArgumentNullException.ThrowIfNull(transactionCode);
         TenantId = tenantId;
         Channel = channel;
         IdempotencyKey = idempotencyKey;

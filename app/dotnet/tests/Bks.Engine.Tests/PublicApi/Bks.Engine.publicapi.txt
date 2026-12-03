@@ -83,6 +83,7 @@ F:Bks.Engine.Sessions.Transactions.BksAction.Validate
 F:Bks.Engine.Sessions.Transactions.BksExecutionMode.Complete
 M:Bks.Engine.Extensibility.BksIdempotencyEntry.Failed(System.Nullable{System.Int64},Bks.Engine.Sessions.Results.BksError)
 M:Bks.Engine.Extensibility.BksIdempotencyEntry.Succeeded(System.Nullable{System.Int64},System.String)
+M:Bks.Engine.Extensibility.BksIdempotencyLookup.#ctor(System.String,System.String,System.String,System.String)
 M:Bks.Engine.Extensibility.BksSecret.#ctor(System.String)
 M:Bks.Engine.Extensibility.BksSecret.Reveal
 M:Bks.Engine.Extensibility.BksSecret.ToString

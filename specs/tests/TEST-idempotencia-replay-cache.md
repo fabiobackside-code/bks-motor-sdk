@@ -309,7 +309,7 @@ A lista aprovada em `PublicApi/` ganha `IBksIdempotencyCache`, `BksIdempotencyLo
 ```gherkin
 Then  BksIdempotencyEntry é sealed record, só com as fábricas Succeeded e Failed
 And   Failed exige erro não nulo, e Succeeded exige rawData não vazio
-And   BksIdempotencyLookup não tem construtor público
+And   BksIdempotencyLookup tem um construtor público, com os quatro campos, que recusa argumento nulo
 ```
 
 **Critérios de aceite cobertos:** `CA-16`, `CA-26`.
