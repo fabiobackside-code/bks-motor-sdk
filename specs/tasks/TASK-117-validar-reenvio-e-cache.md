@@ -12,7 +12,10 @@ relacionada: [ADR-040, ADR-048, ADR-054]
 **Método semântico alvo:** Verify — suíte
 **Agente:** implementador
 **Dependências:** TASK-116
-**Status:** Pendente
+**Status:** Concluída em 2026-12-03. `dotnet build Bks.Engine.slnx --no-incremental` com
+`0 Aviso(s) · 0 Erro(s)`; `dotnet test` com `total: 711 · falhou: 0 · concluído com êxito: 711 ·
+ignorados: 0`. Rastreabilidade conferida: os critérios `CA-01` a `CA-31` têm cenário verde ou inspeção
+registrada. Os cenários 1 a 27 foram cobertos pelas TASKs 106 a 116, e o 28 por esta validação.
 
 ---
 
@@ -38,10 +41,10 @@ Build com `0 Aviso(s) · 0 Erro(s)`; suíte sem falha nem ignorado.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 28
-- [ ] Os testes que já existiam seguem verdes, exceto o vermelho previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 28
+- [x] Os testes que já existiam seguem verdes, exceto o vermelho previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

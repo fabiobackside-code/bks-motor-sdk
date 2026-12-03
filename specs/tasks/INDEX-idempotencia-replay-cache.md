@@ -6,7 +6,7 @@ relacionada: [ADR-040, ADR-041, ADR-048, ADR-053, ADR-054, ADR-059]
 **Feature:** `specs/features/FEAT-idempotencia-replay-cache.md`, regras 1 a 41
 **Test Spec:** `specs/tests/TEST-idempotencia-replay-cache.md`, cenários 1 a 28 e bordas `E1` a `E6`
 **TASKs:** 106 a 117
-**Status:** Aprovado em 2026-12-02
+**Status:** Concluído em 2026-12-03: TASKs 106 a 117 feitas, com build sem cache com `0 Aviso(s) · 0 Erro(s)` e `total: 711 · falhou: 0 · concluído com êxito: 711 · ignorados: 0`. Aprovado em 2026-12-02
 
 ---
 

@@ -5,7 +5,7 @@ relacionada: [ADR-040, ADR-041, ADR-048, ADR-049, ADR-053, ADR-054, ADR-019, ADR
 
 - **Bounded Context:** Execução de transação, na etapa da chave de idempotência: o reenvio de uma chave
   já usada e o cache que o consumidor põe na frente do banco
-- **Status:** Aprovada em 2026-12-02, com o ponto do código de outra transação decidido pelo autor (regra 39)
+- **Status:** Concluída em 2026-12-03, pelas TASKs 106 a 117, com build sem cache com `0 Aviso(s) · 0 Erro(s)` e `total: 711 · falhou: 0 · concluído com êxito: 711 · ignorados: 0`. Aprovada em 2026-12-02, com o ponto do código de outra transação decidido pelo autor (regra 39)
 - **Projeto:** bks-motor-sdk
 - **Marco do PRD (documento de requisitos do produto):** `F2`. É a parte 4b da FEAT (especificação de
   feature) de transação: depois da execução com compensação, já entregue, e antes da parte de executar
