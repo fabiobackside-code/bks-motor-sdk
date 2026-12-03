@@ -3,259 +3,131 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-02, T-11 em curso: a FEAT de reenvio e cache aprovada, TASKs 106 a 111
-> concluídas, TASK-112 em andamento com quatro falhas não previstas no `ErrorMappingTests`
+> Última atualização: 2026-12-03, T-11 concluída: reenvio e cache entregues, TASKs 106 a 117, suíte
+> verde com 711 testes
 ---
 
 ## Em uma frase
 
-**O motor conduz a transação inteira no PostgreSQL, com compensação, e a suíte está toda verde.** A base
-chama o `Cancel` quando algo falha depois do `Execute`, inclusive numa exceção, confere a saída contra o
-`output_schema` e recusa a corrida na mesma chave com `40008`. O schema é lido sem bloquear a thread, e todo
-`await` do motor leva `ConfigureAwait(false)`. A linha do catálogo é tipo de domínio, a compensação corre
-sem função de ordem superior e o motor tem uma instância só de opções de JSON. O SQL do motor compara estado por constante, tem um bloco por transição no log e devolve no `50500` a
-rotina e a linha que falharam. O trace mostra a transação por etapa, com um span por chamada de
-`spt`. O caminho da sessão ao runner tem 6 métodos do motor, documentado salto a salto no
-`ARCHITECTURE.md`, e nenhum método do runner ou do batimento passa de 30 linhas. A API de exemplo tem as
-seis transações dos três domínios, com o `sql/` delas provado pela suíte, e a suíte agora exercita os
-tipos reais do exemplo. O exemplo lê a data de referência de um provedor, não mostra a senha no texto do
-tipo, roda o `crypt` também sem conta e grava o `confirmed` sempre explícito. A TASK-087 validou a execução de ponta a ponta, e a 4a está concluída. A emenda dela, aprovada em
-2026-12-01, corrigiu o que a 4a entregou diferente das decisões e aplicou o backlog antes da 4b: as TASKs
-088 a 105 estão feitas, e a FEAT e o TEST estão concluídos.
+**O motor conduz a transação inteira no PostgreSQL, com compensação e reenvio, e a suíte está toda
+verde.** O reenvio de uma chave concluída devolve a resposta da primeira chamada, igual e sem marca, sem
+chamar o executor nem a `spt`. A chave em andamento ou aguardando decisão recusa com `40010`, e o `40008`
+fica para a corrida e para a chave de outro código. O consumidor pode pôr um cache na frente do banco, que
+o motor só lê: o cache não crítico que falha segue pelo banco, e o crítico recusa com `50301`. A falha do
+cache vai ao span sem a mensagem. A API de exemplo tem um cache em memória, desligado por padrão, e a suíte
+de conformidade do cache é código que o consumidor copia. A base chama o `Cancel` quando algo falha depois
+do `Execute`, confere a saída contra o `output_schema`, e o trace mostra a transação por etapa.
 
 ---
 
 ## Fase atual
 
-**Emenda da 4a concluída em 2026-12-02: TASKs 088 a 105. Build sem cache com `0 Aviso(s) · 0 Erro(s)` e
-`total: 644 · falhou: 0 · concluído com êxito: 644 · ignorados: 0`. CONTEXT v24 consolidado. Próximo: a T-10.**
-
-### Emenda da 4a: o concluído
-
-Concluído, com build `0 Aviso(s) · 0 Erro(s)` em cada task:
+**T-11 concluída em 2026-12-03: FEAT de reenvio e cache, TASKs 106 a 117. Build sem cache com
+`0 Aviso(s) · 0 Erro(s)` e `total: 711 · falhou: 0 · concluído com êxito: 711 · ignorados: 0`. Próximo: a
+T-12.**
 
 | TASK | Entrega | Testes ao fim |
 |---|---|---|
-| 088 | códigos de teste em `629xx` e a guarda da faixa do exemplo | 459 · 0 falhas |
-| 089 | testes das constantes, do número solto e do `PostgreSqlConnection.Of`, em vermelho | 545 · 75 previstas |
-| 090 | `BksErrorCodes` com 35 constantes, fábricas nas constantes, `Of` no lugar dos casts | 545 · 0 |
-| 091 | testes da exceção que compensa e do `50203`, em vermelho | 552 · 7 previstas |
-| 092 | exceção depois do `Execute` compensa com `50002`; cancelamento causa `50203` | 553 · 0 |
-| 093 | testes da origem `Application`, da fonte da `spt` e do `From<T>`, em vermelho | 565 · 5 previstas |
-| 094 | `Application = 5`, `BksError.Declared` com a fonte da `spt`, `From<T>` | 565 · 0 |
-| 095 | testes do schema assíncrono, da guarda de `ConfigureAwait` e da variância, em vermelho | 581 · 6 previstas |
-| 096 | `SchemaReader.ReadAsync` sem bloqueio, batimento assíncrono, `ConfigureAwait(false)` nos 46 `await`, `ITransactionBinding` sem `in` | 581 · 0 |
-| 097 | testes da forma interna, em vermelho; o teto de 30 linhas mede a árvore inteira | 589 · 6 previstas |
-| 098 | `CatalogEntry` em `Internal/Domain/`, compensação sem `Func`, nomes de verbo, `EngineJson.Web` | 589 · 0 |
-| 099 | testes do SQL do motor e da forma das rotinas, em vermelho; orçamento de comentário no SQL | 614 · previstas |
-| 100 | constantes de estado, um bloco por transição, `p_rows` no lugar da variável só escrita, `routine` no `50500`, erro do `Cancel` nas amostras | 614 · 0 |
-| 101 | testes da API de exemplo, em vermelho; a suíte referencia o projeto do exemplo | 644 · 20 previstas |
-| 102 | API de exemplo: data do provedor, `PasswordInput` classe, `crypt` sem conta, `confirmed` sem padrão, `CHECK` do médico, `spt` no template, tipos de validação, `KeyOf` | 644 · 0 |
-| 103 | 173 linhas de comentário da suíte em português | 644 · 0 |
-| 104 | documentação: códigos com constante, doze guardas, porquês do SQL, notas de redação nos `ADR-056` e `057` | 644 · 0 |
-| 105 | validação de ponta a ponta; FEAT, TEST e índice concluídos | 644 · 0 |
+| 106 a 111 | tipos do cache, código na consulta da chave, origem no erro gravado, reenvio pelo banco, etapa `[20]` extraída | 684 · 0 |
+| 112 | cache de teste, cenários do cache e da telemetria, suíte de conformidade; o pool de teste fecha a ociosa em 5 s | 704 · 11 previstas |
+| 113 | o cache na etapa da chave, `50301`, telemetria sem mensagem; teste de cem rodadas da corrida corrigido | 708 · 0 |
+| 114 | a `IInFlightMark` sai | 709 · 0 |
+| 115 | cache em memória na API de exemplo, `.http` com reenvio, README do exemplo | 711 · 0 |
+| 116 | README e `ARCHITECTURE.md` do motor e README do SQL; guarda de escrita com 0 achados | 711 · 0 |
+| 117 | validação; `CA-01` a `CA-31` cobertos; FEAT, TEST e índice concluídos | 711 · 0 |
 
-Agora: T-10 a T-15, as FEATs 4b, 4c, 4d e a de telemetria, até o 1.0.0. Antes dela, a
-**implementação da 4a, `FEAT-transacao-executor`: TASKs 059 a 087, todas as 29 concluídas.** Verificações de
-2026-11-23 e 2026-11-24, com o Docker no ar:
-
-```
-depois da TASK-073:
-dotnet test Bks.Engine.slnx → total: 406 · falhou: 20 · ignorados: 0  (18 do adaptador e os 2 do cenário 58)
-
-depois da TASK-074:
-dotnet build Bks.Engine.slnx → 0 Aviso(s) · 0 Erro(s)
-dotnet test Bks.Engine.slnx → total: 406 · falhou: 2 · ignorados: 0  (o segundo bloco do cenário 58)
-
-com o kit da TASK-075, ainda sem os testes dela:
-dotnet build Bks.Engine.slnx → 0 Aviso(s) · 0 Erro(s)
-dotnet test Bks.Engine.slnx → total: 406 · falhou: 2 · ignorados: 0
-
-depois da TASK-075, em 2026-11-24:
-dotnet build Bks.Engine.slnx → 0 Aviso(s) · 0 Erro(s)
-dotnet test Bks.Engine.slnx → total: 432 · falhou: 3 · ignorados: 0  (os 2 do cenário 58 e o cenário 19)
-
-depois da TASK-076, com o cenário 19 mudado no TEST:
-dotnet build Bks.Engine.slnx → 0 Aviso(s) · 0 Erro(s)
-dotnet test Bks.Engine.slnx → total: 432 · falhou: 2 · ignorados: 0  (os 2 do cenário 58)
-
-depois da TASK-077:
-dotnet build Bks.Engine.slnx → 0 Aviso(s) · 0 Erro(s)
-dotnet test Bks.Engine.slnx → total: 444 · falhou: 13 · ignorados: 0  (os 2 do cenário 58 e 11 dos 12 novos)
-
-depois da TASK-078:
-dotnet build Bks.Engine.slnx → 0 Aviso(s) · 0 Erro(s)
-dotnet test Bks.Engine.slnx → total: 444 · falhou: 0 · ignorados: 0
-
-depois da TASK-079:
-dotnet build Bks.Engine.slnx → 0 Aviso(s) · 0 Erro(s)
-dotnet test Bks.Engine.slnx → total: 448 · falhou: 3 · ignorados: 0  (os 2 de spans do cenário 50 e a guarda de superfície aprovada)
-
-depois da TASK-080:
-dotnet build Bks.Engine.slnx → 0 Aviso(s) · 0 Erro(s)
-dotnet test Bks.Engine.slnx → total: 448 · falhou: 0 · ignorados: 0
-
-depois da TASK-081:
-dotnet build Bks.Engine.slnx → 0 Aviso(s) · 0 Erro(s)
-dotnet test Bks.Engine.slnx → total: 454 · falhou: 3 · ignorados: 0  (os saltos e a seção do cenário 48, e o teto do 49)
-
-depois da TASK-082:
-dotnet build Bks.Engine.slnx → 0 Aviso(s) · 0 Erro(s)
-dotnet test Bks.Engine.slnx → total: 454 · falhou: 0 · ignorados: 0
-
-depois da TASK-083:
-dotnet build Bks.Engine.slnx → 0 Aviso(s) · 0 Erro(s)
-dotnet test Bks.Engine.slnx → total: 458 · falhou: 4 · ignorados: 0  (cenários 51 e 66 e a borda E17: a sql/ da API de exemplo não existe)
-
-depois da TASK-084:
-dotnet build Bks.Engine.slnx → 0 Aviso(s) · 0 Erro(s)
-dotnet test Bks.Engine.slnx → total: 458 · falhou: 0 · ignorados: 0
-```
-
-As TASKs 061, 066 e 069 passaram na segunda tentativa do LOOP-4, a 074 na terceira, e as demais na
-primeira; as tentativas falhas estão em `sessions/2026-11-23-loop.md`.
+As verificações da 4a e da emenda dela, TASKs 059 a 105, estão nas entradas do `JOURNAL.md` de
+2026-11-23 a 2026-12-02.
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | **v24**, rascunho, de 2026-12-02; registra a emenda da 4a entregue; nenhuma pergunta em aberto |
-| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, 27 tarefas em seis fases; T-00 a T-08 concluídas |
-| PRD (documento de requisitos do produto) | **v14**, rascunho, de 2026-12-01, sobre o CONTEXT v22; ganha `RN50`, as constantes de código, e `NF38`, o recurso assíncrono; o recorte em FEATs não muda |
+| CONTEXT | **v24**, rascunho, de 2026-12-02; **defasado** pela FEAT de reenvio e cache e pelas TASKs 106 a 117 |
+| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`, 27 tarefas em seis fases; T-00 a T-11 concluídas |
+| PRD (documento de requisitos do produto) | **v14**, rascunho, de 2026-12-01, sobre o CONTEXT v22 |
 | FEAT das guardas | **concluída**: TASKs 001 a 028 |
 | FEAT de composição e sessão | **concluída**: TASKs 029 a 042 |
-| FEAT de esquema SQL | **concluída**: TASKs 043 a 058; as mudanças da 4a entraram pelas TASKs 059 e 060 |
-| FEAT 4a, executor e caminho feliz | **concluída em 2026-11-24**, e com a emenda em 2026-12-02: TASKs 059 a 105; índices em `specs/tasks/INDEX-transacao-executor.md` e `INDEX-correcoes-4a.md` |
-| Emenda da 4a | **concluída em 2026-12-02**, aprovada em 2026-12-01: regras 85 a 120, `CA-83` a `CA-118`, cenários 67 a 96, bordas `E21` a `E27`; TASKs 088 a 105; índice em `specs/tasks/INDEX-correcoes-4a.md` |
-| FEATs 4b, 4c e 4d | a especificar; a 4c herda o modo pendente que exige log e o estorno de linha de log sem chave |
+| FEAT de esquema SQL | **concluída**: TASKs 043 a 058 |
+| FEAT 4a, executor e caminho feliz | **concluída**, com a emenda: TASKs 059 a 105 |
+| FEAT de reenvio e cache | **concluída em 2026-12-03**: TASKs 106 a 117; índice em `specs/tasks/INDEX-idempotencia-replay-cache.md` |
+| FEATs 4c e 4d | a especificar; a 4c herda o modo pendente que exige log e o estorno de linha de log sem chave |
 | FEATs de telemetria e de publicação e documentação | a especificar |
 
 ---
 
 ## O que trava
 
-### Revisão do canônico e do PRD
+### Canônico defasado
 
-O CONTEXT v24 e o PRD v14 estão em rascunho, à espera da revisão do autor.
+O CONTEXT v24 é anterior à FEAT de reenvio e cache, ao TEST dela, ao índice e às TASKs 106 a 117, todos
+em `specs/`. Quem destrava é o `/bks:canonize`. O CONTEXT v24 e o PRD v14 seguem em rascunho, à espera
+da revisão do autor.
 
 ### Parecer de manutenibilidade: as três aplicações em Atenção
 
-O `/bks:maintainability` de 2026-12-01, sobre o `23d1ffc`, usou o repertório BKS 1.0.0 do kit como régua.
-O código das três aplicações é o mesmo de 24/11, e toda a diferença vem da régua:
-
-| Aplicação | 24/11 | 01/12 | Faixa | Confiança | Meta de 85 |
-|---|---|---|---|---|---|
-| `bks-engine`, componente | 61,0 | 58,5 | Atenção | Média, 7 de 12 eixos | 86,5 com as ações 1 a 8 |
-| `bks-engine-sample-api`, API | 69,5 | 65,0 | Atenção | Alta, 9 de 11 | 86,0 com as ações 1 a 8 |
-| `bks-sql`, scripts SQL | 64,5 | 64,5 | Atenção | Alta, 7 de 11 | 86,5 com as ações 1 a 6 |
-
-O backlog aprovado, `outputs/maintainability/backlog-1.0.0.md`, põe cada ação numa classe: antes da 4b,
-junto da FEAT que muda o código, no F5 ou fora. Todas seguem a régua sem custo de desempenho nem abstração
-nova. O que entra antes da 4b vai para a emenda da 4a. As projeções são do avaliador; quem confirma é a
+O `/bks:maintainability` de 2026-12-01, sobre o `23d1ffc`, deu `bks-engine` 58,5,
+`bks-engine-sample-api` 65,0 e `bks-sql` 64,5, os três na faixa Atenção. O backlog aprovado,
+`outputs/maintainability/backlog-1.0.0.md`, põe cada ação numa classe. A coluna "antes da 4b" entrou na
+emenda da 4a, e as ações `C11` e `C13`, na FEAT de reenvio e cache. Quem confirma as projeções é a
 avaliação final, a T-21.
 
 ### Fora do repositório, com o autor
 
-As divergências entre as skills e o motor foram aplicadas, conforme `outputs/run/divergencias-kit.md`.
-Ficam com o autor:
-- **`prj-bks-kit`:** o merge de `feat/repertorio-bks` e `feat/txc-motor` na `main` e o push; o
-  classificador do modo automático recusou o merge na `main`. O eval `claude plugin eval . --case
-  'dotnet-*'` não rodou por aqui, porque a autenticação falhou com "Invalid API key"; roda pelo terminal
-  do autor.
+- **`prj-bks-kit`:** o merge de `feat/repertorio-bks` e `feat/txc-motor` na `main` e o push; o eval
+  `claude plugin eval . --case 'dotnet-*'` roda pelo terminal do autor.
 - **Limpeza:** apagar `X:\pip-tmp2\claude-eval-scH8Wl` e
-  `prj-bks-kit\evals\results\2026-12-01T13-23-29-496Z`, que o guarda de escrita não deixou remover.
+  `prj-bks-kit\evals\results\2026-12-01T13-23-29-496Z`.
 - **`bks-harness`:** o commit `24dafd9` está em `dev-v1`, na versão 3.1.0; o push é do autor.
-- **NQuantic:** o `app/dotnet/nq-sdk/ARCHITECTURE.md` foi corrigido, com 39 tipos públicos e três
-  arquivos de composição, e ficou sem commit, ao lado de mudanças do autor no `STATUS.md` e no
-  `JOURNAL.md` dele. O eval `txc-record` da `nqsdk` parte de uma premissa que a 4.0.0 mudou.
+- **NQuantic:** o `app/dotnet/nq-sdk/ARCHITECTURE.md` corrigido ficou sem commit, ao lado de mudanças do
+  autor no `STATUS.md` e no `JOURNAL.md` dele.
 - **claude.ai:** a cópia sincronizada da `bks-dotnet-solutions` foi movida para
-  `X:/Claude/skills-archive/2026-12-01/synced/`. Se ela continuar nas configurações de skills do
-  claude.ai, volta na próxima sincronização.
-- **Plugin `bks`:** foi atualizado de 1.1.1 para 1.3.0 e só vale depois de reiniciar o Claude Code.
+  `X:/Claude/skills-archive/2026-12-01/synced/`; volta se continuar nas configurações do claude.ai.
 
 ### Docker para a suíte SQL
 
-Os testes de `Sql/` e do adaptador sobem `postgres:18-alpine` pelo Testcontainers. Sem o Docker Desktop no
-ar, 174 dos 581 testes caem com `DockerUnavailableException`, e o G2 do LOOP-4 não tem como ser verificado.
-O Docker Desktop não sobe sozinho com o Windows; em 2026-12-02 foi iniciado à mão.
+Os testes de `Sql/`, do adaptador e de ponta a ponta sobem `postgres:18-alpine` pelo Testcontainers. Sem o
+Docker Desktop no ar, eles caem com `DockerUnavailableException`, e o G2 do LOOP-4 não tem como ser
+verificado. O Docker Desktop não sobe sozinho com o Windows.
+
+### Hooks do kit
+
+- O `dod_docs.py` procura README e ARCHITECTURE pelo nome no `git status --porcelain`, e uma pasta inteira
+  fora do git aparece como uma linha só. A correção no kit é `git status --porcelain -uall`.
+- O guarda de escrita recusa tipo público novo enquanto o README e o ARCHITECTURE não forem tocados na
+  mesma entrega; documente antes de criar o arquivo.
+- O guarda de segredo recusa comando de shell que contém um ponto seguido de `Key` ou `key`, como o nome
+  do atributo de span da chave, porque lê isso como arquivo de chave. Passe código assim por script num
+  arquivo.
 
 ### Harvest pendente
 
-O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, segundo o `harvest.py stale` de
-2026-11-17. Não bloqueia nada.
-
-### Hook de documentação do kit
-
-O `dod_docs.py` do kit bks procura README e ARCHITECTURE pelo nome no `git status --porcelain`. Uma pasta
-inteira fora do git aparece como uma linha só, e o hook bloqueia por engano. A correção no kit é
-`git status --porcelain -uall`; fica para quem mantém o kit.
-
-### Hooks de escrita e de segredo
-
-O guarda de escrita toma o diretório atual da sessão como raiz do projeto. Com a sessão em `app/dotnet/`
-ou em `specs/`, ele recusa a escrita fora dali. Rodar com caminho absoluto, sem `cd`, evita o bloqueio.
-O guarda de segredo recusa comandos de shell que contêm um ponto seguido de `Key`, porque lê isso como
-extensão de arquivo de chave. Para passar código assim, use um script num arquivo.
+O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-17. Não bloqueia nada.
 
 ### Artefatos do release — sem decisão pendente
 
-- códigos de erro: recusas de decisão, `[50]` crítica, cache crítico, `rehydrate` nulo, modo pendente
-  sem log;
+- códigos de erro: recusas de decisão, `[50]` crítica, `rehydrate` nulo, modo pendente sem log;
 - recuperação e estorno da linha de log sem chave, na 4c;
 - lista completa dos nomes de telemetria nas Semantic Conventions, com os da sessão, hoje internos;
-- suíte de conformidade do cache e o cache em memória da API de exemplo;
 - pipeline de publicação: tag, `pack`, registro e anexo dos scripts.
 
 ---
 
 ## Próximo passo
 
-Roteiro de retomada: `docs/prompts/prompt-retomada-2026-12-02.md`.
-
-1. **Achar a interferência no `ErrorMappingTests`.** Quatro testes passam sozinhos e falham na suíte
-   inteira desde a TASK-112, com `50105` no lugar de `50103` e de `Business`. Não é o teste do
-   cancelamento no cache. Só depois disso a TASK-112 fecha.
-2. **Decidir o construtor de `BksIdempotencyLookup`**: hoje é interno, e a suíte de conformidade, que o
-   consumidor copia, o chama por reflexão. Torná-lo público muda a superfície aprovada.
-   Decidido em 2026-12-02: a chave é de quem a gera e a encaminha; o motor só a registra e confere, e
-   não a prende ao usuário (regra 42 da FEAT). O README diz isso na TASK-116.
-3. **TASK-113 a TASK-117**: o cache na etapa da chave, a saída da `IInFlightMark`, o cache da API de
-   exemplo, a documentação e a validação. Índice em `specs/tasks/INDEX-idempotencia-replay-cache.md`.
-4. **T-12 a T-15** do plano: as FEATs 4c, 4d e a de telemetria.
+1. **`/bks:canonize`**, para levar ao CONTEXT a FEAT de reenvio e cache e as emendas desta sessão.
+2. **T-12 a T-15** do plano: as FEATs 4c, 4d e a de telemetria, cada uma pelo `/bks:spec`.
 
 ## Decisões desta sessão
 
-Nenhum ADR novo: as escolhas abaixo dão forma a decisões fechadas e ficaram na FEAT emendada. As duas
-notas de redação, nos `ADR-056` e `057`, entraram na TASK-104.
+Nenhum ADR novo: as escolhas abaixo dão forma a decisões fechadas e ficaram na FEAT emendada ou na TASK.
 
 | Decisão | Onde ficou |
 |---|---|
-| A emenda da 4a cobre toda a coluna "antes da 4b" do backlog | FEAT, § Emenda de 2026-12-01 |
-| A extração da `[20]` fica com a 4b, como o backlog, e não na emenda, como o checklist da T-08 pedia | FEAT; plano, checklist da T-08 |
-| O `50203` fica em `info_cancel -> 'input' -> 'error' ->> 'code'`, sem coluna nova no log | FEAT, regra 86 |
-| A fonte da `spt` chega por fábrica `internal` nomeada, e não por construtor | FEAT, regra 88 |
-| O `ToConfirmMessage` padrão usa fábrica `internal` não genérica, sem restringir o `TOut` | FEAT, regra 89 |
-| O `BksErrorCodes` fica em `Sessions.Results`, com nomes pelo significado e os códigos do SQL do motor | FEAT, regra 90 |
-| A `CatalogEntry` passa a `Internal/Domain/` | FEAT, regra 96 |
-| Os erros do leitor do catálogo viram fábricas em `PostgreSqlErrors`; `ActionMask` e o provedor de segredo usam a constante no ponto | TASK-090, Status |
-| `BksError.Source` ganha `private init`, para a fábrica `Declared` gravar a fonte | TASK-094, Status |
-| O teste de span filtra pelo `TraceId` do próprio teste: o `ActivityListener` é global | TASK-095, Status |
-| O `SchemaReader` guarda um `Lazy<Task<JsonSchema>>` por texto; o token só interrompe a espera, pelo `WaitAsync` | TASK-096, Status; `ARCHITECTURE.md` |
-| O `ActionMaskTests` muda só na 098, quando a assinatura com a `CatalogEntry` passa a compilar | TASK-097, Status |
-| O gateway chama o `CancelAsync` protegido pela entrada `internal` `CancelThroughAsync` da base | TASK-098, Status; `ARCHITECTURE.md` |
-| `EngineJson.Web` fica em `Internal/Contract/`, com o `DefaultJsonTypeInfoResolver` explícito para o `GetTypeInfo` do batimento | TASK-098, Status; `ARCHITECTURE.md` |
-| O código de teste do cenário 95 é `62905`, não o `62205` da tabela do TEST; a TASK-104 corrige o TEST | TASK-099, Status |
-| `CALL` em PL/pgSQL não omite argumento `INOUT`, mesmo com `DEFAULT`; o log passa `p_rows` à chave | TASK-100, Status |
-| A suíte referencia o projeto `Bks.Engine.Sample.Api`, sem pacote novo | TASK-101, Status |
-| A guarda da faixa `622xx` isenta os arquivos `SampleApi*` | TASK-101, Status; TEST, cenário 94; TASK-088 |
-| O `CHECK` do `confirmed` fica só no médico, `confirmed OR transaction_id IS NOT NULL` | TASK-101, Status; TEST, cenário 92 |
-| O `StudentExecutor` lança `InvalidOperationException` sem provedor de data: é falha de composição | TASK-102, Status |
-| A `320` recusa no `Validate`; o teste confere `RAISE` onde o `Execute` recusa, e nenhum `RETURN` | TASK-102, Status |
-| As seis `spt` do exemplo levam o `routine` no `50500`, como o template | TASK-102, Status |
-| O porquê do SQL fica na § 10 do `app/dotnet/ARCHITECTURE.md`, sem `app/sql/ARCHITECTURE.md` | TASK-104, Status; TEST, cenário 87 |
-| O cenário 95 do TEST usa `62905` | TASK-104, Status |
-| O `await using` do runner vira declaração com descarte configurado; o `CommandDefinition` do catálogo vai para variável local, porque o detector corta o comando no `{` | TASK-096, Status |
-
-As decisões de implementação da 4a, registradas aqui até 2026-11-24, estão na tabela desta seção no
-`STATUS.md` do commit `23d1ffc`; as que dão forma ao código estão também no `app/dotnet/ARCHITECTURE.md`.
+| O construtor de `BksIdempotencyLookup` é público e recusa argumento nulo; a suíte de conformidade o chama sem reflexão (autor) | FEAT, regra 17 e tabela de tipos; TEST, cenário 25; `PublicApi/` |
+| As quatro falhas do `ErrorMappingTests` eram `SQLSTATE 53300`; o pool de teste fecha a conexão ociosa em 5 s, com poda a cada 1 s | TASK-112, Status; `AdapterTestKit` |
+| O teste de cem rodadas da corrida confere uma execução só por chave, porque a segunda chamada pode cair no `40010` da regra 9 ou no reenvio; o teste sincronizado segue com `40008` | FEAT, regra 37; TEST, cenário 6; TASK-113 |
+| A consulta ao cache fica no `IdempotencyCacheProbe`, montado pela sessão só com cache registrado; o evento de falha usa `bks.error` com `bks.error.code` ou `bks.exception.type`, sem nome público novo | TASK-113, Status; `ARCHITECTURE.md` |
+| A API de exemplo aquece só o sucesso: o endpoint não distingue o erro final do que deixa a chave em andamento | FEAT, regra 35; `ARCHITECTURE.md`; README do exemplo |
+| O reenvio de médico no `.http` usa o registro `CRM-SP-300001`, para não colidir com o cadastro anterior | TASK-115 |
 
 ---
 
@@ -355,15 +227,15 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 
 | O que | Onde |
 |---|---|
-| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v24, rascunho**, em dia; critério em `docs/prompts/prompt-canonize-2026-12-02.md` |
+| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v24, rascunho**, defasado pela FEAT de reenvio e cache; critério em `docs/prompts/prompt-canonize-2026-12-02.md` |
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md` |
-| PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v13, rascunho**, sobre o CONTEXT v21 |
+| PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v14, rascunho**, sobre o CONTEXT v22 |
 | Versões anteriores | `docs/history/` — CONTEXT v1 a v21, PRD v1 e v3 a v12, FEATs de guardas v1 |
-| Specs | `specs/features/FEAT-guardas-de-arquitetura.md` e `specs/features/FEAT-composicao-e-sessao.md` — **concluídas**; os dois `TEST` aprovados. `specs/features/FEAT-esquema-sql.md` — **concluída**; o `TEST` aprovado, com 21 cenários e 14 bordas |
+| Specs | `specs/features/FEAT-guardas-de-arquitetura.md` e `specs/features/FEAT-composicao-e-sessao.md` — **concluídas**; os dois `TEST` aprovados. `specs/features/FEAT-esquema-sql.md` — **concluída**; o `TEST` aprovado, com 21 cenários e 14 bordas. `specs/features/FEAT-idempotencia-replay-cache.md` e o `TEST` dela — **concluídos** em 2026-12-03 |
 | Documentos normativos | `docs/canonical/PACOTES.md` (sem o cache distribuído; DI, `Npgsql` e `Testcontainers.PostgreSql` com versão) e `docs/canonical/VOCABULARIO.md` (34 tipos, 28 `entregue`) |
 | Código | `app/dotnet/` — solution, API de exemplo em `samples/Bks.Engine.Sample.Api/`, `Bks.Engine` com a composição em `Hosting/` e `Diagnostics/`, o resultado em `Sessions/Results/`, a sessão em `Sessions/`, as portas em `Extensibility/`, a abertura em `Internal/Session/`, as portas internas em `Internal/Ports/` e a política do PostgreSQL em `Internal/Database/PostgreSql/`, e `Internal/` no layout do 3.0.0; `Bks.Engine.Tests` com o leitor de documentos, as guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, baseline de pacotes, orçamento de comentário e vocabulário |
 | Scripts SQL | `app/sql/postgresql/` — `tables/`, `functions/`, `procedures/`, `version/`, `verify/`, `templates/`, `samples/` e `migrations/` vazia; o roteiro em `app/sql/README.md` |
-| Tasks | `specs/tasks/TASK-001` a `TASK-105`, todas concluídas; índices da 4a em `INDEX-transacao-executor.md` e `INDEX-correcoes-4a.md` |
+| Tasks | `specs/tasks/TASK-001` a `TASK-117`, todas concluídas; índices da 4a em `INDEX-transacao-executor.md` e `INDEX-correcoes-4a.md`, e do reenvio e cache em `INDEX-idempotencia-replay-cache.md` |
 | Decisões | `decisions/ADR-001.md` a `ADR-060.md` |
 | Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
 | Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-12-02.md` |

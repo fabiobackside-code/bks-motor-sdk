@@ -7,6 +7,31 @@
 
 ---
 
+## 2026-12-03 · Reenvio e cache concluídos: TASKs 112 a 117
+
+As quatro falhas do `ErrorMappingTests` na suíte inteira eram `SQLSTATE 53300`: um pool por base de teste,
+com a conexão ociosa aberta por 300 s, esgotava o `max_connections` do contêiner. O kit de teste passou a
+fechá-la em 5 s, e a TASK-112 fechou. O autor aprovou o construtor público de `BksIdempotencyLookup`, e a
+suíte de conformidade deixou a reflexão.
+
+As TASKs 113 a 117 entregaram o cache na etapa da chave, com `50301` e a telemetria sem mensagem, a saída
+da `IInFlightMark`, o cache em memória da API de exemplo e a documentação. O teste de cem rodadas da corrida
+passou a conferir uma execução só por chave. Build sem cache com `0 Aviso(s) · 0 Erro(s)`;
+`total: 711 · falhou: 0 · concluído com êxito: 711 · ignorados: 0`. A T-11 está concluída, e o CONTEXT v24
+ficou defasado: o próximo passo é o `/bks:canonize`, depois a T-12.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 204 | 80.172 | 255.585 | 16.625.028 | 16.960.989 | US$ 12,8737 |
+| **TOTAL** | **204** | **80.172** | **255.585** | **16.625.028** | **16.960.989** | **US$ 12,8737** |
+
+Acumulado do processo: **TOTAL GERAL: 1.096.582.548 tokens — US$ 812,4244**. Estimativa pela tabela local
+de preços, não a fatura.
+
+---
+
 ## 2026-12-02 · Reenvio e cache: especificação aprovada e TASKs 106 a 111
 
 O canonize gerou o CONTEXT v24 e a nota de redação do ADR-058. A FEAT de reenvio e cache foi aprovada com
