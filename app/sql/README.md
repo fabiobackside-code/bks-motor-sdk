@@ -44,7 +44,7 @@ A `bks.fcn_idempotency` recebe tenant, canal e chave e devolve sempre uma linha,
 | `outcome` | o estado traduzido: `0` ausente, `1` sucesso, `2` erro, `3` em andamento, `4` aguardando decisão |
 | `transaction_code` | o código da transação que registrou a chave |
 | `transaction_id` | o número da transação, quando a chamada o obteve |
-| `raw_data` | a saída da `spt` que a primeira chamada recebeu |
+| `raw_data` | a saída da `spt` que a primeira chamada recebeu, gravada já no estado `4` e trocada pela da conclusão |
 | `error` | o erro gravado na conclusão com erro, com a origem |
 
 Com o `outcome` `1` ou `2`, o motor monta o reenvio a partir do `raw_data` ou do `error`. Com o `3` ou o
@@ -113,7 +113,7 @@ Desfazer com um estorno que não marcou a original não é recusa: devolve `p_ro
 
 ## O que o esquema da versão 1.0.0 traz para a transação
 
-O esquema `1.0.0` é o que o executor do motor espera. Cinco pontos mexem com quem escreve uma `spt` ou
+O esquema `1.0.0` é o que o executor do motor espera. Oito pontos mexem com quem escreve uma `spt` ou
 preenche o catálogo:
 
 | No esquema | Para quem escreve a `spt` | Para quem preenche o catálogo |
@@ -122,10 +122,14 @@ preenche o catálogo:
 | o motor manda `{"bks": {"rule_in_spt": …}}` em `p_context` | os dois pontos de regra do template agem só com o valor verdadeiro | `rule_in_spt` verdadeira faz o motor pular o `ApplyRuleAsync` do executor |
 | a `bks.spx_idempotency` devolve `p_rows = 0` quando o estado 1 é pedido numa chave que já existe, a corrida inclusive | nada muda: a `spt` não chama a rotina da chave | a corrida de duas chamadas com a mesma chave recusa com `40008`, sem falha de banco |
 | a etapa 2 do `Confirm` grava em `raw_data` a saída do `Confirm` ou, vazia, a do `Execute` | o `Confirm` pode devolver `p_payload_out` nulo | nenhum efeito |
+| a `bks.spx_idempotency` grava `transaction_id` e `raw_data` também no estado 4, aguardando decisão; a passagem para 2 troca o `raw_data` | nada muda | nenhum efeito |
+| a `bks.spx_recover_transaction` devolve `p_info_execute`, `p_info_confirm` e `p_info_cancel`, cada um com a entrada e a saída gravadas, e só lê | nada muda | nenhum efeito |
+| a etapa 1 do `Confirm` e do `Cancel` que não acha linha recusa com `60701`, `Business` | o template devolve a recusa sem gravar; copie o bloco como está | nenhum efeito |
 | as etapas 2 do `Confirm` e do `Cancel` só tocam a chave quando há chave | a `spt` com log e sem idempotência funciona com a chave nula | o código com `writes_log` e sem `uses_idempotency` grava o log sem linha em `bks.idempotency` |
 
 A assinatura da `bks.spx_idempotency` tem o `p_rows` no fim, com padrão nulo. O script apaga a assinatura
-sem o parâmetro antes de criar a nova, para as duas não ficarem instaladas lado a lado.
+sem o parâmetro antes de criar a nova, para as duas não ficarem instaladas lado a lado. A
+`bks.spx_recover_transaction` faz o mesmo com a assinatura sem `p_info_confirm` e `p_info_cancel`.
 
 ## Uma `spt` nova a partir do template
 
@@ -148,8 +152,10 @@ mesma assinatura e conduz o resto: validação, idempotência, registro e decis�
 
 A chamada sem transição, com a action `0` ou só com o bit de registro, não faz nada e devolve
 `p_status` 0. A validação sozinha também não grava: o bloco `Validate` sai antes do registro. A etapa 1 do
-registro que devolve `p_rows = 0` encerra a `spt` sem erro e sem gravar: é a chamada repetida, e ela
-devolve o desfecho, e não uma recusa.
+registro que devolve `p_rows = 0` encerra a `spt` sem gravar. No `Execute`, é a chamada repetida, e ela
+devolve o desfecho, e não uma recusa. No `Confirm` e no `Cancel`, não há linha pendente a decidir: a
+transação já foi decidida, inclusive por outra decisão simultânea, e a `spt` recusa com `60701`, `Business`,
+"não há transação N pendente a decidir".
 
 O bloco com `EXCEPTION` envolve do registro da etapa 1 ao da etapa 2, e o `COMMIT` fica fora dele: o
 PostgreSQL não aceita `COMMIT` dentro de bloco com `EXCEPTION`. Por isso a `spt` é chamada por `CALL`,

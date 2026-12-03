@@ -12,7 +12,7 @@ relacionada: [ADR-042, ADR-049, ADR-053]
 **Método semântico alvo:** Apply — SQL
 **Agente:** implementador
 **Dependências:** TASK-120
-**Status:** Pendente
+**Status:** Concluída em 2026-12-03
 
 ---
 
@@ -42,10 +42,20 @@ Os cenários 20 e 21 passam; a instalação limpa roda; a suíte inteira fica ve
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 20, 21
-- [ ] Os testes que já existiam seguem verdes, exceto o vermelho previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 20, 21
+- [x] Os testes que já existiam seguem verdes, exceto o vermelho previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
+
+## Resultado
+
+Concluída na primeira tentativa do LOOP-4. A `bks.spx_idempotency` grava `raw_data` no estado 4, também
+na chave nova. A `bks.spx_recover_transaction` é apagada e criada com `p_info_confirm` e `p_info_cancel`.
+A etapa 1 sem linha do `Confirm` e do `Cancel` recusa com `60701` no template e nas duas `spt` de exemplo.
+O README do SQL passou a descrever os três pontos.
+
+- build: `0 Aviso(s) · 0 Erro(s)`
+- testes: `total: 734 · falhou: 0 · ignorados: 0`

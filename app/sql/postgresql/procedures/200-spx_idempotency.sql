@@ -43,8 +43,9 @@ BEGIN
                 USING ERRCODE = '22023';
         END IF;
 
-        INSERT INTO bks.idempotency (tenant_id, channel, idempotency_key, transaction_code, status, transaction_id)
-        VALUES (p_tenant_id, v_channel, p_idempotency_key, p_transaction_code, p_status, p_transaction_id)
+        INSERT INTO bks.idempotency (tenant_id, channel, idempotency_key, transaction_code, status, transaction_id, raw_data)
+        VALUES (p_tenant_id, v_channel, p_idempotency_key, p_transaction_code, p_status, p_transaction_id,
+                CASE WHEN p_status = c_waiting THEN p_raw_data END)
         ON CONFLICT ON CONSTRAINT pk_idempotency DO NOTHING;
 
         -- Outra sessão gravou a chave entre a leitura e o INSERT: a corrida recusa como chave existente.
@@ -63,7 +64,7 @@ BEGIN
         UPDATE bks.idempotency AS i
         SET status         = p_status,
             transaction_id = coalesce(p_transaction_id, i.transaction_id),
-            raw_data       = CASE WHEN p_status = c_done THEN p_raw_data ELSE i.raw_data END,
+            raw_data       = CASE WHEN p_status IN (c_done, c_waiting) THEN p_raw_data ELSE i.raw_data END,
             error          = CASE WHEN p_status = c_failed THEN p_error ELSE i.error END,
             completed_at   = CASE WHEN p_status IN (c_done, c_failed) THEN now() ELSE i.completed_at END
         WHERE i.tenant_id = p_tenant_id
@@ -89,4 +90,4 @@ END;
 $$;
 
 COMMENT ON PROCEDURE bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb, integer) IS
-    'Grava o estado da chave de idempotência e acrescenta uma linha na trilha; não abre transação. Devolve p_rows = 0 quando o estado 1 é pedido numa chave que existe, sem mudar nada, e 1 nos demais caminhos. Lança 22023 para estado fora de 1 a 4, conclusão de chave ausente e gravação em chave já concluída.';
+    'Grava o estado da chave de idempotência e acrescenta uma linha na trilha; não abre transação. Grava raw_data no estado 4, aguardando decisão, e no 2, que o substitui. Devolve p_rows = 0 quando o estado 1 é pedido numa chave que existe, sem mudar nada, e 1 nos demais caminhos. Lança 22023 para estado fora de 1 a 4, conclusão de chave ausente e gravação em chave já concluída.';

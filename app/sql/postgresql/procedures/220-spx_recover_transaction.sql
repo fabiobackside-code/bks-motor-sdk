@@ -1,4 +1,7 @@
 -- Lê o log pelo id ou, sem ele, pela chave; só lê.
+-- A assinatura sem p_info_confirm e p_info_cancel não pode ficar instalada ao lado da atual.
+DROP PROCEDURE IF EXISTS bks.spx_recover_transaction(text, bigint, text, text, boolean, text, text, text, date, jsonb, text, text, timestamptz, bigint, bigint, jsonb, timestamptz, timestamptz, smallint);
+
 CREATE OR REPLACE PROCEDURE bks.spx_recover_transaction(
     p_tenant_id                     text,
     INOUT p_transaction_id          bigint      DEFAULT NULL,
@@ -16,6 +19,8 @@ CREATE OR REPLACE PROCEDURE bks.spx_recover_transaction(
     INOUT p_reversal_transaction_id bigint      DEFAULT NULL,
     INOUT p_reversal_of             bigint      DEFAULT NULL,
     INOUT p_info_execute            jsonb       DEFAULT NULL,
+    INOUT p_info_confirm            jsonb       DEFAULT NULL,
+    INOUT p_info_cancel             jsonb       DEFAULT NULL,
     INOUT p_created_at              timestamptz DEFAULT NULL,
     INOUT p_completed_at            timestamptz DEFAULT NULL,
     INOUT p_key_status              smallint    DEFAULT NULL)
@@ -29,10 +34,12 @@ BEGIN
 
     SELECT l.transaction_id, l.channel, l.idempotency_key, l.user_id, l.device_id, l.approver_id,
            l.reference_date, l.context, l.transaction_code, l.status, l.reversed_at,
-           l.reversal_transaction_id, l.reversal_of, l.info_execute, l.created_at, l.completed_at
+           l.reversal_transaction_id, l.reversal_of, l.info_execute, l.info_confirm, l.info_cancel,
+           l.created_at, l.completed_at
     INTO p_transaction_id, p_channel, p_idempotency_key, p_user_id, p_device_id, p_approver_id,
          p_reference_date, p_context, p_transaction_code, p_status, p_reversed_at,
-         p_reversal_transaction_id, p_reversal_of, p_info_execute, p_created_at, p_completed_at
+         p_reversal_transaction_id, p_reversal_of, p_info_execute, p_info_confirm, p_info_cancel,
+         p_created_at, p_completed_at
     FROM bks.business_log AS l
     WHERE l.tenant_id = p_tenant_id
       AND ((p_transaction_id IS NOT NULL AND l.transaction_id = p_transaction_id)
@@ -49,5 +56,5 @@ BEGIN
 END;
 $$;
 
-COMMENT ON PROCEDURE bks.spx_recover_transaction(text, bigint, text, text, boolean, text, text, text, date, jsonb, text, text, timestamptz, bigint, bigint, jsonb, timestamptz, timestamptz, smallint) IS
-    'Lê o log para a recuperação e a decisão, pelo id ou pela chave: devolve o cabeçalho, o status, a marca de estorno, o info_execute e o estado da chave. Só lê.';
+COMMENT ON PROCEDURE bks.spx_recover_transaction(text, bigint, text, text, boolean, text, text, text, date, jsonb, text, text, timestamptz, bigint, bigint, jsonb, jsonb, jsonb, timestamptz, timestamptz, smallint) IS
+    'Lê o log para a recuperação e a decisão, pelo id ou pela chave: devolve o cabeçalho, o status, a marca de estorno, o info_execute com a entrada e a saída do Execute, o info_confirm e o info_cancel com as do Confirm e do Cancel, e o estado da chave. Só lê.';
