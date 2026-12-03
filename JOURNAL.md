@@ -7,6 +7,23 @@
 
 ---
 
+## 2026-12-03 · A 4c-1 entregue: decidir depois
+
+A TASK-125 fez as duas decisões, `ConfirmPendingAsync` e `CancelPendingAsync`, num núcleo próprio,
+`DecisionExecution`, que lê o log pela porta nova `ITransactionLogReader`. A etapa 1 do `Cancel` no log passou a
+só achar a pendente, e dois testes do esquema SQL mudaram com ela. A TASK-126 pôs o pagamento pendente na API de
+exemplo; a 127 documentou os códigos, o modo e a chave em 4; a 128 validou. Build sem cache com
+`0 Aviso(s) · 0 Erro(s)`; `total: 786 · falhou: 0 · concluído com êxito: 786 · ignorados: 0`. Commits `10aef81`
+a `4e2d197`. Libera a especificação da 4c-2; o CONTEXT v26 ficou defasado.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 540 | 235.004 | 827.913 | 57.603.431 | 58.666.888 | US$ 42,9586 |
+
+Acumulado do processo: 1.211.678.499 tokens, US$ 897,2299.
+
 ## 2026-12-03 · O NSU vira `TransactionSeqLogId` e as decisões ganham os vermelhos
 
 Na TASK-124, a semente da decisão pedia o NSU, e nenhum tipo público o carregava. O autor fixou o nome
