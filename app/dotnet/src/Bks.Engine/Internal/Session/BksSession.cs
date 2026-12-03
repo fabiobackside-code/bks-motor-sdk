@@ -51,13 +51,18 @@ internal sealed class BksSession(SessionOpening opening) : IBksSession, IInFligh
             new ExecutionPorts(
                 services.GetRequiredService<IBksAuthorizer>(),
                 services.GetRequiredService<ICatalogReader>(),
-                new IdempotencyStep(services.GetRequiredService<IIdempotencyStore>()),
+                new IdempotencyStep(services.GetRequiredService<IIdempotencyStore>(), CacheProbeOf(services)),
                 services.GetRequiredService<ISptRunner>(),
                 services.GetRequiredService),
             this);
         var request = new ExecutionRequest<TIn>(Identity, Header, CorrelationId, ReferenceDate, code, input, idempotencyKey);
         return execution.ExecuteAsync<TIn, TOut>(request, ct);
     }
+
+    private static IdempotencyCacheProbe? CacheProbeOf(IServiceProvider services) =>
+        services.GetService<IBksIdempotencyCache>() is { } cache
+            ? new IdempotencyCacheProbe(cache, services.GetRequiredService<IdempotencyCacheRegistration>().Critical)
+            : null;
 
     public async ValueTask DisposeAsync()
     {

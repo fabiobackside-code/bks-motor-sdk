@@ -9,8 +9,8 @@ using Bks.Engine.Sessions.Transactions;
 
 namespace Bks.Engine.Internal.Pipeline;
 
-/// <summary>A etapa <c>[20]</c>: consulta a chave, pede o estado 1 ou devolve a resposta da chamada anterior.</summary>
-internal sealed class IdempotencyStep(IIdempotencyStore keys)
+/// <summary>A etapa <c>[20]</c>: consulta o cache e a chave, pede o estado 1 ou devolve a resposta da chamada anterior.</summary>
+internal sealed class IdempotencyStep(IIdempotencyStore keys, IdempotencyCacheProbe? cache = null)
 {
     private const int Absent = 0;
     private const int Succeeded = 1;
@@ -35,6 +35,26 @@ internal sealed class IdempotencyStep(IIdempotencyStore keys)
         keys.FailAsync(context, error, ct);
 
     private async Task<BksResult<TOut>?> DecideAsync<TOut>(BksTransactionContext context, Activity? activity, CancellationToken ct)
+    {
+        if (cache is not null)
+        {
+            var cached = await cache.FindAsync(context, activity, ct).ConfigureAwait(false);
+            if (!cached.IsSuccess)
+            {
+                return BksResult<TOut>.Failure(cached.Errors);
+            }
+
+            if (cached.Value is { } entry)
+            {
+                activity?.SetTag(BksDiagnostics.IdempotencyReplayTag, true);
+                return KeyReplay.Of<TOut>(entry);
+            }
+        }
+
+        return await ReadKeyAsync<TOut>(context, activity, ct).ConfigureAwait(false);
+    }
+
+    private async Task<BksResult<TOut>?> ReadKeyAsync<TOut>(BksTransactionContext context, Activity? activity, CancellationToken ct)
     {
         var read = await keys.ReadAsync(context, ct).ConfigureAwait(false);
         if (!read.IsSuccess)

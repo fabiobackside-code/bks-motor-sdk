@@ -41,7 +41,7 @@ public sealed class KeyRaceTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
-    public async Task TwoSessionsOnTheSameKey_AHundredTimes_AlwaysOneWinner()
+    public async Task TwoSessionsOnTheSameKey_AHundredTimes_AlwaysOneExecution()
     {
         await using var database = await _kit.CreateDatabaseAsync();
         using var engine = _kit.Engine(database);
@@ -51,9 +51,20 @@ public sealed class KeyRaceTests(PostgreSqlFixture fixture)
             var key = $"k-e4-{round}";
             var results = await Task.WhenAll(NoteAsync(engine, "olá", key), NoteAsync(engine, "olá", key));
 
-            AssertOneWinner(results);
+            AssertOneExecution(results);
+            Assert.Equal(1L, await CountAsync(database, "bks.business_log", $"idempotency_key = '{key}'"));
             Assert.Equal("2,", await KeyStateAsync(database, key));
         }
+    }
+
+    // Sem sincronia, a segunda chamada pode ler a chave em andamento (40010) ou já concluída (reenvio).
+    private static void AssertOneExecution(BksResult<Created>[] results)
+    {
+        var winner = results.FirstOrDefault(result => result.IsSuccess);
+        Assert.True(winner is not null, string.Join(" | ", results.Select(Errors)));
+        Assert.All(results, result => Assert.True(
+            result.IsSuccess ? result.TransactionId == winner.TransactionId : result.Errors[0].Code is 40008 or 40010,
+            Errors(result)));
     }
 
     private static void AssertOneWinner(BksResult<Created>[] results)

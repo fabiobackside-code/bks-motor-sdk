@@ -206,7 +206,9 @@ Cobre do PRD:
     - `UncertainOutcomeTests.ResendAfterTheConfirmTimeout_Returns40008_AndTheKeyStaysAt1` passa a
       esperar `40010`.
 
-    Os testes de corrida em `KeyRaceTests` continuam com `40008`.
+    O teste de corrida sincronizado em `KeyRaceTests` continua com `40008`. O das cem rodadas, sem
+    sincronia, confere uma execução só por chave, porque a segunda chamada pode cair na regra 9 ou no
+    reenvio. *(TASK-113, 2026-12-03)*
 38. Nada muda no executor, na compensação, na consulta, no catálogo, no contrato, na sessão, nas
     tabelas ou nas procedures. No SQL, só a `bks.fcn_idempotency` muda (regra 39). O código sem
     idempotência segue exatamente como hoje.

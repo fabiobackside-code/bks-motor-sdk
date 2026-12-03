@@ -21,6 +21,9 @@ internal static class TransactionErrors
     public static BksError ExecutionInProgress(string code) =>
         new(BksErrorType.Contract, BksErrorOrigin.Engine, BksErrorCodes.ExecutionInProgress, $"A chamada de {code} com esta chave ainda está em execução.");
 
+    public static BksError CriticalCacheFailed() =>
+        new(BksErrorType.Infrastructure, BksErrorOrigin.Engine, BksErrorCodes.CriticalIdempotencyCacheFailed, "O cache de idempotência crítico não respondeu.");
+
     public static BksError ReplyOutOfContract(string reason) =>
         new(BksErrorType.Infrastructure, BksErrorOrigin.Engine, BksErrorCodes.SptReplyOutOfContract, $"O retorno da spt está fora do contrato: {reason}.");
 

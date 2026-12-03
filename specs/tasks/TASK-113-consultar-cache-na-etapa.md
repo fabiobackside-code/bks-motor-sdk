@@ -12,7 +12,17 @@ relacionada: [ADR-040, ADR-048, ADR-054]
 **Método semântico alvo:** Apply — cache
 **Agente:** implementador
 **Dependências:** TASK-112
-**Status:** Pendente
+**Status:** Concluída em 2026-12-03, tentativa 1 do LOOP-4. O `IdempotencyCacheProbe`, em
+`Internal/Pipeline/`, monta a consulta, trata exceção e falha do cache como falha, relança o cancelamento da
+chamada e marca no span o `bks.idempotency.cache.outcome` e o evento `bks.error`, com o código do erro ou o
+tipo da exceção, sem mensagem. A etapa da chave consulta o cache antes do banco, e a entrada vira reenvio
+pelo `KeyReplay`. A sessão resolve o cache do próprio escopo, só quando ele está registrado. Build com
+`0 Aviso(s) · 0 Erro(s)`; testes com `total: 708 · falhou: 0`, em três rodadas seguidas.
+
+O `KeyRaceTests` das cem rodadas falhava de vez em quando com `40010`: sem sincronia, a segunda chamada
+pode ler a chave já em andamento, que a regra 9 responde com `40010` desde a TASK-111. O teste passou a
+conferir uma execução só por chave. O teste sincronizado segue estrito em `40008`. FEAT e TEST, cenário 6,
+anotados.
 
 ---
 
@@ -40,10 +50,10 @@ Os cenários 12 a 17, 20 e 21 passam; a suíte inteira fica verde.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 12 a 17, 20, 21
-- [ ] Os testes que já existiam seguem verdes, exceto o vermelho previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 12 a 17, 20, 21
+- [x] Os testes que já existiam seguem verdes, exceto o vermelho previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

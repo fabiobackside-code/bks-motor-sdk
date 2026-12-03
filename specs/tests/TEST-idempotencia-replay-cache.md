@@ -97,8 +97,10 @@ And   o retrato da chave "k-05" é igual ao de antes
 
 ### Cenário 6 — A corrida segue com `40008` — integração
 
-Os testes de `KeyRaceTests` rodam sem mudança: das duas sessões que leem a chave ausente, uma confirma e a
-outra recebe `40008`; em cem rodadas, sempre um vencedor.
+Das duas sessões que leem a chave ausente, uma confirma e a outra recebe `40008`: é o teste com as duas
+leituras sincronizadas. O teste das cem rodadas dispara as duas chamadas sem sincronia, e a segunda pode ler
+a chave já em andamento, com `40010` pela regra 9, ou já concluída, com o reenvio. Ele confere o que vale nos
+três casos: uma execução só por chave, uma linha no log e a chave em 2. *(TASK-113, 2026-12-03)*
 
 **Critério de aceite coberto:** `CA-06`.
 

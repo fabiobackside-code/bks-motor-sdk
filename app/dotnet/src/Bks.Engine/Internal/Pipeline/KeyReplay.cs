@@ -1,5 +1,6 @@
 using System;
 using System.Text.Json;
+using Bks.Engine.Extensibility;
 using Bks.Engine.Internal.Contract;
 using Bks.Engine.Internal.Ports;
 using Bks.Engine.Sessions.Results;
@@ -14,6 +15,13 @@ internal static class KeyReplay
     {
         var result = found.Error is null ? ValueOf<TOut>(found.RawData) : BksResult<TOut>.Failure(ErrorOf(found.Error));
         return result with { TransactionId = found.TransactionId };
+    }
+
+    /// <summary>O sucesso ou o erro da entrada do cache, com o <c>TransactionId</c> que o cache guardou.</summary>
+    public static BksResult<TOut> Of<TOut>(BksIdempotencyEntry entry)
+    {
+        var result = entry.Error is null ? ValueOf<TOut>(entry.RawData) : BksResult<TOut>.Failure(entry.Error);
+        return result with { TransactionId = entry.TransactionId };
     }
 
     /// <summary>O sucesso, a partir do texto JSON dos dados brutos.</summary>
