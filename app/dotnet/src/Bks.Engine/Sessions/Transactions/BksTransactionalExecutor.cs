@@ -42,7 +42,7 @@ public abstract class BksTransactionalExecutor<TEnvelope, TValidation, TOut> : B
         return persist(ct);
     }
 
-    /// <summary>Conduz validar, regra, executar e confirmar; a saída é a do <c>Confirm</c> e, vazia, a do <c>Execute</c>.</summary>
+    /// <summary>Conduz validar, regra, executar e confirmar, ou para no <c>Execute</c> no modo pendente; a saída é a do <c>Confirm</c> e, vazia, a do <c>Execute</c>.</summary>
     internal sealed override async Task<BksResult<TOut>> RunAsync(
         TEnvelope envelope, BksActionMessage input, ActionGateway gateway, CancellationToken ct)
     {
@@ -56,7 +56,9 @@ public abstract class BksTransactionalExecutor<TEnvelope, TValidation, TOut> : B
 
             var execute = gateway.Bind<TOut>(BksAction.Execute, input);
             var executed = execute.Checked(await ExecuteAsync(envelope, execute.Call, ct).ConfigureAwait(false));
-            var result = executed.IsSuccess ? await ConfirmOrKeepAsync(envelope, executed, gateway, ct).ConfigureAwait(false) : executed;
+            var result = executed.IsSuccess && !gateway.StopsAfterExecute
+                ? await ConfirmOrKeepAsync(envelope, executed, gateway, ct).ConfigureAwait(false)
+                : executed;
             return result.IsSuccess ? result : await CompensateAsync(envelope, gateway, result, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested && gateway.ShouldCompensate(null))

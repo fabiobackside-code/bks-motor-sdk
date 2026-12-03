@@ -15,6 +15,7 @@ internal sealed class IdempotencyStep(IIdempotencyStore keys, IdempotencyCachePr
     private const int Absent = 0;
     private const int Succeeded = 1;
     private const int Failed = 2;
+    private const int Awaiting = 4;
 
     /// <summary>Nulo quando a chamada segue para o executor; senão, a resposta que encerra a chamada.</summary>
     public async Task<BksResult<TOut>?> ClaimAsync<TOut>(BksTransactionContext context, CancellationToken ct)
@@ -28,6 +29,24 @@ internal sealed class IdempotencyStep(IIdempotencyStore keys, IdempotencyCachePr
         }
 
         return answer is null ? Proceed<TOut>(step) : step.Close(answer);
+    }
+
+    /// <summary>Grava a chave em 4 depois do <c>Execute</c> pendente; a falha vai ao span da chave, sem a mensagem, e não muda o resultado.</summary>
+    public async Task AwaitDecisionAsync(BksTransactionContext context, long transactionId, string? rawData, CancellationToken ct)
+    {
+        using var activity = TransactionTelemetry.StartKeyCheck(context.IdempotencyKey);
+        try
+        {
+            var written = await keys.AwaitDecisionAsync(context, transactionId, rawData, ct).ConfigureAwait(false);
+            if (!written.IsSuccess)
+            {
+                TransactionTelemetry.RecordFailure(activity, written.Errors);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            TransactionTelemetry.RecordException(activity, exception);
+        }
     }
 
     /// <summary>Conclui a chave em 3 com o erro da falha antes do commit do <c>Execute</c>.</summary>
@@ -74,7 +93,7 @@ internal sealed class IdempotencyStep(IIdempotencyStore keys, IdempotencyCachePr
             return BksResult<TOut>.Failure(TransactionErrors.KeyAlreadyUsed(context.TransactionCode));
         }
 
-        if (found.Outcome is Succeeded or Failed)
+        if (found.Outcome is Succeeded or Failed or Awaiting)
         {
             activity?.SetTag(BksDiagnostics.IdempotencyReplayTag, true);
             return KeyReplay.Of<TOut>(found);

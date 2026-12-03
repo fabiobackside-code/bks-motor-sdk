@@ -1,9 +1,10 @@
 using System;
 using Bks.Engine.Sessions;
+using Bks.Engine.Sessions.Transactions;
 
 namespace Bks.Engine.Internal.Pipeline;
 
-/// <summary>O que a sessão entrega ao núcleo: quem pede, o código, a entrada e a chave.</summary>
+/// <summary>O que a sessão entrega ao núcleo: quem pede, o código, a entrada, a chave e o modo.</summary>
 internal sealed record ExecutionRequest<TIn>(
     BksIdentity Identity,
     BksRequestHeader Header,
@@ -11,4 +12,5 @@ internal sealed record ExecutionRequest<TIn>(
     DateOnly? ReferenceDate,
     string Code,
     TIn Input,
-    string? IdempotencyKey);
+    string? IdempotencyKey,
+    BksExecutionMode Mode);

@@ -55,6 +55,16 @@ internal static class TransactionTelemetry
     public static void TagException(Exception exception) =>
         Activity.Current?.SetTag(BksDiagnostics.ExceptionTypeTag, exception.GetType().FullName);
 
+    /// <summary>Marca o span como falho e acrescenta um evento de erro com o tipo da exceção, sem a mensagem.</summary>
+    public static void RecordException(Activity? activity, Exception exception)
+    {
+        activity?.SetStatus(ActivityStatusCode.Error);
+        activity?.AddEvent(new ActivityEvent(BksDiagnostics.ErrorEventName, tags: new ActivityTagsCollection
+        {
+            [BksDiagnostics.ExceptionTypeTag] = exception.GetType().FullName,
+        }));
+    }
+
     /// <summary>Marca o span como falho e acrescenta um evento por erro, com tipo, código e fonte.</summary>
     public static void RecordFailure(Activity? activity, IReadOnlyList<BksError> errors)
     {

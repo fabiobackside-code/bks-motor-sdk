@@ -162,16 +162,13 @@ public sealed class PendingModeTests(PostgreSqlFixture fixture) : IDisposable
     internal static Task<BksResult<Created>> PendingAsync(ServiceProvider engine, string text, string? key, string code = Note) =>
         PendingAsync<NoteText, Created>(engine, code, new NoteText(text), key);
 
-    /// <summary>Abre uma sessão da convenção e chama <c>ExecutePendingAsync</c>; falha o teste quando a rota não existe.</summary>
+    /// <summary>Abre uma sessão da convenção e chama <c>ExecutePendingAsync</c>.</summary>
     internal static async Task<BksResult<TOut>> PendingAsync<TIn, TOut>(ServiceProvider engine, string code, TIn input, string? key)
     {
-        var route = typeof(IBksSession).GetMethod("ExecutePendingAsync");
-        Assert.True(route is not null, "IBksSession.ExecutePendingAsync ausente");
         var opened = await SessionTestKit.OpenAsync(engine, null);
         Assert.True(opened.IsSuccess, string.Join("; ", opened.Errors.Select(error => $"{error.Code} {error.Message}")));
         await using var session = opened.Value!;
-        var call = route!.MakeGenericMethod(typeof(TIn), typeof(TOut));
-        return await (Task<BksResult<TOut>>)call.Invoke(session, [code, input, key, TestContext.Current.CancellationToken])!;
+        return await session.ExecutePendingAsync<TIn, TOut>(code, input, key, TestContext.Current.CancellationToken);
     }
 
     private static Task RefuseTheAwaitingKeyAsync(NpgsqlConnection database) =>

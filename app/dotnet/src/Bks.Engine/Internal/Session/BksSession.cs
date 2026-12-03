@@ -8,6 +8,7 @@ using Bks.Engine.Internal.Pipeline;
 using Bks.Engine.Internal.Ports;
 using Bks.Engine.Sessions;
 using Bks.Engine.Sessions.Results;
+using Bks.Engine.Sessions.Transactions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bks.Engine.Internal.Session;
@@ -40,11 +41,22 @@ internal sealed class BksSession(SessionOpening opening) : IBksSession
     /// <summary>Solta a marca de chamada em curso.</summary>
     public void Exit() => Interlocked.Exchange(ref _inFlight, 0);
 
-    public Task<BksResult<TOut>> ExecuteAsync<TIn, TOut>(string code, TIn input, string? idempotencyKey, CancellationToken ct)
+    public Task<BksResult<TOut>> ExecuteAsync<TIn, TOut>(string code, TIn input, string? idempotencyKey, CancellationToken ct) =>
+        ExecutionOf().ExecuteAsync<TIn, TOut>(RequestOf(code, input, idempotencyKey, BksExecutionMode.Complete), ct);
+
+    public Task<BksResult<TOut>> ExecutePendingAsync<TIn, TOut>(string code, TIn input, string? idempotencyKey, CancellationToken ct) =>
+        ExecutionOf().ExecuteAsync<TIn, TOut>(RequestOf(code, input, idempotencyKey, BksExecutionMode.Pending), ct);
+
+    private ExecutionRequest<TIn> RequestOf<TIn>(string code, TIn input, string? idempotencyKey, BksExecutionMode mode)
     {
         ArgumentNullException.ThrowIfNull(code);
+        return new ExecutionRequest<TIn>(Identity, Header, CorrelationId, ReferenceDate, code, input, idempotencyKey, mode);
+    }
+
+    private CompleteExecution ExecutionOf()
+    {
         var services = opening.Scope.ServiceProvider;
-        var execution = new CompleteExecution(
+        return new CompleteExecution(
             services.GetRequiredService<BksEngineOptions>(),
             services.GetRequiredService<TransactionRegistry>(),
             services.GetRequiredService<MessageContract>(),
@@ -55,8 +67,6 @@ internal sealed class BksSession(SessionOpening opening) : IBksSession
                 services.GetRequiredService<ISptRunner>(),
                 services.GetRequiredService),
             this);
-        var request = new ExecutionRequest<TIn>(Identity, Header, CorrelationId, ReferenceDate, code, input, idempotencyKey);
-        return execution.ExecuteAsync<TIn, TOut>(request, ct);
     }
 
     private static IdempotencyCacheProbe? CacheProbeOf(IServiceProvider services) =>

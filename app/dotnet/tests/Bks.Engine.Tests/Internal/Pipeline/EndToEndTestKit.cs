@@ -545,6 +545,12 @@ internal sealed class CountingKeyStore(IIdempotencyStore inner, CallLog log) : I
         return inner.RequestAsync(context, ct);
     }
 
+    public Task<BksResult<int>> AwaitDecisionAsync(BksTransactionContext context, long transactionId, string? rawData, CancellationToken ct)
+    {
+        log.AddKeyCall();
+        return inner.AwaitDecisionAsync(context, transactionId, rawData, ct);
+    }
+
     public Task<BksResult<int>> FailAsync(BksTransactionContext context, BksError error, CancellationToken ct)
     {
         log.AddKeyCall();

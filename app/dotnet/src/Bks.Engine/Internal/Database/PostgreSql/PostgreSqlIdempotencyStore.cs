@@ -15,6 +15,7 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
     private const short Execute = (short)BksAction.Execute;
     private const short Pending = 1;
     private const short Failed = 3;
+    private const short Awaiting = 4;
 
     private const string Outcome = """
         SELECT outcome::integer AS Outcome, transaction_code AS TransactionCode, transaction_id AS TransactionId,
@@ -26,6 +27,7 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
         CALL bks.spx_idempotency(
             p_tenant_id => @tenant, p_channel => @channel, p_idempotency_key => @key,
             p_transaction_code => @code, p_action => @action, p_status => @status,
+            p_transaction_id => @transactionId, p_raw_data => @rawData::jsonb,
             p_error => @error::jsonb, p_rows => NULL)
         """;
 
@@ -54,7 +56,10 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
     }
 
     public Task<BksResult<int>> RequestAsync(BksTransactionContext context, CancellationToken ct) =>
-        RunAsync(context, Write, Pending, null, ct);
+        RunAsync(context, new KeyWrite(Pending, null, null, null), ct);
+
+    public Task<BksResult<int>> AwaitDecisionAsync(BksTransactionContext context, long transactionId, string? rawData, CancellationToken ct) =>
+        RunAsync(context, new KeyWrite(Awaiting, transactionId, rawData, null), ct);
 
     public Task<BksResult<int>> FailAsync(BksTransactionContext context, BksError error, CancellationToken ct)
     {
@@ -67,10 +72,10 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
             source = error.Source,
             origin = error.Origin.ToString(),
         });
-        return RunAsync(context, Write, Failed, declared, ct);
+        return RunAsync(context, new KeyWrite(Failed, null, null, declared), ct);
     }
 
-    private async Task<BksResult<int>> RunAsync(BksTransactionContext context, string sql, short? status, string? error, CancellationToken ct)
+    private async Task<BksResult<int>> RunAsync(BksTransactionContext context, KeyWrite write, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
         var connection = await session.GetAsync(ct).ConfigureAwait(false);
@@ -81,18 +86,13 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
 
         var parameters = new
         {
-            tenant = context.TenantId,
-            channel = context.Channel,
-            key = context.IdempotencyKey,
-            code = context.TransactionCode,
-            action = Execute,
-            status,
-            error,
+            tenant = context.TenantId, channel = context.Channel, key = context.IdempotencyKey, code = context.TransactionCode,
+            action = Execute, status = write.Status, transactionId = write.TransactionId, rawData = write.RawData, error = write.Error,
         };
         try
         {
             var value = await PostgreSqlConnection.Of(connection.Value!).Npgsql.ExecuteScalarAsync<int?>(
-                new CommandDefinition(sql, parameters, cancellationToken: ct)).ConfigureAwait(false);
+                new CommandDefinition(Write, parameters, cancellationToken: ct)).ConfigureAwait(false);
             return BksResult<int>.Success(value ?? 0);
         }
         catch (Exception exception) when (PostgreSqlErrors.IsDriverFailure(exception))
@@ -100,6 +100,8 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
             return BksResult<int>.Failure(PostgreSqlErrors.Of(exception));
         }
     }
+
+    private sealed record KeyWrite(short Status, long? TransactionId, string? RawData, string? Error);
 
     private sealed class KeyRow
     {

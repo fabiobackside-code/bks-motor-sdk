@@ -15,7 +15,7 @@ using Bks.Engine.Sessions.Transactions;
 
 namespace Bks.Engine.Internal.Pipeline;
 
-/// <summary>O núcleo do modo completo: registro, uso concorrente, autorização, catálogo, chave, contexto, contrato, <c>[20]</c> e <c>[40]</c>.</summary>
+/// <summary>O núcleo dos modos completo e pendente: registro, uso concorrente, autorização, catálogo, chave, contexto, contrato, <c>[20]</c> e <c>[40]</c>.</summary>
 internal sealed class CompleteExecution(
     BksEngineOptions options,
     TransactionRegistry registry,
@@ -112,9 +112,19 @@ internal sealed class CompleteExecution(
             row = step.Close(await ports.Catalog.ReadAsync(request.Code, ct).ConfigureAwait(false));
         }
 
-        return row.IsSuccess && row.Value!.UsesIdempotency && string.IsNullOrWhiteSpace(request.IdempotencyKey)
+        return row.IsSuccess ? Admitted(request, row.Value!) : row;
+    }
+
+    private static BksResult<CatalogEntry> Admitted<TIn>(ExecutionRequest<TIn> request, CatalogEntry row)
+    {
+        if (request.Mode == BksExecutionMode.Pending && !row.WritesLog)
+        {
+            return BksResult<CatalogEntry>.Failure(TransactionErrors.PendingRequiresLog(request.Code));
+        }
+
+        return row.UsesIdempotency && string.IsNullOrWhiteSpace(request.IdempotencyKey)
             ? BksResult<CatalogEntry>.Failure(TransactionErrors.KeyRequired(request.Code))
-            : row;
+            : BksResult<CatalogEntry>.Success(row);
     }
 
     private async Task<BksResult<TOut>> RunExecutorAsync<TIn, TOut>(Prepared<TIn, TOut> prepared, CancellationToken ct)
@@ -127,6 +137,11 @@ internal sealed class CompleteExecution(
         if (!result.IsSuccess && row.UsesIdempotency && gateway.ExecutedTransactionId is null && !IsTimeout(result))
         {
             await ports.Keys.FailAsync(context, result.Errors[0], ct).ConfigureAwait(false);
+        }
+
+        if (result.IsSuccess && gateway.StopsAfterExecute && row.UsesIdempotency && gateway.ExecutedTransactionId is { } pending)
+        {
+            await ports.Keys.AwaitDecisionAsync(context, pending, gateway.ExecutedOutput, ct).ConfigureAwait(false);
         }
 
         return step.Close(row.WritesLog && gateway.ExecutedTransactionId is { } id ? result with { TransactionId = id } : result);
@@ -148,7 +163,7 @@ internal sealed class CompleteExecution(
         CorrelationId = request.CorrelationId,
         TraceId = Activity.Current?.TraceId.ToHexString(),
         SpanId = Activity.Current?.SpanId.ToHexString(),
-        Mode = BksExecutionMode.Complete,
+        Mode = request.Mode,
     };
 
     private BksResult<TOut> Report<TOut>(Activity? activity, BksResult<TOut> result)

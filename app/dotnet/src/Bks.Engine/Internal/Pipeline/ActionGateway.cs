@@ -22,6 +22,12 @@ internal sealed class ActionGateway(
     /// <summary>O id que o <c>Execute</c> devolveu; nulo enquanto a <c>spt</c> do <c>Execute</c> não respondeu com sucesso.</summary>
     public long? ExecutedTransactionId { get; private set; }
 
+    /// <summary>A saída que a <c>spt</c> do <c>Execute</c> devolveu, como texto JSON; nula sem saída.</summary>
+    public string? ExecutedOutput { get; private set; }
+
+    /// <summary>Verdadeiro no modo pendente: o executor para depois do <c>Execute</c>.</summary>
+    public bool StopsAfterExecute => context.Mode == BksExecutionMode.Pending;
+
     /// <summary>A causa do <c>Cancel</c> quando a chamada é cancelada entre o <c>Execute</c> e o <c>Confirm</c>.</summary>
     public BksError CancellationCause { get; } = TransactionErrors.CallCancelled();
 
@@ -114,6 +120,7 @@ internal sealed class ActionGateway(
         if (action == BksAction.Execute)
         {
             ExecutedTransactionId = outcome.TransactionId;
+            ExecutedOutput = outcome.PayloadOut;
         }
 
         _confirmed |= action == BksAction.Confirm;

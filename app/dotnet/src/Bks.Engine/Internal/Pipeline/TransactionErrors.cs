@@ -18,6 +18,9 @@ internal static class TransactionErrors
     public static BksError KeyAlreadyUsed(string code) =>
         new(BksErrorType.Contract, BksErrorOrigin.Engine, BksErrorCodes.IdempotencyKeyAlreadyRegistered, $"A chave de idempotência de {code} já foi registrada.");
 
+    public static BksError PendingRequiresLog(string code) =>
+        new(BksErrorType.Contract, BksErrorOrigin.Engine, BksErrorCodes.PendingModeRequiresLog, $"A transação {code} não grava log e não pode ficar pendente.");
+
     public static BksError ExecutionInProgress(string code) =>
         new(BksErrorType.Contract, BksErrorOrigin.Engine, BksErrorCodes.ExecutionInProgress, $"A chamada de {code} com esta chave ainda está em execução.");
 

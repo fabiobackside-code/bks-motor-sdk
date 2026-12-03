@@ -19,4 +19,7 @@ public interface IBksSession : IAsyncDisposable
 
     /// <summary>Executa a transação do código; a chave é obrigatória só no código com idempotência no catálogo.</summary>
     Task<BksResult<TOut>> ExecuteAsync<TIn, TOut>(string code, TIn input, string? idempotencyKey, CancellationToken ct);
+
+    /// <summary>Executa a transação do código e para antes do <c>Confirm</c>; exige código que grava log.</summary>
+    Task<BksResult<TOut>> ExecutePendingAsync<TIn, TOut>(string code, TIn input, string? idempotencyKey, CancellationToken ct);
 }
