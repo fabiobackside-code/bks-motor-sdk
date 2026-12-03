@@ -12,7 +12,7 @@ relacionada: [ADR-037, ADR-042]
 **Método semântico alvo:** Apply — exemplo
 **Agente:** implementador
 **Dependências:** TASK-125
-**Status:** Pendente
+**Status:** Concluída em 2026-12-03, na segunda tentativa do LOOP-4
 
 ---
 
@@ -43,10 +43,27 @@ O cenário 24 passa; a suíte inteira fica verde.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 24
-- [ ] Os testes que já existiam seguem verdes, exceto o vermelho previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 24
+- [x] Os testes que já existiam seguem verdes, exceto o vermelho previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
+
+## Resultado
+
+A carteira ganhou o `WALLET.PAYMENT`. A conta tem a coluna `reserved`, e a tabela `wallet.payment` guarda cada
+pagamento. A `spt` `wallet.spt_payment` reserva no `Execute`, debita no `Confirm` e libera no `Cancel`; recusa o
+valor não positivo com `62103` e a conta sem saldo livre com `62104`. A linha do catálogo grava log e usa
+idempotência.
+
+O registro usa `Envelope(create, rehydrate)`: o envelope leva a `PaymentOrder`, a mensagem que o log grava, e o
+`PaymentEnvelope.Rehydrate` a lê na decisão. As rotas novas são `POST /wallet/payments`, pendente e sem aquecer o
+cache, e `POST /wallet/payments/{id}/confirm` e `/cancel`, pelos métodos `MapPendingTransaction` e `MapDecision`.
+
+O `SamplePaymentTests` cobre o cenário 24 e o caso b contra o banco do exemplo. O `.http` e o README do exemplo
+mostram o mesmo fluxo. Dois testes existentes do exemplo ganharam a linha e a rota novas.
+
+- build: `0 Aviso(s) · 0 Erro(s)`
+- testes: `total: 786 · falhou: 0 · ignorados: 0`

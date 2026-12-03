@@ -139,3 +139,64 @@ X-Approver-Id: sup-1
 Idempotency-Key: reenvio-medico-001
 
 { "registry": "CRM-SP-300001", "name": "Dr. Rui Campos" }
+
+### Pagamento pendente: reserva 100,00 da acc-001 — 200 com transaction_id
+# @name pagamento
+POST {{api}}/wallet/payments
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: pag-001
+
+{ "account_id": "acc-001", "amount": 100.00 }
+
+### Pagamento pendente: a mesma chave devolve a mesma resposta, sem reservar de novo
+POST {{api}}/wallet/payments
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: pag-001
+
+{ "account_id": "acc-001", "amount": 100.00 }
+
+### Pagamento pendente: outro usuário tenta confirmar — 422 com 60700, UserId
+POST {{api}}/wallet/payments/{{pagamento.response.body.$.transaction_id}}/confirm
+X-User-Id: u-2
+X-Device-Id: dev-1
+Idempotency-Key: pag-001
+
+### Pagamento pendente: o mesmo usuário confirma — 200, debita 100,00
+POST {{api}}/wallet/payments/{{pagamento.response.body.$.transaction_id}}/confirm
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: pag-001
+
+### Pagamento pendente: confirmar de novo — 200 com a mesma resposta, sem debitar de novo
+POST {{api}}/wallet/payments/{{pagamento.response.body.$.transaction_id}}/confirm
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: pag-001
+
+### Pagamento pendente: outro pagamento, de 50,00, para cancelar
+# @name pagamentoCancelado
+POST {{api}}/wallet/payments
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: pag-002
+
+{ "account_id": "acc-001", "amount": 50.00 }
+
+### Pagamento pendente: cancelar — 200, libera a reserva sem tocar no saldo
+POST {{api}}/wallet/payments/{{pagamentoCancelado.response.body.$.transaction_id}}/cancel
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: pag-002
+
+### Carteira: saldo depois dos dois pagamentos — 1400,00
+POST {{api}}/wallet/balance
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+
+{ "account_id": "acc-001" }

@@ -35,13 +35,14 @@ public sealed class SampleApiSqlTests(PostgreSqlFixture fixture)
         "GYM.WORKOUT.GET,false,false,false",
         "WALLET.BALANCE.GET,false,false,false",
         "WALLET.PASSWORD.VALIDATE,false,false,false",
+        "WALLET.PAYMENT,true,true,false",
     ];
 
     private readonly SqlTestKit _kit = new(fixture);
     private readonly AdapterTestKit _adapter = new(fixture);
 
     [Fact]
-    public async Task Scripts_ApplyInOrder_AndTheCatalogHasTheSixRowsOfTheTable()
+    public async Task Scripts_ApplyInOrder_AndTheCatalogHasTheSevenRowsOfTheTable()
     {
         await using var database = await _kit.CreateSampleApiDatabaseAsync();
 

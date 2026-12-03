@@ -10,6 +10,9 @@ domínio. Cada transação é um `POST` com a entrada no corpo:
 |---|---|---|
 | `POST /wallet/password/validate` | `WALLET.PASSWORD.VALIDATE` | compara a senha com o hash da conta e devolve `valid` |
 | `POST /wallet/balance` | `WALLET.BALANCE.GET` | devolve o saldo da conta |
+| `POST /wallet/payments` | `WALLET.PAYMENT` | executa o pagamento pendente: reserva o valor e devolve o `transaction_id` |
+| `POST /wallet/payments/{id}/confirm` | `WALLET.PAYMENT` | confirma a pendente `{id}`: debita a reserva |
+| `POST /wallet/payments/{id}/cancel` | `WALLET.PAYMENT` | cancela a pendente `{id}`: libera a reserva |
 | `POST /gym/students` | `GYM.STUDENT.CREATE` | cadastra o aluno, com a regra da idade no `ApplyRuleAsync` |
 | `POST /gym/workout` | `GYM.WORKOUT.GET` | devolve o treino do dia da semana |
 | `POST /clinic/doctors` | `CLINIC.DOCTOR.CREATE` | cadastra o médico, com a regra do registro repetido na `spt` |
@@ -49,6 +52,7 @@ Cada linha do catálogo declara três colunas, e o motor age por elas:
 |---|---|---|---|
 | `WALLET.PASSWORD.VALIDATE` | `false` | `false` | `false` |
 | `WALLET.BALANCE.GET` | `false` | `false` | `false` |
+| `WALLET.PAYMENT` | `true` | `true` | `false` |
 | `GYM.STUDENT.CREATE` | `true` | `true` | `false` |
 | `GYM.WORKOUT.GET` | `false` | `false` | `false` |
 | `CLINIC.DOCTOR.CREATE` | `true` | `true` | `true` |
@@ -82,10 +86,10 @@ scripts de `sql/` desta pasta, na ordem do prefixo numérico:
 | Script | O que cria |
 |---|---|
 | `000-extensions.sql` | o `pgcrypto`, para o hash da senha |
-| `100` a `120` | o schema `wallet`, as contas e as duas `spt` da carteira |
+| `100` a `130` | o schema `wallet`, as contas com a reserva, os pagamentos e as três `spt` da carteira |
 | `200` a `220` | o schema `gym`, os alunos, os treinos e as duas `spt` da academia |
 | `300` a `320` | o schema `clinic`, os médicos, as consultas e as duas `spt` da clínica |
-| `800-catalog.sql` | as seis linhas do catálogo |
+| `800-catalog.sql` | as sete linhas do catálogo |
 | `900-seed.sql` | a carga das consultas, no tenant `demo` |
 
 Com o `psql`, a partir de `app/dotnet/samples/Bks.Engine.Sample.Api/`:
@@ -146,6 +150,29 @@ Por fim, o reenvio: cadastrar aluno e cadastrar médico rodam duas vezes com a m
 fixa. A segunda chamada não grava nada e devolve o `transaction_id` da primeira. Com o cache ligado, quem
 responde é a memória; desligado, é o banco. Como a chave é fixa, rodar o arquivo de novo devolve sempre a
 primeira resposta.
+
+## O pagamento pendente
+
+O pagamento é a transação em duas fases do exemplo. A `spt` `wallet.spt_payment` reserva o valor no
+`Execute`, sem mexer no saldo; o `Confirm` debita a reserva; o `Cancel` a libera. A conta sem saldo livre
+recusa com `62104`, e o valor que não é positivo, com `62103`.
+
+O fluxo do `.http`:
+
+1. `POST /wallet/payments` com `pag-001` reserva 100,00 da `acc-001` e devolve o `transaction_id`, o NSU que
+   identifica a pendente;
+2. a mesma chave reenviada devolve a mesma resposta, sem reservar de novo;
+3. a confirmação com `X-User-Id: u-2` recusa com `422` e `60700`: a decisão precisa do mesmo cabeçalho da
+   execução, inclusive a chave;
+4. a confirmação com `u-1` debita; repetida, devolve a mesma resposta, sem debitar de novo;
+5. outro pagamento, com `pag-002`, é cancelado, e a reserva dele volta a ficar livre.
+
+O registro usa `Envelope(create, rehydrate)`. O log grava como entrada a mensagem que foi à `spt`, a
+`PaymentOrder`, e não o pedido do cliente; na decisão, o `PaymentEnvelope.Rehydrate` remonta o envelope
+dessa mensagem.
+
+A rota pendente não aquece o cache de idempotência: a chave dela fica aguardando decisão, e o reenvio é
+respondido pelo banco.
 
 ## O cache de idempotência
 

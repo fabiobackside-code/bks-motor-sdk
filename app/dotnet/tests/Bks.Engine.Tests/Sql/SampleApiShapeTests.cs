@@ -121,6 +121,7 @@ public sealed partial class SampleApiShapeTests(PostgreSqlFixture fixture)
         {
             ["/wallet/password/validate"] = WalletModule.PasswordValidate,
             ["/wallet/balance"] = WalletModule.BalanceGet,
+            ["/wallet/payments"] = WalletModule.Payment,
             ["/gym/students"] = GymModule.StudentCreate,
             ["/gym/workout"] = GymModule.WorkoutGet,
             ["/clinic/doctors"] = ClinicModule.DoctorCreate,

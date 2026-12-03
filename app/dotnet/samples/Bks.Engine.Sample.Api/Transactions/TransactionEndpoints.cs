@@ -1,6 +1,8 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Bks.Engine.Sessions;
+using Bks.Engine.Sessions.Results;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -33,6 +35,42 @@ public static class TransactionEndpoints
         await using var session = opened.Value!;
         var result = await session.ExecuteAsync<TIn, TOut>(call.Code, call.Input, call.IdempotencyKey, ct);
         InMemoryIdempotencyCache.WarmFrom(request.HttpContext.RequestServices, session, call.Code, call.IdempotencyKey, result);
+        return result.IsSuccess ? Results.Ok(result.Value) : FailureResults.From(result.Errors, logger);
+    }
+
+    /// <summary>Mapeia <c>POST {route}</c> que executa e deixa a transação pendente; não aquece o cache da chave.</summary>
+    public static RouteHandlerBuilder MapPendingTransaction<TIn, TOut>(
+        this RouteGroupBuilder group, string route, string channel, string code) =>
+        group.MapPost(route, (TIn input, HttpRequest request, IBksSessionFactory sessions, ILoggerFactory loggers, CancellationToken ct) =>
+            RunAsync(request, channel, sessions, loggers, ct, session =>
+                session.ExecutePendingAsync<TIn, TOut>(code, input, RequestHeaders.Optional(request, KeyHeader), ct)));
+
+    /// <summary>Mapeia <c>POST {route}</c> com <c>{id}</c>, o NSU da pendente, que a confirma ou cancela.</summary>
+    public static RouteHandlerBuilder MapDecision<TOut>(
+        this RouteGroupBuilder group, string route, string channel, string code, Decision decision) =>
+        group.MapPost(route, (long id, HttpRequest request, IBksSessionFactory sessions, ILoggerFactory loggers, CancellationToken ct) =>
+            RunAsync(request, channel, sessions, loggers, ct, session =>
+                Decide<TOut>(session, decision, new BksPendingKey(id, code), RequestHeaders.Optional(request, KeyHeader), ct)));
+
+    private static Task<BksResult<TOut>> Decide<TOut>(
+        IBksSession session, Decision decision, BksPendingKey pending, string? key, CancellationToken ct) =>
+        decision == Decision.Confirm
+            ? session.ConfirmPendingAsync<TOut>(pending, key, ct)
+            : session.CancelPendingAsync<TOut>(pending, key, ct);
+
+    private static async Task<IResult> RunAsync<TOut>(
+        HttpRequest request, string channel, IBksSessionFactory sessions, ILoggerFactory loggers, CancellationToken ct,
+        Func<IBksSession, Task<BksResult<TOut>>> call)
+    {
+        var logger = loggers.CreateLogger(typeof(TransactionEndpoints));
+        var opened = await sessions.OpenAsync(RequestHeaders.ToHeader(request, channel), ct);
+        if (!opened.IsSuccess)
+        {
+            return FailureResults.From(opened.Errors, logger);
+        }
+
+        await using var session = opened.Value!;
+        var result = await call(session);
         return result.IsSuccess ? Results.Ok(result.Value) : FailureResults.From(result.Errors, logger);
     }
 
