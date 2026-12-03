@@ -7,6 +7,26 @@
 
 ---
 
+## 2026-12-03 · TASK-120: os vermelhos do SQL da 4c-1
+
+A TASK-120 escreveu os testes do SQL da 4c-1:
+
+- a chave em 4 grava `transaction_id` e `raw_data`;
+- a recuperação devolve `p_info_confirm` e `p_info_cancel` e não grava nada;
+- o template e as duas `spt` de exemplo recusam com `60701` a decisão sobre uma transação já decidida.
+
+Um teste da recuperação foi reescrito. Build com `0 Aviso(s) · 0 Erro(s)`; `total: 734 · falhou: 9`, e os
+nove são os vermelhos previstos. Commit `29a96e4`. A próxima é a TASK-121, que muda o SQL.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 82 | 20.707 | 130.951 | 4.743.254 | 4.894.994 | US$ 4,1992 |
+| **TOTAL** | **82** | **20.707** | **130.951** | **4.743.254** | **4.894.994** | **US$ 4,1992** |
+
+Acumulado do projeto: 1.140.777.504 tokens, US$ 845,77 (estimativa, não é a fatura).
+
 ## 2026-12-03 · 4c-1 especificada e superfície criada: TASKs 118 e 119
 
 O `/bks:canonize` gerou o CONTEXT v25, com a 4b entregue. A T-12 virou duas FEATs por decisão do autor,
