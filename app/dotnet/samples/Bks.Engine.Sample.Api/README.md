@@ -159,7 +159,7 @@ recusa com `62104`, e o valor que não é positivo, com `62103`.
 
 O fluxo do `.http`:
 
-1. `POST /wallet/payments` com `pag-001` reserva 100,00 da `acc-001` e devolve o `transaction_id`, o NSU que
+1. `POST /wallet/payments` com `pag-001` reserva 100,00 da `acc-001` e devolve o `transaction_id`, o NSU (número sequencial único) que
    identifica a pendente;
 2. a mesma chave reenviada devolve a mesma resposta, sem reservar de novo;
 3. a confirmação com `X-User-Id: u-2` recusa com `422` e `60700`: a decisão precisa do mesmo cabeçalho da

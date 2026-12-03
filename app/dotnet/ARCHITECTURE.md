@@ -267,7 +267,7 @@ O dicionário normativo é `docs/canonical/VOCABULARIO.md`. Os tipos entregues a
 | `IBksReferenceDateProvider` | `Extensibility` | porta de data de referência |
 | `IBksAuthorizer` | `Extensibility` | porta de autorização, antes do catálogo |
 | `BksAction` | `Sessions.Transactions` | actions por bitmask: `Validate`, `Execute`, `Confirm`, `Cancel` |
-| `BksExecutionMode` | `Sessions.Transactions` | modo da execução; só `Complete` por ora |
+| `BksExecutionMode` | `Sessions.Transactions` | modo da execução: `Complete`, `Pending`, `ConfirmPending` e `CancelPending`; `Evaluate` fica para a 4d |
 | `BksTransactionContext` | `Sessions.Transactions` | contexto da transação, imutável |
 | `BksEnvelopeSeed` | `Sessions.Transactions` | o contexto e o código, entregues à fábrica do envelope |
 | `BksTransactionEnvelope<TOut>` | `Sessions.Transactions` | a mensagem de cada action |
@@ -299,7 +299,7 @@ transação.
 
 > *Decisão: o `TransactionSeqLogId` volta no resultado, e o contexto segue imutável e sem retorno da `spt` (ADR-053).*
 
-O `TransactionSeqLogId` é o NSU do log: o número que a sequência `bks.transaction_id_seq` dá à transação
+O `TransactionSeqLogId` é o NSU (número sequencial único) do log: o número que a sequência `bks.transaction_id_seq` dá à transação
 na etapa 1 do `Execute`. O contexto também tem o campo, mas só na decisão sobre uma pendente ele vem
 preenchido, com o número que quem decide passou no `BksPendingKey`. Na execução ele fica nulo, porque o
 número ainda não existe quando a fábrica do envelope roda. Assim o contexto nunca recebe o que a `spt`
@@ -428,8 +428,8 @@ aparece na telemetria da idempotência.
 
 ### Os códigos da transação
 
-Cada recusa do `ExecuteAsync` tem um código fixo, e o código diz onde procurar a causa. A tabela vale
-para o modo completo; a coluna do meio é o que provoca o erro, e a última, o que conferir primeiro:
+Cada recusa do `ExecuteAsync`, do `ExecutePendingAsync` e das duas decisões tem um código fixo, e o código
+diz onde procurar a causa. A coluna do meio é o que provoca o erro, e a última, o que conferir primeiro:
 
 | Código | Constante em `BksErrorCodes` | Natureza | Causa | Onde olhar |
 |---|---|---|---|---|
@@ -441,7 +441,8 @@ para o modo completo; a coluna do meio é o que provoca o erro, e a última, o q
 | `40007` | `IdempotencyKeyRequired` | `Contract` | chave nula, vazia ou só com espaços no código com `uses_idempotency` | a chave passada ao `ExecuteAsync` |
 | `40008` | `IdempotencyKeyAlreadyRegistered` | `Contract` | a corrida de duas sessões na mesma chave, ou a chave já usada por outro código | `bks.idempotency`, coluna `transaction_code`, e o span `bks.idempotency.check` |
 | `40009` | `ConcurrentSessionUse` | `Contract` | a mesma sessão usada por duas chamadas ao mesmo tempo | o host, que compartilhou a sessão |
-| `40010` | `ExecutionInProgress` | `Contract` | a chave em andamento ou aguardando decisão | a chamada original ainda rodando, ou a chave em 1 depois de um tempo esgotado |
+| `40010` | `ExecutionInProgress` | `Contract` | a chave em andamento | a chamada original ainda rodando, ou a chave em 1 depois de um tempo esgotado |
+| `40011` | `PendingModeRequiresLog` | `Contract` | o modo pendente ou a decisão num código sem `writes_log` | a coluna `writes_log` do catálogo |
 | `50002` | `UnexpectedExecutionFailure` | `Infrastructure` | exceção inesperada de porta, fábrica ou executor | o tipo da exceção no span `bks.transaction.execute` |
 | `50101` | `CatalogEntryNotFound` | `Infrastructure` | o código sem linha ativa no catálogo | `bks.transaction_catalog`, coluna `active` |
 | `50102` | `CatalogEntryUnreadable` | `Infrastructure` | schema ilegível ou `spt_name` fora do formato | os schemas e o `spt_name` da linha do catálogo |
@@ -455,6 +456,12 @@ para o modo completo; a coluna do meio é o que provoca o erro, e a última, o q
 | `50203` | `CallCancelledBeforeConfirm` | `Infrastructure` | o token da chamada cancelado entre o `Execute` e o `Confirm`; é a causa do `Cancel` | quem cancelou o token; a chave em 3 e o `info_cancel` do log com o código |
 | `50204` | `CompensationFailed` | `Infrastructure` | o `Cancel` da compensação falhou | o span `bks.spt.exec` do `Cancel` e a linha do log |
 | `50301` | `CriticalIdempotencyCacheFailed` | `Infrastructure` | o cache declarado crítico falhou ou lançou | o evento `bks.error` do span `bks.idempotency.check` e o próprio cache |
+| `60700` | `DecisionHeaderMismatch` | `Business` | o cabeçalho da decisão difere do da execução; a mensagem nomeia o campo | a sessão que decide contra o usuário, o dispositivo, o canal, a chave e o aprovador gravados no log |
+| `60701` | `NoPendingTransaction` | `Business` | não há pendente com esse NSU e código no tenant, ou a decisão não cabe no estado | o `BksPendingKey` e o `status` e o `reversed_at` da linha do log |
+| `60702` | `ConfirmOfCancelledTransaction` | `Business` | confirmar a pendente já cancelada | a linha do log, com `status` P e marca |
+| `60703` | `CancelOfReversedTransaction` | `Business` | cancelar a transação já estornada; a mensagem traz o estorno | o `reversal_transaction_id` da linha do log |
+| `60704` | `RehydrationReturnedNull` | `Business` | o `rehydrate` do registro devolveu nulo | a fábrica de reidratação contra a entrada gravada no `info_execute` |
+| `60705` | `CancelledByDecision` | `Business` | a causa do cancelamento pedido; o reenvio da chave cancelada o devolve | o `info_cancel` do log e a chave em 3 |
 | `70002` | `NotAuthorized` | `Security` | a autorização negou o código | o `IBksAuthorizer` e o motivo no span |
 
 O consumidor trata um código pela constante, e não pelo número, como no `README.md`. O erro que a `spt`
@@ -629,7 +636,8 @@ encerra a chamada:
 | ausente | pede o estado 1 e segue para o executor |
 | concluída com sucesso | devolve o sucesso da primeira chamada pelo `KeyReplay` |
 | concluída com erro | devolve o erro gravado, com a origem gravada |
-| em andamento ou aguardando decisão | recusa com `40010` |
+| em andamento | recusa com `40010` |
+| aguardando decisão | devolve a saída gravada do `Execute` e o `TransactionSeqLogId`, como o sucesso |
 | registrada por outro código | recusa com `40008` |
 
 O reenvio não chama o executor nem a `spt` e não grava log, chave nem trilha. O sucesso reenviado não passa
@@ -756,7 +764,10 @@ máximo seis métodos do motor entre a sessão e o runner.
 ### A decisão sobre a pendente é um núcleo à parte
 
 `ExecutePendingAsync` usa o mesmo caminho do `ExecuteAsync`: o modo viaja no pedido, e o executor para
-depois do `Execute`. As duas decisões, `ConfirmPendingAsync` e `CancelPendingAsync`, têm um núcleo
+depois do `Execute`. O núcleo é um só para os modos. Num código sem `writes_log`, o `CompleteExecution`
+recusa com `40011` todo modo que não é o completo. A autorização recebe a máscara do modo. No pendente, o
+núcleo grava a chave em 4 com a saída do `Execute`, em vez de seguir para o `Confirm`. A falha dessa gravação não
+desfaz o sucesso: a transação já está pendente no log. As duas decisões, `ConfirmPendingAsync` e `CancelPendingAsync`, têm um núcleo
 próprio, `DecisionExecution`, em `Internal/Pipeline/`. Ele reaproveita do `CompleteExecution` a
 autorização, o catálogo, o contexto e o par reportável, e acrescenta o que só a decisão faz:
 
@@ -936,7 +947,7 @@ A `bks.spx_idempotency` grava o estado e acrescenta uma linha na trilha a cada c
 | `1` pendente | `3` | recusa com `40010`: outra execução está em andamento |
 | `2` concluída | `1` | devolve o sucesso a partir do `raw_data` |
 | `3` erro | `2` | devolve o erro gravado |
-| `4` aguardando decisão | `4` | recusa com `40010` até o `Confirm` ou o `Cancel` |
+| `4` aguardando decisão | `4` | devolve a saída do `Execute` a partir do `raw_data`, até a decisão levar a chave a 2 ou 3 |
 
 A função devolve também o `transaction_code` que registrou a chave, o `transaction_id`, o `raw_data` e o
 `error`. Com isso o reenvio sai de uma consulta só, e a chave usada por outro código é recusada.

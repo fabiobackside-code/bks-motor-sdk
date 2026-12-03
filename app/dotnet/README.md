@@ -242,7 +242,7 @@ A ação que sobrescreve chama a `spt` uma vez só. A segunda chamada não chega
 `Infrastructure` `50202`. O `ExecuteAsync`, o `ConfirmAsync` e o `CancelAsync` que devolvem sucesso sem
 chamar a `spt` viram `Infrastructure` `50201`; o `ValidateAsync` pode não chamar. A saída da transação é a
 do `Confirm` e, quando ela vem vazia, a do `Execute`.
-O contexto da transação, `BksTransactionContext`, é imutável e não traz retorno da `spt`. O NSU que o
+O contexto da transação, `BksTransactionContext`, é imutável e não traz retorno da `spt`. O NSU (número sequencial único) que o
 log gera no `Execute` volta em `BksResult<T>.TransactionSeqLogId`. O campo de mesmo nome no contexto vem
 nulo na execução e, na decisão sobre uma pendente, traz o NSU do `BksPendingKey`.
 
@@ -267,6 +267,8 @@ var cancelled = await session.CancelPendingAsync<NoteOutput>(pending, idempotenc
 | cabeçalho diferente do da execução | `Business` `60700`, com o nome do campo |
 | sem pendente com esse NSU e código, ou cancelar a confirmada, ou confirmar a estornada | `Business` `60701` |
 | confirmar a cancelada | `Business` `60702` |
+| `rehydrate` que devolve nulo | `Business` `60704` |
+| código sem `writes_log` | `Contract` `40011` |
 | cancelar a estornada | `Business` `60703` |
 
 Para remontar o envelope, a decisão usa a fábrica do registro. Com
@@ -335,7 +337,7 @@ vez:
 | concluída com sucesso | o mesmo valor, desserializado dos dados brutos que a `spt` devolveu, e o mesmo `TransactionSeqLogId` |
 | concluída com erro | o mesmo erro, com natureza, código, mensagem, fonte e origem, e o `Business` padrão quando a primeira resposta o tinha |
 | em andamento | `Contract` `40010`, `BksErrorCodes.ExecutionInProgress` |
-| aguardando a decisão de confirmar ou cancelar | `Contract` `40010` também |
+| aguardando a decisão de confirmar ou cancelar | a saída do `Execute` e o mesmo `TransactionSeqLogId` |
 
 A chave fica em andamento enquanto a primeira chamada roda. Ela também fica assim depois do tempo
 esgotado no `Execute` ou no `Confirm`, até a recuperação apurar o desfecho pelo log. O reenvio de uma chave
