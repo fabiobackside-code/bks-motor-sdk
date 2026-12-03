@@ -56,6 +56,11 @@ O autor pediu para concluir o motor antes de qualquer acerto de consistência de
 desalinhamentos conhecidos ficam registrados aqui, sem trabalho: o `CLAUDE.md` aponta para
 `outputs/ARCH-bks-motor-sdk.md`, que não existe, e a tabela do plano está atrasada.
 
+### Canônico defasado
+
+O CONTEXT v25 é mais antigo que a FEAT e o TEST da 4c-1, as TASKs 118 a 129 e o ADR-061. Quem destrava é
+o `/bks:canonize`, depois da entrega da 4c-1.
+
 ### Parecer de manutenibilidade: as três aplicações em Atenção
 
 O `/bks:maintainability` de 2026-12-01, sobre o `23d1ffc`, deu `bks-engine` 58,5,
