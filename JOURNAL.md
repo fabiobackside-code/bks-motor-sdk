@@ -7,7 +7,7 @@
 
 ---
 
-## 2026-12-03 · TASKs 120 a 122: o SQL da 4c-1 e os vermelhos do modo pendente
+## 2026-12-03 · TASKs 120 a 123: o SQL da 4c-1 e o modo pendente
 
 A TASK-120 escreveu os testes do SQL da 4c-1:
 
@@ -25,16 +25,22 @@ A TASK-122 escreveu sete testes do modo pendente, que chamam a rota por reflexã
 e reescreveu o teste da chave aguardando. A falha na gravação do estado 4 é programada por um gatilho no
 banco do teste. A decisão do cenário 4, o caso b do 6 e o `E4` foram para a TASK-124. Build com
 `0 Aviso(s) · 0 Erro(s)`; `total: 741 · falhou: 8`, e os oito são os vermelhos previstos. Commit
-`2939413`. A próxima é a TASK-123, o modo pendente no núcleo.
+`2939413`.
+
+A TASK-123 pôs o modo pendente no núcleo: a rota `ExecutePendingAsync`, a recusa `40011`, a parada
+depois do `Execute` e a chave em 4 pela porta nova `AwaitDecisionAsync`. Concluída na segunda tentativa:
+a primeira caiu no teste de saltos e no teto de 30 linhas por método. Build com
+`0 Aviso(s) · 0 Erro(s)`; `total: 741 · falhou: 0 · ignorados: 0`. Commit `1ab6ed8`. A próxima é a
+TASK-124, os testes das decisões.
 
 ### Consumo da sessão
 
 | Modelo | Input | Output | Cache write | Cache read | Total | Custo |
 |---|---:|---:|---:|---:|---:|---:|
-| claude-opus-5-5 | 152 | 47.990 | 210.654 | 11.190.706 | 11.449.502 | US$ 8,9024 |
-| **TOTAL** | **152** | **47.990** | **210.654** | **11.190.706** | **11.449.502** | **US$ 8,9024** |
+| claude-opus-5-5 | 196 | 67.294 | 261.659 | 16.799.952 | 17.129.101 | US$ 12,6999 |
+| **TOTAL** | **196** | **67.294** | **261.659** | **16.799.952** | **17.129.101** | **US$ 12,6999** |
 
-Acumulado do projeto: 1.147.332.012 tokens, US$ 850,47 (estimativa, não é a fatura).
+Acumulado do projeto: 1.153.011.611 tokens, US$ 854,27 (estimativa, não é a fatura).
 
 ## 2026-12-03 · 4c-1 especificada e superfície criada: TASKs 118 e 119
 
