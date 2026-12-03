@@ -37,7 +37,7 @@ public sealed class KeyOriginTests(PostgreSqlFixture fixture)
         Assert.Equal(nameof(BksErrorOrigin.Engine), await KeyErrorOriginAsync(database, "k-109-cancel"));
         Assert.Equal(nameof(BksErrorOrigin.Engine), await SqlTestKit.ScalarAsync<string>(database, $"""
             SELECT coalesce(info_cancel -> 'input' -> 'error' ->> 'origin', 'none')
-              FROM bks.business_log WHERE transaction_id = {result.TransactionId}
+              FROM bks.business_log WHERE transaction_id = {result.TransactionSeqLogId}
             """));
     }
 

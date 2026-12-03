@@ -9,12 +9,12 @@ public readonly record struct BksPendingKey
     public BksPendingKey(long transactionId, string transactionCode)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(transactionCode);
-        TransactionId = transactionId;
+        TransactionSeqLogId = transactionId;
         TransactionCode = transactionCode;
     }
 
     /// <summary>O número da transação.</summary>
-    public long TransactionId { get; }
+    public long TransactionSeqLogId { get; }
 
     /// <summary>O código da transação.</summary>
     public string TransactionCode { get; }

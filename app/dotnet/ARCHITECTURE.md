@@ -293,11 +293,19 @@ Assim, o executor de uma transação comum tem um método só.
 
 `BksTransactionContext` é um `record` com todas as propriedades `init`. O motor o monta uma vez, depois
 do catálogo e antes da fábrica do envelope, e o passa por parâmetro, sem `AsyncLocal`. Status, saída e
-erro de cada action voltam no resultado do runner, e o `TransactionId` volta no `BksResult<T>`. Um
+erro de cada action voltam no resultado do runner, e o `TransactionSeqLogId` volta no `BksResult<T>`. Um
 contexto que mudasse no meio da execução faria o envelope e o executor lerem estados diferentes da mesma
 transação.
 
-> *Decisão: o `TransactionId` volta no resultado, e o contexto segue imutável e sem retorno da `spt` (ADR-053).*
+> *Decisão: o `TransactionSeqLogId` volta no resultado, e o contexto segue imutável e sem retorno da `spt` (ADR-053).*
+
+O `TransactionSeqLogId` é o NSU do log: o número que a sequência `bks.transaction_id_seq` dá à transação
+na etapa 1 do `Execute`. O contexto também tem o campo, mas só na decisão sobre uma pendente ele vem
+preenchido, com o número que quem decide passou no `BksPendingKey`. Na execução ele fica nulo, porque o
+número ainda não existe quando a fábrica do envelope roda. Assim o contexto nunca recebe o que a `spt`
+devolveu, e a fábrica da decisão sabe qual transação está remontando.
+
+> *Decisão: o NSU do log se chama `TransactionSeqLogId` em toda a API e entra no contexto só na decisão, vindo de quem chama (ADR-061).*
 
 ## 5. Composição
 
@@ -662,7 +670,7 @@ Cada action recebe o `BksSptCall<T>` que o `ActionGateway`, em `Internal/Pipelin
 gateway conta as chamadas da action. A segunda não chega ao runner e falha a action com `50202`, qualquer
 que seja o retorno dela. A action transicionadora que devolve sucesso sem chamar vira `50201`. O
 `Validate` não transiciona e pode não chamar. O gateway guarda também o id que o `Execute` devolveu: ele
-vai no `p_transaction_id` do `Confirm` e no `TransactionId` do resultado, no código com `writes_log`.
+vai no `p_transaction_id` do `Confirm` e no `TransactionSeqLogId` do resultado, no código com `writes_log`.
 
 A saída da transação é a do `Confirm`; vazia, herda a do `Execute`, lida do resultado em memória. O
 retorno da `spt` com `p_status` diferente de `0` vira o erro que ela declarou no `p_error`, com a origem
@@ -716,7 +724,7 @@ A exceção do executor nesse mesmo intervalo também compensa, com a causa `500
 `ExecuteAsync` depois da `spt` e do `ConfirmAsync` antes da `spt` do `Confirm`. A resposta é o `50002` com o
 par reportável. Exceção depois do commit do `Confirm` não compensa.
 
-O resultado com falha leva o `TransactionId` até a saída: o par reportável que o núcleo acrescenta
+O resultado com falha leva o `TransactionSeqLogId` até a saída: o par reportável que o núcleo acrescenta
 preserva o id.
 
 ### O caminho salto a salto
@@ -728,7 +736,7 @@ chamada:
 |---|---|---|
 | 1 | `BksSession.ExecuteAsync` | resolve do escopo as portas e o executor e monta o pedido |
 | 2 | `CompleteExecution.ExecuteAsync` | o span da operação, o registro, a marca de uso concorrente, a preparação e a exceção como `50002` |
-| 3 | `CompleteExecution.RunExecutorAsync` | o `step.40`, o gateway da transação, a chave em 3 e o `TransactionId` do resultado |
+| 3 | `CompleteExecution.RunExecutorAsync` | o `step.40`, o gateway da transação, a chave em 3 e o `TransactionSeqLogId` do resultado |
 | 4 | `TransactionRegistration.RunAsync` | os tipos do envelope e do executor, que o núcleo não conhece |
 | 5 | `BksTransactionalExecutor.RunAsync` | a ordem das actions e a compensação |
 | 6 | `BksTransactionalExecutor.ExecuteAsync` | o `Execute` do consumidor, quando ele sobrescreve |

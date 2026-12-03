@@ -76,7 +76,7 @@ public sealed class IdempotencyCacheShapeTests
         var entry = Invoke("Succeeded", 42L, """{"id":1}""");
 
         Assert.Equal(true, Property(entry, "IsSuccess"));
-        Assert.Equal(42L, Property(entry, "TransactionId"));
+        Assert.Equal(42L, Property(entry, "TransactionSeqLogId"));
         Assert.Equal("""{"id":1}""", Property(entry, "RawData"));
         Assert.Null(Property(entry, "Error"));
     }

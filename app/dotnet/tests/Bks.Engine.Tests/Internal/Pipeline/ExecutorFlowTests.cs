@@ -76,7 +76,7 @@ public sealed class ExecutorFlowTests
             Respond = call => RecordingRunner.Has(call, BksAction.Execute)
                 ? new SptOutcome(0, """{"transaction_id": 41}""", null, RecordingRunner.GeneratedId)
                 : RecordingRunner.Has(call, BksAction.Confirm)
-                    ? new SptOutcome(0, confirmOut, null, call.TransactionId)
+                    ? new SptOutcome(0, confirmOut, null, call.TransactionSeqLogId)
                     : RecordingRunner.Ok(call),
         };
         using var provider = Build(runner, configure: services => services
@@ -141,7 +141,7 @@ public sealed class ExecutorFlowTests
     private static void AssertCall(SptCall call, int mask, long transactionId, string? expected, string? target)
     {
         Assert.Equal(mask, call.Action);
-        Assert.Equal(transactionId, call.TransactionId);
+        Assert.Equal(transactionId, call.TransactionSeqLogId);
         Assert.Equal(expected, call.ExpectedStatus);
         Assert.Equal(target, call.TargetStatus);
     }
@@ -173,7 +173,7 @@ public sealed class ExecutorFlowTests
     }
 
     internal sealed record NoteReceipt(
-        [property: JsonPropertyName("transaction_id")] long? TransactionId,
+        [property: JsonPropertyName("transaction_id")] long? TransactionSeqLogId,
         [property: JsonPropertyName("receipt")] string? Receipt);
 
     internal sealed class ReceiptEnvelope(BksEnvelopeSeed seed, NoteInput input) : BksTransactionEnvelope<NoteReceipt>(seed)

@@ -45,4 +45,7 @@ public sealed record BksTransactionContext
 
     /// <summary>O modo em que a transação corre.</summary>
     public BksExecutionMode Mode { get; init; }
+
+    /// <summary>O NSU que o log deu à transação; nulo na execução, o da pendente na decisão.</summary>
+    public long? TransactionSeqLogId { get; init; }
 }

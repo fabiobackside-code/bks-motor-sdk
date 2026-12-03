@@ -49,7 +49,7 @@ internal sealed class PostgreSqlSptRunner(ISessionConnection session) : ISptRunn
         Add(command, "p_action", "smallint", (short)call.Action);
         Add(command, "p_expected_status", "text", call.ExpectedStatus);
         Add(command, "p_target_status", "text", call.TargetStatus);
-        Add(command, "p_transaction_id", "bigint", call.TransactionId);
+        Add(command, "p_transaction_id", "bigint", call.TransactionSeqLogId);
         Add(command, "p_context", "jsonb", call.ContextJson);
         Add(command, "p_payload", "jsonb", call.PayloadJson);
         return command;

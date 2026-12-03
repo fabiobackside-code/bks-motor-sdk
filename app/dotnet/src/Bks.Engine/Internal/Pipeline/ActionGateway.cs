@@ -119,7 +119,7 @@ internal sealed class ActionGateway(
 
         if (action == BksAction.Execute)
         {
-            ExecutedTransactionId = outcome.TransactionId;
+            ExecutedTransactionId = outcome.TransactionSeqLogId;
             ExecutedOutput = outcome.PayloadOut;
         }
 

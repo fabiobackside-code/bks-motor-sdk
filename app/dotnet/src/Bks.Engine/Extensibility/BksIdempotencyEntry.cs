@@ -8,7 +8,7 @@ public sealed record BksIdempotencyEntry
 {
     private BksIdempotencyEntry(long? transactionId, string? rawData, BksError? error)
     {
-        TransactionId = transactionId;
+        TransactionSeqLogId = transactionId;
         RawData = rawData;
         Error = error;
     }
@@ -17,7 +17,7 @@ public sealed record BksIdempotencyEntry
     public bool IsSuccess => Error is null;
 
     /// <summary>Identidade da transação, quando a chamada a obteve.</summary>
-    public long? TransactionId { get; }
+    public long? TransactionSeqLogId { get; }
 
     /// <summary>Texto JSON dos dados brutos do sucesso, o mesmo que a chave guarda.</summary>
     public string? RawData { get; }

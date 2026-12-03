@@ -63,7 +63,7 @@ public sealed class KeyRaceTests(PostgreSqlFixture fixture)
         var winner = results.FirstOrDefault(result => result.IsSuccess);
         Assert.True(winner is not null, string.Join(" | ", results.Select(Errors)));
         Assert.All(results, result => Assert.True(
-            result.IsSuccess ? result.TransactionId == winner.TransactionId : result.Errors[0].Code is 40008 or 40010,
+            result.IsSuccess ? result.TransactionSeqLogId == winner.TransactionSeqLogId : result.Errors[0].Code is 40008 or 40010,
             Errors(result)));
     }
 

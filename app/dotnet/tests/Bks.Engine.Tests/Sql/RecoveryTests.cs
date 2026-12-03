@@ -18,7 +18,7 @@ public sealed class RecoveryTests(PostgreSqlFixture fixture)
     {
         await using var connection = await _kit.CreateInstalledDatabaseAsync();
         var id = await ExecuteStageOneAsync(connection, "k-1", """{"text": "olá"}""");
-        await LogAsync(connection, new LogCall(2, ExecuteRegister, "k-1", TransactionId: id, Output: """{"note_id": 7}"""));
+        await LogAsync(connection, new LogCall(2, ExecuteRegister, "k-1", TransactionSeqLogId: id, Output: """{"note_id": 7}"""));
         await WriteKeyAsync(connection, "k-1", 1, transactionId: id);
 
         var byId = await RecoverAsync(connection, id);
@@ -55,11 +55,11 @@ public sealed class RecoveryTests(PostgreSqlFixture fixture)
     {
         await using var connection = await _kit.CreateInstalledDatabaseAsync(withSamples: true);
         var confirmed = await ExecuteStageOneAsync(connection, "k-1", """{"text": "olá"}""");
-        await LogAsync(connection, new LogCall(1, ConfirmRegister, null, TransactionId: confirmed, Input: """{"approve": true}"""));
-        await LogAsync(connection, new LogCall(2, ConfirmRegister, null, TransactionId: confirmed, Output: """{"confirmed": 1}"""));
+        await LogAsync(connection, new LogCall(1, ConfirmRegister, null, TransactionSeqLogId: confirmed, Input: """{"approve": true}"""));
+        await LogAsync(connection, new LogCall(2, ConfirmRegister, null, TransactionSeqLogId: confirmed, Output: """{"confirmed": 1}"""));
         var cancelled = await ExecuteStageOneAsync(connection, "k-2", """{"text": "tchau"}""");
-        await LogAsync(connection, new LogCall(1, CancelRegister, null, TransactionId: cancelled, Input: "{}"));
-        await LogAsync(connection, new LogCall(2, CancelRegister, null, TransactionId: cancelled, Output: """{"cancelled": 2}"""));
+        await LogAsync(connection, new LogCall(1, CancelRegister, null, TransactionSeqLogId: cancelled, Input: "{}"));
+        await LogAsync(connection, new LogCall(2, CancelRegister, null, TransactionSeqLogId: cancelled, Output: """{"cancelled": 2}"""));
         var before = await SnapshotAsync(connection);
 
         var afterConfirm = await RecoverAsync(connection, confirmed);

@@ -74,7 +74,7 @@ public sealed class SampleDoctorRaceTests(PostgreSqlFixture fixture)
 
     public sealed record DoctorInput(string Registry, string Name);
 
-    public sealed record DoctorCreated([property: JsonPropertyName("transaction_id")] long? TransactionId);
+    public sealed record DoctorCreated([property: JsonPropertyName("transaction_id")] long? TransactionSeqLogId);
 
     public sealed class DoctorEnvelope(BksEnvelopeSeed seed, DoctorInput input) : BksTransactionEnvelope<DoctorCreated>(seed)
     {

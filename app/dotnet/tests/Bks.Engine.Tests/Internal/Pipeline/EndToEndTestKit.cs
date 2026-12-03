@@ -279,7 +279,7 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
 
     public sealed record NoteText(string Text);
 
-    public sealed record NoteId(long TransactionId);
+    public sealed record NoteId(long TransactionSeqLogId);
 
     public sealed record SourcedText(string Text, string? Source);
 
@@ -294,15 +294,15 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
             Task.FromResult(BksResult<Created>.Success(validation));
     }
 
-    public sealed record Created([property: JsonPropertyName("transaction_id")] long TransactionId);
+    public sealed record Created([property: JsonPropertyName("transaction_id")] long TransactionSeqLogId);
 
     public sealed record ReadNote(
-        [property: JsonPropertyName("transaction_id")] long TransactionId,
+        [property: JsonPropertyName("transaction_id")] long TransactionSeqLogId,
         [property: JsonPropertyName("text")] string? Text,
         [property: JsonPropertyName("confirmed")] bool Confirmed);
 
     public sealed record KeyStatus(
-        [property: JsonPropertyName("transaction_id")] long TransactionId,
+        [property: JsonPropertyName("transaction_id")] long TransactionSeqLogId,
         [property: JsonPropertyName("key_status")] int Status);
 
     public sealed class NoteEnvelope(BksEnvelopeSeed seed, NoteText input) : BksTransactionEnvelope<Created>(seed)
@@ -324,10 +324,10 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
 
     public sealed class ReadEnvelope(BksEnvelopeSeed seed, NoteId input) : BksTransactionEnvelope<ReadNote>(seed)
     {
-        public override BksActionMessage ToInputMessage() => BksActionMessage.From(new NoteKey(input.TransactionId));
+        public override BksActionMessage ToInputMessage() => BksActionMessage.From(new NoteKey(input.TransactionSeqLogId));
     }
 
-    public sealed record NoteKey([property: JsonPropertyName("transaction_id")] long TransactionId);
+    public sealed record NoteKey([property: JsonPropertyName("transaction_id")] long TransactionSeqLogId);
 
     public sealed class ApprovingNote : BksTransactionalExecutor<NoteEnvelope, Created, Created>
     {

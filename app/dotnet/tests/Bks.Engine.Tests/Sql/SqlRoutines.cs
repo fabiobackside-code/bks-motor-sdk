@@ -12,7 +12,7 @@ internal sealed record LogCall(
     short Stage,
     short Action,
     string? Key,
-    long? TransactionId = null,
+    long? TransactionSeqLogId = null,
     string? Channel = SqlRoutines.Channel,
     string Tenant = SqlRoutines.Tenant,
     string? Input = null,
@@ -62,7 +62,7 @@ internal static class SqlRoutines
         command.Parameters.AddWithValue("output", NpgsqlDbType.Jsonb, (object?)call.Output ?? DBNull.Value);
         command.Parameters.AddWithValue("error", NpgsqlDbType.Jsonb, (object?)call.Error ?? DBNull.Value);
         command.Parameters.AddWithValue("reversal_of", NpgsqlDbType.Bigint, (object?)call.ReversalOf ?? DBNull.Value);
-        command.Parameters.AddWithValue("transaction_id", NpgsqlDbType.Bigint, (object?)call.TransactionId ?? DBNull.Value);
+        command.Parameters.AddWithValue("transaction_id", NpgsqlDbType.Bigint, (object?)call.TransactionSeqLogId ?? DBNull.Value);
         return await ReadRowAsync(command);
     }
 

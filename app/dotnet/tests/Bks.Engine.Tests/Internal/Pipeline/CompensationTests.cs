@@ -29,8 +29,8 @@ public sealed class CompensationTests(PostgreSqlFixture fixture)
         var result = await NoteAsync(engine, "olá", "k-22-execute");
 
         AssertFirst(result, BksErrorType.Infrastructure, 50107);
-        Assert.NotNull(result.TransactionId);
-        Assert.Equal("P,R", await LogStateAsync(database, result.TransactionId));
+        Assert.NotNull(result.TransactionSeqLogId);
+        Assert.Equal("P,R", await LogStateAsync(database, result.TransactionSeqLogId));
     }
 
     [Fact]
@@ -43,8 +43,8 @@ public sealed class CompensationTests(PostgreSqlFixture fixture)
         var result = await NoteAsync(engine, "olá", "k-22-confirm", ConfirmOutput);
 
         AssertFirst(result, BksErrorType.Infrastructure, 50107);
-        Assert.NotNull(result.TransactionId);
-        Assert.Equal("C,-", await LogStateAsync(database, result.TransactionId));
+        Assert.NotNull(result.TransactionSeqLogId);
+        Assert.Equal("C,-", await LogStateAsync(database, result.TransactionSeqLogId));
         Assert.DoesNotContain(24, _kit.Calls.Masks);
     }
 
@@ -57,8 +57,8 @@ public sealed class CompensationTests(PostgreSqlFixture fixture)
         var result = await NoteAsync(engine, "olá", "k-29", Undo);
 
         AssertCancelAfterExecute(_kit.Calls.Masks, 18, 24);
-        Assert.NotNull(result.TransactionId);
-        Assert.Equal("P,R", await LogStateAsync(database, result.TransactionId));
+        Assert.NotNull(result.TransactionSeqLogId);
+        Assert.Equal("P,R", await LogStateAsync(database, result.TransactionSeqLogId));
         Assert.Equal(0L, await CountAsync(database, "bks_sample.note"));
         Assert.Equal("3,62903", await KeyStateAsync(database, "k-29"));
         AssertOnly(result, 62903);
@@ -88,7 +88,7 @@ public sealed class CompensationTests(PostgreSqlFixture fixture)
         Assert.True(result.Errors.Count >= 2, Errors(result));
         Assert.Equal((BksErrorType.Business, 62904), (result.Errors[0].Type, result.Errors[0].Code));
         Assert.Equal((BksErrorType.Infrastructure, 50204), (result.Errors[1].Type, result.Errors[1].Code));
-        Assert.Equal("P,-", await LogStateAsync(database, result.TransactionId));
+        Assert.Equal("P,-", await LogStateAsync(database, result.TransactionSeqLogId));
         Assert.Equal("1,", await KeyStateAsync(database, "k-31"));
     }
 
@@ -102,11 +102,11 @@ public sealed class CompensationTests(PostgreSqlFixture fixture)
         var before = await LogAndKeyAsync(database);
         _kit.Calls.Clear();
 
-        var result = await ReadAsync(engine, created.TransactionId!.Value, null, ReadUndo);
+        var result = await ReadAsync(engine, created.TransactionSeqLogId!.Value, null, ReadUndo);
 
         AssertCancelAfterExecute(_kit.Calls.Masks, 2, 8);
         AssertOnly(result, 62903);
-        Assert.Null(result.TransactionId);
+        Assert.Null(result.TransactionSeqLogId);
         Assert.Equal(before, await LogAndKeyAsync(database));
     }
 
@@ -123,9 +123,9 @@ public sealed class CompensationTests(PostgreSqlFixture fixture)
         AssertCancelAfterExecute(_kit.Calls.Masks, 18, 24);
         PipelineTestKit.AssertFailure(result, BksErrorType.Infrastructure, BksErrorCodes.UnexpectedExecutionFailure);
         Assert.Equal(BksErrorOrigin.Engine, result.Errors[0].Origin);
-        Assert.NotNull(result.TransactionId);
+        Assert.NotNull(result.TransactionSeqLogId);
         Assert.Equal($"3,{BksErrorCodes.UnexpectedExecutionFailure}", await KeyStateAsync(database, key));
-        Assert.Equal("P,R", await LogStateAsync(database, result.TransactionId));
+        Assert.Equal("P,R", await LogStateAsync(database, result.TransactionSeqLogId));
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public sealed class CompensationTests(PostgreSqlFixture fixture)
         var before = await LogAndKeyAsync(database);
         _kit.Calls.Clear();
 
-        var result = await ReadAsync(engine, created.TransactionId!.Value, null, ReadThrows);
+        var result = await ReadAsync(engine, created.TransactionSeqLogId!.Value, null, ReadThrows);
 
         AssertCancelAfterExecute(_kit.Calls.Masks, 2, 8);
         PipelineTestKit.AssertFailure(result, BksErrorType.Infrastructure, BksErrorCodes.UnexpectedExecutionFailure);
@@ -171,7 +171,7 @@ public sealed class CompensationTests(PostgreSqlFixture fixture)
         var cancel = Assert.Single(_kit.Calls.Spt, spt => spt.Action == 24);
         AssertCause(cancel, "Infrastructure", BksErrorCodes.CallCancelledBeforeConfirm);
         Assert.Equal($"3,{BksErrorCodes.CallCancelledBeforeConfirm}", await KeyStateAsync(database, "k-69"));
-        Assert.Equal($"{BksErrorCodes.CallCancelledBeforeConfirm}", await CancelCauseCodeAsync(database, cancel.TransactionId));
+        Assert.Equal($"{BksErrorCodes.CallCancelledBeforeConfirm}", await CancelCauseCodeAsync(database, cancel.TransactionSeqLogId));
         Assert.Equal(0L, await SqlTestKit.ScalarAsync<long>(database, """
             SELECT (SELECT count(*) FROM bks.business_log l WHERE l::text ~ '60777|60999')
                  + (SELECT count(*) FROM bks.idempotency i WHERE i::text ~ '60777|60999')
@@ -190,8 +190,8 @@ public sealed class CompensationTests(PostgreSqlFixture fixture)
 
         var cancel = Assert.Single(_kit.Calls.Spt, spt => spt.Action == 24);
         AssertCause(cancel, "Infrastructure", BksErrorCodes.CallCancelledBeforeConfirm);
-        Assert.Equal("P,R", await LogStateAsync(database, cancel.TransactionId));
-        Assert.Equal($"{BksErrorCodes.CallCancelledBeforeConfirm}", await CancelCauseCodeAsync(database, cancel.TransactionId));
+        Assert.Equal("P,R", await LogStateAsync(database, cancel.TransactionSeqLogId));
+        Assert.Equal($"{BksErrorCodes.CallCancelledBeforeConfirm}", await CancelCauseCodeAsync(database, cancel.TransactionSeqLogId));
         Assert.Equal(0L, await CountAsync(database, "bks.idempotency"));
     }
 

@@ -21,7 +21,7 @@ sessão tem canal `wallet`, usuário `u-1` e dispositivo `d-1`. "A nota" é `SAM
 "a nota sem chave" é `SAMPLE.NOTE.NOKEY`, com log e sem idempotência; "a leitura da nota" não grava log.
 "O retrato" de uma chave e o cache de teste seguem como lá. Acrescenta:
 
-- "A pendente" é a nota executada por `ExecutePendingAsync` com a chave dada, e `id` é o `TransactionId`
+- "A pendente" é a nota executada por `ExecutePendingAsync` com a chave dada, e `id` é o `TransactionSeqLogId`
   que ela devolveu.
 - "A mesma sessão" é uma sessão nova com o mesmo usuário, dispositivo, canal e aprovador da execução.
 - "Confirmar" e "cancelar" são `ConfirmPendingAsync` e `CancelPendingAsync` com
@@ -39,7 +39,7 @@ sessão tem canal `wallet`, usuário `u-1` e dispositivo `d-1`. "A nota" é `SAM
 ```gherkin
 Given a nota
 When  ela é executada por ExecutePendingAsync com a chave "p-01"
-Then  o resultado é sucesso, com a saída do Execute e o TransactionId id
+Then  o resultado é sucesso, com a saída do Execute e o TransactionSeqLogId id
 And   a linha id do log está em P, sem reversed_at e sem info_confirm
 And   nenhum span da action Confirm foi aberto
 ```
@@ -52,7 +52,7 @@ And   nenhum span da action Confirm foi aberto
 Given a pendente com a chave "p-02"
 Then  a chave "p-02" está em 4, com o transaction_id id e a saída do Execute em raw_data
 When  a nota é executada de novo por ExecutePendingAsync com a chave "p-02"
-Then  o resultado é sucesso, com a mesma saída e o mesmo TransactionId id
+Then  o resultado é sucesso, com a mesma saída e o mesmo TransactionSeqLogId id
 And   o retrato da chave "p-02" é igual ao de antes do reenvio
 And   nenhum span bks.spt.exec foi aberto no reenvio
 ```
@@ -66,7 +66,7 @@ Caso b: o reenvio da chave "p-02" por `ExecuteAsync` devolve o mesmo resultado, 
 ```gherkin
 Given a nota sem chave
 When  ela é executada por ExecutePendingAsync sem chave, duas vezes
-Then  os dois resultados são sucesso, com TransactionId diferentes
+Then  os dois resultados são sucesso, com TransactionSeqLogId diferentes
 And   as duas linhas do log estão em P, com idempotency_key nula
 And   bks.idempotency não tem linha nova
 ```
@@ -107,7 +107,7 @@ And   a chave "p-05" está em 3
 ```gherkin
 Given a nota com um repositório de chave de teste que falha na gravação do estado 4
 When  ela é executada por ExecutePendingAsync com a chave "p-06"
-Then  o resultado é sucesso, com a saída do Execute e o TransactionId
+Then  o resultado é sucesso, com a saída do Execute e o TransactionSeqLogId
 And   o span bks.idempotency.check tem o evento bks.error com o tipo da exceção e sem a mensagem
 ```
 
@@ -123,7 +123,7 @@ Given a nota com cache, vazio
 And   a pendente com a chave "p-07"
 When  a nota é executada de novo por ExecutePendingAsync com a chave "p-07"
 Then  o cache de teste recebeu a consulta e devolveu miss
-And   o resultado é o reenvio pelo banco, com o TransactionId id
+And   o resultado é o reenvio pelo banco, com o TransactionSeqLogId id
 And   o cache de teste registra zero escritas
 ```
 
@@ -134,7 +134,7 @@ And   o cache de teste registra zero escritas
 ```gherkin
 Given a pendente com a chave "p-08"
 When  a mesma sessão confirma com a chave "p-08"
-Then  o resultado é sucesso, com a saída do Confirm, ou a do Execute se a do Confirm for vazia, e o TransactionId id
+Then  o resultado é sucesso, com a saída do Confirm, ou a do Execute se a do Confirm for vazia, e o TransactionSeqLogId id
 And   a linha id do log está em C, com info_confirm e completed_at
 And   a chave "p-08" está em 2, com os dados brutos da confirmação
 ```
@@ -146,7 +146,7 @@ And   a chave "p-08" está em 2, com os dados brutos da confirmação
 ```gherkin
 Given a pendente com a chave "p-09"
 When  a mesma sessão cancela com a chave "p-09"
-Then  o resultado é sucesso, com a saída do Cancel, ou a do Execute se a do Cancel for vazia, e o TransactionId id
+Then  o resultado é sucesso, com a saída do Cancel, ou a do Execute se a do Cancel for vazia, e o TransactionSeqLogId id
 And   a linha id do log tem reversed_at e info_cancel com o erro Business 60705
 And   a chave "p-09" está em 3, com o erro 60705
 When  a nota é executada de novo por ExecutePendingAsync com a chave "p-09"
@@ -284,7 +284,7 @@ Caso b, cem rodadas sem sincronia: cada pendente termina com uma decisão só.
 ```gherkin
 Given a pendente da nota, registrada só com create
 When  a mesma sessão confirma
-Then  create recebeu a semente com o TransactionId id e o modo ConfirmPending
+Then  create recebeu a semente com o TransactionSeqLogId id e o modo ConfirmPending
 And   create recebeu o TIn desserializado da entrada gravada no Execute
 ```
 
@@ -295,7 +295,7 @@ And   create recebeu o TIn desserializado da entrada gravada no Execute
 ```gherkin
 Given a pendente da nota com rehydrate
 When  a mesma sessão confirma
-Then  rehydrate recebeu a semente com o TransactionId id
+Then  rehydrate recebeu a semente com o TransactionSeqLogId id
 And   ReadInput<T>() devolve a entrada gravada no Execute
 And   ReadOutput<T>() devolve a saída gravada no Execute
 And   create não foi chamado
@@ -377,7 +377,7 @@ Given a API de exemplo contra o banco do exemplo
 When  o pagamento é executado pendente com a chave "pag-001"
 Then  o saldo tem o valor reservado
 When  o mesmo pagamento é reenviado
-Then  a resposta é a mesma, com o mesmo TransactionId
+Then  a resposta é a mesma, com o mesmo TransactionSeqLogId
 When  outro usuário tenta confirmar
 Then  a resposta é 60700
 When  o mesmo usuário confirma, e confirma de novo

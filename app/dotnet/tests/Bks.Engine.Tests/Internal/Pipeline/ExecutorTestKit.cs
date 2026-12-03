@@ -97,7 +97,7 @@ internal sealed class RecordingRunner(FlowLog? flow = null) : ISptRunner
     public IReadOnlyList<int> Masks => Calls.Select(call => call.Action).ToList();
 
     public static SptOutcome Ok(SptCall call) =>
-        new(0, "{}", null, Has(call, BksAction.Execute) ? GeneratedId : call.TransactionId);
+        new(0, "{}", null, Has(call, BksAction.Execute) ? GeneratedId : call.TransactionSeqLogId);
 
     public static bool Has(SptCall call, BksAction action) => (call.Action & (int)action) != 0;
 

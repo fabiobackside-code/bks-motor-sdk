@@ -20,7 +20,7 @@ public sealed class PendingSurfaceTests
 
         Assert.True(key.IsValueType && key.GetCustomAttributes().Any(a => a.GetType().Name == "IsReadOnlyAttribute"), "BksPendingKey deve ser readonly struct");
         Assert.NotNull(key.GetMethod("PrintMembers", BindingFlags.NonPublic | BindingFlags.Instance));
-        Assert.Equal(typeof(long), key.GetProperty("TransactionId")?.PropertyType);
+        Assert.Equal(typeof(long), key.GetProperty("TransactionSeqLogId")?.PropertyType);
         Assert.Equal(typeof(string), key.GetProperty("TransactionCode")?.PropertyType);
     }
 

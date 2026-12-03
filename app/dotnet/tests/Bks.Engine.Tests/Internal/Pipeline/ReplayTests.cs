@@ -26,7 +26,7 @@ public sealed class ReplayTests(PostgreSqlFixture fixture)
 
         Assert.True(replay.IsSuccess, Errors(replay));
         Assert.Equal(first.Value, replay.Value);
-        Assert.Equal(first.TransactionId, replay.TransactionId);
+        Assert.Equal(first.TransactionSeqLogId, replay.TransactionSeqLogId);
         Assert.Equal(before, await SnapshotAsync(database));
         Assert.Equal(calls, _kit.Calls.Spt.Count);
     }
@@ -47,7 +47,7 @@ public sealed class ReplayTests(PostgreSqlFixture fixture)
         var replay = await NoteAsync(engine, "olá", key, code);
 
         Assert.Equal(first.Errors, replay.Errors);
-        Assert.Equal(first.TransactionId, replay.TransactionId);
+        Assert.Equal(first.TransactionSeqLogId, replay.TransactionSeqLogId);
         Assert.Equal(before, await SnapshotAsync(database));
         Assert.Equal(calls, _kit.Calls.Spt.Count);
     }
@@ -63,7 +63,7 @@ public sealed class ReplayTests(PostgreSqlFixture fixture)
         var replay = await NoteAsync(engine, "olá", "k-r03", ThrowsAfterExecute);
 
         Assert.Equal(first.Errors, replay.Errors);
-        Assert.Equal(first.TransactionId, replay.TransactionId);
+        Assert.Equal(first.TransactionSeqLogId, replay.TransactionSeqLogId);
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public sealed class ReplayTests(PostgreSqlFixture fixture)
 
         Assert.True(result.IsSuccess, Errors(result));
         Assert.Equal(new Created(9001), result.Value);
-        Assert.Equal(9001L, result.TransactionId);
+        Assert.Equal(9001L, result.TransactionSeqLogId);
         Assert.Equal(before, await SnapshotAsync(database));
         Assert.Equal(calls, _kit.Calls.Spt.Count);
     }
@@ -193,7 +193,7 @@ public sealed class ReplayTests(PostgreSqlFixture fixture)
             engine, Note, new NoteText("olá"), "k-re3", new BksRequestHeader("dev-1", "clinic", "u-1", null, null, null));
 
         Assert.True(other.IsSuccess, Errors(other));
-        Assert.NotEqual(first.TransactionId, other.TransactionId);
+        Assert.NotEqual(first.TransactionSeqLogId, other.TransactionSeqLogId);
         Assert.Equal(2L, await CountAsync(database, "bks_sample.note"));
     }
 
@@ -205,8 +205,8 @@ public sealed class ReplayTests(PostgreSqlFixture fixture)
         var created = await NoteAsync(engine, "olá", "k-re6");
         var calls = _kit.Calls.Spt.Count;
 
-        await ReadAsync(engine, created.TransactionId!.Value, null);
-        await ReadAsync(engine, created.TransactionId!.Value, null);
+        await ReadAsync(engine, created.TransactionSeqLogId!.Value, null);
+        await ReadAsync(engine, created.TransactionSeqLogId!.Value, null);
 
         Assert.True(_kit.Calls.Spt.Count >= calls + 2);
     }

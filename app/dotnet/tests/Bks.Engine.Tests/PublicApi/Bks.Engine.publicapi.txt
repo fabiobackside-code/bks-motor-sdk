@@ -143,7 +143,7 @@ M:Bks.Engine.Sessions.Transactions.BksTransactionalExecutor`3.ValidateAsync(`0,B
 P:Bks.Engine.Extensibility.BksIdempotencyEntry.Error
 P:Bks.Engine.Extensibility.BksIdempotencyEntry.IsSuccess
 P:Bks.Engine.Extensibility.BksIdempotencyEntry.RawData
-P:Bks.Engine.Extensibility.BksIdempotencyEntry.TransactionId
+P:Bks.Engine.Extensibility.BksIdempotencyEntry.TransactionSeqLogId
 P:Bks.Engine.Extensibility.BksIdempotencyLookup.Channel
 P:Bks.Engine.Extensibility.BksIdempotencyLookup.IdempotencyKey
 P:Bks.Engine.Extensibility.BksIdempotencyLookup.TenantId
@@ -163,7 +163,7 @@ P:Bks.Engine.Sessions.BksIdentity.Scopes
 P:Bks.Engine.Sessions.BksIdentity.Subject
 P:Bks.Engine.Sessions.BksIdentity.TenantId
 P:Bks.Engine.Sessions.BksPendingKey.TransactionCode
-P:Bks.Engine.Sessions.BksPendingKey.TransactionId
+P:Bks.Engine.Sessions.BksPendingKey.TransactionSeqLogId
 P:Bks.Engine.Sessions.BksRequestHeader.ApproverId
 P:Bks.Engine.Sessions.BksRequestHeader.Channel
 P:Bks.Engine.Sessions.BksRequestHeader.Credential
@@ -181,7 +181,7 @@ P:Bks.Engine.Sessions.Results.BksError.Type
 P:Bks.Engine.Sessions.Results.BksResult`1.Error
 P:Bks.Engine.Sessions.Results.BksResult`1.Errors
 P:Bks.Engine.Sessions.Results.BksResult`1.IsSuccess
-P:Bks.Engine.Sessions.Results.BksResult`1.TransactionId
+P:Bks.Engine.Sessions.Results.BksResult`1.TransactionSeqLogId
 P:Bks.Engine.Sessions.Results.BksResult`1.Value
 P:Bks.Engine.Sessions.Transactions.BksEnvelopeSeed.Code
 P:Bks.Engine.Sessions.Transactions.BksEnvelopeSeed.Context
@@ -196,6 +196,7 @@ P:Bks.Engine.Sessions.Transactions.BksTransactionContext.SpanId
 P:Bks.Engine.Sessions.Transactions.BksTransactionContext.TenantId
 P:Bks.Engine.Sessions.Transactions.BksTransactionContext.TraceId
 P:Bks.Engine.Sessions.Transactions.BksTransactionContext.TransactionCode
+P:Bks.Engine.Sessions.Transactions.BksTransactionContext.TransactionSeqLogId
 P:Bks.Engine.Sessions.Transactions.BksTransactionContext.UserId
 P:Bks.Engine.Sessions.Transactions.BksTransactionEnvelope`1.Context
 T:Bks.Engine.Diagnostics.BksDiagnostics

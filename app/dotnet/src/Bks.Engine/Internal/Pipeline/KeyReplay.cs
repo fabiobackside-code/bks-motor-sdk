@@ -10,18 +10,18 @@ namespace Bks.Engine.Internal.Pipeline;
 /// <summary>A resposta da chamada anterior, montada do que a chave guardou.</summary>
 internal static class KeyReplay
 {
-    /// <summary>O sucesso desserializado no <c>TOut</c>, ou o erro gravado, com o <c>TransactionId</c> da chave.</summary>
+    /// <summary>O sucesso desserializado no <c>TOut</c>, ou o erro gravado, com o <c>TransactionSeqLogId</c> da chave.</summary>
     public static BksResult<TOut> Of<TOut>(KeyOutcome found)
     {
         var result = found.Error is null ? ValueOf<TOut>(found.RawData) : BksResult<TOut>.Failure(ErrorOf(found.Error));
-        return result with { TransactionId = found.TransactionId };
+        return result with { TransactionSeqLogId = found.TransactionSeqLogId };
     }
 
-    /// <summary>O sucesso ou o erro da entrada do cache, com o <c>TransactionId</c> que o cache guardou.</summary>
+    /// <summary>O sucesso ou o erro da entrada do cache, com o <c>TransactionSeqLogId</c> que o cache guardou.</summary>
     public static BksResult<TOut> Of<TOut>(BksIdempotencyEntry entry)
     {
         var result = entry.Error is null ? ValueOf<TOut>(entry.RawData) : BksResult<TOut>.Failure(entry.Error);
-        return result with { TransactionId = entry.TransactionId };
+        return result with { TransactionSeqLogId = entry.TransactionSeqLogId };
     }
 
     /// <summary>O sucesso, a partir do texto JSON dos dados brutos.</summary>

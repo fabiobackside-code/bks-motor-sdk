@@ -35,7 +35,7 @@ public sealed class PendingModeTests(PostgreSqlFixture fixture) : IDisposable
         var result = await PendingAsync(engine, "olá", "p-01");
 
         Assert.True(result.IsSuccess, Errors(result));
-        var id = Assert.IsType<long>(result.TransactionId);
+        var id = Assert.IsType<long>(result.TransactionSeqLogId);
         Assert.Equal(new Created(id), result.Value);
         Assert.Equal("P,-", await LogStateAsync(database, id));
         Assert.Equal(0L, await CountAsync(database, "bks.business_log", $"transaction_id = {id} AND info_confirm IS NOT NULL"));
@@ -49,7 +49,7 @@ public sealed class PendingModeTests(PostgreSqlFixture fixture) : IDisposable
         using var engine = _kit.Engine(database);
         var first = await PendingAsync(engine, "olá", "p-02");
         Assert.True(first.IsSuccess, Errors(first));
-        var id = first.TransactionId!.Value;
+        var id = first.TransactionSeqLogId!.Value;
 
         Assert.Equal("4,", await KeyStateAsync(database, "p-02"));
         Assert.True(await SqlTestKit.ScalarAsync<bool>(database, $"""
@@ -64,10 +64,10 @@ public sealed class PendingModeTests(PostgreSqlFixture fixture) : IDisposable
 
         Assert.True(replay.IsSuccess, Errors(replay));
         Assert.Equal(first.Value, replay.Value);
-        Assert.Equal(id, replay.TransactionId);
+        Assert.Equal(id, replay.TransactionSeqLogId);
         Assert.True(completeReplay.IsSuccess, Errors(completeReplay));
         Assert.Equal(first.Value, completeReplay.Value);
-        Assert.Equal(id, completeReplay.TransactionId);
+        Assert.Equal(id, completeReplay.TransactionSeqLogId);
         Assert.Equal(before, await SnapshotAsync(database));
         Assert.Equal(calls, _kit.Calls.Spt.Count);
     }
@@ -83,11 +83,11 @@ public sealed class PendingModeTests(PostgreSqlFixture fixture) : IDisposable
 
         Assert.True(first.IsSuccess, Errors(first));
         Assert.True(second.IsSuccess, Errors(second));
-        Assert.NotEqual(first.TransactionId, second.TransactionId);
-        Assert.Equal("P,-", await LogStateAsync(database, first.TransactionId));
-        Assert.Equal("P,-", await LogStateAsync(database, second.TransactionId));
+        Assert.NotEqual(first.TransactionSeqLogId, second.TransactionSeqLogId);
+        Assert.Equal("P,-", await LogStateAsync(database, first.TransactionSeqLogId));
+        Assert.Equal("P,-", await LogStateAsync(database, second.TransactionSeqLogId));
         Assert.Equal(2L, await CountAsync(database, "bks.business_log",
-            $"transaction_id IN ({first.TransactionId}, {second.TransactionId}) AND idempotency_key IS NULL"));
+            $"transaction_id IN ({first.TransactionSeqLogId}, {second.TransactionSeqLogId}) AND idempotency_key IS NULL"));
         Assert.Equal(0L, await CountAsync(database, "bks.idempotency"));
     }
 
@@ -112,8 +112,8 @@ public sealed class PendingModeTests(PostgreSqlFixture fixture) : IDisposable
         var result = await PendingAsync(engine, "olá", "p-05", ThrowsAfterExecute);
 
         PipelineTestKit.AssertFailure(result, BksErrorType.Infrastructure, BksErrorCodes.UnexpectedExecutionFailure);
-        Assert.Equal("P,R", await LogStateAsync(database, result.TransactionId));
-        Assert.Equal(1L, await CountAsync(database, "bks.business_log", $"transaction_id = {result.TransactionId} AND info_cancel IS NOT NULL"));
+        Assert.Equal("P,R", await LogStateAsync(database, result.TransactionSeqLogId));
+        Assert.Equal(1L, await CountAsync(database, "bks.business_log", $"transaction_id = {result.TransactionSeqLogId} AND info_cancel IS NOT NULL"));
         Assert.StartsWith("3,", await KeyStateAsync(database, "p-05"), StringComparison.Ordinal);
     }
 
@@ -127,7 +127,7 @@ public sealed class PendingModeTests(PostgreSqlFixture fixture) : IDisposable
         var result = await PendingAsync(engine, "olá", "p-06");
 
         Assert.True(result.IsSuccess, Errors(result));
-        var id = Assert.IsType<long>(result.TransactionId);
+        var id = Assert.IsType<long>(result.TransactionSeqLogId);
         Assert.Equal(new Created(id), result.Value);
         Assert.Equal("P,-", await LogStateAsync(database, id));
         Assert.Equal("1,", await KeyStateAsync(database, "p-06"));
@@ -150,7 +150,7 @@ public sealed class PendingModeTests(PostgreSqlFixture fixture) : IDisposable
         var replay = await PendingAsync(engine, "olá", "p-07");
 
         Assert.True(replay.IsSuccess, Errors(replay));
-        Assert.Equal(first.TransactionId, replay.TransactionId);
+        Assert.Equal(first.TransactionSeqLogId, replay.TransactionSeqLogId);
         Assert.True(_cache.Finds > finds);
         Assert.Equal(BksDiagnostics.IdempotencyCacheMiss, _spans.LastKeyCheck("p-07").GetTagItem(BksDiagnostics.IdempotencyCacheOutcomeTag));
         Assert.Empty(_cache.Entries);

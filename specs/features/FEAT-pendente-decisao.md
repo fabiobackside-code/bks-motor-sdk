@@ -1,5 +1,5 @@
 ---
-relacionada: [ADR-019, ADR-023, ADR-029, ADR-039, ADR-040, ADR-042, ADR-053, ADR-054]
+relacionada: [ADR-019, ADR-023, ADR-029, ADR-039, ADR-040, ADR-042, ADR-053, ADR-054, ADR-061]
 ---
 # FEAT-pendente-decisao
 
@@ -23,7 +23,7 @@ relacionada: [ADR-019, ADR-023, ADR-029, ADR-039, ADR-040, ADR-042, ADR-053, ADR
 
 Hoje o motor resolve toda transação numa requisição só: valida, executa e confirma, ou compensa. Ao fim
 desta FEAT, o consumidor pode executar agora e decidir depois. A primeira requisição para depois do
-`Execute` e devolve o `TransactionId`. A segunda, horas depois se for o caso, confirma ou cancela a
+`Execute` e devolve o `TransactionSeqLogId`. A segunda, horas depois se for o caso, confirma ou cancela a
 transação por esse número e pelo código.
 
 O caso de uso é o pagamento que espera uma aprovação ou uma autorização que o canal confirma depois.
@@ -55,23 +55,23 @@ sem chave ficam para a 4c-2.
    executor. O executor valida, aplica a regra e executa; não confirma.
 2. A falha antes do `Execute` encerra como no modo completo. A falha depois do `Execute`, inclusive a
    saída fora do `output_schema` e a exceção, compensa com o `Cancel` como no modo completo.
-3. **O `Execute` bem-sucedido devolve sucesso com a saída do `Execute` e o `TransactionId`.** O
+3. **O `Execute` bem-sucedido devolve sucesso com a saída do `Execute` e o `TransactionSeqLogId`.** O
    resultado não diz que a transação está pendente: quem sabe é quem chamou a rota.
 4. **O modo pendente exige `writes_log`.** O código sem log recusa com `40011`, `PendingModeRequiresLog`,
    antes da etapa da chave e sem chamar a `spt`. *(autor, 2026-12-03)*
 5. **O modo pendente não exige idempotência.** O código com log e sem `uses_idempotency` roda o pendente
    sem chave, e o reenvio do `ExecutePendingAsync` executa de novo, como no modo completo. A decisão
-   acha a transação pelo `TransactionId`, não pela chave. *(autor, 2026-12-03)*
+   acha a transação pelo `TransactionSeqLogId`, não pela chave. *(autor, 2026-12-03)*
 
 ### A chave na transação pendente
 
 6. **Com idempotência, a chave termina "aguardando decisão" com a saída do `Execute`.** Depois do
-   `Execute` bem-sucedido, o motor grava a chave no estado 4, com o `TransactionId` e a saída como dados
+   `Execute` bem-sucedido, o motor grava a chave no estado 4, com o `TransactionSeqLogId` e a saída como dados
    brutos. A gravação é uma chamada própria à `bks.spx_idempotency`, depois de a `spt` commitar.
 7. Se essa gravação falhar, o resultado continua sendo o sucesso do `Execute`: a transação está
    gravada e pode ser decidida. A falha vai ao span como evento, sem a mensagem, e a chave fica "em
    andamento".
-8. **O reenvio da chave "aguardando decisão" devolve a saída gravada e o `TransactionId`**, sem
+8. **O reenvio da chave "aguardando decisão" devolve a saída gravada e o `TransactionSeqLogId`**, sem
    executar de novo. Isso muda o comportamento da 4b, em que essa chave recusava com `40010`. A chave
    "em andamento" continua recusando com `40010`.
 9. A `bks.spx_idempotency` passa a guardar os dados brutos também no estado 4. A chave que sai de 4
@@ -83,7 +83,7 @@ sem chave ficam para a 4c-2.
 ### As duas decisões
 
 11. **`ConfirmPendingAsync` e `CancelPendingAsync` acham a transação por `BksPendingKey`**, o par
-    `TransactionId` e código, no tenant da sessão. Recebem também a chave de idempotência, que faz parte
+    `TransactionSeqLogId` e código, no tenant da sessão. Recebem também a chave de idempotência, que faz parte
     do cabeçalho conferido.
 12. A ordem é registro, uso concorrente, autorização, catálogo, leitura do log, cabeçalho, aceitação,
     reidratação e action. O código sem `writes_log` recusa com `40011` antes de ler o log.
@@ -121,7 +121,9 @@ O estado sai do log: `status` e a marca `reversed_at`.
 19. **A decisão reidrata o envelope pela fábrica do registro**, a partir do que o motor gravou no
     `Execute`. Com `rehydrate` registrado, chama `rehydrate(seed, gravado)`. Sem ele, chama
     `create(seed, gravado.ReadInput<TIn>())`.
-20. A semente é a da sessão que decide, com o `TransactionId` da pendente e o modo da decisão.
+20. A semente é a da sessão que decide, com o `TransactionSeqLogId` da pendente e o modo da decisão, no
+    contexto. O NSU do log se chama `TransactionSeqLogId` em toda a superfície pública e viaja em
+    `BksTransactionContext.TransactionSeqLogId`, nulo na execução. *(autor, 2026-12-03, ADR-061)*
 21. **`rehydrate` que devolve nulo recusa com `60704`**, `RehydrationReturnedNull`, sem chamar a `spt`.
     A exceção dentro da fábrica, e a entrada gravada que não desserializa no `TIn`, recusam com `50002`.
 22. A saída do `Execute` gravada no log é desserializada no `TOut` e entregue ao `ConfirmAsync`, como no
@@ -133,16 +135,16 @@ O estado sai do log: `status` e a marca `reversed_at`.
 ### A confirmação e o cancelamento
 
 24. **A decisão chama a action pelo mesmo gateway do modo completo**, com o cabeçalho da execução, a
-    chave da execução e o `TransactionId` da pendente. A `spt` conclui a chave na etapa 2 do log, como
+    chave da execução e o `TransactionSeqLogId` da pendente. A `spt` conclui a chave na etapa 2 do log, como
     já faz.
 25. A confirmação bem-sucedida devolve sucesso com a saída do `Confirm` e, vazia, a do `Execute`, mais o
-    `TransactionId`.
+    `TransactionSeqLogId`.
 26. **O cancelamento pedido usa como causa o erro `60705`, `CancelledByDecision`**, do tipo `Business`,
     com a mensagem "cancelada por decisão". O `CancelAsync` do executor e o `ToCancelMessage` do envelope
     recebem essa causa, e a chave termina em 3 com ela. A assinatura pública não muda. *(autor,
     2026-12-03)*
 27. **O cancelamento bem-sucedido devolve sucesso** com a saída do `Cancel` e, vazia, a do `Execute`,
-    mais o `TransactionId`. O reenvio da chave do `ExecutePendingAsync`, depois do cancelamento, devolve
+    mais o `TransactionSeqLogId`. O reenvio da chave do `ExecutePendingAsync`, depois do cancelamento, devolve
     o erro `60705`. *(autor, 2026-12-03)*
 28. **A falha da decisão não compensa.** Se a `spt` recusar o `Confirm` ou o `Cancel`, ou se o executor
     lançar exceção, o motor devolve o erro e a transação continua pendente, com a chave em "aguardando
@@ -219,12 +221,14 @@ O estado sai do log: `status` e a marca `reversed_at`.
 | `IBksSession.ExecutePendingAsync<TIn, TOut>(code, input, idempotencyKey, ct)` | `Bks.Engine.Sessions` | método novo |
 | `IBksSession.ConfirmPendingAsync<TOut>(pending, idempotencyKey, ct)` | `Bks.Engine.Sessions` | método novo |
 | `IBksSession.CancelPendingAsync<TOut>(pending, idempotencyKey, ct)` | `Bks.Engine.Sessions` | método novo |
-| `BksPendingKey` | `Bks.Engine.Sessions` | `readonly record struct` com `TransactionId` e `TransactionCode`; recusa código vazio |
+| `BksPendingKey` | `Bks.Engine.Sessions` | `readonly record struct` com `TransactionSeqLogId` e `TransactionCode`; recusa código vazio |
 | `BksExecutionMode` | `Bks.Engine.Sessions.Transactions` | ganha `Pending`, `ConfirmPending` e `CancelPending` |
 | `BksRecordedExecution` | `Bks.Engine.Sessions.Transactions` | `sealed class` com `ReadInput<T>()` e `ReadOutput<T>()` |
 | `BksTransactionBuilder.Envelope(create, rehydrate)` | `Bks.Engine.Hosting` | sobrecarga nova |
 | `BksErrorCodes`: os sete códigos da tabela de erros | `Bks.Engine.Sessions.Results` | constantes |
 | a decisão | `Internal/Pipeline/` | `internal sealed class` |
+| `BksTransactionContext.TransactionSeqLogId` | `Bks.Engine.Sessions.Transactions` | `long?` novo; nulo na execução, o NSU da pendente na decisão (ADR-061) |
+| `BksResult.TransactionSeqLogId`, `BksPendingKey.TransactionSeqLogId`, `BksIdempotencyEntry.TransactionSeqLogId` | | renomeados de `TransactionId` (ADR-061) |
 
 Toda mudança de superfície pública entra na lista aprovada em `PublicApi/` e no `VOCABULARIO.md`, que
 muda o `BksPendingKey` de "planejado" para "entregue". O `BksStatus` segue planejado para a 4c-2.
@@ -278,9 +282,9 @@ Nenhuma integração nova e nenhum pacote NuGet novo. O SQL muda na `bks.spx_ide
 **Modo pendente**
 
 - **CA-01** `ExecutePendingAsync` num código que grava devolve sucesso com a saída do `Execute` e o
-  `TransactionId`; o log fica em `P` sem marca, e nenhum `Confirm` é chamado.
-- **CA-02** Com idempotência, a chave termina em 4 com o `TransactionId` e a saída; o reenvio devolve a
-  mesma saída e o mesmo `TransactionId`, sem chamar a `spt` e sem gravar nada.
+  `TransactionSeqLogId`; o log fica em `P` sem marca, e nenhum `Confirm` é chamado.
+- **CA-02** Com idempotência, a chave termina em 4 com o `TransactionSeqLogId` e a saída; o reenvio devolve a
+  mesma saída e o mesmo `TransactionSeqLogId`, sem chamar a `spt` e sem gravar nada.
 - **CA-03** Sem idempotência, o pendente roda sem chave, e a linha do log tem a chave nula.
 - **CA-04** O código sem `writes_log` recusa com `40011` no pendente e nas duas decisões, sem chamar a
   `spt`.

@@ -23,7 +23,7 @@ public sealed class QueryTransactionTests(PostgreSqlFixture fixture)
         var result = await ReadAsync(engine, created, null);
 
         Assert.True(result.IsSuccess, Errors(result));
-        Assert.Null(result.TransactionId);
+        Assert.Null(result.TransactionSeqLogId);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class QueryTransactionTests(PostgreSqlFixture fixture)
 
         Assert.True(result.IsSuccess, Errors(result));
         Assert.Equal("olá", result.Value!.Text);
-        Assert.Null(result.TransactionId);
+        Assert.Null(result.TransactionSeqLogId);
         Assert.Equal([1, 2, 4], _kit.Calls.Masks);
         Assert.Equal(0, _kit.Calls.KeyCalls);
         Assert.Equal(before, await LogAndKeyAsync(database));
@@ -120,7 +120,7 @@ public sealed class QueryTransactionTests(PostgreSqlFixture fixture)
     {
         var created = await NoteAsync(engine, "olá", key);
         Assert.True(created.IsSuccess, Errors(created));
-        return created.TransactionId!.Value;
+        return created.TransactionSeqLogId!.Value;
     }
 
     private static Task<string> LogAndKeyAsync(NpgsqlConnection database) =>

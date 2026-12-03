@@ -16,7 +16,7 @@ internal sealed record SptCall(
     BksTransactionContext Context,
     string SptName,
     int Action,
-    long TransactionId,
+    long TransactionSeqLogId,
     string? ExpectedStatus,
     string? TargetStatus,
     string ContextJson,
@@ -24,4 +24,4 @@ internal sealed record SptCall(
     int TimeoutSeconds);
 
 /// <summary>O que a <c>spt</c> devolveu: status, saída, erro e o id da transação.</summary>
-internal sealed record SptOutcome(int Status, string? PayloadOut, string? Error, long TransactionId);
+internal sealed record SptOutcome(int Status, string? PayloadOut, string? Error, long TransactionSeqLogId);

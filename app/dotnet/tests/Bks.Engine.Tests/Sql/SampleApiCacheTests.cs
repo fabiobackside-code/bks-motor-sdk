@@ -49,7 +49,7 @@ public sealed class SampleApiCacheTests(PostgreSqlFixture fixture)
 
         Assert.True(first.IsSuccess, EndToEndTestKit.Errors(first));
         Assert.Equal(first.Value, second.Value);
-        Assert.Equal(first.TransactionId, second.TransactionId);
+        Assert.Equal(first.TransactionSeqLogId, second.TransactionSeqLogId);
         Assert.Single(spans.Stopped, span => span.OperationName == BksDiagnostics.IdempotencyCheckSpanName
             && Equals(span.GetTagItem(BksDiagnostics.IdempotencyKeyTag), "k-s26")
             && Equals(span.GetTagItem(BksDiagnostics.IdempotencyCacheOutcomeTag), BksDiagnostics.IdempotencyCacheHit));

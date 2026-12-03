@@ -11,7 +11,7 @@ public sealed class TransactionContextTests
 {
     private const BindingFlags AllInstance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
 
-    private static readonly string[] SptReturnFragments = ["Status", "Output", "PayloadOut", "Error", "TransactionId", "Rows"];
+    private static readonly string[] SptReturnFragments = ["Status", "Output", "PayloadOut", "Error", "Rows"];
 
     [Fact]
     public void Context_HasNoSetterOtherThanInit()

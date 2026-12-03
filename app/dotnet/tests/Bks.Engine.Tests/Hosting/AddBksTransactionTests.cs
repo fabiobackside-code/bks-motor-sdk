@@ -67,7 +67,7 @@ public sealed class AddBksTransactionTests
 
     public sealed record NoteInput(string Text);
 
-    public sealed record NoteOutput(long TransactionId);
+    public sealed record NoteOutput(long TransactionSeqLogId);
 
     public sealed class NoteEnvelope(BksEnvelopeSeed seed, NoteInput input) : BksTransactionEnvelope<NoteOutput>(seed)
     {

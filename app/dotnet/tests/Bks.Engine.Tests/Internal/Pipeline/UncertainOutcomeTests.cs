@@ -63,8 +63,8 @@ public sealed class UncertainOutcomeTests(PostgreSqlFixture fixture)
         var result = await NoteAsync(engine, "olá", "k-56", SleepConfirm);
 
         PipelineTestKit.AssertFailure(result, BksErrorType.Infrastructure, 50104);
-        Assert.NotNull(result.TransactionId);
-        Assert.Equal("P,-", await LogStateAsync(database, result.TransactionId));
+        Assert.NotNull(result.TransactionSeqLogId);
+        Assert.Equal("P,-", await LogStateAsync(database, result.TransactionSeqLogId));
         Assert.DoesNotContain(24, _kit.Calls.Masks);
         Assert.Equal("1,", await KeyStateAsync(database, "k-56"));
     }

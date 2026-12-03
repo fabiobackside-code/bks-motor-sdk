@@ -49,7 +49,7 @@ public sealed class ReversalRoutineTests(PostgreSqlFixture fixture)
     {
         await using var connection = await _kit.CreateInstalledDatabaseAsync();
         var original = await ConfirmedAsync(connection, "k-1");
-        await LogAsync(connection, new LogCall(1, CancelRegister, "k-1", TransactionId: original, Input: "{}"));
+        await LogAsync(connection, new LogCall(1, CancelRegister, "k-1", TransactionSeqLogId: original, Input: "{}"));
         var reversal = await ExecuteStageOneAsync(connection, "k-2");
 
         await AssertRefusedAsync(connection, 60603, () => ReverseAsync(connection, original, reversal));
@@ -61,7 +61,7 @@ public sealed class ReversalRoutineTests(PostgreSqlFixture fixture)
         await using var connection = await _kit.CreateInstalledDatabaseAsync();
         var original = await ConfirmedAsync(connection, "k-1");
         var reversal = await ReversalAsync(connection, "k-2", original);
-        await LogAsync(connection, new LogCall(1, ConfirmRegister, "k-2", TransactionId: reversal, Input: "{}"));
+        await LogAsync(connection, new LogCall(1, ConfirmRegister, "k-2", TransactionSeqLogId: reversal, Input: "{}"));
         await SqlTestKit.ExecuteAsync(connection,
             $"UPDATE bks.business_log SET reversed_at = now(), reversal_transaction_id = {reversal} WHERE transaction_id = {original}");
 
@@ -124,7 +124,7 @@ public sealed class ReversalRoutineTests(PostgreSqlFixture fixture)
     private static async Task<long> ConfirmedAsync(NpgsqlConnection connection, string key)
     {
         var id = await ExecuteStageOneAsync(connection, key);
-        await LogAsync(connection, new LogCall(1, ConfirmRegister, key, TransactionId: id, Input: "{}"));
+        await LogAsync(connection, new LogCall(1, ConfirmRegister, key, TransactionSeqLogId: id, Input: "{}"));
         return id;
     }
 

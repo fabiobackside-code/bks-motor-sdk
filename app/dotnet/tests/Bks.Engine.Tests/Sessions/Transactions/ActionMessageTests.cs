@@ -99,7 +99,7 @@ public sealed class ActionMessageTests
         Mode = BksExecutionMode.Complete,
     };
 
-    private sealed record NoteOutput(long TransactionId);
+    private sealed record NoteOutput(long TransactionSeqLogId);
 
     private sealed record NoteBody(string Text);
 

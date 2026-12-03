@@ -242,8 +242,9 @@ A ação que sobrescreve chama a `spt` uma vez só. A segunda chamada não chega
 `Infrastructure` `50202`. O `ExecuteAsync`, o `ConfirmAsync` e o `CancelAsync` que devolvem sucesso sem
 chamar a `spt` viram `Infrastructure` `50201`; o `ValidateAsync` pode não chamar. A saída da transação é a
 do `Confirm` e, quando ela vem vazia, a do `Execute`.
-O contexto da transação, `BksTransactionContext`, é imutável e não traz retorno da `spt`. O id que o
-`Execute` gera volta em `BksResult<T>.TransactionId`.
+O contexto da transação, `BksTransactionContext`, é imutável e não traz retorno da `spt`. O NSU que o
+log gera no `Execute` volta em `BksResult<T>.TransactionSeqLogId`. O campo de mesmo nome no contexto vem
+nulo na execução e, na decisão sobre uma pendente, traz o NSU do `BksPendingKey`.
 
 A autorização é a porta `IBksAuthorizer`: recebe a identidade, o código e a máscara de actions pedida, e
 devolve `BksResult<bool>`.
@@ -280,7 +281,7 @@ A linha do catálogo do código declara três colunas, e cada uma muda a conduç
 
 | Coluna | Ligada | Desligada |
 |---|---|---|
-| `writes_log` | o `Execute`, o `Confirm` e o `Cancel` levam o bit de log, e o `TransactionId` volta no resultado | a `spt` recebe só a action, e o `TransactionId` sai nulo |
+| `writes_log` | o `Execute`, o `Confirm` e o `Cancel` levam o bit de log, e o `TransactionSeqLogId` volta no resultado | a `spt` recebe só a action, e o `TransactionSeqLogId` sai nulo |
 | `uses_idempotency` | a chave é consultada e registrada antes do `Validate`; a chave já usada devolve a resposta da primeira chamada | a chave não é lida nem gravada, nem o cache |
 | `rule_in_spt` | o motor não chama o `ApplyRuleAsync`, e a `spt` aplica a regra | a regra é do `ApplyRuleAsync` |
 
@@ -303,7 +304,7 @@ vez:
 
 | A chave está | O reenvio recebe |
 |---|---|
-| concluída com sucesso | o mesmo valor, desserializado dos dados brutos que a `spt` devolveu, e o mesmo `TransactionId` |
+| concluída com sucesso | o mesmo valor, desserializado dos dados brutos que a `spt` devolveu, e o mesmo `TransactionSeqLogId` |
 | concluída com erro | o mesmo erro, com natureza, código, mensagem, fonte e origem, e o `Business` padrão quando a primeira resposta o tinha |
 | em andamento | `Contract` `40010`, `BksErrorCodes.ExecutionInProgress` |
 | aguardando a decisão de confirmar ou cancelar | `Contract` `40010` também |
@@ -367,7 +368,7 @@ inclusive. Disparam a compensação:
 
 O `Cancel` leva a máscara `24` no código com `writes_log` e `8` no código sem, o `transaction_id` do
 `Execute` e a mensagem de `ToCancelMessage(cause)`, em que a causa é o primeiro erro da falha. A resposta
-continua sendo a falha que motivou a compensação, com o `TransactionId` quando houver. Se o `Cancel`
+continua sendo a falha que motivou a compensação, com o `TransactionSeqLogId` quando houver. Se o `Cancel`
 falha, a coleção ganha um `Infrastructure` `50204`.
 
 A base não compensa em três casos:

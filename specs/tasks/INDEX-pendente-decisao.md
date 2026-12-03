@@ -5,7 +5,7 @@ relacionada: [ADR-019, ADR-023, ADR-039, ADR-040, ADR-042, ADR-053, ADR-054]
 
 **Feature:** `specs/features/FEAT-pendente-decisao.md`, regras 1 a 40
 **Test Spec:** `specs/tests/TEST-pendente-decisao.md`, cenários 1 a 25 e bordas `E1` a `E6`
-**TASKs:** 118 a 128
+**TASKs:** 118 a 129; a 129 roda entre a 123 e a 124 (ADR-061)
 **Status:** Aprovado em 2026-12-03
 
 ---
@@ -25,7 +25,8 @@ antes da decisão, que decide o que ele grava. O exemplo e a documentação fech
 | TASK-121 | Mudar a chave, a recuperação e o template | Implementação | 20, 21 | TASK-120 |
 | TASK-122 | Testar o modo pendente e reescrever o teste da chave aguardando | Teste | 1 a 7; `E4` | TASK-121 |
 | TASK-123 | Fazer o modo pendente no núcleo de execução | Implementação | 1 a 7 | TASK-122 |
-| TASK-124 | Testar as duas decisões, a aceitação e a reidratação | Teste | 8 a 19, 22; `E1` a `E3`, `E5`, `E6` | TASK-123 |
+| TASK-129 | Renomear o NSU para `TransactionSeqLogId` e levá-lo ao contexto | Implementação | 17, 18, na semente | TASK-123 |
+| TASK-124 | Testar as duas decisões, a aceitação e a reidratação | Teste | 8 a 19, 22; `E1` a `E3`, `E5`, `E6` | TASK-129 |
 | TASK-125 | Fazer a decisão como tipo interno próprio | Implementação | 8 a 19, 22 | TASK-124 |
 | TASK-126 | Pôr o pagamento pendente na API de exemplo | Implementação | 24 | TASK-125 |
 | TASK-127 | Documentar o pendente e a decisão | Documentação | 25, na inspeção | TASK-126 |

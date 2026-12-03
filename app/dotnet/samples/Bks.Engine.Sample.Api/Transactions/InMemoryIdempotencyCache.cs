@@ -31,7 +31,7 @@ public sealed class InMemoryIdempotencyCache : IBksIdempotencyCache
         ArgumentNullException.ThrowIfNull(result);
         if (result.IsSuccess)
         {
-            _entries[lookup] = BksIdempotencyEntry.Succeeded(result.TransactionId, JsonSerializer.Serialize(result.Value, JsonSerializerOptions.Web));
+            _entries[lookup] = BksIdempotencyEntry.Succeeded(result.TransactionSeqLogId, JsonSerializer.Serialize(result.Value, JsonSerializerOptions.Web));
         }
     }
 

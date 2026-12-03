@@ -18,7 +18,7 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
     private const short Awaiting = 4;
 
     private const string Outcome = """
-        SELECT outcome::integer AS Outcome, transaction_code AS TransactionCode, transaction_id AS TransactionId,
+        SELECT outcome::integer AS Outcome, transaction_code AS TransactionCode, transaction_id AS TransactionSeqLogId,
                raw_data::text AS RawData, error::text AS Error
           FROM bks.fcn_idempotency(@tenant, @channel, @key)
         """;
@@ -47,7 +47,7 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
             var row = await PostgreSqlConnection.Of(connection.Value!).Npgsql.QuerySingleOrDefaultAsync<KeyRow>(command).ConfigureAwait(false);
             return BksResult<KeyOutcome>.Success(row is null
                 ? KeyOutcome.Absent
-                : new KeyOutcome(row.Outcome, row.TransactionCode, row.TransactionId, row.RawData, row.Error));
+                : new KeyOutcome(row.Outcome, row.TransactionCode, row.TransactionSeqLogId, row.RawData, row.Error));
         }
         catch (Exception exception) when (PostgreSqlErrors.IsDriverFailure(exception))
         {
@@ -87,7 +87,7 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
         var parameters = new
         {
             tenant = context.TenantId, channel = context.Channel, key = context.IdempotencyKey, code = context.TransactionCode,
-            action = Execute, status = write.Status, transactionId = write.TransactionId, rawData = write.RawData, error = write.Error,
+            action = Execute, status = write.Status, transactionId = write.TransactionSeqLogId, rawData = write.RawData, error = write.Error,
         };
         try
         {
@@ -101,7 +101,7 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
         }
     }
 
-    private sealed record KeyWrite(short Status, long? TransactionId, string? RawData, string? Error);
+    private sealed record KeyWrite(short Status, long? TransactionSeqLogId, string? RawData, string? Error);
 
     private sealed class KeyRow
     {
@@ -109,7 +109,7 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
 
         public string? TransactionCode { get; init; }
 
-        public long? TransactionId { get; init; }
+        public long? TransactionSeqLogId { get; init; }
 
         public string? RawData { get; init; }
 

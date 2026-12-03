@@ -43,8 +43,8 @@ public sealed class HappyPathTests(PostgreSqlFixture fixture)
         var result = await NoteAsync(engine, "olá", "k-16");
 
         Assert.True(result.IsSuccess, Errors(result));
-        Assert.NotNull(result.TransactionId);
-        Assert.Equal(result.TransactionId, await SqlTestKit.ScalarAsync<long>(database,
+        Assert.NotNull(result.TransactionSeqLogId);
+        Assert.Equal(result.TransactionSeqLogId, await SqlTestKit.ScalarAsync<long>(database,
             "SELECT transaction_id FROM bks.business_log WHERE idempotency_key = 'k-16'"));
     }
 
@@ -106,7 +106,7 @@ public sealed class HappyPathTests(PostgreSqlFixture fixture)
 
         Assert.True(result.IsSuccess, Errors(result));
         Assert.Equal(first.Value, result.Value);
-        Assert.Equal(first.TransactionId, result.TransactionId);
+        Assert.Equal(first.TransactionSeqLogId, result.TransactionSeqLogId);
         Assert.Equal(before, await RowsAsync(database));
         Assert.Equal(2, await KeyStatusAsync(database, "k-24"));
     }
@@ -123,7 +123,7 @@ public sealed class HappyPathTests(PostgreSqlFixture fixture)
         Assert.True(await SqlTestKit.ScalarAsync<bool>(database, $"""
             SELECT status = 'C' AND reversed_at IS NULL AND info_execute IS NOT NULL AND info_confirm IS NOT NULL
                    AND idempotency_key = 'k-25'
-              FROM bks.business_log WHERE transaction_id = {result.TransactionId}
+              FROM bks.business_log WHERE transaction_id = {result.TransactionSeqLogId}
             """));
         Assert.Equal(2, await KeyStatusAsync(database, "k-25"));
         Assert.Equal("1,2", await TrailAsync(database, "k-25"));
@@ -185,7 +185,7 @@ public sealed class HappyPathTests(PostgreSqlFixture fixture)
 
         var created = await NoteAsync(engine, text, "k-e12");
         Assert.True(created.IsSuccess, Errors(created));
-        var read = await ReadAsync(engine, created.TransactionId!.Value, null);
+        var read = await ReadAsync(engine, created.TransactionSeqLogId!.Value, null);
 
         Assert.True(read.IsSuccess, Errors(read));
         Assert.Equal(text, read.Value!.Text);
@@ -213,7 +213,7 @@ public sealed class HappyPathTests(PostgreSqlFixture fixture)
 
         Assert.True(first.IsSuccess, Errors(first));
         Assert.True(second.IsSuccess, Errors(second));
-        Assert.NotEqual(first.TransactionId, second.TransactionId);
+        Assert.NotEqual(first.TransactionSeqLogId, second.TransactionSeqLogId);
         Assert.Equal(2L, await CountAsync(database, "bks.business_log",
             "status = 'C' AND reversed_at IS NULL AND idempotency_key IS NULL"));
         Assert.Equal(0L, await CountAsync(database, "bks.idempotency"));

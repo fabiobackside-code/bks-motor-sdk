@@ -39,7 +39,7 @@ public abstract class IdempotencyCacheConformance
         var found = await cache.FindAsync(Lookup, CancellationToken.None);
 
         Assert.True(found.Value!.IsSuccess);
-        Assert.Equal(42L, found.Value.TransactionId);
+        Assert.Equal(42L, found.Value.TransactionSeqLogId);
         Assert.Equal("""{"transaction_id":42}""", found.Value.RawData);
     }
 

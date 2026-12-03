@@ -25,7 +25,7 @@ public sealed record BksResult<T>
     public BksError? Error => IsSuccess ? null : Errors[0];
 
     /// <summary>O id que o <c>Execute</c> gerou no código com log, também na falha compensada; nulo sem log ou antes do <c>Execute</c>.</summary>
-    public long? TransactionId { get; init; }
+    public long? TransactionSeqLogId { get; init; }
 
     /// <summary>Sucesso com o valor.</summary>
     public static BksResult<T> Success(T value) => new(value, []);

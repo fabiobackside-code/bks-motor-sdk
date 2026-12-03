@@ -30,14 +30,14 @@ public sealed class IdempotencyCacheTests(PostgreSqlFixture fixture) : IDisposab
         await using var database = await _kit.CreateDatabaseAsync();
         using var engine = Engine(database);
         var first = await NoteAsync(engine, "olá", "k-c12");
-        _cache.Warm("k-c12", Note, BksIdempotencyEntry.Succeeded(first.TransactionId, await RawDataAsync(database, "k-c12")));
+        _cache.Warm("k-c12", Note, BksIdempotencyEntry.Succeeded(first.TransactionSeqLogId, await RawDataAsync(database, "k-c12")));
         var keyCalls = _kit.Calls.KeyCalls;
 
         var replay = await NoteAsync(engine, "olá", "k-c12");
 
         Assert.True(replay.IsSuccess, Errors(replay));
         Assert.Equal(first.Value, replay.Value);
-        Assert.Equal(first.TransactionId, replay.TransactionId);
+        Assert.Equal(first.TransactionSeqLogId, replay.TransactionSeqLogId);
         Assert.Equal(keyCalls, _kit.Calls.KeyCalls);
         var span = _spans.Last("k-c12");
         Assert.Equal(BksDiagnostics.IdempotencyCacheHit, span.GetTagItem(BksDiagnostics.IdempotencyCacheOutcomeTag));
@@ -50,7 +50,7 @@ public sealed class IdempotencyCacheTests(PostgreSqlFixture fixture) : IDisposab
         await using var database = await _kit.CreateDatabaseAsync();
         using var engine = Engine(database);
         var first = await NoteAsync(engine, "olá", "k-c12b", ExecuteFails);
-        _cache.Warm("k-c12b", ExecuteFails, BksIdempotencyEntry.Failed(first.TransactionId, first.Errors[0]));
+        _cache.Warm("k-c12b", ExecuteFails, BksIdempotencyEntry.Failed(first.TransactionSeqLogId, first.Errors[0]));
         var keyCalls = _kit.Calls.KeyCalls;
 
         var replay = await NoteAsync(engine, "olá", "k-c12b", ExecuteFails);
@@ -70,7 +70,7 @@ public sealed class IdempotencyCacheTests(PostgreSqlFixture fixture) : IDisposab
         var replay = await NoteAsync(engine, "olá", "k-c13");
 
         Assert.Equal(first.Value, replay.Value);
-        Assert.Equal(first.TransactionId, replay.TransactionId);
+        Assert.Equal(first.TransactionSeqLogId, replay.TransactionSeqLogId);
         Assert.Equal(BksDiagnostics.IdempotencyCacheMiss, firstSpan.GetTagItem(BksDiagnostics.IdempotencyCacheOutcomeTag));
         Assert.Null(firstSpan.GetTagItem(BksDiagnostics.IdempotencyReplayTag));
         var span = _spans.Last("k-c13");
@@ -147,7 +147,7 @@ public sealed class IdempotencyCacheTests(PostgreSqlFixture fixture) : IDisposab
         await using var database = await _kit.CreateDatabaseAsync();
         using var engine = Engine(database);
         var created = await NoteAsync(engine, "olá", "k-c20", NoKey);
-        await ReadAsync(engine, created.TransactionId!.Value, null);
+        await ReadAsync(engine, created.TransactionSeqLogId!.Value, null);
 
         Assert.True(created.IsSuccess, Errors(created));
         Assert.Equal(0, _cache.Finds);
@@ -160,11 +160,11 @@ public sealed class IdempotencyCacheTests(PostgreSqlFixture fixture) : IDisposab
         await using var database = await _kit.CreateDatabaseAsync();
         using var engine = Engine(database);
         var first = await NoteAsync(engine, "olá", "k-ce4");
-        _cache.Warm("k-ce4", Note, BksIdempotencyEntry.Succeeded(first.TransactionId + 1000, await RawDataAsync(database, "k-ce4")));
+        _cache.Warm("k-ce4", Note, BksIdempotencyEntry.Succeeded(first.TransactionSeqLogId + 1000, await RawDataAsync(database, "k-ce4")));
 
         var replay = await NoteAsync(engine, "olá", "k-ce4");
 
-        Assert.Equal(first.TransactionId + 1000, replay.TransactionId);
+        Assert.Equal(first.TransactionSeqLogId + 1000, replay.TransactionSeqLogId);
     }
 
     [Fact]

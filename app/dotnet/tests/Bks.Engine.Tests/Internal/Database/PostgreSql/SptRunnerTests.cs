@@ -57,7 +57,7 @@ public sealed class SptRunnerTests(PostgreSqlFixture fixture)
 
         Assert.True(result.IsSuccess, string.Join("; ", result.Errors.Select(error => $"{error.Code} {error.Message}")));
         Assert.True(await SqlTestKit.ScalarAsync<bool>(database, $"""
-            SELECT status = 'C' AND reversed_at IS NULL FROM bks.business_log WHERE transaction_id = {result.TransactionId}
+            SELECT status = 'C' AND reversed_at IS NULL FROM bks.business_log WHERE transaction_id = {result.TransactionSeqLogId}
             """));
     }
 
@@ -81,7 +81,7 @@ public sealed class SptRunnerTests(PostgreSqlFixture fixture)
         Assert.Equal(0, outcome.Value!.Status);
         Assert.NotNull(outcome.Value.PayloadOut);
         Assert.Null(outcome.Value.Error);
-        Assert.True(outcome.Value.TransactionId > 0);
+        Assert.True(outcome.Value.TransactionSeqLogId > 0);
         Assert.Equal(before, context);
     }
 

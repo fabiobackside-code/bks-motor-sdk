@@ -11,7 +11,7 @@ relacionada: [ADR-019, ADR-023, ADR-039, ADR-042]
 **Padrão:** `[TXC]`, o contexto da transação
 **Método semântico alvo:** Verify — decisão
 **Agente:** testador
-**Dependências:** TASK-123
+**Dependências:** TASK-129
 **Status:** Pendente
 
 ---

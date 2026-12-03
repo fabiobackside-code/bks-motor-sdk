@@ -20,7 +20,7 @@ internal static class SptReply
                 : BksResult<T>.Failure(TransactionErrors.ReplyOutOfContract("p_error ilegível ou com type desconhecido"));
         }
 
-        if (action == BksAction.Execute && row.WritesLog && outcome.TransactionId <= 0)
+        if (action == BksAction.Execute && row.WritesLog && outcome.TransactionSeqLogId <= 0)
         {
             return BksResult<T>.Failure(TransactionErrors.ReplyOutOfContract("Execute com log sem transaction_id"));
         }

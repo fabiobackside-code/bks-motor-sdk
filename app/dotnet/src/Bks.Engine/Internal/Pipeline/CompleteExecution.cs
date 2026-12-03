@@ -144,7 +144,7 @@ internal sealed class CompleteExecution(
             await ports.Keys.AwaitDecisionAsync(context, pending, gateway.ExecutedOutput, ct).ConfigureAwait(false);
         }
 
-        return step.Close(row.WritesLog && gateway.ExecutedTransactionId is { } id ? result with { TransactionId = id } : result);
+        return step.Close(row.WritesLog && gateway.ExecutedTransactionId is { } id ? result with { TransactionSeqLogId = id } : result);
     }
 
     // Tempo esgotado deixa o desfecho em aberto: a chave fica em 1 para a apuração.
@@ -181,7 +181,7 @@ internal sealed class CompleteExecution(
     private BksResult<TOut> AddReportable<TOut>(BksResult<TOut> failure) =>
         failure.Errors.Any(error => error.Type == BksErrorType.Business)
             ? failure
-            : BksResult<TOut>.Failure([.. failure.Errors, Reportable()]) with { TransactionId = failure.TransactionId };
+            : BksResult<TOut>.Failure([.. failure.Errors, Reportable()]) with { TransactionSeqLogId = failure.TransactionSeqLogId };
 
     private BksError Reportable() =>
         new(BksErrorType.Business, BksErrorOrigin.Engine, options.DefaultFailureCode, options.DefaultFailureMessage);
