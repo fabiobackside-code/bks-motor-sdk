@@ -143,7 +143,7 @@ public sealed class SampleApiSqlTests(PostgreSqlFixture fixture)
     }
 
     /// <summary>Todo span da fonte do motor, guardado por um listener que tolera as suítes em paralelo.</summary>
-    private sealed class ConcurrentSpans : IDisposable
+    internal sealed class ConcurrentSpans : IDisposable
     {
         private readonly ConcurrentQueue<Activity> _stopped = new();
         private readonly ActivityListener _listener;

@@ -12,7 +12,12 @@ relacionada: [ADR-040, ADR-048, ADR-054]
 **Método semântico alvo:** Create — exemplo
 **Agente:** implementador
 **Dependências:** TASK-113
-**Status:** Pendente
+**Status:** Concluída em 2026-12-03, tentativa 1 do LOOP-4. O `InMemoryIdempotencyCache`, com o
+registro `AddSampleIdempotencyCache` lido de `Sample:IdempotencyCache:Enabled`, desligado no
+`appsettings.json`. O endpoint aquece pelo `WarmFrom` depois do `ExecuteAsync`, e o aquecimento grava só o
+sucesso, anotado na regra 35 da FEAT e no `ARCHITECTURE.md`. O `.http` ganhou o reenvio de aluno e de
+médico com chave fixa, e o README do exemplo, a seção do cache. O `SampleApiCacheTests` cobre o cenário
+26. Build com `0 Aviso(s) · 0 Erro(s)`; testes com `total: 711 · falhou: 0`.
 
 ---
 
@@ -43,10 +48,10 @@ O cenário 26 passa; a suíte inteira fica verde.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 26
-- [ ] Os testes que já existiam seguem verdes, exceto o vermelho previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 26
+- [x] Os testes que já existiam seguem verdes, exceto o vermelho previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

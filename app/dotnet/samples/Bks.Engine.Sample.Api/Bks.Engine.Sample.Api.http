@@ -101,3 +101,41 @@ X-User-Id: u-1
 X-Device-Id: dev-1
 
 { "registry": "CRM-SP-999999" }
+
+### Reenvio: cadastrar aluno — a primeira chamada com a chave fixa
+POST {{api}}/gym/students
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: reenvio-aluno-001
+
+{ "name": "Caio Prado", "birth_date": "1999-03-21" }
+
+### Reenvio: cadastrar aluno — a mesma chave devolve o mesmo transaction_id, sem gravar
+POST {{api}}/gym/students
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: reenvio-aluno-001
+
+{ "name": "Caio Prado", "birth_date": "1999-03-21" }
+
+### Reenvio: cadastrar médico — a primeira chamada com a chave fixa
+POST {{api}}/clinic/doctors
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+X-Approver-Id: sup-1
+Idempotency-Key: reenvio-medico-001
+
+{ "registry": "CRM-SP-300001", "name": "Dr. Rui Campos" }
+
+### Reenvio: cadastrar médico — a mesma chave devolve o mesmo transaction_id, sem gravar
+POST {{api}}/clinic/doctors
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+X-Approver-Id: sup-1
+Idempotency-Key: reenvio-medico-001
+
+{ "registry": "CRM-SP-300001", "name": "Dr. Rui Campos" }

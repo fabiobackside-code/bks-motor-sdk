@@ -32,6 +32,7 @@ public static class TransactionEndpoints
 
         await using var session = opened.Value!;
         var result = await session.ExecuteAsync<TIn, TOut>(call.Code, call.Input, call.IdempotencyKey, ct);
+        InMemoryIdempotencyCache.WarmFrom(request.HttpContext.RequestServices, session, call.Code, call.IdempotencyKey, result);
         return result.IsSuccess ? Results.Ok(result.Value) : FailureResults.From(result.Errors, logger);
     }
 

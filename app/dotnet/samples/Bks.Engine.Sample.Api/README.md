@@ -142,6 +142,27 @@ A API sobe em `http://localhost:5080`.
 Toda chamada leva `X-User-Id` e `X-Device-Id`; a clínica leva também `X-Approver-Id`, que vai à
 identidade como aprovador. As duas que gravam levam uma `Idempotency-Key` nova a cada chamada.
 
+Por fim, o reenvio: cadastrar aluno e cadastrar médico rodam duas vezes com a mesma `Idempotency-Key`
+fixa. A segunda chamada não grava nada e devolve o `transaction_id` da primeira. Com o cache ligado, quem
+responde é a memória; desligado, é o banco. Como a chave é fixa, rodar o arquivo de novo devolve sempre a
+primeira resposta.
+
+## O cache de idempotência
+
+O exemplo traz um cache em memória, o `InMemoryIdempotencyCache`, **desligado por padrão**. Para ligá-lo,
+ponha `Sample:IdempotencyCache:Enabled` em `true`, no `appsettings.json` ou pela variável de ambiente
+`Sample__IdempotencyCache__Enabled=true`.
+
+O motor só lê o cache. Quem aquece é o endpoint: depois do `ExecuteAsync` de uma transação com chave,
+ele grava o sucesso que recebeu, com o tenant, o canal, a chave e o código da transação. A recusa não é
+gravada, porque o endpoint não distingue o erro que concluiu a chave do que a deixou em andamento. O
+reenvio de uma recusa segue respondido pelo banco.
+
+Com o cache ligado, o reenvio do sucesso é respondido pela memória, sem consultar a chave no banco. Com
+ele desligado, a mesma resposta vem do banco. Nos dois casos o cliente recebe o mesmo `transaction_id`.
+O span `bks.idempotency.check` diz quem respondeu, no atributo `bks.idempotency.cache.outcome`. O
+cache vive na memória do processo e some quando a API reinicia.
+
 ## Como a falha vira resposta
 
 O motor não decide o que o cliente vê. A API de exemplo mostra uma política de exposição, a mesma da

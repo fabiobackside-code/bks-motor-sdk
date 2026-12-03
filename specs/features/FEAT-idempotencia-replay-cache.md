@@ -193,7 +193,9 @@ Cobre do PRD:
 34. A API de exemplo ganha um cache em memória, `InMemoryIdempotencyCache`, **desligado por padrão**,
     ligado por configuração (`Sample:IdempotencyCache:Enabled`).
 35. Quem aquece é o próprio exemplo: depois do `ExecuteAsync` de uma transação com chave, o endpoint grava
-    no cache o desfecho final que recebeu. É o mecanismo do consumidor, fora do motor.
+    no cache o desfecho final que recebeu. É o mecanismo do consumidor, fora do motor. O exemplo grava só
+    o sucesso: o endpoint não distingue o erro que concluiu a chave do que a deixou em andamento, e
+    gravar esse erro faria o cache divergir do banco (regra 23). *(TASK-115, 2026-12-03)*
 36. O `.http` ganha o reenvio da mesma chave nas duas transações que gravam, cadastrar aluno e cadastrar
     médico. O README do exemplo explica como ligar o cache e o que cada reenvio exercita.
 

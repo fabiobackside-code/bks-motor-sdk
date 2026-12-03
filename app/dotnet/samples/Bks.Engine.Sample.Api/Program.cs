@@ -18,6 +18,7 @@ builder.Services.AddBksReferenceDateProvider<CalendarReferenceDate>();
 builder.Services.AddWallet();
 builder.Services.AddGym();
 builder.Services.AddClinic();
+builder.Services.AddSampleIdempotencyCache(builder.Configuration);
 
 var app = builder.Build();
 

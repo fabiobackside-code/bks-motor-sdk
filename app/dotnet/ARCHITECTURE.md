@@ -45,6 +45,12 @@ exercitam os tipos reais dela, os executores, o `PasswordInput` e o `sql/`, em v
 divergir. Por isso esses arquivos ficam fora da guarda que proíbe a faixa `622xx` na suíte: eles conferem
 os códigos da academia.
 
+A API de exemplo mostra o cache de idempotência do lado do consumidor, com o `InMemoryIdempotencyCache`,
+desligado por padrão. Quem aquece é o endpoint, depois do `ExecuteAsync`, e ele grava só o sucesso. A
+recusa fica fora porque o endpoint não distingue o erro que concluiu a chave do que a deixou em andamento,
+como o `40010` e o `40008`. Gravar esse erro faria o cache responder diferente do banco, e o contrato do
+cache admite esquecer uma chave, nunca divergir. A recusa reenviada segue respondida pelo banco.
+
 ## 2. Áreas e papéis de pasta
 
 Seis áreas públicas, pelo papel do consumidor. O resto é `internal`, em `Internal/`, com uma pergunta
