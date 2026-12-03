@@ -12,15 +12,18 @@ relacionada: [ADR-040, ADR-048, ADR-054]
 **Método semântico alvo:** Assert — cache
 **Agente:** implementador
 **Dependências:** TASK-111
-**Status:** Em andamento em 2026-12-02, tentativa 1 do LOOP-4. Escritos `TestIdempotencyCache`, com
-os modos de responder, cair, lançar e esperar o cancelamento; `IdempotencyCacheTests`, com os cenários 12 a
-17 e 20 e as bordas `E4` e `E5`; a classe base `IdempotencyCacheConformance` e a classe que a roda contra
-um cache em memória, verde. O kit ganhou o gancho `configure` no `Engine`. Build com
-`0 Aviso(s) · 0 Erro(s)`; testes com `total: 704 · falhou: 15 · concluído com êxito: 689 · ignorados: 0`:
-- 11 previstos, de `IdempotencyCacheTests`: a etapa ainda não consulta o cache;
-- 4 **não previstos**, de `ErrorMappingTests`: passam sozinhos (`total: 7 · falhou: 0`) e falham na suíte
-  inteira, com `50105` no lugar de `50103` e de `Business`. Não é o teste do cancelamento: sem ele, três
-  seguem falhando. A causa não foi achada; é o primeiro passo da próxima sessão, antes da TASK-113.
+**Status:** Concluída em 2026-12-03, tentativa 2 do LOOP-4. Escritos `TestIdempotencyCache`, com os
+modos de responder, cair, lançar e esperar o cancelamento; `IdempotencyCacheTests`, com os cenários 12 a 17
+e 20 e as bordas `E4` e `E5`; a classe base `IdempotencyCacheConformance` e a classe que a roda contra um
+cache em memória, verde. O kit ganhou o gancho `configure` no `Engine`. Build com `0 Aviso(s) · 0 Erro(s)`;
+testes com `total: 704 · falhou: 11 · concluído com êxito: 693 · ignorados: 0`, em duas rodadas seguidas.
+Os 11 são os previstos, de `IdempotencyCacheTests`: a etapa ainda não consulta o cache.
+
+As quatro falhas do `ErrorMappingTests` na suíte inteira eram `SQLSTATE 53300`, `too_many_connections`.
+Cada teste cria uma base, e o motor abre nela um pool próprio, cuja conexão ociosa durava 300 s, o padrão
+do Npgsql. Os testes novos levaram a soma acima do `max_connections` de 100 do contêiner. O
+`AdapterTestKit.EngineConnectionString` passou a fechar a ociosa em 5 s, com poda a cada 1 s. O motor não
+mudou.
 
 Ponto para o autor: o construtor de `BksIdempotencyLookup` não é público, e quem copia a suíte de
 conformidade não consegue montar a consulta. A suíte usa reflexão no construtor interno. A alternativa é
@@ -52,10 +55,10 @@ Os cenários 12 a 17 e 20 falham, porque a etapa não consulta o cache; o 21 pas
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 12 a 17, 20, 21; bordas `E4` e `E5`
-- [ ] Os testes que já existiam seguem verdes, exceto o vermelho previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 12 a 17, 20, 21; bordas `E4` e `E5`
+- [x] Os testes que já existiam seguem verdes, exceto o vermelho previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

@@ -26,12 +26,15 @@ internal sealed class AdapterTestKit(PostgreSqlFixture fixture)
     /// <summary>Uma base nova com as procedures de teste; quem chama grava a linha do catálogo.</summary>
     public Task<NpgsqlConnection> CreateDatabaseAsync() => _sql.CreateTestProceduresDatabaseAsync();
 
-    /// <summary>A string de conexão do motor com a mesma base, com o pool ligado.</summary>
+    /// <summary>A string de conexão do motor com a mesma base, com o pool ligado e a ociosa fechada em segundos.</summary>
     public string EngineConnectionString(NpgsqlConnection database, string? applicationName = null) =>
         new NpgsqlConnectionStringBuilder(fixture.ServerConnectionString)
         {
             Database = database.Database,
             ApplicationName = applicationName ?? "bks-engine-tests",
+            // Um pool por base de teste: a ociosa de 300 s esgota o max_connections do contêiner.
+            ConnectionIdleLifetime = 5,
+            ConnectionPruningInterval = 1,
         }.ConnectionString;
 
     /// <summary>Uma string de conexão para uma porta onde nada escuta.</summary>
