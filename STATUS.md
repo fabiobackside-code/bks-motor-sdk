@@ -3,26 +3,28 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-03, T-13 em curso: TASKs 118 a 123 concluídas; suíte verde com 741
-> testes
+> Última atualização: 2026-12-03, T-13 em curso: TASKs 118 a 124 e 129 concluídas; 784 testes, 42
+> vermelhos previstos da TASK-124
 ---
 
 ## Em uma frase
 
 **O motor conduz a transação inteira no PostgreSQL, com compensação e reenvio; a 4c-1, executar agora e
 decidir depois, está especificada e em implementação.** A FEAT `FEAT-pendente-decisao` foi aprovada em
-2026-12-03 e saiu em 11 TASKs, 118 a 128. As duas primeiras já criaram a superfície: `BksPendingKey`,
+2026-12-03 e saiu em 12 TASKs, 118 a 129. As duas primeiras já criaram a superfície: `BksPendingKey`,
 `BksRecordedExecution`, os modos `Pending`, `ConfirmPending` e `CancelPending`, a sobrecarga
 `Envelope(create, rehydrate)` e os códigos `40011` e `60700` a `60705`. O SQL da 4c-1 está
 pronto, pelas TASKs 120 e 121, e o modo pendente funciona, pelas TASKs 122 e 123: `ExecutePendingAsync`
-executa, para antes do `Confirm` e deixa a chave aguardando decisão. As decisões ainda não existem.
+executa, para antes do `Confirm` e deixa a chave aguardando decisão. O NSU do log passou a se chamar
+`TransactionSeqLogId` em toda a API e entrou no contexto, pelo ADR-061 e a TASK-129. As decisões têm os
+testes vermelhos escritos, pela TASK-124, e ainda não existem.
 
 ---
 
 ## Fase atual
 
-**T-13 em curso: LOOP da 4c-1. TASKs 118 a 123 concluídas; build com `0 Aviso(s) · 0 Erro(s)` e
-`total: 741 · falhou: 0 · ignorados: 0`. Próxima: a TASK-124, os testes das duas decisões.**
+**T-13 em curso: LOOP da 4c-1. TASKs 118 a 124 e 129 concluídas; build com `0 Aviso(s) · 0 Erro(s)` e
+`total: 784 · falhou: 42`, os 42 vermelhos previstos das decisões. Próxima: a TASK-125, a decisão.**
 
 | TASK | Entrega | Testes ao fim |
 |---|---|---|
@@ -32,7 +34,9 @@ executa, para antes do `Confirm` e deixa a chave aguardando decisão. As decisõ
 | 121 | a chave grava `raw_data` em 4; a recuperação apagada e criada com as saídas novas; a recusa `60701` no template e nas duas `spt` de exemplo; README do SQL | 734 · 0 |
 | 122 | testes do modo pendente, chamando a rota por reflexão; o teste da chave aguardando reescrito; a decisão do cenário 4, o caso b do 6 e o `E4` foram para a TASK-124 | 741 · 8 previstas |
 | 123 | a rota `ExecutePendingAsync`; o modo no núcleo; `40011`; a parada depois do `Execute`; a chave em 4 pela porta nova `AwaitDecisionAsync`; o reenvio da chave em 4 | 741 · 0 |
-| 124 a 128 | decisão, exemplo, documentação e validação | pendentes |
+| 129 | `TransactionId` vira `TransactionSeqLogId` no C#, na lista aprovada e na documentação; `BksTransactionContext.TransactionSeqLogId`, nulo na execução (ADR-061) | 741 · 0 |
+| 124 | 43 testes: decisões, reidratação e saltos das rotas novas, as decisões chamadas por reflexão; o caminho do `ExecutePendingAsync` já verde | 784 · 42 previstas |
+| 125 a 128 | decisão, exemplo, documentação e validação | pendentes |
 
 | Peça | Estado |
 |---|---|
@@ -94,16 +98,17 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 ## Próximo passo
 
-1. **T-13:** `/bks:loop` da TASK-124 em diante, até a TASK-128. Docker Desktop no ar antes.
+1. **T-13:** `/bks:loop` da TASK-125 em diante, até a TASK-128. Docker Desktop no ar antes. A TASK-125
+   herda da 124 o nome do campo no `60700`, o dublê da leitura do log no `PipelineTestKit` e a correção da
+   corrida confirmar e cancelar na etapa 1 do `Cancel` da `bks.spx_log_transaction`.
 2. **T-12 da 4c-2:** `/bks:spec` da recuperação pública, do estorno e da linha de log sem chave.
 3. **T-14 e T-15:** 4d e telemetria; depois revisão, refatoração e publicação (T-16 a T-18).
 
 ## Decisões desta sessão
 
-Nenhum ADR novo: as decisões dão forma aos ADR-019, 042, 053 e 054 e ficaram na FEAT da 4c-1.
-
 | Decisão | Onde ficou |
 |---|---|
+| O NSU do log se chama `TransactionSeqLogId` em toda a superfície e entra no contexto só na decisão, vindo de quem decide (autor) | ADR-061; FEAT, regra 20; TASK-129 |
 | A 4c sai em duas FEATs: 4c-1, pendente e decisão; 4c-2, recuperação, estorno e linha sem chave (autor) | FEAT, cabeçalho e fora de escopo |
 | Códigos `40011` para pendente sem log e `60700` a `60705` para as recusas de decisão (autor) | FEAT, tabela de erros; `BksErrorCodes` |
 | O pendente roda sem idempotência quando o catálogo não a declara (autor) | FEAT, regra 5 |
@@ -203,6 +208,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | `ADR-058` | os nomes públicos da mensagem e da semente ficam; o `From` passa a ser genérico |
 | `ADR-059` | os códigos de erro do motor viram constantes públicas antes do 1.0.0 |
 | `ADR-060` | a chave e a trilha não têm chave estrangeira; quem limpa remove as duas juntas |
+| `ADR-061` | o NSU do log se chama `TransactionSeqLogId` e viaja no contexto na decisão; completa o ADR-053 |
 
 ---
 
@@ -218,8 +224,8 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | Documentos normativos | `docs/canonical/PACOTES.md` (sem o cache distribuído; DI, `Npgsql` e `Testcontainers.PostgreSql` com versão) e `docs/canonical/VOCABULARIO.md` (34 tipos, 28 `entregue`) |
 | Código | `app/dotnet/` — solution, API de exemplo em `samples/Bks.Engine.Sample.Api/`, `Bks.Engine` com a composição em `Hosting/` e `Diagnostics/`, o resultado em `Sessions/Results/`, a sessão em `Sessions/`, as portas em `Extensibility/`, a abertura em `Internal/Session/`, as portas internas em `Internal/Ports/` e a política do PostgreSQL em `Internal/Database/PostgreSql/`, e `Internal/` no layout do 3.0.0; `Bks.Engine.Tests` com o leitor de documentos, as guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, baseline de pacotes, orçamento de comentário e vocabulário |
 | Scripts SQL | `app/sql/postgresql/` — `tables/`, `functions/`, `procedures/`, `version/`, `verify/`, `templates/`, `samples/` e `migrations/` vazia; o roteiro em `app/sql/README.md` |
-| Tasks | `specs/tasks/TASK-001` a `TASK-128`; 001 a 119 concluídas; índices da 4a em `INDEX-transacao-executor.md` e `INDEX-correcoes-4a.md`, e do reenvio e cache em `INDEX-idempotencia-replay-cache.md` |
-| Decisões | `decisions/ADR-001.md` a `ADR-060.md` |
+| Tasks | `specs/tasks/TASK-001` a `TASK-129`; 001 a 124 e 129 concluídas; índices da 4a em `INDEX-transacao-executor.md` e `INDEX-correcoes-4a.md`, e do reenvio e cache em `INDEX-idempotencia-replay-cache.md` |
+| Decisões | `decisions/ADR-001.md` a `ADR-061.md` |
 | Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
 | Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-12-02.md` |
 | Pareceres de manutenibilidade | `outputs/maintainability/`, de 2026-11-24 e de 2026-12-01, e o `backlog-1.0.0.md`; critério em `docs/prompts/prompt-maintainability-2026-12-01.md`, e os scripts de medição em `docs/prompts/maintainability-tools/` |

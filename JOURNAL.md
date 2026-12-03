@@ -7,6 +7,28 @@
 
 ---
 
+## 2026-12-03 · O NSU vira `TransactionSeqLogId` e as decisões ganham os vermelhos
+
+Na TASK-124, a semente da decisão pedia o NSU, e nenhum tipo público o carregava. O autor fixou o nome
+`TransactionSeqLogId` para o NSU em toda a API, e o motor do NQuantic serviu de referência para o lugar:
+o contexto da transação. O ADR-061 registra a decisão, e a TASK-129, nova, fez a troca em 41 arquivos de
+C# e pôs o campo no contexto, nulo na execução. Build com `0 Aviso(s) · 0 Erro(s)`;
+`total: 741 · falhou: 0 · ignorados: 0`. Commit `08aa734`.
+
+A TASK-124 escreveu 43 testes: decisões, reidratação e os saltos das três rotas novas. Os 42 vermelhos
+caem todos pela rota ausente; o caminho do `ExecutePendingAsync` já fica verde. Build com
+`0 Aviso(s) · 0 Erro(s)`; `total: 784 · falhou: 42`. Commit `e08d004`. A próxima é a TASK-125, a decisão.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 348 | 138.646 | 521.517 | 36.448.700 | 37.109.211 | US$ 26,9074 |
+| **TOTAL** | **348** | **138.646** | **521.517** | **36.448.700** | **37.109.211** | **US$ 26,9074** |
+
+A sessão é a mesma da entrada anterior; o ledger a conta uma vez só. Acumulado do processo:
+**TOTAL GERAL: 1.190.120.822 tokens — US$ 881,1786** (estimativa, não é a fatura).
+
 ## 2026-12-03 · TASKs 120 a 123: o SQL da 4c-1 e o modo pendente
 
 A TASK-120 escreveu os testes do SQL da 4c-1:
