@@ -5,7 +5,7 @@ relacionada: [ADR-019, ADR-023, ADR-029, ADR-039, ADR-040, ADR-042, ADR-053, ADR
 
 - **Bounded Context:** Execução de transação em duas requisições: executar agora e decidir depois,
   confirmando ou cancelando a transação pendente
-- **Status:** Aprovada em 2026-12-03
+- **Status:** Concluída em 2026-12-03, pelas TASKs 118 a 129, com build sem cache com `0 Aviso(s) · 0 Erro(s)` e `total: 786 · falhou: 0 · concluído com êxito: 786 · ignorados: 0`. Aprovada em 2026-12-03
 - **Projeto:** bks-motor-sdk
 - **Marco do PRD (documento de requisitos do produto):** `F3`, primeira metade. É a parte 4c-1 da especificação
   de feature (FEAT) de transação: depois do reenvio e do cache, já entregues, e antes da 4c-2,

@@ -6,7 +6,7 @@ relacionada: [ADR-019, ADR-023, ADR-039, ADR-040, ADR-042, ADR-053, ADR-054]
 **Feature:** `specs/features/FEAT-pendente-decisao.md`, regras 1 a 40
 **Test Spec:** `specs/tests/TEST-pendente-decisao.md`, cenários 1 a 25 e bordas `E1` a `E6`
 **TASKs:** 118 a 129; a 129 roda entre a 123 e a 124 (ADR-061)
-**Status:** Aprovado em 2026-12-03
+**Status:** Concluído em 2026-12-03: TASKs 118 a 129 feitas, com build sem cache com `0 Aviso(s) · 0 Erro(s)` e `total: 786 · falhou: 0 · concluído com êxito: 786 · ignorados: 0`. Aprovado em 2026-12-03
 
 ---
 

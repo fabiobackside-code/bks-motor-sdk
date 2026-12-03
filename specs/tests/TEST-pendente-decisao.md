@@ -3,7 +3,7 @@
 - **Feature:** marco `F3`, primeira metade — o modo pendente e as duas decisões, parte 4c-1 da especificação de feature (FEAT) de transação do release 1.0.0
 - **Arquivo de feature:** `specs/features/FEAT-pendente-decisao.md` (aprovada em 2026-12-03)
 - **Projeto:** bks-motor-sdk
-- **Status:** Aprovado em 2026-12-03
+- **Status:** Concluído em 2026-12-03: os cenários 1 a 24 verdes na suíte, o 25 pela validação da TASK-128 e a inspeção dele registrada na TASK-127. Aprovado em 2026-12-03
 - **Criado:** 2026-12-03
 
 ---
