@@ -72,6 +72,25 @@ public sealed class IdempotencyRoutineTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
+    public async Task SpxIdempotency_AwaitingDecision_StoresTheTransactionAndRawData_AndTheConclusionReplacesThem()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        await WriteKeyAsync(connection, Tenant, 1);
+
+        await WriteKeyAsync(connection, Tenant, 4, rawData: """{"transaction_id": 10}""", transactionId: 10);
+
+        Assert.Equal(4, await ScalarAsync<int>(connection, "SELECT status FROM bks.idempotency WHERE tenant_id = 'acme'"));
+        Assert.Equal(10L, await ScalarAsync<long>(connection, "SELECT transaction_id FROM bks.idempotency WHERE tenant_id = 'acme'"));
+        Assert.True(await ScalarAsync<bool>(connection,
+            """SELECT raw_data = '{"transaction_id": 10}'::jsonb FROM bks.idempotency WHERE tenant_id = 'acme'"""));
+
+        await WriteKeyAsync(connection, Tenant, 2, rawData: """{"confirmed": true}""");
+
+        Assert.True(await ScalarAsync<bool>(connection,
+            """SELECT raw_data = '{"confirmed": true}'::jsonb AND transaction_id = 10 FROM bks.idempotency WHERE tenant_id = 'acme'"""));
+    }
+
+    [Fact]
     public async Task SpxIdempotency_ThrowsOnConcludedKey_AndChangesNothing()
     {
         await using var connection = await _kit.CreateInstalledDatabaseAsync();
@@ -152,7 +171,8 @@ public sealed class IdempotencyRoutineTests(PostgreSqlFixture fixture)
             (SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.sequence), '[]')::text FROM bks.idempotency_attempt AS a WHERE a.idempotency_key = 'k-54'))
         """);
 
-    private static async Task WriteKeyAsync(NpgsqlConnection connection, string tenant, short status, string? rawData = null, string? error = null)
+    private static async Task WriteKeyAsync(
+        NpgsqlConnection connection, string tenant, short status, string? rawData = null, string? error = null, long? transactionId = null)
     {
         await using var command = new NpgsqlCommand("""
             CALL bks.spx_idempotency(
@@ -166,7 +186,7 @@ public sealed class IdempotencyRoutineTests(PostgreSqlFixture fixture)
         command.Parameters.AddWithValue("code", "note");
         command.Parameters.AddWithValue("action", NpgsqlDbType.Smallint, ExecuteAction);
         command.Parameters.AddWithValue("status", NpgsqlDbType.Smallint, status);
-        command.Parameters.AddWithValue("transaction_id", NpgsqlDbType.Bigint, System.DBNull.Value);
+        command.Parameters.AddWithValue("transaction_id", NpgsqlDbType.Bigint, (object?)transactionId ?? System.DBNull.Value);
         command.Parameters.AddWithValue("raw_data", NpgsqlDbType.Jsonb, (object?)rawData ?? System.DBNull.Value);
         command.Parameters.AddWithValue("error", NpgsqlDbType.Jsonb, (object?)error ?? System.DBNull.Value);
         await command.ExecuteNonQueryAsync();

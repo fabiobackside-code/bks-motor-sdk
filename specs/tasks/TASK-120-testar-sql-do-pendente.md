@@ -12,7 +12,7 @@ relacionada: [ADR-042, ADR-049, ADR-053]
 **Método semântico alvo:** Verify — SQL
 **Agente:** testador
 **Dependências:** TASK-119
-**Status:** Pendente
+**Status:** Concluída em 2026-12-03
 
 ---
 
@@ -40,10 +40,21 @@ Os testes novos falham pela ausência do comportamento; os demais seguem verdes.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 20, 21
-- [ ] Os testes que já existiam seguem verdes, exceto o vermelho previsto, e os reescritos pela regra 39
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 20, 21
+- [x] Os testes que já existiam seguem verdes, exceto o vermelho previsto, e os reescritos pela regra 39
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
+
+## Resultado
+
+As saídas novas da recuperação se chamam `p_info_confirm` e `p_info_cancel`, como as colunas do log.
+A entrada do `Execute` continua em `p_info_execute`. A recusa da etapa 1 é conferida pela classe
+`SptStageOneRefusalTests`, que instala o `spt_template.sql` tal como está.
+
+- build: `0 Aviso(s) · 0 Erro(s)`
+- testes: `total: 734 · falhou: 9`. São os vermelhos previstos: as seis recusas `60701` (template, nota
+  e estorno, cada uma com `Confirm` e `Cancel`), a chave em 4 sem `raw_data` e os dois testes da
+  recuperação, um deles reescrito, ambos sem `p_info_confirm`

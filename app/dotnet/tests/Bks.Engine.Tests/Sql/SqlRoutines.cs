@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
@@ -113,6 +114,17 @@ internal static class SqlRoutines
         command.Parameters.AddWithValue("payload", NpgsqlDbType.Jsonb, payload);
         command.Parameters.AddWithValue("context", NpgsqlDbType.Jsonb, (object?)context ?? DBNull.Value);
         return await ReadRowAsync(command);
+    }
+
+    /// <summary>O nome da <c>spt</c> que o <c>spt_template.sql</c> cria, sem renomear.</summary>
+    public const string TemplateSpt = "spt_template";
+
+    /// <summary>Aplica o <c>spt_template.sql</c> tal como está, para chamá-lo como uma <c>spt</c>.</summary>
+    public static async Task InstallTemplateAsync(NpgsqlConnection connection)
+    {
+        var script = Path.Combine(SqlTestKit.ScriptRoot, "templates", "spt_template.sql");
+        await using var command = new NpgsqlCommand(await File.ReadAllTextAsync(script), connection);
+        await command.ExecuteNonQueryAsync();
     }
 
     /// <summary>As tabelas da nota, do log, da chave e da trilha num texto só, para provar que a chamada não mudou nada.</summary>

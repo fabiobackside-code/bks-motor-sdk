@@ -36,6 +36,9 @@ public sealed class RecoveryTests(PostgreSqlFixture fixture)
             Assert.Equal(7, info.RootElement.GetProperty("output").GetProperty("note_id").GetInt32());
         }
 
+        Assert.Null(byId["p_info_confirm"]);
+        Assert.Null(byId["p_info_cancel"]);
+
         var byKey = await RecoverAsync(connection, null, "k-1");
 
         Assert.Equal(true, byKey["p_found"]);
@@ -45,6 +48,31 @@ public sealed class RecoveryTests(PostgreSqlFixture fixture)
         var missing = await RecoverAsync(connection, id + 1000);
 
         Assert.Equal(false, missing["p_found"]);
+    }
+
+    [Fact]
+    public async Task SpxRecoverTransaction_ReturnsTheExecuteInputAndTheDecisionOutputs_AndWritesNothing()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync(withSamples: true);
+        var confirmed = await ExecuteStageOneAsync(connection, "k-1", """{"text": "olá"}""");
+        await LogAsync(connection, new LogCall(1, ConfirmRegister, null, TransactionId: confirmed, Input: """{"approve": true}"""));
+        await LogAsync(connection, new LogCall(2, ConfirmRegister, null, TransactionId: confirmed, Output: """{"confirmed": 1}"""));
+        var cancelled = await ExecuteStageOneAsync(connection, "k-2", """{"text": "tchau"}""");
+        await LogAsync(connection, new LogCall(1, CancelRegister, null, TransactionId: cancelled, Input: "{}"));
+        await LogAsync(connection, new LogCall(2, CancelRegister, null, TransactionId: cancelled, Output: """{"cancelled": 2}"""));
+        var before = await SnapshotAsync(connection);
+
+        var afterConfirm = await RecoverAsync(connection, confirmed);
+        var afterCancel = await RecoverAsync(connection, cancelled);
+
+        Assert.Equal("olá", Json(afterConfirm, "p_info_execute").GetProperty("input").GetProperty("text").GetString());
+        Assert.Equal(1, Json(afterConfirm, "p_info_confirm").GetProperty("output").GetProperty("confirmed").GetInt32());
+        Assert.True(Json(afterConfirm, "p_info_confirm").GetProperty("input").GetProperty("approve").GetBoolean());
+        Assert.Null(afterConfirm["p_info_cancel"]);
+        Assert.Equal("tchau", Json(afterCancel, "p_info_execute").GetProperty("input").GetProperty("text").GetString());
+        Assert.Equal(2, Json(afterCancel, "p_info_cancel").GetProperty("output").GetProperty("cancelled").GetInt32());
+        Assert.Null(afterCancel["p_info_confirm"]);
+        Assert.Equal(before, await SnapshotAsync(connection));
     }
 
     [Fact]
@@ -67,6 +95,13 @@ public sealed class RecoveryTests(PostgreSqlFixture fixture)
             Assert.NotNull(row["created_at"]);
         });
         Assert.Empty(await AttemptsAsync(connection, "k-2"));
+    }
+
+    private static JsonElement Json(IReadOnlyDictionary<string, object?> row, string parameter)
+    {
+        Assert.True(row.TryGetValue(parameter, out var value), parameter);
+        using var document = JsonDocument.Parse(Assert.IsType<string>(value));
+        return document.RootElement.Clone();
     }
 
     private static async Task<List<Dictionary<string, object?>>> AttemptsAsync(NpgsqlConnection connection, string key)
