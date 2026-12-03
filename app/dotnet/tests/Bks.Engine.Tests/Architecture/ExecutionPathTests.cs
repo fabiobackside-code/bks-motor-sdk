@@ -22,6 +22,7 @@ namespace Bks.Engine.Tests.Architecture;
 public sealed partial class ExecutionPathTests
 {
     private const int MaxBetween = 6;
+    private const int MaxBetweenOfTheNewRoutes = 7;
     private const string Entry = "BksSession.ExecuteAsync";
     private const string Runner = "PostgreSqlSptRunner.RunAsync";
     private const string PathSection = "### O caminho salto a salto";
@@ -32,6 +33,26 @@ public sealed partial class ExecutionPathTests
         var between = await PathToTheRunnerAsync();
 
         Assert.True(between.Count <= MaxBetween, string.Join(" → ", between));
+    }
+
+    [Theory]
+    [InlineData("ExecutePendingAsync")]
+    [InlineData(DecisionTestKit.Confirm)]
+    [InlineData(DecisionTestKit.Cancel)]
+    public async Task FromTheNewRoutesToTheRunner_AtMostSevenEngineMethods(string route)
+    {
+        var between = await PathOfTheRouteAsync(route);
+
+        Assert.True(between.Count <= MaxBetweenOfTheNewRoutes, string.Join(" → ", between));
+    }
+
+    [Fact]
+    public void Decision_IsAnInternalTypeOfItsOwnInThePipeline()
+    {
+        var decision = typeof(BksSession).Assembly.GetTypes().Where(type =>
+            type.Namespace == "Bks.Engine.Internal.Pipeline" && !type.IsPublic && type.Name.StartsWith("Decision", StringComparison.Ordinal));
+
+        Assert.NotEmpty(decision);
     }
 
     [Fact]
@@ -77,10 +98,31 @@ public sealed partial class ExecutionPathTests
 
         Assert.True(result.IsSuccess);
         Assert.NotNull(runner.Execute);
-        return Between(runner.Execute!);
+        return Between(runner.Execute!, Entry);
     }
 
-    private static List<string> Between(StackTrace stack)
+    private static async Task<IReadOnlyList<string>> PathOfTheRouteAsync(string route)
+    {
+        var action = route == "ExecutePendingAsync" ? BksAction.Execute
+            : route == DecisionTestKit.Confirm ? BksAction.Confirm : BksAction.Cancel;
+        var runner = new StackRunner(action);
+        using var provider = Build(new PortLog(), NoteRow(usesIdempotency: false),
+            configure: services => services.AddSingleton<ISptRunner>(runner));
+        var opened = await Sessions.SessionTestKit.OpenAsync(provider);
+        Assert.True(opened.IsSuccess);
+        await using var session = opened.Value!;
+        var ct = TestContext.Current.CancellationToken;
+
+        var result = action == BksAction.Execute
+            ? await session.ExecutePendingAsync<NoteInput, NoteOutput>(Note, Hello, null, ct)
+            : await DecisionTestKit.DecideAsync<NoteOutput>(session, route, new Bks.Engine.Sessions.BksPendingKey(1, Note), null, ct);
+
+        Assert.True(result.IsSuccess, string.Join("; ", result.Errors.Select(error => $"{error.Code} {error.Message}")));
+        Assert.NotNull(runner.Execute);
+        return Between(runner.Execute!, $"BksSession.{route}");
+    }
+
+    private static List<string> Between(StackTrace stack, string entryName)
     {
         var engine = typeof(BksSession).Assembly;
         var names = stack.GetFrames()
@@ -89,10 +131,10 @@ public sealed partial class ExecutionPathTests
             .Select(method => OriginOf(method!))
             .Reverse()
             .ToList();
-        var entry = names.IndexOf(Entry);
+        var entry = names.IndexOf(entryName);
         Assert.True(entry >= 0, string.Join(" → ", names));
         var path = new List<string>();
-        foreach (var name in names.Skip(entry + 1).Where(name => name != Entry))
+        foreach (var name in names.Skip(entry + 1).Where(name => name != entryName))
         {
             if (path.Count == 0 || path[^1] != name)
             {
@@ -141,13 +183,13 @@ public sealed partial class ExecutionPathTests
     [GeneratedRegex(@"^\|\s*\d+\s*\|\s*`(?<hop>[\w]+\.[\w]+)`", RegexOptions.Multiline)]
     private static partial Regex HopRow();
 
-    private sealed class StackRunner : ISptRunner
+    private sealed class StackRunner(BksAction captured = BksAction.Execute) : ISptRunner
     {
         public StackTrace? Execute { get; private set; }
 
         public Task<BksResult<SptOutcome>> RunAsync(SptCall call, CancellationToken ct)
         {
-            if (RecordingRunner.Has(call, BksAction.Execute))
+            if (RecordingRunner.Has(call, captured))
             {
                 Execute = new StackTrace(false);
             }

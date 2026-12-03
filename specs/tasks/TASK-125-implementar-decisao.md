@@ -29,6 +29,14 @@ A decisão lê o log, confere o cabeçalho, aplica a tabela, reidrata e chama o 
 - `Confirm` pelo gateway com o cabeçalho e a chave da execução; `Cancel` com a causa `60705`.
 - A falha não compensa; o cancelamento da chamada é relançado; o efeito depois da `spt` não muda o resultado.
 - A tabela de saltos do `ARCHITECTURE.md` atualizada junto do teste; lista aprovada com as rotas.
+- Vindos da TASK-124:
+  - o `60700` nomeia o campo pelo nome da propriedade: `UserId`, `DeviceId`, `Channel`, `IdempotencyKey` e
+    `ApproverId`. É o que `DecisionTests` confere;
+  - o teste de saltos das decisões usa os dublês do `PipelineTestKit`. A porta nova de leitura do log ganha
+    lá um dublê que devolve a transação 1 da nota pendente, com o cabeçalho da convenção;
+  - `SimultaneousConfirmAndCancel_RecordOneDecision` e `HundredRaces_EachPendingEndsWithOneDecision`
+    devem acusar a corrida: a etapa 1 do `Cancel` na `bks.spx_log_transaction` só exige
+    `reversed_at IS NULL`, e não `status = 'P'`. A correção é desta TASK, no SQL do log.
 
 ## Arquivos a criar ou modificar
 

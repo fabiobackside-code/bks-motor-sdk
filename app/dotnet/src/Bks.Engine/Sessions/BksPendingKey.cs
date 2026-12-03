@@ -6,10 +6,10 @@ namespace Bks.Engine.Sessions;
 public readonly record struct BksPendingKey
 {
     /// <summary>Cria a identificação; recusa código vazio.</summary>
-    public BksPendingKey(long transactionId, string transactionCode)
+    public BksPendingKey(long transactionSeqLogId, string transactionCode)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(transactionCode);
-        TransactionSeqLogId = transactionId;
+        TransactionSeqLogId = transactionSeqLogId;
         TransactionCode = transactionCode;
     }
 

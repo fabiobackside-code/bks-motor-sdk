@@ -6,9 +6,9 @@ namespace Bks.Engine.Extensibility;
 /// <summary>Desfecho final de uma chave no cache: concluída com sucesso ou com erro.</summary>
 public sealed record BksIdempotencyEntry
 {
-    private BksIdempotencyEntry(long? transactionId, string? rawData, BksError? error)
+    private BksIdempotencyEntry(long? transactionSeqLogId, string? rawData, BksError? error)
     {
-        TransactionSeqLogId = transactionId;
+        TransactionSeqLogId = transactionSeqLogId;
         RawData = rawData;
         Error = error;
     }
@@ -26,16 +26,16 @@ public sealed record BksIdempotencyEntry
     public BksError? Error { get; }
 
     /// <summary>A chave concluída com sucesso.</summary>
-    public static BksIdempotencyEntry Succeeded(long? transactionId, string rawData)
+    public static BksIdempotencyEntry Succeeded(long? transactionSeqLogId, string rawData)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(rawData);
-        return new BksIdempotencyEntry(transactionId, rawData, null);
+        return new BksIdempotencyEntry(transactionSeqLogId, rawData, null);
     }
 
     /// <summary>A chave concluída com erro.</summary>
-    public static BksIdempotencyEntry Failed(long? transactionId, BksError error)
+    public static BksIdempotencyEntry Failed(long? transactionSeqLogId, BksError error)
     {
         ArgumentNullException.ThrowIfNull(error);
-        return new BksIdempotencyEntry(transactionId, null, error);
+        return new BksIdempotencyEntry(transactionSeqLogId, null, error);
     }
 }

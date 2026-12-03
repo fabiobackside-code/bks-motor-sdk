@@ -171,7 +171,8 @@ public sealed class PendingModeTests(PostgreSqlFixture fixture) : IDisposable
         return await session.ExecutePendingAsync<TIn, TOut>(code, input, key, TestContext.Current.CancellationToken);
     }
 
-    private static Task RefuseTheAwaitingKeyAsync(NpgsqlConnection database) =>
+    /// <summary>Faz a gravação da chave em 4 falhar no banco do teste.</summary>
+    internal static Task RefuseTheAwaitingKeyAsync(NpgsqlConnection database) =>
         SqlTestKit.ExecuteAsync(database, $"""
             CREATE FUNCTION bks.trg_test_refuse_awaiting() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN

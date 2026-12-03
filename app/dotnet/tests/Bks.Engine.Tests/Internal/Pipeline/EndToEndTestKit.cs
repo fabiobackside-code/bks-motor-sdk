@@ -47,6 +47,9 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
     public const string Source = "TEST.SOURCE";
     public const string OtherCode = "SAMPLE.NOTE.OTHER";
     public const string MissingSpt = "TEST.SPT.MISSING";
+    public const string Rehydrated = "TEST.NOTE.REHYDRATE";
+    public const string Created_ = "TEST.NOTE.CREATE";
+    public const string CancelsInConfirm = "TEST.CONFIRM.CANCELS";
 
     public const string NoteSchema = PipelineTestKit.NoteInputSchema;
 
@@ -65,6 +68,8 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
     public CallLog Calls { get; } = new();
 
     public ParityProbe Parity { get; } = new();
+
+    public DecisionProbe Decision { get; } = new();
 
     /// <summary>Uma base nova com as procedures de teste e todo código da convenção no catálogo.</summary>
     public async Task<NpgsqlConnection> CreateDatabaseAsync()
@@ -94,22 +99,30 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
         await WriteCatalogAsync(database, CancelFailsThrows, "bks_test.spt_test_cancel_fails");
         await WriteCatalogAsync(database, OtherCode);
         await WriteCatalogAsync(database, MissingSpt, "bks_test.spt_test_missing");
+        await WriteCatalogAsync(database, Rehydrated);
+        await WriteCatalogAsync(database, Created_);
+        await WriteCatalogAsync(database, CancelsInConfirm);
         return database;
     }
 
     /// <summary>O motor com todo código da convenção, sobre as portas reais envolvidas pelo gravador.</summary>
     public ServiceProvider Engine(
-        NpgsqlConnection database, string? applicationName = null, int? defaultFailureCode = null, Action<IServiceCollection>? configure = null)
+        NpgsqlConnection database,
+        string? applicationName = null,
+        int? defaultFailureCode = null,
+        Action<IServiceCollection>? configure = null,
+        string? tenantId = null)
     {
         var services = new ServiceCollection();
         var options = SessionTestKit.Options(new()
         {
             ["ConnectionString"] = _adapter.EngineConnectionString(database, applicationName),
         });
-        services.AddBksEngine(defaultFailureCode is { } code ? options with { DefaultFailureCode = code } : options);
-        Register(services);
+        options = defaultFailureCode is { } code ? options with { DefaultFailureCode = code } : options;
+        services.AddBksEngine(tenantId is null ? options : options with { TenantId = tenantId });
+        Register(services, Decision);
         configure?.Invoke(services);
-        services.AddSingleton(Calls).AddSingleton(Parity);
+        services.AddSingleton(Calls).AddSingleton(Parity).AddSingleton(Decision);
         services.AddScoped<PostgreSqlSptRunner>();
         services.AddScoped<PostgreSqlIdempotencyStore>();
         services.AddScoped<ISptRunner>(provider => new RecordingSptRunner(provider.GetRequiredService<PostgreSqlSptRunner>(), Calls));
@@ -236,9 +249,14 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
 
     private static string Json(string? value) => value is null ? "NULL" : $"'{value.Replace("'", "''", StringComparison.Ordinal)}'::jsonb";
 
-    private static void Register(IServiceCollection services)
+    private static void Register(IServiceCollection services, DecisionProbe decision)
     {
         services
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(Rehydrated, note => note
+                .Envelope(decision.Create, decision.Rehydrate).Executor<ApprovingNote>())
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(Created_, note => note
+                .Envelope(decision.Create).Executor<ApprovingNote>())
+            .AddBksTransaction<NoteText, NoteEnvelope, Created>(CancelsInConfirm, NoteOf<CancellingInConfirm>)
             .AddBksTransaction<NoteText, NoteEnvelope, Created>(Note, NoteOf<ApprovingNote>)
             .AddBksTransaction<NoteText, NoteEnvelope, Created>(NoKey, NoteOf<ApprovingNote>)
             .AddBksTransaction<NoteText, NoteEnvelope, Created>(OtherCode, NoteOf<ApprovingNote>)
@@ -396,6 +414,20 @@ internal sealed class EndToEndTestKit(PostgreSqlFixture fixture)
             throw new InvalidOperationException("falha do executor antes da spt do Confirm");
     }
 
+    public sealed class CancellingInConfirm(DecisionProbe probe) : BksTransactionalExecutor<NoteEnvelope, Created, Created>
+    {
+        protected override Task<BksResult<Created>> ApplyRuleAsync(NoteEnvelope envelope, Created validation, CancellationToken ct) =>
+            Task.FromResult(BksResult<Created>.Success(validation));
+
+        protected override async Task<BksResult<Created>> ConfirmAsync(
+            NoteEnvelope envelope, Created output, BksSptCall<Created> persist, CancellationToken ct)
+        {
+            await probe.Cancellation.CancelAsync();
+            ct.ThrowIfCancellationRequested();
+            return await persist(ct);
+        }
+    }
+
     public sealed class ThrowingRead : BksTransactionalExecutor<ReadEnvelope, ReadNote, ReadNote>
     {
         protected override Task<BksResult<ReadNote>> ApplyRuleAsync(ReadEnvelope envelope, ReadNote validation, CancellationToken ct) =>
@@ -477,6 +509,9 @@ internal sealed class CallLog
 
     public int KeyCalls => Volatile.Read(ref _keyCalls);
 
+    /// <summary>Roda antes de cada chamada à spt, ainda sem tocar o banco.</summary>
+    public Func<SptCall, Task>? BeforeSpt { get; set; }
+
     /// <summary>Roda depois que cada chamada à spt volta, antes de o motor ver o desfecho.</summary>
     public Func<SptCall, Task>? AfterSpt { get; set; }
 
@@ -504,6 +539,56 @@ internal sealed class CallLog
     }
 }
 
+/// <summary>O que as fábricas do envelope receberam na decisão, e como a reidratação de teste responde.</summary>
+internal sealed class DecisionProbe
+{
+    public RehydrationAnswer Answer { get; set; } = RehydrationAnswer.Envelope;
+
+    public CancellationTokenSource Cancellation { get; set; } = new();
+
+    public int CreateCalls { get; private set; }
+
+    public BksEnvelopeSeed? CreateSeed { get; private set; }
+
+    public EndToEndTestKit.NoteText? CreateInput { get; private set; }
+
+    public BksEnvelopeSeed? RehydrateSeed { get; private set; }
+
+    public EndToEndTestKit.NoteText? RecordedInput { get; private set; }
+
+    public EndToEndTestKit.Created? RecordedOutput { get; private set; }
+
+    public EndToEndTestKit.NoteEnvelope Create(BksEnvelopeSeed seed, EndToEndTestKit.NoteText input)
+    {
+        CreateCalls++;
+        (CreateSeed, CreateInput) = (seed, input);
+        return new EndToEndTestKit.NoteEnvelope(seed, input);
+    }
+
+    public EndToEndTestKit.NoteEnvelope? Rehydrate(BksEnvelopeSeed seed, BksRecordedExecution recorded)
+    {
+        RehydrateSeed = seed;
+        RecordedInput = recorded.ReadInput<EndToEndTestKit.NoteText>();
+        RecordedOutput = recorded.ReadOutput<EndToEndTestKit.Created>();
+        return Answer switch
+        {
+            RehydrationAnswer.Null => null,
+            RehydrationAnswer.Throws => throw new InvalidOperationException("falha da reidratação de teste"),
+            _ => new EndToEndTestKit.NoteEnvelope(seed, RecordedInput!),
+        };
+    }
+
+    public void Reset() => (CreateCalls, CreateSeed, CreateInput, RehydrateSeed, RecordedInput, RecordedOutput) = (0, null, null, null, null, null);
+}
+
+/// <summary>Como a reidratação de teste responde.</summary>
+internal enum RehydrationAnswer
+{
+    Envelope,
+    Null,
+    Throws,
+}
+
 /// <summary>Quantas vezes o código de paridade que deixa a regra na spt chamou o ApplyRuleAsync dele.</summary>
 internal sealed class ParityProbe
 {
@@ -515,6 +600,11 @@ internal sealed class RecordingSptRunner(ISptRunner inner, CallLog log) : ISptRu
     public async Task<BksResult<SptOutcome>> RunAsync(SptCall call, CancellationToken ct)
     {
         log.Add(call);
+        if (log.BeforeSpt is { } before)
+        {
+            await before(call);
+        }
+
         var outcome = await inner.RunAsync(call, ct);
         if (log.AfterSpt is { } after)
         {
