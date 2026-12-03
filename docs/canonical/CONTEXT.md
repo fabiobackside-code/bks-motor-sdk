@@ -1,8 +1,8 @@
 ---
 projeto: bks-motor-sdk
-version: 24
+version: 25
 status: rascunho
-atualizado: 2026-12-02
+atualizado: 2026-12-03
 fontes:
   - docs/input/notas/ADOCAO-NQUANTIC.md
   - docs/input/notas/ADOCAO-NQUANTIC-V3.md
@@ -87,10 +87,13 @@ fontes:
   - specs/tests/TEST-esquema-sql.md
   - specs/features/FEAT-transacao-executor.md
   - specs/tests/TEST-transacao-executor.md
-  - specs/tasks/TASK-001 a TASK-105
+  - specs/features/FEAT-idempotencia-replay-cache.md
+  - specs/tests/TEST-idempotencia-replay-cache.md
+  - specs/tasks/TASK-001 a TASK-117
   - specs/tasks/INDEX-esquema-sql.md
   - specs/tasks/INDEX-transacao-executor.md
   - specs/tasks/INDEX-correcoes-4a.md
+  - specs/tasks/INDEX-idempotencia-replay-cache.md
   - outputs/maintainability/backlog-1.0.0.md
 ---
 
@@ -101,9 +104,11 @@ Contexto canônico consolidado. Fonte para o `/prd` e, depois, o `/spec`.
 Este documento não introduz decisão: consolida o que já está fechado nas notas de
 `docs/input/notas/`, nos ADRs 001 a 060, nas três FEATs concluídas — `FEAT-guardas-de-arquitetura`,
 `FEAT-composicao-e-sessao` e `FEAT-esquema-sql` — e na `FEAT-transacao-executor`, a 4a, concluída em
-2026-11-24 e, com a emenda aprovada em 2026-12-01, em 2026-12-02. Onde a fonte é omissa, o ponto aparece em **Perguntas em aberto**, nunca preenchido por inferência.
+2026-11-24 e, com a emenda aprovada em 2026-12-01, em 2026-12-02. Consolida também a
+`FEAT-idempotencia-replay-cache`, a 4b, concluída em 2026-12-03. Onde a fonte é omissa, o ponto aparece em **Perguntas em aberto**, nunca preenchido por inferência.
 
-As mudanças de cada versão anterior estão no arquivo dela em `docs/history/`: a da v19 para a v20 — a 4a
+As mudanças de cada versão anterior estão no arquivo dela em `docs/history/`: a da v23 para a v24 — a
+emenda da 4a entregue —, em `docs/history/CONTEXT-v24-2026-12-02.md`; a da v19 para a v20 — a 4a
 concluída e o ADR-055 —, em `docs/history/CONTEXT-v20-2026-12-01.md`; a da v21 para a v22 — os ADR-059 e
 060 —, em `docs/history/CONTEXT-v22-2026-12-01.md`; a da v20 para a v21 — os ADR-056 a
 058 —, em `docs/history/CONTEXT-v21-2026-12-01.md`; a da v18 para a v19 — a
@@ -112,16 +117,34 @@ o esquema SQL concluído e o ADR-052 —, em `docs/history/CONTEXT-v18-2026-11-2
 esquema SQL e os ADR-049 a 051 —, em `docs/history/CONTEXT-v17-2026-11-17.md`; a da v15 para a v16, em
 `CONTEXT-v16-2026-11-16.md`; as anteriores, de `CONTEXT-v3` a `CONTEXT-v15`.
 
-## O que mudou desde v23
+## O que mudou desde v24
 
-A v24 registra a emenda da 4a implementada. As TASKs 088 a 105 entregaram as regras 85 a 120 em
-2026-12-02, e a `FEAT-transacao-executor` e o `TEST-transacao-executor` estão concluídos, com
-`total: 644 · falhou: 0 · ignorados: 0` [specs/tasks/TASK-105-validar-emenda.md]. Nenhum ADR novo. O
-que a v23 descrevia como "a emenda corrige" passa a descrever o motor entregue, e os artefatos que a
-emenda entregou saem da lista de pendentes.
+A v25 registra a 4b entregue. A `FEAT-idempotencia-replay-cache` foi aprovada em 2026-12-02 e concluída em
+2026-12-03 pelas TASKs 106 a 117, com `total: 711 · falhou: 0 · ignorados: 0`
+[specs/tasks/TASK-117-validar-reenvio-e-cache.md]. Nenhum ADR novo: a FEAT dá forma aos ADR-040, 048 e
+054. O que a v24 descrevia como "entra na 4b" passa a descrever o motor entregue.
 
-| O que mudou | v23 | v24 | Fonte |
+| O que mudou | v24 | v25 | Fonte |
 |---|---|---|---|
+| chave concluída | recusa com `40008` até a 4b | devolve a resposta da primeira chamada, igual e sem marca, sem executor, `spt` nem gravação | FEAT-idempotencia-replay-cache regras 6 a 12 |
+| chave em andamento ou aguardando decisão | recusa com `40008` | recusa com `40010`, `ExecutionInProgress` | FEAT regras 3, 6 e 9 |
+| `40008` | toda chave já registrada | só a corrida e a chave registrada por outro código de transação | FEAT regras 8 e 39 |
+| quem responde pela chave | omisso | quem gera a chave e a encaminha; o motor só a registra e confere e não a prende ao usuário | FEAT regra 42, autor, 2026-12-02 |
+| chave e log | omisso quanto à divisão | a chave guarda só o que a chamada devolveu; o log guarda o estado da transação | FEAT regra 1, autor, 2026-12-02 |
+| consulta da chave | estado, dados brutos e erro | também o código da transação que a registrou e o erro com a origem | FEAT regras 14, 29, 39 e 40 |
+| cache crítico que falha | "erro tipado próprio", a definir | `Infrastructure` `50301`, `CriticalIdempotencyCacheFailed`, sem tocar a chave | FEAT regras 22 e 30 |
+| `BksIdempotencyLookup` | "criado só pelo motor" | construtor público que recusa nulo, para quem testa o próprio cache | FEAT regra 17, emenda do autor de 2026-12-03 |
+| telemetria do cache | atributo do acerto pendente | `bks.idempotency.replay` e `bks.idempotency.cache.outcome`; a falha do cache vira evento sem a mensagem | FEAT regras 31 a 33; TASK-113, Status |
+| API de exemplo | cache em memória a fazer | `InMemoryIdempotencyCache`, desligado por padrão, aquecido pelo endpoint só com o sucesso | FEAT regras 34 a 36, emenda da regra 35; TASK-115, Status |
+| `IInFlightMark` | interface interna | sai; o núcleo recebe a sessão | FEAT regra 28; TASK-114, Status |
+| teste de corrida sem sincronia | sempre `40008` | uma execução só por chave; a segunda chamada pode receber `40010` ou o reenvio | FEAT regra 37, emenda de 2026-12-03; TEST cenário 6 |
+
+Nada contradiz o material de `docs/input/`.
+
+**Contagem:** nenhuma pergunta em aberto. Divergências com skills: 2, a exceção do `IOptions<T>` e um
+aprendizado da `bks-dotnet-solutions` sobre o reenvio.
+
+---|---|---|---|
 | estado da emenda | aprovada, sem código | entregue: compensação da exceção com `50002`, `50203`, `Application`, fonte da `spt`, `From<T>`, `BksErrorCodes`, schema assíncrono, `ConfigureAwait(false)`, forma interna, SQL do motor e API de exemplo | TASKs 088 a 105, Status |
 | testes da API de exemplo | "só teste manual, sem teste automatizado" | a suíte referencia o projeto do exemplo e testa as recusas, a forma dos tipos e o `sql/` dele; o exemplo segue sem teste próprio | FEAT regras 110 a 114; TASK-101, Status, decisão do autor; ADR-037 |
 | guarda da faixa `622xx` | nenhum código da faixa na suíte | os arquivos `SampleApi*` ficam fora, porque conferem os códigos da academia | TASK-101, Status, decisão do autor; TEST, cenário 94 |
@@ -347,13 +370,26 @@ na frente do banco, e o motor só o lê. Adotado do NQuantic 3.0.0 e, na forma d
 | O que o cache responde | só desfecho final: concluída com sucesso, concluída com erro. Pendente, aguardando e ausência vão ao banco |
 | Regra do contrato | o cache pode esquecer uma chave, nunca responder diferente do banco |
 | Cache não crítico que falha | segue pelo banco; a falha vai à telemetria |
-| Cache crítico que falha | recusa antes de executar, com erro tipado próprio |
-| Conformidade | suíte em código-fonte, classe base abstrata, em `tests/.../Contracts/`; quem escreve o adapter copia e roda |
+| Cache crítico que falha | recusa antes de executar, com `Infrastructure` `50301`, sem tocar a chave [FEAT-idempotencia-replay-cache regra 22] |
+| Exceção do cache | conta como falha, salvo o cancelamento da chamada, que é relançado [FEAT regra 16] |
+| Consulta ao cache | `BksIdempotencyLookup`, com tenant, canal, chave e código da transação; o cache acha a entrada pelos quatro. Construtor público, que recusa nulo [FEAT regras 17 e 41] |
+| Entrada do cache | `BksIdempotencyEntry`, por `Succeeded(transactionId, rawData)` ou `Failed(transactionId, error)` [FEAT regra 18] |
+| Conformidade | suíte em código-fonte, a classe abstrata `IdempotencyCacheConformance`, em `tests/Bks.Engine.Tests/Contracts/`; quem escreve o adapter copia, herda e implementa criar, aquecer e derrubar o cache [FEAT regras 24 a 26] |
 
 O sucesso gravado muda uma vez: o estorno automático da `[50]` crítica leva a chave a erro. Acompanhar
 essa mudança é de quem aquece o cache. [ADR-030, ADR-040]
 
 `BksIdempotencyMode`, o modo `Disabled` e o `IDistributedCache` saem com o ADR-036. [ADR-040]
+
+`[AUTOR]` **A chave e o log respondem perguntas diferentes.** O log guarda o estado da transação, e cada
+action é conferida por ele. A chave guarda só o que a chamada com aquela chave devolveu. Nenhum estado
+novo entra na chave nem no log. [FEAT-idempotencia-replay-cache regra 1]
+
+`[AUTOR]` **A chave é de quem a gera e a encaminha ao motor.** Cabe a quem a gera fazê-la imprevisível e
+própria de quem a usa. O motor só a registra e confere; a chave não guarda o usuário, e o reenvio da
+mesma chave por outro usuário do mesmo canal devolve a resposta da primeira chamada, depois de a
+autorização liberar o código. O README do motor diz isso a quem consome. [FEAT-idempotencia-replay-cache
+regra 42]
 
 ### A API de exemplo
 
@@ -379,6 +415,7 @@ essa mudança é de quem aquece o cache. [ADR-030, ADR-040]
 | Entrega da 4a | um `POST` por transação: `/wallet/password/validate`, `/wallet/balance`, `/gym/students`, `/gym/workout`, `/clinic/doctors` e `/clinic/schedule`. O `sql/` tem doze scripts no topo da pasta, pela ordem do nome: o `pgcrypto`, os schemas `wallet`, `gym` e `clinic`, as seis `spt`, o catálogo e a carga. Só as duas que gravam leem o `Idempotency-Key` [TASK-084, Status] |
 | Recusas | a senha inválida e a conta que não existe recusam com o mesmo `62101`, sem dizer qual das duas; `62102`, conta não encontrada no saldo; `62201`, o aluno abaixo de 14 anos na data de referência, a regra do `ApplyRuleAsync`; `62202`, o dia sem treino; `62203`, o aluno sem nome; `62301`, o médico já cadastrado, nos dois pontos de regra da `spt`, com o índice único `uq_doctor_registry` na corrida; `62302`, o médico que não existe [TASK-084, Status; autor, 2026-11-24] |
 | Depois da emenda | a data de referência vem do `CalendarReferenceDate`, registrado no `Program.cs`, e o `StudentExecutor` não lê o relógio; o `PasswordInput` é classe, sem a senha no texto; sem conta, a `spt` roda o `crypt` contra um hash `bf` fixo; o `confirmed` não tem padrão, e o médico tem o `CHECK` `ck_doctor_confirmed`; as `spt` seguem o template, com o `routine` no `50500`; as duas que gravam têm tipo de validação próprio [TASK-102, Status] |
+| Cache da 4b | `InMemoryIdempotencyCache`, ligado por `Sample:IdempotencyCache:Enabled`, falso por padrão. O endpoint aquece o cache depois do `ExecuteAsync`, só com o sucesso: ele não distingue o erro que concluiu a chave do que a deixou em andamento, e gravar esse erro faria o cache divergir do banco. O `.http` traz o reenvio de aluno e de médico com chave fixa [FEAT-idempotencia-replay-cache regras 34 a 36; TASK-115, Status] |
 | Carga | no tenant `demo`, o do `appsettings.json`: as contas `acc-001` e `acc-002`, o treino de segunda a sexta, os médicos `CRM-SP-100001` e `CRM-SP-100002` e uma consulta de cada [TASK-084, Status; autor, 2026-11-24] |
 
 Não substitui o critério do release, em que a solução consumidora usa o **pacote publicado**.
@@ -529,7 +566,7 @@ ADR-043]
 | # | Etapa | Obrigatória | Papel |
 |---|---|---|---|
 | `[10]` | Validation | não | **validação pura da entrada**: regras mínimas de acionamento. Não lê o banco nem chama sistema externo, porque roda também na avaliação. A transformação do DTO de consumo para a entrada da transação é da fábrica do envelope [ADR-039] |
-| `[20]` | Idempotency | **sim** no código com `uses_idempotency`; não existe sem ela [ADR-054] | guarda de replay: diminuir o custo de processar mensagem repetida. Achou a chave, encerra o pipeline. Na 4a, grava a chave em 1 antes do `Execute` e recusa a já registrada com `40008`; o replay entra na 4b [ADR-040, ADR-053] |
+| `[20]` | Idempotency | **sim** no código com `uses_idempotency`; não existe sem ela [ADR-054] | guarda de replay: diminuir o custo de processar mensagem repetida. Achou a chave, encerra o pipeline. Grava a chave em 1 antes do `Execute`; a chave concluída devolve a resposta da primeira chamada, a em andamento recusa com `40010` [ADR-040, ADR-053, FEAT-idempotencia-replay-cache] |
 | `[40]` | Processing | **sim** | **dar sentido à transação na camada de negócio**: é o executor. Único ponto de escrita; a base conduz `Validate → regra → Execute → Confirm`, com o `Cancel` no desvio; a regra é o `ApplyRuleAsync` ou, com `rule_in_spt`, a `spt` [ADR-039, ADR-054] |
 | `[50]` | PostProcessing | não | (a) conclusão de alguma perna, quando se deseja two-phase commit em arquitetura baseada em eventos; (b) difundir algo que deva ser informado a partir do processamento. **Roda também em falha** |
 
@@ -604,9 +641,10 @@ justamente em retry em massa, quando o sistema já está sob pressão. [ARQUITET
 
 **Request duplicado com a primeira execução ainda em curso devolve erro de execução em andamento.**
 Não há resposta a repetir ainda. Espera embutida no motor foi recusada — segurar thread dentro de
-biblioteca é o tipo de comportamento que ninguém consegue ajustar depois. [ARQUITETURA.md] Na 4a, esse
-caso é a recusa `40008`, que cobre também duas requisições simultâneas com a mesma chave: a
-`spx_idempotency` devolve `p_rows = 0` à segunda. [ADR-053 item 20]
+biblioteca é o tipo de comportamento que ninguém consegue ajustar depois. [ARQUITETURA.md] Desde a 4b,
+esse caso é a recusa `40010`, `ExecutionInProgress`. Duas requisições simultâneas que leem a chave ausente
+ao mesmo tempo seguem com `40008`: a `spx_idempotency` devolve `p_rows = 0` à segunda. [ADR-053 item 20,
+FEAT-idempotencia-replay-cache regras 8 e 9]
 
 ---
 
@@ -1293,10 +1331,10 @@ Exemplo: um sistema de pedidos que quer buscar por `order_id` grava o id no `con
 | `status` da chave | Significado | Desfecho na consulta (`fcn_idempotency`) |
 |---|---|---|
 | — (chave ausente) | — | `0`, segue |
-| `1` | pendente | `3`, em andamento |
+| `1` | pendente | `3`, em andamento; o reenvio recusa com `40010` |
 | `2` | concluída | `1`, sucesso |
 | `3` | erro | `2`, erro |
-| `4` | aguardando decisão | `4`, aguardando |
+| `4` | aguardando decisão | `4`, aguardando; o reenvio recusa com `40010` até a parte de decidir depois |
 
 - **`bks.idempotency`**: chave primária `(tenant_id, channel, idempotency_key)`, `channel` padrão `''`;
   `transaction_code`, `status`, `transaction_id` (nulo até o `Execute`), `raw_data` (os dados brutos do
@@ -1304,6 +1342,9 @@ Exemplo: um sistema de pedidos que quer buscar por `order_id` grava o id no `con
 - **`bks.idempotency_attempt`**: a trilha, uma linha por chamada que mudou o estado, com `sequence`
   1, 2, 3… por chave, `action`, `status`, `transaction_id`, `code`, `message` e `created_at`. É também
   a fonte dos passos da recuperação [ADR-051].
+- **`fcn_idempotency`**: devolve sempre uma linha, com o desfecho, o código da transação que registrou a
+  chave, o `transaction_id`, o `raw_data` e o `error`. O script a remove e a cria de novo, porque mudou o
+  que ela devolve. [FEAT-idempotencia-replay-cache regras 14 e 39; TASK-109, Status]
 - **`spx_idempotency`**: chave ausente insere com 1 ou 4; chave em 1 ou 4 atualiza para o estado
   recebido; 2 grava `raw_data`, 3 grava `error`, e os dois preenchem `completed_at`; chave já
   concluída, ou 2 e 3 numa chave ausente, lança `22023`. Roda na transação de quem chama. Devolve
@@ -1387,8 +1428,13 @@ handler de replay: o adapter recebe o mesmo resultado de uma execução normal. 
 **Reenviar a chave de uma transação cancelada devolve o erro gravado no cancelamento**, e não o
 `TransactionId` pendente. [ADR-019]
 
-**Até a 4b, a `[20]` não faz replay:** desfecho diferente de `0` recusa com `40008`. O replay descrito
-aqui entra na 4b. [ADR-053 item 9, FEAT-transacao-executor regra 25]
+**O reenvio é a 4b, entregue em 2026-12-03.** O sucesso reenviado vem dos dados brutos da chave,
+desserializados no `TOut`, com o `TransactionId` da chave, sem nova conferência contra o `output_schema`;
+dados brutos fora do `TOut` recusam com `50106`. O erro reenviado é o `BksError` gravado, com a origem, e
+o par reportável segue a mesma regra da primeira chamada. A chave em andamento ou aguardando decisão
+recusa com `40010`, e o `40008` fica para a corrida e para a chave de outro código. O reenvio não chama o
+executor nem a `spt` e não grava log, chave nem trilha. [FEAT-idempotencia-replay-cache regras 6 a 12 e
+39]
 
 A decisão repetida (§ Quem decide, e a decisão repetida) **não consulta a idempotência**: a fonte
 dela é o log. (ADR-053 NQ)
@@ -1476,7 +1522,7 @@ e 16]:
 | `40005` | `Contract` | o payload viola o `input_schema`, um erro por violação |
 | `40006` | `Contract` | duas transicionadoras na mesma máscara |
 | `40007` | `Contract` | chave nula ou vazia no código com `uses_idempotency`, conferida depois do catálogo |
-| `40008` | `Contract` | chave já registrada, até a 4b, inclusive na corrida |
+| `40008` | `Contract` | a corrida na mesma chave e, desde a 4b, a chave registrada por outro código de transação |
 | `40009` | `Contract` | uso concorrente da mesma sessão |
 | `50002` | `Infrastructure` | falha inesperada na execução |
 | `50101` | `Infrastructure` | código sem linha ativa no catálogo |
@@ -1491,6 +1537,13 @@ e 16]:
 | `50203` | `Infrastructure` | chamada cancelada entre o `Execute` e o `Confirm`, causa do `Cancel` [ADR-057] |
 | `50204` | `Infrastructure` | a compensação falhou |
 | `70002` | `Security` | autorização negada, qualquer que seja o motivo |
+
+**Códigos da 4b** [FEAT-idempotencia-replay-cache regra 30]:
+
+| Código | `Type` | Constante | O quê |
+|---|---|---|---|
+| `40010` | `Contract` | `ExecutionInProgress` | a chave em andamento ou aguardando decisão |
+| `50301` | `Infrastructure` | `CriticalIdempotencyCacheFailed` | o cache declarado crítico falhou ou lançou |
 
 **Os códigos que o motor produz são constantes públicas**, num tipo estático do motor, um nome por
 código, usadas também pelas fábricas internas de erro. Ficam fora os códigos que a `spt` declara e os do
@@ -1977,7 +2030,7 @@ Adotado do NQuantic, sem o span de resolução de conta, que é bancário. [ADR-
 | `bks.transaction.execute` | a operação pública `ExecuteAsync` inteira; recebe os eventos `bks.error` e leva `bks.authorization.refusal` na recusa de autorização [FEAT-transacao-executor regra 68] |
 | `bks.session.secret` | a ida à fonte do segredo de conexão |
 | `bks.catalog.resolve` | a leitura do catálogo de transação |
-| `bks.idempotency.check` | a consulta e o registro da chave, só no código com `uses_idempotency`; leva `bks.idempotency.cache.outcome` quando há cache [ADR-040, ADR-054] |
+| `bks.idempotency.check` | a consulta ao cache e à chave e o registro, só no código com `uses_idempotency`; leva `bks.idempotency.replay` quando a resposta é de uma chamada anterior e `bks.idempotency.cache.outcome`, `hit`, `miss` ou `failed`, quando há cache. A falha do cache vira evento `bks.error` com o código ou o tipo da exceção, sem a mensagem [ADR-040, ADR-054, FEAT-idempotencia-replay-cache regras 31 e 32] |
 | `bks.spt.exec` | cada chamada de `spt`, com procedure e action |
 | `bks.execution.record` | a gravação no log |
 | `bks.pending.recover` | a recuperação de pendente |
@@ -2159,16 +2212,15 @@ entregues pela `FEAT-esquema-sql` em `app/sql/postgresql/`. Com a 4a saíram o c
 inexistente, `50103`, e os da ação sem chamada à `spt` e da segunda chamada, `50201` e `50202`. Com a
 emenda, em 2026-12-02, saíram o `From<T>`, o `50203`, a fábrica da fonte da `spt`, o `BksErrorCodes`, o
 `Application`, a compensação da exceção do executor e o porquê da chave e da trilha sem chave
-estrangeira [TASKs 088 a 105, Status].
+estrangeira [TASKs 088 a 105, Status]. Com a 4b, em 2026-12-03, saíram o código do cache crítico, `50301`,
+a suíte de conformidade, o cache em memória da API de exemplo e os atributos de telemetria do cache
+[TASKs 106 a 117, Status].
 
 | Artefato | Governado por |
 |---|---|
-| código do erro de cache de idempotência crítico que falhou | § A idempotência, § Faixas de código |
 | código da recusa de `rehydrate` nulo, recusa de decisão `Business`, na 4c | § Registro por código, ADR-053 item 11 |
 | código da recusa do modo pendente sem `writes_log`, na 4c | § O executor, ADR-054 item 11 |
 | recuperação e estorno da linha de log sem chave, na 4c | § Colunas do log de negócio, ADR-054 item 13 |
-| suíte de conformidade do cache e o cache em memória da API de exemplo | § A idempotência |
-| atributos de telemetria do acerto no cache | § A idempotência, § Telemetria |
 | nomes públicos do envelope, da semente do envelope e do contexto da transação, que ainda não estão no `VOCABULARIO.md` nem na FEAT | § Ações no envelope, § TXC e composição, ADR-058 item 1 |
 | códigos das recusas de decisão: cabeçalho divergente, `Confirm` sobre `Cancelled`, `Cancel` sobre `Reversed` | § Quem decide, e a decisão repetida; § Faixas de código |
 | código do erro de `[50]` crítica que falhou | § Steps, § Faixas de código |
@@ -2182,6 +2234,7 @@ contra o projeto.
 
 | Skill | O que diz | O que o projeto concretizou | Classe |
 |---|---|---|---|
+| `bks-dotnet-solutions` | modo `motor`, `SKILL.md`, regras da declaração com o motor: idempotência é coluna do catálogo e exige log; nada sobre o que o consumidor recebe no reenvio, nem sobre quem gera a chave ou o cache | o reenvio devolve a primeira resposta, sem marca; `40010` para a chave em andamento; `40008` só na corrida e no outro código; a chave é gerada pelo cliente, imprevisível e própria de quem a usa; o cache é opcional, só lido pelo motor e aquecido pelo consumidor, com suíte de conformidade [FEAT-idempotencia-replay-cache regras 6 a 12, 16 a 26 e 42] | **aprendizado** — a skill não previa o reenvio entregue na 4b. Muda no modo `motor`: uma regra que diga ao consumidor o que o reenvio devolve, o que significam o `40010` e o `40008`, que a chave é gerada por quem a encaminha e que o cache é dele, aquecido com o desfecho final e conferido pela suíte de conformidade |
 | `bks-dotnet-solutions` | `references/worker-patterns.md`: configuração por `IOptions<T>`, com `AddOptions<T>()` e `ValidateOnStart()` | o motor recebe `BksEngineOptions` pronta, `record` imutável, validada na hora pelo `AddBksEngine`, sem `IOptions<T>` | **exceção** — vale para biblioteca que recebe options imutáveis; a skill segue valendo para API e Worker. Registrada no ADR-047 |
 
 **Os dois aprendizados da v21 foram aplicados** em 2026-12-01 [`outputs/run/divergencias-kit.md`]:
@@ -2241,7 +2294,7 @@ PostgreSQL não abre span, como pede a `references/stored-procedures.md`.
 | **Trilha da chave** | `bks.idempotency_attempt`: uma linha por chamada que mudou o estado da chave; fonte dos passos da recuperação e de `CompensationFailed` [ADR-049, ADR-051] |
 | **Log de negócio** | `bks.business_log`, com o id da transação, o status (`P`/`C`) e a marca de estorno (`reversed_at` + `reversal_transaction_id`). **Fonte de verdade do desfecho** |
 | **NSU** | identificador sequencial da transação no log de negócio, gerado no `Execute`. Identidade de transação, não vocabulário bancário. No layout da `spt` chama-se `TransactionId` |
-| **Replay** | segunda chamada com a mesma chave de idempotência, respondida pela etapa `[20]` sem reprocessar, com o resultado original e sem marca no resultado; entra na 4b |
+| **Replay** | segunda chamada com a mesma chave de idempotência, respondida pela etapa `[20]` sem reprocessar, com o resultado original e sem marca no resultado; entregue na 4b. A chave em andamento recusa com `40010` |
 | **Cabeçalho da execução** | `UserId`, `DeviceId`, `ApproverId`, `Channel` e chave de idempotência do `Execute`, gravados no log; `Confirm` e `Cancel` precisam repeti-lo |
 | **Decisão repetida** | `Confirm` ou `Cancel` pedido de novo sobre transação já decidida; devolve o desfecho da primeira vez, sem chamar a `spt` |
 | **`[50]` crítica** | pós-processamento síncrono: a resposta só sai depois dele, e a falha dele depois do `Confirm` leva o motor a estornar automaticamente. A não crítica é fire-and-forget |
