@@ -7,6 +7,25 @@
 
 ---
 
+## 2026-12-03 · 4c-1 especificada e superfície criada: TASKs 118 e 119
+
+O `/bks:canonize` gerou o CONTEXT v25, com a 4b entregue. A T-12 virou duas FEATs por decisão do autor,
+e a 4c-1, executar agora e decidir depois, foi aprovada com o TEST e as TASKs 118 a 128. As TASKs 118 e
+119 criaram a superfície pública e os sete códigos. Build com `0 Aviso(s) · 0 Erro(s)`;
+`total: 726 · falhou: 0 · concluído com êxito: 726 · ignorados: 0`. A próxima é a TASK-120, o SQL.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 406 | 174.865 | 548.519 | 38.576.172 | 39.299.962 | US$ 29,1469 |
+| **TOTAL** | **406** | **174.865** | **548.519** | **38.576.172** | **39.299.962** | **US$ 29,1469** |
+
+Acumulado do processo: **TOTAL GERAL: 1.135.882.510 tokens — US$ 841,5713**. Estimativa pela tabela local
+de preços, não a fatura. A sessão é a mesma do registro anterior; o ledger a conta uma vez só.
+
+---
+
 ## 2026-12-03 · Reenvio e cache concluídos: TASKs 112 a 117
 
 As quatro falhas do `ErrorMappingTests` na suíte inteira eram `SQLSTATE 53300`: um pool por base de teste,
