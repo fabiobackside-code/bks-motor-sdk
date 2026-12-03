@@ -12,7 +12,10 @@ relacionada: [ADR-039, ADR-042, ADR-053]
 **Método semântico alvo:** Apply — superfície
 **Agente:** implementador
 **Dependências:** TASK-118
-**Status:** Pendente
+**Status:** Concluída em 2026-12-03, na primeira tentativa do LOOP-4. `BksPendingKey`,
+`BksRecordedExecution`, os três modos, a sobrecarga `Envelope(create, rehydrate)` e as sete constantes;
+o `VOCABULARIO.md` com o `BksPendingKey` entregue e o `BksRecordedExecution`. Build com
+`0 Aviso(s) · 0 Erro(s)`; testes com `total: 726 · falhou: 0 · concluído com êxito: 726 · ignorados: 0`.
 
 ---
 
@@ -43,10 +46,10 @@ Os testes da TASK-118 passam; a suíte inteira fica verde.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 23, na parte dos tipos
-- [ ] Os testes que já existiam seguem verdes, exceto o vermelho previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 23, na parte dos tipos
+- [x] Os testes que já existiam seguem verdes, exceto o vermelho previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

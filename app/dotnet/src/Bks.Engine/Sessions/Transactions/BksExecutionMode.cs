@@ -5,4 +5,13 @@ public enum BksExecutionMode
 {
     /// <summary>Valida, aplica a regra, executa e confirma.</summary>
     Complete = 0,
+
+    /// <summary>Valida, aplica a regra e executa; a decisão vem depois.</summary>
+    Pending = 1,
+
+    /// <summary>Confirma a transação pendente.</summary>
+    ConfirmPending = 2,
+
+    /// <summary>Cancela a transação pendente.</summary>
+    CancelPending = 3,
 }

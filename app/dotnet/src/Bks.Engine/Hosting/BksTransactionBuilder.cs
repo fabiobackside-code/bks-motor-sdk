@@ -16,6 +16,8 @@ public sealed class BksTransactionBuilder<TIn, TEnvelope, TOut>
 
     internal Func<BksEnvelopeSeed, TIn, TEnvelope>? Create { get; private set; }
 
+    internal Func<BksEnvelopeSeed, BksRecordedExecution, TEnvelope?>? Rehydrate { get; private set; }
+
     internal Type? ExecutorType { get; private set; }
 
     /// <summary>Declara a fábrica do envelope, pura: monta o envelope a partir da semente e da entrada.</summary>
@@ -23,6 +25,17 @@ public sealed class BksTransactionBuilder<TIn, TEnvelope, TOut>
     {
         ArgumentNullException.ThrowIfNull(create);
         Create = create;
+        return this;
+    }
+
+    /// <summary>Declara a fábrica e a reidratação, puras; a reidratação monta o envelope da decisão a partir do gravado.</summary>
+    public BksTransactionBuilder<TIn, TEnvelope, TOut> Envelope(
+        Func<BksEnvelopeSeed, TIn, TEnvelope> create,
+        Func<BksEnvelopeSeed, BksRecordedExecution, TEnvelope?> rehydrate)
+    {
+        ArgumentNullException.ThrowIfNull(rehydrate);
+        Envelope(create);
+        Rehydrate = rehydrate;
         return this;
     }
 

@@ -12,7 +12,13 @@ relacionada: [ADR-039, ADR-042, ADR-053]
 **Método semântico alvo:** Verify — superfície
 **Agente:** testador
 **Dependências:** nenhuma
-**Status:** Pendente
+**Status:** Concluída em 2026-12-03, na primeira tentativa do LOOP-4. `PendingSurfaceTests` lê os tipos
+novos por reflexão, e a suíte compila sem eles; `BksErrorCodesTests` ganhou as sete constantes; a lista
+aprovada ganhou as 18 linhas da superfície nova. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
+`total: 726 · falhou: 17 · concluído com êxito: 709 · ignorados: 0`, todos os 17 previstos:
+- 8 de `PendingSurfaceTests`: os tipos, os modos e a sobrecarga não existem;
+- 8 de `BksErrorCodesTests`: as sete constantes e a lista exata;
+- 1 de `ApprovedSurfaceTests.NoViolation_InRealCode`: a lista tem linhas sem membro.
 
 ---
 
@@ -41,10 +47,10 @@ Os testes novos falham só por compilação; o resto da suíte segue verde.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 23, na parte dos tipos
-- [ ] Os testes que já existiam seguem verdes, exceto o vermelho previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 23, na parte dos tipos
+- [x] Os testes que já existiam seguem verdes, exceto o vermelho previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

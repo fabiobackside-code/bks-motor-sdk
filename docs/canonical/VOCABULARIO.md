@@ -21,7 +21,7 @@ a confronta com os tipos exportados; o teste não guarda cópia dela.
 | sessão aberta pelo consumidor | `IBksSession` | `Bks.Engine.Sessions` | entregue |
 | fábrica que abre a sessão | `IBksSessionFactory` | `Bks.Engine.Sessions` | entregue |
 | o que o host entrega para abrir a sessão | `BksRequestHeader` | `Bks.Engine.Sessions` | entregue |
-| identificação da transação pendente a decidir | `BksPendingKey` | `Bks.Engine.Sessions` | planejado |
+| identificação da transação pendente a decidir | `BksPendingKey` | `Bks.Engine.Sessions` | entregue |
 | identidade resolvida na abertura da sessão | `BksIdentity` | `Bks.Engine.Sessions` | entregue |
 | resultado com a coleção de erros | `BksResult<T>` | `Bks.Engine.Sessions.Results` | entregue |
 | erro com natureza, origem, código, mensagem e fonte | `BksError` | `Bks.Engine.Sessions.Results` | entregue |
@@ -29,6 +29,7 @@ a confronta com os tipos exportados; o teste não guarda cópia dela.
 | origem do erro: motor, banco, rede ou aplicação | `BksErrorOrigin` | `Bks.Engine.Sessions.Results` | entregue |
 | códigos de erro do motor, como constantes pelo significado | `BksErrorCodes` | `Bks.Engine.Sessions.Results` | entregue |
 | actions por bitmask | `BksAction` | `Bks.Engine.Sessions.Transactions` | entregue |
+| o que o log gravou no `Execute`, lido na reidratação | `BksRecordedExecution` | `Bks.Engine.Sessions.Transactions` | entregue |
 | estado da transação | `BksStatus` | `Bks.Engine.Sessions.Transactions` | planejado |
 | base da etapa de validação da entrada | `BksValidationStep<TIn>` | `Bks.Engine.Sessions.Transactions` | planejado |
 | base da etapa de pós-processamento | `BksPostProcessingStep<TEnvelope, TOut>` | `Bks.Engine.Sessions.Transactions` | planejado |

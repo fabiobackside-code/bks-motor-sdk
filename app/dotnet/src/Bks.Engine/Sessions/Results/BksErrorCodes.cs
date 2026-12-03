@@ -33,6 +33,9 @@ public static class BksErrorCodes
     /// <summary>Chave de idempotência cuja chamada ainda está em execução ou aguardando decisão.</summary>
     public const int ExecutionInProgress = 40010;
 
+    /// <summary>Modo pendente ou decisão num código que não grava log.</summary>
+    public const int PendingModeRequiresLog = 40011;
+
     /// <summary>Falha inesperada na abertura da sessão.</summary>
     public const int UnexpectedSessionFailure = 50001;
 
@@ -104,6 +107,24 @@ public static class BksErrorCodes
 
     /// <summary>Estorno já confirmado.</summary>
     public const int ReversalAlreadyConfirmed = 60604;
+
+    /// <summary>Decisão com cabeçalho diferente do da execução.</summary>
+    public const int DecisionHeaderMismatch = 60700;
+
+    /// <summary>Não há transação pendente a decidir com esse número e código.</summary>
+    public const int NoPendingTransaction = 60701;
+
+    /// <summary>Confirmação de transação cancelada.</summary>
+    public const int ConfirmOfCancelledTransaction = 60702;
+
+    /// <summary>Cancelamento de transação estornada.</summary>
+    public const int CancelOfReversedTransaction = 60703;
+
+    /// <summary>Reidratação do envelope que devolveu nulo.</summary>
+    public const int RehydrationReturnedNull = 60704;
+
+    /// <summary>Causa do cancelamento pedido pela decisão.</summary>
+    public const int CancelledByDecision = 60705;
 
     /// <summary>Transação não concluída: o erro reportável padrão de toda falha.</summary>
     public const int TransactionNotCompleted = 60999;
