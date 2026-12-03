@@ -40,7 +40,7 @@ testes vermelhos escritos, pela TASK-124, e ainda não existem.
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | **v25**, rascunho, de 2026-12-03, com a 4b; defasado pela FEAT da 4c-1, que só entra no canônico depois de entregue |
+| CONTEXT | **v26**, rascunho, de 2026-12-03, com a 4c-1 fixada e o estado da entrega; o v25 em `docs/history/` |
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; T-00 a T-11 concluídas, T-12 feita para a 4c-1, T-13 em curso. A tabela do plano ainda marca T-08 a T-11 como pendentes |
 | PRD (documento de requisitos do produto) | **v14**, rascunho, de 2026-12-01, sobre o CONTEXT v22 |
 | FEATs das guardas, composição, esquema SQL, 4a e reenvio e cache | **concluídas**: TASKs 001 a 117 |
@@ -55,11 +55,6 @@ testes vermelhos escritos, pela TASK-124, e ainda não existem.
 O autor pediu para concluir o motor antes de qualquer acerto de consistência de documentação. Os
 desalinhamentos conhecidos ficam registrados aqui, sem trabalho: o `CLAUDE.md` aponta para
 `outputs/ARCH-bks-motor-sdk.md`, que não existe, e a tabela do plano está atrasada.
-
-### Canônico defasado
-
-O CONTEXT v25 é mais antigo que a FEAT e o TEST da 4c-1, as TASKs 118 a 129 e o ADR-061. Quem destrava é
-o `/bks:canonize`, depois da entrega da 4c-1.
 
 ### Parecer de manutenibilidade: as três aplicações em Atenção
 
@@ -221,7 +216,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 
 | O que | Onde |
 |---|---|
-| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v25, rascunho**; critério em `docs/prompts/prompt-canonize-2026-12-03.md` |
+| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v26, rascunho**; critério em `docs/prompts/prompt-canonize-2026-12-03b.md` |
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md` |
 | PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v14, rascunho**, sobre o CONTEXT v22 |
 | Versões anteriores | `docs/history/` — CONTEXT v1 a v21, PRD v1 e v3 a v12, FEATs de guardas v1 |

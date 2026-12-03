@@ -1,6 +1,6 @@
 ---
 projeto: bks-motor-sdk
-version: 25
+version: 26
 status: rascunho
 atualizado: 2026-12-03
 fontes:
@@ -79,6 +79,7 @@ fontes:
   - decisions/ADR-058.md
   - decisions/ADR-059.md
   - decisions/ADR-060.md
+  - decisions/ADR-061.md
   - specs/features/FEAT-guardas-de-arquitetura.md
   - specs/features/FEAT-composicao-e-sessao.md
   - specs/tests/TEST-guardas-de-arquitetura.md
@@ -89,11 +90,14 @@ fontes:
   - specs/tests/TEST-transacao-executor.md
   - specs/features/FEAT-idempotencia-replay-cache.md
   - specs/tests/TEST-idempotencia-replay-cache.md
-  - specs/tasks/TASK-001 a TASK-117
+  - specs/features/FEAT-pendente-decisao.md
+  - specs/tests/TEST-pendente-decisao.md
+  - specs/tasks/TASK-001 a TASK-129
   - specs/tasks/INDEX-esquema-sql.md
   - specs/tasks/INDEX-transacao-executor.md
   - specs/tasks/INDEX-correcoes-4a.md
   - specs/tasks/INDEX-idempotencia-replay-cache.md
+  - specs/tasks/INDEX-pendente-decisao.md
   - outputs/maintainability/backlog-1.0.0.md
 ---
 
@@ -102,12 +106,15 @@ fontes:
 Contexto canônico consolidado. Fonte para o `/prd` e, depois, o `/spec`.
 
 Este documento não introduz decisão: consolida o que já está fechado nas notas de
-`docs/input/notas/`, nos ADRs 001 a 060, nas três FEATs concluídas — `FEAT-guardas-de-arquitetura`,
+`docs/input/notas/`, nos ADRs 001 a 061, nas três FEATs concluídas — `FEAT-guardas-de-arquitetura`,
 `FEAT-composicao-e-sessao` e `FEAT-esquema-sql` — e na `FEAT-transacao-executor`, a 4a, concluída em
 2026-11-24 e, com a emenda aprovada em 2026-12-01, em 2026-12-02. Consolida também a
-`FEAT-idempotencia-replay-cache`, a 4b, concluída em 2026-12-03. Onde a fonte é omissa, o ponto aparece em **Perguntas em aberto**, nunca preenchido por inferência.
+`FEAT-idempotencia-replay-cache`, a 4b, concluída em 2026-12-03, e a `FEAT-pendente-decisao`, a 4c-1,
+aprovada em 2026-12-03 e em implementação: o modo pendente está entregue, e as duas decisões têm os testes
+escritos, ainda sem código. Onde a fonte é omissa, o ponto aparece em **Perguntas em aberto**, nunca preenchido por inferência.
 
-As mudanças de cada versão anterior estão no arquivo dela em `docs/history/`: a da v23 para a v24 — a
+As mudanças de cada versão anterior estão no arquivo dela em `docs/history/`: a da v24 para a v25 — a 4b
+entregue —, em `docs/history/CONTEXT-v25-2026-12-03.md`; a da v23 para a v24 — a
 emenda da 4a entregue —, em `docs/history/CONTEXT-v24-2026-12-02.md`; a da v19 para a v20 — a 4a
 concluída e o ADR-055 —, em `docs/history/CONTEXT-v20-2026-12-01.md`; a da v21 para a v22 — os ADR-059 e
 060 —, em `docs/history/CONTEXT-v22-2026-12-01.md`; a da v20 para a v21 — os ADR-056 a
@@ -117,46 +124,39 @@ o esquema SQL concluído e o ADR-052 —, em `docs/history/CONTEXT-v18-2026-11-2
 esquema SQL e os ADR-049 a 051 —, em `docs/history/CONTEXT-v17-2026-11-17.md`; a da v15 para a v16, em
 `CONTEXT-v16-2026-11-16.md`; as anteriores, de `CONTEXT-v3` a `CONTEXT-v15`.
 
-## O que mudou desde v24
+## O que mudou desde v25
 
-A v25 registra a 4b entregue. A `FEAT-idempotencia-replay-cache` foi aprovada em 2026-12-02 e concluída em
-2026-12-03 pelas TASKs 106 a 117, com `total: 711 · falhou: 0 · ignorados: 0`
-[specs/tasks/TASK-117-validar-reenvio-e-cache.md]. Nenhum ADR novo: a FEAT dá forma aos ADR-040, 048 e
-054. O que a v24 descrevia como "entra na 4b" passa a descrever o motor entregue.
+A v26 registra a 4c-1, executar agora e decidir depois. A `FEAT-pendente-decisao` foi aprovada em
+2026-12-03 com o TEST e as TASKs 118 a 129. Estão concluídas a superfície, o SQL e o modo pendente, pelas
+TASKs 118 a 123, a troca de nome do NSU, pela TASK-129, e os testes das decisões, pela TASK-124. A suíte
+fecha com `total: 784 · falhou: 42`, e os 42 são os vermelhos previstos das decisões, que a TASK-125
+implementa [specs/tasks/TASK-124-testar-decisao.md, Resultado]. ADR novo: o ADR-061.
 
-| O que mudou | v24 | v25 | Fonte |
+O canônico separa o que está **fixado**, a FEAT aprovada e o ADR, do que está **entregue**: a regra das
+decisões vale como decisão fechada, e o Status das TASKs diz o que já roda.
+
+| O que mudou | v25 | v26 | Fonte |
 |---|---|---|---|
-| chave concluída | recusa com `40008` até a 4b | devolve a resposta da primeira chamada, igual e sem marca, sem executor, `spt` nem gravação | FEAT-idempotencia-replay-cache regras 6 a 12 |
-| chave em andamento ou aguardando decisão | recusa com `40008` | recusa com `40010`, `ExecutionInProgress` | FEAT regras 3, 6 e 9 |
-| `40008` | toda chave já registrada | só a corrida e a chave registrada por outro código de transação | FEAT regras 8 e 39 |
-| quem responde pela chave | omisso | quem gera a chave e a encaminha; o motor só a registra e confere e não a prende ao usuário | FEAT regra 42, autor, 2026-12-02 |
-| chave e log | omisso quanto à divisão | a chave guarda só o que a chamada devolveu; o log guarda o estado da transação | FEAT regra 1, autor, 2026-12-02 |
-| consulta da chave | estado, dados brutos e erro | também o código da transação que a registrou e o erro com a origem | FEAT regras 14, 29, 39 e 40 |
-| cache crítico que falha | "erro tipado próprio", a definir | `Infrastructure` `50301`, `CriticalIdempotencyCacheFailed`, sem tocar a chave | FEAT regras 22 e 30 |
-| `BksIdempotencyLookup` | "criado só pelo motor" | construtor público que recusa nulo, para quem testa o próprio cache | FEAT regra 17, emenda do autor de 2026-12-03 |
-| telemetria do cache | atributo do acerto pendente | `bks.idempotency.replay` e `bks.idempotency.cache.outcome`; a falha do cache vira evento sem a mensagem | FEAT regras 31 a 33; TASK-113, Status |
-| API de exemplo | cache em memória a fazer | `InMemoryIdempotencyCache`, desligado por padrão, aquecido pelo endpoint só com o sucesso | FEAT regras 34 a 36, emenda da regra 35; TASK-115, Status |
-| `IInFlightMark` | interface interna | sai; o núcleo recebe a sessão | FEAT regra 28; TASK-114, Status |
-| teste de corrida sem sincronia | sempre `40008` | uma execução só por chave; a segunda chamada pode receber `40010` ou o reenvio | FEAT regra 37, emenda de 2026-12-03; TEST cenário 6 |
+| nome do NSU na API | `TransactionId` | `TransactionSeqLogId`, em `BksResult<T>`, `BksPendingKey`, `BksIdempotencyEntry` e no contexto; o SQL segue `transaction_id` | ADR-061 item 1; TASK-129, Resultado |
+| NSU no contexto | o contexto não o tem; volta só no resultado | `BksTransactionContext.TransactionSeqLogId`, nulo na execução e, na decisão, o NSU que quem decide passa no `BksPendingKey`; nunca o retorno da `spt` | ADR-061 itens 2 e 3, que completam o ADR-053 item 7 |
+| reenvio da chave aguardando decisão | recusa com `40010` | devolve a saída gravada e o NSU, sem executar; só a chave em andamento recusa com `40010` | FEAT-pendente-decisao regras 8 e 9; TASK-123, Status |
+| modo pendente | descrito pelo ADR-042 | entregue: `ExecutePendingAsync` para depois do `Execute`, a chave vai a 4 com a saída, e a falha na gravação do estado 4 não muda o sucesso | FEAT regras 1 a 7; TASKs 122 e 123 |
+| pendente sem idempotência | omisso | permitido: com log e sem `uses_idempotency`, roda sem chave, e a decisão acha a transação pelo NSU | FEAT regra 5, autor |
+| cache e pendente | omisso | o cache não guarda a pendente; o reenvio dela vai ao banco | FEAT regra 10 |
+| códigos | a definir na 4c | `40011` e `60700` a `60705`, constantes em `BksErrorCodes` | FEAT, tabela de erros; TASK-119 |
+| tabela de aceitação | quatro linhas, sem `Cancel` da confirmada nem `Confirm` da estornada | cancelar a confirmada e confirmar a estornada recusam com `60701`: desfazer a confirmada é estorno | FEAT regra 17, autor |
+| cancelamento pedido | omisso | causa `60705`, `CancelledByDecision`; devolve sucesso com a saída; o reenvio da chave depois devolve o `60705` | FEAT regras 26 e 27, autor |
+| falha da decisão | omisso | não compensa; a transação segue pendente, com a chave em 4 | FEAT regra 28, autor |
+| decisão concorrente | omisso | grava uma só; a etapa 1 da `spt` que não acha a linha recusa com `60701` | FEAT regra 31; TASK-121, Status |
+| reidratação | "pela fábrica do registro" | `rehydrate(seed, gravado)` ou `create(seed, ReadInput<TIn>())`; `60704`, `50002` e `50106` nas recusas | FEAT regras 19 a 23 |
+
+A v25 dizia que a 4c-1 "só entra no canônico depois de entregue". O autor rodou o canonize antes, e a
+regra aprovada entra como decisão fixada, com o estado da entrega ao lado.
 
 Nada contradiz o material de `docs/input/`.
 
-**Contagem:** nenhuma pergunta em aberto. Divergências com skills: 2, a exceção do `IOptions<T>` e um
-aprendizado da `bks-dotnet-solutions` sobre o reenvio.
-
----|---|---|---|
-| estado da emenda | aprovada, sem código | entregue: compensação da exceção com `50002`, `50203`, `Application`, fonte da `spt`, `From<T>`, `BksErrorCodes`, schema assíncrono, `ConfigureAwait(false)`, forma interna, SQL do motor e API de exemplo | TASKs 088 a 105, Status |
-| testes da API de exemplo | "só teste manual, sem teste automatizado" | a suíte referencia o projeto do exemplo e testa as recusas, a forma dos tipos e o `sql/` dele; o exemplo segue sem teste próprio | FEAT regras 110 a 114; TASK-101, Status, decisão do autor; ADR-037 |
-| guarda da faixa `622xx` | nenhum código da faixa na suíte | os arquivos `SampleApi*` ficam fora, porque conferem os códigos da academia | TASK-101, Status, decisão do autor; TEST, cenário 94 |
-| `CHECK` do `confirmed` | um por tabela, no aluno e no médico | só no médico, `confirmed OR transaction_id IS NOT NULL`; no aluno o `transaction_id` já é `NOT NULL` e não há linha a proibir | TASK-101, Status, decisão do autor; TEST, cenário 92 |
-| data de referência do exemplo | o `Program.cs` registra um provedor | o `CalendarReferenceDate`, sobre o `TimeProvider`; sem provedor, o `StudentExecutor` lança, porque é falha de composição | TASK-102, Status |
-| onde mora o porquê do SQL | "`ARCHITECTURE.md` de `app/sql/`" | a § 10 do `app/dotnet/ARCHITECTURE.md`, mais o `README.md` de `app/sql/`; não há `ARCHITECTURE.md` próprio do SQL | TASK-104, Status, decisão do autor; TEST, cenário 87 |
-| notas de redação | dos ADR-056 e 058, na TASK-104 | aplicadas nos ADR-056, 057 e 058; a do 058 entrou no canonize de 2026-12-02, por decisão do autor, porque a FEAT só pedia as do 056 e 057 | ADR-056, ADR-057, ADR-058, § Nota de redação |
-| regras 21 e 23 da `bks-dotnet-solutions` | defeitos com ação marcada | cumpridas, com guarda de `ConfigureAwait` | TASK-096, Status |
-
-Nada contradiz o material de `docs/input/`.
-
-**Contagem:** nenhuma pergunta em aberto. Divergências com skills: 1, a exceção do `IOptions<T>`.
+**Contagem:** nenhuma pergunta em aberto. Divergências com skills: 3, a exceção do `IOptions<T>` e dois
+aprendizados da `bks-dotnet-solutions`, o do reenvio e o do modo pendente.
 
 ---
 
@@ -778,7 +778,7 @@ tipo do executor decidia, lidas na mesma consulta do catálogo. [ADR-054 itens 4
 
 | Coluna | Com `true` | Com `false` |
 |---|---|---|
-| `writes_log` | o motor liga o bit `Register` no `Execute`, no `Confirm` e no `Cancel` | a `spt` recebe só a action; o `TransactionId` sai nulo no resultado |
+| `writes_log` | o motor liga o bit `Register` no `Execute`, no `Confirm` e no `Cancel` | a `spt` recebe só a action; o `TransactionSeqLogId` sai nulo no resultado |
 | `uses_idempotency` | a chave é obrigatória e passa pela `[20]` | sem `[20]`; a chave informada não é lida nem gravada |
 | `rule_in_spt` | o motor não chama o `ApplyRuleAsync` e avisa a `spt` pelo `p_context`; a `spt` aplica a regra no `Validate` e no `Execute` | a regra é do `ApplyRuleAsync` |
 
@@ -828,7 +828,7 @@ options é outra coisa: o prazo para apurar `ExecutionUnknown`. (ADR-085 NQ) [AD
   conferência; não decide a reidratação de transação antiga.
 - **O JSON Schema confere a mensagem, não o envelope:** o `input_schema` confere o payload que vai à
   `spt`, e o `output_schema`, o `p_payload_out`. A saída fora do contrato depois do `Execute` compensa;
-  depois do `Confirm`, devolve `50107` com o `TransactionId`, porque a confirmada não se desfaz.
+  depois do `Confirm`, devolve `50107` com o `TransactionSeqLogId`, porque a confirmada não se desfaz.
   [ADR-053 itens 8 e 16]
 - A conferência roda na composição e é memoizada por (código, versão, tipo).
 - O batimento usa o nome que o serializador do motor escreve, `[JsonPropertyName]` incluído, e é
@@ -881,15 +881,19 @@ Supersede a porta de runner trocável do ADR-014 e do ADR-035. [ADR-039]
 - Os modos devolvem a **coleção de erros inteira**, por um núcleo único de execução; `Error` é o
   primeiro da coleção. [ADR-039]
 - A avaliação responde o que a execução responderia até a regra. [ADR-039]
-- O pendente exige `writes_log` no código. [ADR-042, ADR-054 item 11]
+- O pendente exige `writes_log` no código; sem ele, recusa com `40011`, `PendingModeRequiresLog`, sem chamar
+  a `spt`. O pendente não exige idempotência. [ADR-042, ADR-054 item 11; FEAT-pendente-decisao regras 4 e 5]
+- **Estado da entrega:** `ExecutePendingAsync` está entregue [TASK-123, Status]; `ConfirmPendingAsync` e
+  `CancelPendingAsync` estão especificadas, com os testes escritos, e entram pela TASK-125.
 - Na 4a, a ordem do `ExecuteAsync` é: registro → sessão → autorização → catálogo → chave, com
   idempotência → contexto → fábrica → contrato → `[20]`, com idempotência → `[40]`. `[10]` e `[50]`
   entram na 4d. [FEAT-transacao-executor]
 
-**A pendente é achada por `BksPendingKey(TransactionId, TransactionCode)`**, no tenant da sessão — não
-pela chave de idempotência: só há o que decidir depois de a execução gerar o `TransactionId`. A chave
-fica em **aguardando decisão**, com a saída gravada; o reenvio devolve a saída e o `TransactionId` sem
-executar de novo, e "aguardando" não vence por tempo. A decisão segue § Quem decide, e a decisão
+**A pendente é achada por `BksPendingKey(TransactionSeqLogId, TransactionCode)`**, no tenant da sessão —
+não pela chave de idempotência: só há o que decidir depois de a execução gerar o NSU. A transação que não
+existe, a de outro código e a de outro tenant recusam igual, com `60701`, sem dizer qual dos três casos foi.
+A chave fica em **aguardando decisão**, com a saída gravada; o reenvio devolve a saída e o NSU sem
+executar de novo, e "aguardando" não vence por tempo. [FEAT-pendente-decisao regras 6, 8, 11 e 13] A decisão segue § Quem decide, e a decisão
 repetida, e reidrata o envelope pela fábrica do registro. [ADR-019, ADR-042]
 
 **O motor garante protocolo, não governança:** quem decide e quando, prazo de pendência, pendência
@@ -898,8 +902,9 @@ abandonada, alçada e consulta de pendentes em aberto ficam fora. [ADR-042]
 ### TXC e composição
 
 - **O TXC viaja por parâmetro**, sem `AsyncLocal`, e as portas o recebem inteiro (ADR-020 NQ).
-- **O nome público é `BksTransactionContext`**, imutável e sem retorno da `spt`; o `TransactionId` volta
-  no resultado. [ADR-053 itens 4 e 7]
+- **O nome público é `BksTransactionContext`**, imutável e sem retorno da `spt`; o NSU volta no
+  resultado, em `TransactionSeqLogId`. O contexto tem o campo de mesmo nome, nulo na execução e preenchido
+  na decisão com o NSU de quem decide. [ADR-053 itens 4 e 7; ADR-061]
 - **A semente do envelope é `BksEnvelopeSeed(Context, Code)`, e o envelope expõe o contexto em
   `BksTransactionEnvelope<TOut>.Context`.** Os nomes nasceram na 4a e ficam; a FEAT passa a fixá-los, com
   o papel de cada membro. [ADR-058 item 1]
@@ -1071,7 +1076,7 @@ de dois parâmetros manda valor para o campo errado sem erro (invariante A-07 NQ
 |---|---|---|
 | identidade e origem | `TenantId`, `UserId`, `ApproverId?`, `Channel?`, `DeviceId` | entrada |
 | transação | `TransactionCode`, `IdempotencyKey`, `Action` (bitmask), `ExpectedStatus`, `TargetStatus`, `ReferenceDate?` | entrada |
-| identidade da transação | `TransactionId` — o antigo NSU, gerado pela `spt` no `Execute` | entrada e saída |
+| identidade da transação | `TransactionId` — o NSU, gerado pela `spt` no `Execute`; no C# é `TransactionSeqLogId` | entrada e saída |
 | rastreio | `CorrelationId`, `TraceId`, `SpanId` | entrada |
 | domínio | `Context` (`jsonb`) — atributos do consumidor; é onde um banco poria agência e posto | entrada |
 | mensagem | `Payload` (`jsonb`) | entrada |
@@ -1091,7 +1096,7 @@ Os tipos PostgreSQL exatos estão no template da `spt`: `text` para identidade, 
 rastreio de texto; `smallint` para a action; `date` para a data de referência; `bigint` `INOUT` para o
 `transaction_id`; `uuid` para o `correlation_id`; `jsonb` para contexto e payload; `jsonb` `INOUT` para
 `p_payload_out` e `p_error`; `integer` `INOUT` para `p_status`. [FEAT-esquema-sql regra 19]
-`TransactionId` substitui o NSU no nome, e o ciclo do NSU (§ NSU) vale igual.
+`TransactionId` substitui o NSU no nome do layout, e no C# ele é `TransactionSeqLogId`; e o ciclo do NSU (§ NSU) vale igual.
 
 ### Objetos auxiliares vindos do QuanticCore
 
@@ -1156,11 +1161,11 @@ encontra o estado esperado. `@pExpectedStatus` permite forçar a guarda em retom
 
 **O cabeçalho da decisão é o da execução.** `[AUTOR]` `Confirm` e `Cancel` de uma transação já
 executada trazem o mesmo cabeçalho do `Execute` — `UserId`, `DeviceId`, `Channel` e chave de
-idempotência —, mais o `TransactionId` da transação a decidir. O `ApproverId` só é conferido quando a
+idempotência —, mais o NSU da transação a decidir. O `ApproverId` só é conferido quando a
 execução gravou um. (ADR-050 NQ, adotado como no NQuantic)
 
-- A divergência recusa com erro `Business`, nomeando o primeiro campo diferente, na ordem do
-  cabeçalho.
+- A divergência recusa com `60700`, `DecisionHeaderMismatch`, nomeando o primeiro campo diferente, na
+  ordem usuário, dispositivo, canal e chave, sem mostrar os valores. [FEAT-pendente-decisao regra 14]
 - A conferência vem **antes** da tabela abaixo: nem a transação já decidida devolve o desfecho a outro
   cabeçalho.
 
@@ -1168,7 +1173,7 @@ O NQuantic chegou a essa regra por um defeito: com outra chave na decisão, a ch
 era concluída e ficava "aguardando" para sempre.
 
 **A varredura de órfã não ganha exceção.** `[AUTOR]` A varredura do host (ADR-003) abre a sessão
-com o cabeçalho gravado, que a recuperação devolve, e aciona o `Cancel` passando o `TransactionId`.
+com o cabeçalho gravado, que a recuperação devolve, e aciona o `Cancel` passando o NSU.
 Consequência: o log registra como autor da decisão o cabeçalho original, e não a identidade de quem
 disparou a varredura.
 
@@ -1178,10 +1183,15 @@ primeira vez, **sem chamar a `spt`**. Diferente do NQuantic, o bks distingue `Ca
 
 | Pedido | Estado | Resposta |
 |---|---|---|
-| `Cancel` | `Cancelled` | a saída do primeiro cancelamento; sem saída gravada, o erro "a transação não foi executada" |
-| `Confirm` | `Confirmed` | o desfecho da confirmação |
-| `Confirm` | `Cancelled` | recusa |
-| `Cancel` | `Reversed` | recusa, informando o `reversal_transaction_id` |
+| `Cancel` | `Cancelled` | a saída do primeiro cancelamento e, sem ela, a do `Execute`; sem nenhuma, `60999` |
+| `Confirm` | `Confirmed` | a saída do `Confirm` e, sem ela, a do `Execute` |
+| `Confirm` | `Cancelled` | `60702`, `ConfirmOfCancelledTransaction` |
+| `Cancel` | `Confirmed` | `60701`: não está pendente, e desfazer a confirmada é estorno |
+| `Confirm` | `Reversed` | `60701` |
+| `Cancel` | `Reversed` | `60703`, `CancelOfReversedTransaction`, com o `reversal_transaction_id` na mensagem |
+
+O reenvio não chama a `spt` e não grava log, chave nem trilha. [FEAT-pendente-decisao regras 16 e 17,
+tabela de aceitação]
 
 `Cancelled` e `Reversed` continuam terminais: a decisão repetida responde, mas não muda o estado.
 
@@ -1426,13 +1436,14 @@ replay**: `BksResult<T>` não tem `IsReplay`, e o replay aparece na telemetria d
 handler de replay: o adapter recebe o mesmo resultado de uma execução normal. [ADR-004, ADR-048]
 
 **Reenviar a chave de uma transação cancelada devolve o erro gravado no cancelamento**, e não o
-`TransactionId` pendente. [ADR-019]
+NSU pendente. No cancelamento pedido, o erro é o `60705`. [ADR-019; FEAT-pendente-decisao regra 27]
 
 **O reenvio é a 4b, entregue em 2026-12-03.** O sucesso reenviado vem dos dados brutos da chave,
-desserializados no `TOut`, com o `TransactionId` da chave, sem nova conferência contra o `output_schema`;
+desserializados no `TOut`, com o NSU da chave, sem nova conferência contra o `output_schema`;
 dados brutos fora do `TOut` recusam com `50106`. O erro reenviado é o `BksError` gravado, com a origem, e
-o par reportável segue a mesma regra da primeira chamada. A chave em andamento ou aguardando decisão
-recusa com `40010`, e o `40008` fica para a corrida e para a chave de outro código. O reenvio não chama o
+o par reportável segue a mesma regra da primeira chamada. A chave em andamento recusa com `40010`; a chave
+aguardando decisão, desde a 4c-1, devolve a saída gravada do `Execute` e o NSU [FEAT-pendente-decisao
+regra 8; TASK-123, Status], e o `40008` fica para a corrida e para a chave de outro código. O reenvio não chama o
 executor nem a `spt` e não grava log, chave nem trilha. [FEAT-idempotencia-replay-cache regras 6 a 12 e
 39]
 
@@ -1442,8 +1453,14 @@ dela é o log. (ADR-053 NQ)
 ### NSU
 
 `@pNsu` vai `0` na entrada do `Execute` e volta preenchido pela `spx` de log; em `Confirm` e `Cancel`
-vai o valor obtido e ecoa igual. Só o motor o escreve, e só no retorno do `Execute`. Vive no contexto
-da transação e no log, **não na sessão**. [ADR-004, ADR-049]
+vai o valor obtido e ecoa igual. Só o motor o escreve, e só no retorno do `Execute`. Vive no log e no
+resultado, **não na sessão**. [ADR-004, ADR-049]
+
+`[AUTOR]` **Na API, o NSU se chama `TransactionSeqLogId`**, em `BksResult<T>`, `BksPendingKey`,
+`BksIdempotencyEntry` e `BksTransactionContext`. No contexto ele vem nulo na execução, porque o número
+ainda não existe quando a fábrica do envelope roda, e na decisão traz o NSU que quem decide passou. O
+contexto continua imutável e nunca recebe o retorno da `spt`. A chave de idempotência, do cliente, e o
+código da transação, o tipo, são outros dois identificadores. [ADR-061]
 
 `[AUTOR]` **NSU não é vocabulário bancário** — é regra de **identidade de transação**. Sequencial
 gerado dentro da transação é o que garante ordem e unicidade em qualquer domínio. O mesmo vale para
@@ -1542,8 +1559,20 @@ e 16]:
 
 | Código | `Type` | Constante | O quê |
 |---|---|---|---|
-| `40010` | `Contract` | `ExecutionInProgress` | a chave em andamento ou aguardando decisão |
+| `40010` | `Contract` | `ExecutionInProgress` | a chave em andamento; desde a 4c-1, não mais a aguardando decisão |
 | `50301` | `Infrastructure` | `CriticalIdempotencyCacheFailed` | o cache declarado crítico falhou ou lançou |
+
+**Códigos da 4c-1** [FEAT-pendente-decisao, tabela de erros; TASK-119, Status]:
+
+| Código | `Type` | Constante | O quê |
+|---|---|---|---|
+| `40011` | `Contract` | `PendingModeRequiresLog` | modo pendente ou decisão em código sem `writes_log` |
+| `60700` | `Business` | `DecisionHeaderMismatch` | cabeçalho da decisão diferente do da execução |
+| `60701` | `Business` | `NoPendingTransaction` | não há pendente a decidir com esse NSU e código, inclusive na decisão concorrente |
+| `60702` | `Business` | `ConfirmOfCancelledTransaction` | confirmar a cancelada |
+| `60703` | `Business` | `CancelOfReversedTransaction` | cancelar a estornada |
+| `60704` | `Business` | `RehydrationReturnedNull` | `rehydrate` devolveu nulo |
+| `60705` | `Business` | `CancelledByDecision` | causa do cancelamento pedido |
 
 **Os códigos que o motor produz são constantes públicas**, num tipo estático do motor, um nome por
 código, usadas também pelas fábricas internas de erro. Ficam fora os códigos que a `spt` declara e os do
@@ -1553,7 +1582,7 @@ constante depois do 1.0.0 sobe a major; acrescentar uma sobe a minor. [ADR-059]
 O tipo é **`BksErrorCodes`**, `public static class` em `Bks.Engine.Sessions.Results`, ao lado do
 `BksError`. O nome de cada constante diz o significado, em inglês e PascalCase, sem a natureza nem o
 número: `IdempotencyKeyAlreadyRegistered` para o `40008`, `CallCancelledBeforeConfirm` para o `50203`.
-São 35 constantes: as do C# e também as do SQL do motor, `50500`, `50600`, `60600` a `60604` e `60999`,
+Eram 35 constantes na emenda da 4a e são 42 com a 4c-1: as do C# e também as do SQL do motor, `50500`, `50600`, `60600` a `60604` e `60999`,
 que o pacote entrega e o consumidor recebe. O padrão de `DefaultFailureCode` passa à constante do `60999`.
 Um teste de arquitetura recusa número de código solto no motor. A lista completa está na regra 90 da
 FEAT, e o tipo foi entregue na emenda da 4a. [FEAT-transacao-executor regras 90 e 91; TASK-090, Status]
@@ -2214,15 +2243,14 @@ emenda, em 2026-12-02, saíram o `From<T>`, o `50203`, a fábrica da fonte da `s
 `Application`, a compensação da exceção do executor e o porquê da chave e da trilha sem chave
 estrangeira [TASKs 088 a 105, Status]. Com a 4b, em 2026-12-03, saíram o código do cache crítico, `50301`,
 a suíte de conformidade, o cache em memória da API de exemplo e os atributos de telemetria do cache
-[TASKs 106 a 117, Status].
+[TASKs 106 a 117, Status]. Com a 4c-1, em 2026-12-03, saíram os códigos `40011` e `60700` a `60705`
+[TASK-119, Status].
 
 | Artefato | Governado por |
 |---|---|
-| código da recusa de `rehydrate` nulo, recusa de decisão `Business`, na 4c | § Registro por código, ADR-053 item 11 |
-| código da recusa do modo pendente sem `writes_log`, na 4c | § O executor, ADR-054 item 11 |
+| as duas decisões, `ConfirmPendingAsync` e `CancelPendingAsync`, especificadas e com os testes escritos | FEAT-pendente-decisao regras 11 a 31; TASK-125 |
 | recuperação e estorno da linha de log sem chave, na 4c | § Colunas do log de negócio, ADR-054 item 13 |
 | nomes públicos do envelope, da semente do envelope e do contexto da transação, que ainda não estão no `VOCABULARIO.md` nem na FEAT | § Ações no envelope, § TXC e composição, ADR-058 item 1 |
-| códigos das recusas de decisão: cabeçalho divergente, `Confirm` sobre `Cancelled`, `Cancel` sobre `Reversed` | § Quem decide, e a decisão repetida; § Faixas de código |
 | código do erro de `[50]` crítica que falhou | § Steps, § Faixas de código |
 
 ---
@@ -2235,6 +2263,7 @@ contra o projeto.
 | Skill | O que diz | O que o projeto concretizou | Classe |
 |---|---|---|---|
 | `bks-dotnet-solutions` | modo `motor`, `SKILL.md`, regras da declaração com o motor: idempotência é coluna do catálogo e exige log; nada sobre o que o consumidor recebe no reenvio, nem sobre quem gera a chave ou o cache | o reenvio devolve a primeira resposta, sem marca; `40010` para a chave em andamento; `40008` só na corrida e no outro código; a chave é gerada pelo cliente, imprevisível e própria de quem a usa; o cache é opcional, só lido pelo motor e aquecido pelo consumidor, com suíte de conformidade [FEAT-idempotencia-replay-cache regras 6 a 12, 16 a 26 e 42] | **aprendizado** — a skill não previa o reenvio entregue na 4b. Muda no modo `motor`: uma regra que diga ao consumidor o que o reenvio devolve, o que significam o `40010` e o `40008`, que a chave é gerada por quem a encaminha e que o cache é dele, aquecido com o desfecho final e conferido pela suíte de conformidade |
+| `bks-dotnet-solutions` | modo `motor`, `SKILL.md`: só a rota `ExecuteAsync`; nada sobre o modo pendente nem sobre o nome do NSU | `ExecutePendingAsync` entregue; a decisão por `BksPendingKey`, com a reidratação por `Envelope(create, rehydrate)`, especificada; o NSU como `TransactionSeqLogId` [FEAT-pendente-decisao regras 1 a 31; ADR-061; TASK-123, Status] | **aprendizado** — a skill não previa a 4c-1. Muda no modo `motor`: uma regra para o consumidor sobre a rota pendente, a decisão pelo NSU e pelo código, a fábrica `rehydrate` e o nome `TransactionSeqLogId`. Convém aplicar depois da TASK-125, quando a decisão rodar |
 | `bks-dotnet-solutions` | `references/worker-patterns.md`: configuração por `IOptions<T>`, com `AddOptions<T>()` e `ValidateOnStart()` | o motor recebe `BksEngineOptions` pronta, `record` imutável, validada na hora pelo `AddBksEngine`, sem `IOptions<T>` | **exceção** — vale para biblioteca que recebe options imutáveis; a skill segue valendo para API e Worker. Registrada no ADR-047 |
 
 **Os dois aprendizados da v21 foram aplicados** em 2026-12-01 [`outputs/run/divergencias-kit.md`]:
@@ -2293,7 +2322,7 @@ PostgreSQL não abre span, como pede a `references/stored-procedures.md`.
 | **Chave de idempotência** | parâmetro opcional de `ExecuteAsync`, exigido no código com `uses_idempotency`; em `bks.idempotency`, o estado corrente, de 1 a 4 — pendente, concluída, erro, aguardando decisão —, e os dados brutos do desfecho |
 | **Trilha da chave** | `bks.idempotency_attempt`: uma linha por chamada que mudou o estado da chave; fonte dos passos da recuperação e de `CompensationFailed` [ADR-049, ADR-051] |
 | **Log de negócio** | `bks.business_log`, com o id da transação, o status (`P`/`C`) e a marca de estorno (`reversed_at` + `reversal_transaction_id`). **Fonte de verdade do desfecho** |
-| **NSU** | identificador sequencial da transação no log de negócio, gerado no `Execute`. Identidade de transação, não vocabulário bancário. No layout da `spt` chama-se `TransactionId` |
+| **NSU** | identificador sequencial da transação no log de negócio, gerado no `Execute`. Identidade de transação, não vocabulário bancário. No layout da `spt` chama-se `transaction_id`; na API, `TransactionSeqLogId` [ADR-061] |
 | **Replay** | segunda chamada com a mesma chave de idempotência, respondida pela etapa `[20]` sem reprocessar, com o resultado original e sem marca no resultado; entregue na 4b. A chave em andamento recusa com `40010` |
 | **Cabeçalho da execução** | `UserId`, `DeviceId`, `ApproverId`, `Channel` e chave de idempotência do `Execute`, gravados no log; `Confirm` e `Cancel` precisam repeti-lo |
 | **Decisão repetida** | `Confirm` ou `Cancel` pedido de novo sobre transação já decidida; devolve o desfecho da primeira vez, sem chamar a `spt` |
