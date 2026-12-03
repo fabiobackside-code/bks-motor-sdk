@@ -12,7 +12,7 @@ relacionada: [ADR-040, ADR-042, ADR-054]
 **Método semântico alvo:** Verify — pendente
 **Agente:** testador
 **Dependências:** TASK-121
-**Status:** Pendente
+**Status:** Concluída em 2026-12-03
 
 ---
 
@@ -37,10 +37,31 @@ Os testes novos falham pela ausência da rota; os demais seguem verdes.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 1 a 7; `E4`
-- [ ] Os testes que já existiam seguem verdes, exceto o vermelho previsto, e os reescritos pela regra 39
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 1 a 7; `E4`
+- [x] Os testes que já existiam seguem verdes, exceto o vermelho previsto, e os reescritos pela regra 39
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
+
+## Resultado
+
+Sete testes em `PendingModeTests` e o `ReplayTests.AwaitingDecision_ReplaysTheRecordedOutput_AndChangesNothing`
+reescrito. A rota ainda não está em `IBksSession`, então os testes a chamam por reflexão, pelo
+`PendingModeTests.PendingAsync`. O build fica limpo, e o vermelho diz "IBksSession.ExecutePendingAsync
+ausente". A TASK-123 pode trocar a reflexão pela chamada direta.
+
+Três ajustes em relação à instrução:
+
+- **A falha programada na gravação do estado 4** é um gatilho no banco do teste, e não um repositório de
+  chave de teste. O método da porta que grava o estado 4 só existe na TASK-123. O teste confere o
+  sucesso, a chave em 1, o evento `bks.error` no span da chave e a ausência da mensagem.
+- **As linhas `ConfirmPendingAsync` e `CancelPendingAsync` do cenário 4, o caso b do cenário 6 e a borda
+  `E4`** dependem das rotas de decisão e foram para a TASK-124. Assim a TASK-123 pode fechar verde.
+- **"Nenhum span" nos cenários 1, 2 e 4** é conferido pelas chamadas à `spt` que o gravador do kit
+  registra. Cada chamada abre exatamente um span `bks.spt.exec`.
+
+- build: `0 Aviso(s) · 0 Erro(s)`
+- testes: `total: 741 · falhou: 8`, os vermelhos previstos: sete por "rota ausente" e o reescrito, que
+  ainda recebe `40010`

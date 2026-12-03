@@ -25,6 +25,10 @@ relacionada: [ADR-019, ADR-023, ADR-039, ADR-042]
 - Cenários 8 a 19, 22 e as bordas `E1` a `E3`, `E5` e `E6`.
 - O kit de teste ganha a nota cuja `spt` recusa o `Confirm` com `62914` e a nota com `rehydrate` programável.
 - O teste de saltos ganha as três rotas novas.
+- Vindos da TASK-122: as linhas `ConfirmPendingAsync` e `CancelPendingAsync` do cenário 4 (`40011` na
+  `SAMPLE.NOTE.READ`), o caso b do cenário 6 (chave em 1 por falha na gravação do estado 4, e a
+  confirmação pela mesma sessão aceita) e a borda `E4`. Use o gatilho do banco de
+  `PendingModeTests.RefuseTheAwaitingKeyAsync`.
 
 ## Arquivos a criar ou modificar
 

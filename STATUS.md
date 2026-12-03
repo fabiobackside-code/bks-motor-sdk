@@ -3,8 +3,8 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-03, T-13 em curso: TASKs 118 a 121 concluídas; suíte verde com 734
-> testes
+> Última atualização: 2026-12-03, T-13 em curso: TASKs 118 a 122 concluídas; a suíte tem 741 testes,
+> com os 8 vermelhos previstos da TASK-122
 ---
 
 ## Em uma frase
@@ -14,14 +14,16 @@ decidir depois, está especificada e em implementação.** A FEAT `FEAT-pendente
 2026-12-03 e saiu em 11 TASKs, 118 a 128. As duas primeiras já criaram a superfície: `BksPendingKey`,
 `BksRecordedExecution`, os modos `Pending`, `ConfirmPending` e `CancelPending`, a sobrecarga
 `Envelope(create, rehydrate)` e os códigos `40011` e `60700` a `60705`. O SQL da 4c-1 está
-pronto, pelas TASKs 120 e 121. Nenhuma rota nova funciona ainda.
+pronto, pelas TASKs 120 e 121, e os testes do modo pendente estão escritos em vermelho, pela TASK-122.
+Nenhuma rota nova funciona ainda.
 
 ---
 
 ## Fase atual
 
-**T-13 em curso: LOOP da 4c-1. TASKs 118 a 121 concluídas; build com `0 Aviso(s) · 0 Erro(s)` e
-`total: 734 · falhou: 0 · ignorados: 0`. Próxima: a TASK-122, os testes do modo pendente.**
+**T-13 em curso: LOOP da 4c-1. TASKs 118 a 122 concluídas; build com `0 Aviso(s) · 0 Erro(s)` e
+`total: 741 · falhou: 8`. Os oito são os vermelhos previstos da TASK-122. Próxima: a TASK-123, o modo
+pendente no núcleo.**
 
 | TASK | Entrega | Testes ao fim |
 |---|---|---|
@@ -29,7 +31,8 @@ pronto, pelas TASKs 120 e 121. Nenhuma rota nova funciona ainda.
 | 119 | os tipos, os modos, a sobrecarga e as constantes; `VOCABULARIO.md` | 726 · 0 |
 | 120 | testes do SQL: chave em 4 com `raw_data`, recuperação com `p_info_confirm` e `p_info_cancel`, recusa `60701` na etapa 1 do template e das duas `spt` de exemplo | 734 · 9 previstas |
 | 121 | a chave grava `raw_data` em 4; a recuperação apagada e criada com as saídas novas; a recusa `60701` no template e nas duas `spt` de exemplo; README do SQL | 734 · 0 |
-| 122 a 128 | modo pendente, decisão, exemplo, documentação e validação | pendentes |
+| 122 | testes do modo pendente, chamando a rota por reflexão; o teste da chave aguardando reescrito; a decisão do cenário 4, o caso b do 6 e o `E4` foram para a TASK-124 | 741 · 8 previstas |
+| 123 a 128 | modo pendente, decisão, exemplo, documentação e validação | pendentes |
 
 | Peça | Estado |
 |---|---|
@@ -91,7 +94,7 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 ## Próximo passo
 
-1. **T-13:** `/bks:loop` da TASK-122 em diante, até a TASK-128. Docker Desktop no ar antes.
+1. **T-13:** `/bks:loop` da TASK-123 em diante, até a TASK-128. Docker Desktop no ar antes.
 2. **T-12 da 4c-2:** `/bks:spec` da recuperação pública, do estorno e da linha de log sem chave.
 3. **T-14 e T-15:** 4d e telemetria; depois revisão, refatoração e publicação (T-16 a T-18).
 

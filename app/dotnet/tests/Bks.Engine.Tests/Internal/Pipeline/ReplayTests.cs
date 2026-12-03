@@ -67,17 +67,21 @@ public sealed class ReplayTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
-    public async Task AwaitingDecision_Returns40010_AndChangesNothing()
+    public async Task AwaitingDecision_ReplaysTheRecordedOutput_AndChangesNothing()
     {
         await using var database = await _kit.CreateDatabaseAsync();
         using var engine = _kit.Engine(database);
-        await WriteKeyAsync(database, "k-r05", 4, transactionId: 9001);
+        await WriteKeyAsync(database, "k-r05", 4, transactionId: 9001, rawData: """{"transaction_id": 9001}""");
         var before = await SnapshotAsync(database);
+        var calls = _kit.Calls.Spt.Count;
 
         var result = await NoteAsync(engine, "olá", "k-r05");
 
-        PipelineTestKit.AssertFailure(result, BksErrorType.Contract, BksErrorCodes.ExecutionInProgress);
+        Assert.True(result.IsSuccess, Errors(result));
+        Assert.Equal(new Created(9001), result.Value);
+        Assert.Equal(9001L, result.TransactionId);
         Assert.Equal(before, await SnapshotAsync(database));
+        Assert.Equal(calls, _kit.Calls.Spt.Count);
     }
 
     [Fact]
