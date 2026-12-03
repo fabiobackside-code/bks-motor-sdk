@@ -431,8 +431,9 @@ para o modo completo; a coluna do meio é o que provoca o erro, e a última, o q
 | `40005` | `PayloadViolatesInputSchema` | `Contract` | o payload viola o `input_schema`, um erro por violação | o valor enviado; a mensagem nomeia a violação |
 | `40006` | `TwoTransitionsInMask` | `Contract` | duas transicionadoras na mesma máscara | o `ActionMask.Compose`; o executor do consumidor não provoca |
 | `40007` | `IdempotencyKeyRequired` | `Contract` | chave nula, vazia ou só com espaços no código com `uses_idempotency` | a chave passada ao `ExecuteAsync` |
-| `40008` | `IdempotencyKeyAlreadyRegistered` | `Contract` | chave já registrada, inclusive na corrida de duas sessões | `bks.idempotency` e o span `bks.idempotency.check` |
+| `40008` | `IdempotencyKeyAlreadyRegistered` | `Contract` | a corrida de duas sessões na mesma chave, ou a chave já usada por outro código | `bks.idempotency`, coluna `transaction_code`, e o span `bks.idempotency.check` |
 | `40009` | `ConcurrentSessionUse` | `Contract` | a mesma sessão usada por duas chamadas ao mesmo tempo | o host, que compartilhou a sessão |
+| `40010` | `ExecutionInProgress` | `Contract` | a chave em andamento ou aguardando decisão | a chamada original ainda rodando, ou a chave em 1 depois de um tempo esgotado |
 | `50002` | `UnexpectedExecutionFailure` | `Infrastructure` | exceção inesperada de porta, fábrica ou executor | o tipo da exceção no span `bks.transaction.execute` |
 | `50101` | `CatalogEntryNotFound` | `Infrastructure` | o código sem linha ativa no catálogo | `bks.transaction_catalog`, coluna `active` |
 | `50102` | `CatalogEntryUnreadable` | `Infrastructure` | schema ilegível ou `spt_name` fora do formato | os schemas e o `spt_name` da linha do catálogo |
@@ -445,6 +446,7 @@ para o modo completo; a coluna do meio é o que provoca o erro, e a última, o q
 | `50202` | `SecondSptCall` | `Infrastructure` | a action chamou a `spt` duas vezes | a action sobrescrita no executor |
 | `50203` | `CallCancelledBeforeConfirm` | `Infrastructure` | o token da chamada cancelado entre o `Execute` e o `Confirm`; é a causa do `Cancel` | quem cancelou o token; a chave em 3 e o `info_cancel` do log com o código |
 | `50204` | `CompensationFailed` | `Infrastructure` | o `Cancel` da compensação falhou | o span `bks.spt.exec` do `Cancel` e a linha do log |
+| `50301` | `CriticalIdempotencyCacheFailed` | `Infrastructure` | o cache declarado crítico falhou ou lançou | o evento `bks.error` do span `bks.idempotency.check` e o próprio cache |
 | `70002` | `NotAuthorized` | `Security` | a autorização negou o código | o `IBksAuthorizer` e o motivo no span |
 
 O consumidor trata um código pela constante, e não pelo número, como no `README.md`. O erro que a `spt`
@@ -606,9 +608,33 @@ um teste de arquitetura recusa o `await` sem ele.
 
 ### A chave antes do `Execute`
 
-A `[20]` existe só no código com `uses_idempotency`. Ela consulta o desfecho da chave e, com o desfecho
-`0`, pede o estado 1. Qualquer outro desfecho recusa com `40008`, e a resposta `0` do pedido também: outra
-sessão chegou antes. As duas recusas vêm antes do `Validate`, e nada do negócio foi tocado.
+**A chave e o log respondem perguntas diferentes.** O log diz em que ponto a transação está, e cada
+action chega à `spt` com o estado de que precisa e o estado que deixa. A chave diz só o que a chamada com
+aquela chave devolveu. Por isso o reenvio é resolvido inteiro pela chave, sem ler o log.
+
+A `[20]` existe só no código com `uses_idempotency` e mora no `IdempotencyStep`, em `Internal/Pipeline/`.
+Ela consulta o cache, quando há cache registrado, e depois o banco. Conforme o desfecho, ela segue ou
+encerra a chamada:
+
+| Desfecho | A etapa |
+|---|---|
+| ausente | pede o estado 1 e segue para o executor |
+| concluída com sucesso | devolve o sucesso da primeira chamada pelo `KeyReplay` |
+| concluída com erro | devolve o erro gravado, com a origem gravada |
+| em andamento ou aguardando decisão | recusa com `40010` |
+| registrada por outro código | recusa com `40008` |
+
+O reenvio não chama o executor nem a `spt` e não grava log, chave nem trilha. O sucesso reenviado não passa
+de novo pelo `output_schema`: os dados brutos já passaram na primeira chamada. Quando eles não desserializam
+no `TOut`, a resposta é `50106`. Todas as recusas vêm antes do `Validate`, e nada do negócio foi tocado.
+
+O cache entra pelo `IdempotencyCacheProbe`, que a sessão monta só quando há `IBksIdempotencyCache` no
+contêiner. Ele monta a consulta com tenant, canal, chave e código e trata a exceção do cache como falha. O
+cancelamento da chamada é a única exceção relançada. Na falha, o cache não crítico devolve "sem entrada", e
+a etapa segue pelo banco. O crítico devolve `50301` antes de qualquer pedido à chave. O motor nunca grava
+no cache, e a porta não tem operação de escrita.
+
+> *Decisão: a idempotência é do motor, no banco, com um cache opcional que o motor só lê; quem aquece é o consumidor (ADR-054).*
 
 A chave vem antes do `Execute` porque é ela que impede o efeito duplo. Se a conferência viesse depois,
 duas chamadas com a mesma chave chegariam juntas à `spt` e gravariam duas vezes. Com o pedido do estado
@@ -616,8 +642,9 @@ duas chamadas com a mesma chave chegariam juntas à `spt` e gravariam duas vezes
 
 A corrida também cai nessa resposta `0`. Duas sessões podem achar a chave ausente ao mesmo tempo, e as
 duas tentam o `INSERT`. A `spx_idempotency` insere com `ON CONFLICT DO NOTHING`, e a que chega depois
-recebe `p_rows = 0` em vez da violação de chave primária. A recusa da corrida é então a mesma `40008`,
-e não uma falha de banco.
+recebe `p_rows = 0` em vez da violação de chave primária. A recusa da corrida é `40008`, e não uma falha
+de banco. Sem as duas leituras simultâneas, a segunda chamada lê a chave já em andamento e recebe
+`40010`, ou já concluída e recebe o reenvio. Nos três casos, a `spt` roda uma vez só.
 
 A chave fica em 1 enquanto a base conduz. Se a transação falha antes de a `spt` do `Execute` responder com
 sucesso, o núcleo conclui a chave em 3, com o primeiro erro, pela porta da chave. A falha depois desse
@@ -801,17 +828,24 @@ A execução abre um span por operação, todos na fonte `Bks.Engine` e com os n
 | `bks.transaction.execute` | o `ExecuteAsync` inteiro; recebe os eventos `bks.error` | `bks.transaction.code`, `bks.channel` |
 | `bks.catalog.resolve` | a leitura do catálogo | `bks.transaction.code` |
 | `step.20` | a `[20]`, só no código com idempotência | `bks.transaction.code` |
-| `bks.idempotency.check` | a consulta e o pedido da chave, dentro do `step.20` | `bks.idempotency.key`, `bks.idempotency.outcome` |
+| `bks.idempotency.check` | a consulta ao cache e à chave e o pedido, dentro do `step.20` | `bks.idempotency.key`, `bks.idempotency.outcome`, `bks.idempotency.replay`, `bks.idempotency.cache.outcome` |
 | `step.40` | o executor, com a compensação | `bks.transaction.code` |
 | `bks.spt.exec` | cada chamada de `spt`, no `ActionGateway` | `bks.procedure`, `bks.transaction.action` |
 
 As etapas e a leitura do catálogo abrem o span pelo `PipelineStep`, a base interna de etapa, em
 `Internal/Pipeline/`. É um escopo descartável: abre o span no `Open`, recebe o resultado no `Close` e,
 no descarte, marca o span em erro quando a etapa falhou ou lançou antes de fechar. Como escopo, e não
-como delegado, ela não acrescenta método ao caminho da chamada. Os eventos `bks.error` ficam só no span da operação, para a coleção de erros aparecer uma vez no
-trace. O `bks.spt.exec` abre no ponto em que a chamada chega ao runner. A segunda chamada recusada não
-chega lá e por isso não abre span. O atributo leva o nome da `spt` e da action, nunca a mensagem nem a
-saída.
+como delegado, ela não acrescenta método ao caminho da chamada. Os eventos `bks.error` da coleção de erros
+ficam só no span da operação, para ela aparecer uma vez no trace. O `bks.spt.exec` abre no ponto em que a
+chamada chega ao runner. A segunda chamada recusada não chega lá e por isso não abre span. O atributo leva
+o nome da `spt` e da action, nunca a mensagem nem a saída.
+
+O `bks.idempotency.check` diz quem respondeu à chave. O `bks.idempotency.replay` vale `true` quando a
+resposta é de uma chamada anterior, venha do cache ou do banco. O `bks.idempotency.cache.outcome` aparece
+só com cache registrado, com `hit`, `miss` ou `failed`. A falha do cache acrescenta ao próprio span um
+evento `bks.error` com `bks.error.code`, quando o cache devolveu erro, ou `bks.exception.type`, quando
+lançou. A mensagem fica fora porque vem de um cliente de cache que o motor não conhece, e ela pode trazer
+o endereço do servidor e a credencial.
 
 ## 10. Esquema SQL
 
@@ -852,10 +886,13 @@ A `bks.spx_idempotency` grava o estado e acrescenta uma linha na trilha a cada c
 | Estado da chave | `outcome` | O que o motor faz |
 |---|---|---|
 | ausente | `0` | segue e executa |
-| `1` pendente | `3` | outra execução está em andamento |
+| `1` pendente | `3` | recusa com `40010`: outra execução está em andamento |
 | `2` concluída | `1` | devolve o sucesso a partir do `raw_data` |
 | `3` erro | `2` | devolve o erro gravado |
-| `4` aguardando decisão | `4` | espera o `Confirm` ou o `Cancel` |
+| `4` aguardando decisão | `4` | recusa com `40010` até o `Confirm` ou o `Cancel` |
+
+A função devolve também o `transaction_code` que registrou a chave, o `transaction_id`, o `raw_data` e o
+`error`. Com isso o reenvio sai de uma consulta só, e a chave usada por outro código é recusada.
 
 A rotina devolve `p_rows`. Pedir o estado 1 numa chave que já existe sai com `p_rows = 0`, sem mudar a
 chave e sem linha na trilha; os demais caminhos saem com 1. É por esse 0 que quem chama sabe que outra

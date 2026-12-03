@@ -24,7 +24,9 @@ O prefixo numérico do arquivo dá a ordem de execução dentro da pasta.
 Numa base nova, rode `postgresql/tables/`, `postgresql/functions/`, `postgresql/procedures/` e
 `postgresql/version/`, nessa ordem, e em cada pasta os scripts em ordem de nome. O último grava a versão
 `1.0.0` em `bks.schema_version`. Rodar de novo não falha: tabela, índice e sequência usam
-`IF NOT EXISTS`, rotina usa `CREATE OR REPLACE`, e a versão usa `ON CONFLICT DO NOTHING`.
+`IF NOT EXISTS`, rotina usa `CREATE OR REPLACE`, e a versão usa `ON CONFLICT DO NOTHING`. A
+`bks.fcn_idempotency` é a exceção: o script a remove com `DROP FUNCTION IF EXISTS` e a cria de novo, porque
+o PostgreSQL não troca por `CREATE OR REPLACE` as colunas que uma função devolve.
 
 Depois da instalação, rode `postgresql/verify/verify.sql`. Ele confere cada tabela, índice, sequência e
 rotina do motor e a versão. Se falta alguma coisa, lança exceção com o nome do que falta; se está tudo
@@ -32,6 +34,28 @@ lá, termina sem saída. O motor não faz essa conferência ao subir: ela é do 
 
 `postgresql/samples/` e `postgresql/verify/` rodam à parte, depois da instalação; `postgresql/templates/`
 nunca roda na base.
+
+## A consulta da chave devolve o desfecho completo
+
+A `bks.fcn_idempotency` recebe tenant, canal e chave e devolve sempre uma linha, com cinco colunas:
+
+| Coluna | O que traz |
+|---|---|
+| `outcome` | o estado traduzido: `0` ausente, `1` sucesso, `2` erro, `3` em andamento, `4` aguardando decisão |
+| `transaction_code` | o código da transação que registrou a chave |
+| `transaction_id` | o número da transação, quando a chamada o obteve |
+| `raw_data` | a saída da `spt` que a primeira chamada recebeu |
+| `error` | o erro gravado na conclusão com erro, com a origem |
+
+Com o `outcome` `1` ou `2`, o motor monta o reenvio a partir do `raw_data` ou do `error`. Com o `3` ou o
+`4`, recusa com `40010`. O `transaction_code` serve para recusar com `40008` a chave já usada por outro
+código. Na chave ausente, as quatro últimas colunas vêm nulas:
+
+```sql
+SELECT * FROM bks.fcn_idempotency('demo', 'gym', 'k-inexistente');
+-- outcome | transaction_code | transaction_id | raw_data | error
+--       0 |                  |                |          |
+```
 
 ## Versão e migrações
 

@@ -281,7 +281,7 @@ A linha do catálogo do código declara três colunas, e cada uma muda a conduç
 | Coluna | Ligada | Desligada |
 |---|---|---|
 | `writes_log` | o `Execute`, o `Confirm` e o `Cancel` levam o bit de log, e o `TransactionId` volta no resultado | a `spt` recebe só a action, e o `TransactionId` sai nulo |
-| `uses_idempotency` | a chave é consultada e registrada antes do `Validate`; chave já usada recusa com `Contract` `40008` | a chave não é lida nem gravada |
+| `uses_idempotency` | a chave é consultada e registrada antes do `Validate`; a chave já usada devolve a resposta da primeira chamada | a chave não é lida nem gravada, nem o cache |
 | `rule_in_spt` | o motor não chama o `ApplyRuleAsync`, e a `spt` aplica a regra | a regra é do `ApplyRuleAsync` |
 
 O motor avisa a `spt` do modo da regra em toda chamada, pelo `p_context` `{"bks": {"rule_in_spt": …}}`. No
@@ -293,6 +293,67 @@ e as demais falhas do banco, a conexão recusada inclusive, são `50105`, sem a 
 
 A saída da `spt` no `Execute` e no `Confirm` é conferida contra o `output_schema` do catálogo. A saída
 que viola o schema vira `Infrastructure` `50107`.
+
+### Reenvio e cache
+
+**O reenvio de uma chave concluída devolve a resposta da primeira chamada**, igual e sem marca, e não
+executa nada. Ele não chama o executor nem a `spt` e não grava log nem chave. A autorização, o catálogo e
+o contrato da entrada rodam antes, como em toda chamada. O resultado é o mesmo `BksResult<T>` da primeira
+vez:
+
+| A chave está | O reenvio recebe |
+|---|---|
+| concluída com sucesso | o mesmo valor, desserializado dos dados brutos que a `spt` devolveu, e o mesmo `TransactionId` |
+| concluída com erro | o mesmo erro, com natureza, código, mensagem, fonte e origem, e o `Business` padrão quando a primeira resposta o tinha |
+| em andamento | `Contract` `40010`, `BksErrorCodes.ExecutionInProgress` |
+| aguardando a decisão de confirmar ou cancelar | `Contract` `40010` também |
+
+A chave fica em andamento enquanto a primeira chamada roda. Ela também fica assim depois do tempo
+esgotado no `Execute` ou no `Confirm`, até a recuperação apurar o desfecho pelo log. O reenvio de uma chave
+concluída com sucesso, se os dados brutos não desserializam no `TOut`, recusa com `Infrastructure` `50106`.
+
+O `Contract` `40008`, `BksErrorCodes.IdempotencyKeyAlreadyRegistered`, sobra para dois casos. O primeiro
+é a corrida: duas chamadas leem a chave ausente ao mesmo tempo, e a que pede o "em andamento" depois é
+recusada. O segundo é a chave já usada por outro código de transação.
+
+**A chave é de quem a gera e a encaminha ao motor.** O motor só a registra e confere; ele não a prende ao
+usuário. O reenvio da mesma chave por outro usuário do mesmo canal devolve a resposta da primeira chamada,
+depois de a autorização liberar o código. Por isso a chave precisa ser imprevisível e própria de quem a
+usa, como um GUID (identificador global único) gerado pelo cliente a cada operação.
+
+O consumidor pode pôr um cache na frente do banco, implementando `IBksIdempotencyCache`. O motor consulta
+o cache antes do banco e nunca grava nele. Quem aquece o cache é o consumidor, com o desfecho final que
+recebeu:
+
+```csharp
+services.AddBksIdempotencyCache<RedisIdempotencyCache>();               // não crítico
+services.AddBksIdempotencyCache<RedisIdempotencyCache>(critical: true); // crítico
+```
+
+O cache tem uma operação, `FindAsync`, que recebe um `BksIdempotencyLookup`. A consulta traz o tenant, o
+canal, a chave e o código da transação, e o cache acha a entrada pelos quatro. A resposta é uma de três:
+
+- a entrada, um `BksIdempotencyEntry` montado por `Succeeded(transactionId, rawData)` ou
+  `Failed(transactionId, error)`, que o motor devolve como reenvio;
+- sucesso com `null`, quando o cache não tem a chave; o motor vai ao banco;
+- falha, quando o cache está fora do ar. A exceção lançada pelo cache conta como falha, salvo o
+  cancelamento da chamada, que segue relançado.
+
+A entrada só expressa desfecho final: a chave em andamento ou aguardando decisão vai sempre ao banco.
+Quando o cache falha, o cache não crítico deixa a etapa seguir pelo banco, com a mesma resposta que o
+banco daria. O crítico recusa antes de executar, com `Infrastructure` `50301`,
+`BksErrorCodes.CriticalIdempotencyCacheFailed`, sem tocar a chave. Registrar o cache duas vezes é
+`BksCompositionException` na subida.
+
+O contrato do cache é este: ele pode esquecer uma chave, nunca responder diferente do banco. O sucesso
+gravado muda uma única vez, quando o estorno automático do pós-processamento crítico leva a chave a erro,
+e acompanhar essa mudança é de quem aquece.
+
+A suíte de conformidade confere esse contrato. Ela é código-fonte, a classe abstrata
+`IdempotencyCacheConformance`, em `tests/Bks.Engine.Tests/Contracts/`. Quem escreve o adapter copia a
+classe para a própria suíte, herda dela e implementa três membros: criar o cache, aquecer uma entrada e
+derrubar o cache. Os casos conferem a chave ausente, o sucesso e o erro aquecidos, as quatro partes da
+consulta e o cache derrubado, que devolve falha sem lançar.
 
 ### Compensação
 
@@ -335,7 +396,11 @@ O trace de uma transação começa em `bks.transaction.execute`. Abaixo dele vê
 leitura do catálogo, e `step.40`, o executor, com um `bks.spt.exec` por chamada de `spt`, a do `Cancel`
 inclusive. Cada `bks.spt.exec` traz a `spt` em `bks.procedure` e a action em `bks.transaction.action`. No
 código com idempotência, o trace ganha `step.20` e, dentro dele, `bks.idempotency.check`, com a chave e o
-desfecho que a consulta achou; no código sem idempotência, os dois não aparecem. O span que falha termina
+desfecho que a consulta achou; no código sem idempotência, os dois não aparecem. O mesmo span marca
+`bks.idempotency.replay` quando a resposta é de uma chamada anterior, venha do cache ou do banco. Com
+cache registrado, ele marca também `bks.idempotency.cache.outcome`, com `hit`, `miss` ou `failed`. A
+falha do cache vira um evento `bks.error` com o código do erro ou o tipo da exceção, sem a mensagem, que
+pode trazer endereço e credencial do cliente de cache. O span que falha termina
 em erro. Payload, saída e senha não entram em span.
 
 ## As guardas de arquitetura
