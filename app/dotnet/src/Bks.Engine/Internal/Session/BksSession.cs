@@ -13,7 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Bks.Engine.Internal.Session;
 
 /// <summary>Sessão aberta: a identidade, a data, o cabeçalho, a conexão e o escopo da unidade de trabalho.</summary>
-internal sealed class BksSession(SessionOpening opening) : IBksSession, IInFlightMark
+internal sealed class BksSession(SessionOpening opening) : IBksSession
 {
     private int _disposed;
     private int _inFlight;

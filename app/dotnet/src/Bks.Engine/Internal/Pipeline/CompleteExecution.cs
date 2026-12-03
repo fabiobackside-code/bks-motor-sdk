@@ -9,6 +9,7 @@ using Bks.Engine.Hosting;
 using Bks.Engine.Internal.Contract;
 using Bks.Engine.Internal.Domain;
 using Bks.Engine.Internal.Ports;
+using Bks.Engine.Internal.Session;
 using Bks.Engine.Sessions.Results;
 using Bks.Engine.Sessions.Transactions;
 
@@ -20,7 +21,7 @@ internal sealed class CompleteExecution(
     TransactionRegistry registry,
     MessageContract contract,
     ExecutionPorts ports,
-    IInFlightMark mark)
+    BksSession mark)
 {
     private const BksAction CompleteMask = BksAction.Validate | BksAction.Execute | BksAction.Confirm;
 

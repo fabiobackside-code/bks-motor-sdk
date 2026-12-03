@@ -27,6 +27,12 @@ public sealed partial class InternalShapeTests
     }
 
     [Fact]
+    public void InFlightMark_HasNoInterface()
+    {
+        Assert.DoesNotContain(Engine.GetTypes(), type => type.Name == "IInFlightMark");
+    }
+
+    [Fact]
     public void CatalogEntry_LivesInInternalDomain()
     {
         var entry = Assert.Single(Engine.GetTypes(), type => type.Name == "CatalogEntry");
