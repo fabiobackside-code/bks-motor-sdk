@@ -48,6 +48,27 @@ internal static class TransactionErrors
     public static BksError Unexpected() =>
         new(BksErrorType.Infrastructure, BksErrorOrigin.Engine, BksErrorCodes.UnexpectedExecutionFailure, "Falha inesperada na execução da transação.");
 
+    public static BksError NoPending(long transactionSeqLogId) =>
+        new(BksErrorType.Business, BksErrorOrigin.Engine, BksErrorCodes.NoPendingTransaction, $"não há transação {transactionSeqLogId} pendente a decidir");
+
+    public static BksError HeaderMismatch(long transactionSeqLogId, string field) =>
+        new(BksErrorType.Business, BksErrorOrigin.Engine, BksErrorCodes.DecisionHeaderMismatch, $"O cabeçalho da decisão difere do da transação {transactionSeqLogId}: {field}.");
+
+    public static BksError ConfirmOfCancelled(long transactionSeqLogId) =>
+        new(BksErrorType.Business, BksErrorOrigin.Engine, BksErrorCodes.ConfirmOfCancelledTransaction, $"A transação {transactionSeqLogId} foi cancelada e não pode ser confirmada.");
+
+    public static BksError CancelOfReversed(long transactionSeqLogId, long? reversal) =>
+        new(BksErrorType.Business, BksErrorOrigin.Engine, BksErrorCodes.CancelOfReversedTransaction, $"A transação {transactionSeqLogId} foi estornada pela transação {reversal}.");
+
+    public static BksError RehydrationNull(string code) =>
+        new(BksErrorType.Business, BksErrorOrigin.Engine, BksErrorCodes.RehydrationReturnedNull, $"A reidratação de {code} devolveu nulo.");
+
+    public static BksError CancelledByDecision() =>
+        new(BksErrorType.Business, BksErrorOrigin.Engine, BksErrorCodes.CancelledByDecision, "cancelada por decisão");
+
+    public static BksError NotExecuted() =>
+        new(BksErrorType.Business, BksErrorOrigin.Engine, BksErrorCodes.TransactionNotCompleted, "A transação não foi executada.");
+
     public static BksError NotAuthorized() =>
         new(BksErrorType.Security, BksErrorOrigin.Engine, BksErrorCodes.NotAuthorized, "Autorização negada.");
 }

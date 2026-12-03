@@ -92,7 +92,7 @@ BEGIN
         UPDATE bks.business_log AS l
         SET reversed_at = now(), info_cancel = jsonb_build_object('input', p_input)
         WHERE l.tenant_id = p_tenant_id AND l.transaction_id = p_transaction_id
-          AND l.reversed_at IS NULL;
+          AND l.status = 'P' AND l.reversed_at IS NULL;
         GET DIAGNOSTICS p_rows = ROW_COUNT;
         RETURN;
     END IF;

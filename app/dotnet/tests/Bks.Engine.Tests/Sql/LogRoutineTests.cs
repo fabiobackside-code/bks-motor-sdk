@@ -133,7 +133,7 @@ public sealed class LogRoutineTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
-    public async Task Cancel_OfAConfirmedRow_MarksItWithoutReversalTransaction()
+    public async Task Cancel_OfAConfirmedRow_FindsNoRow_AndChangesNothing()
     {
         await using var connection = await _kit.CreateInstalledDatabaseAsync();
         var id = await PendingWithKeyAsync(connection, "k-1");
@@ -141,10 +141,10 @@ public sealed class LogRoutineTests(PostgreSqlFixture fixture)
 
         var cancel = await LogAsync(connection, new LogCall(1, CancelRegister, "k-1", TransactionSeqLogId: id, Input: "{}"));
 
-        Assert.Equal(1, cancel["p_rows"]);
+        Assert.Equal(0, cancel["p_rows"]);
         Assert.Equal("C", await StatusAsync(connection, id));
         Assert.True(await ScalarAsync<bool>(connection,
-            $"SELECT reversed_at IS NOT NULL AND reversal_transaction_id IS NULL FROM bks.business_log WHERE transaction_id = {id}"));
+            $"SELECT reversed_at IS NULL AND info_cancel IS NULL FROM bks.business_log WHERE transaction_id = {id}"));
     }
 
     [Fact]

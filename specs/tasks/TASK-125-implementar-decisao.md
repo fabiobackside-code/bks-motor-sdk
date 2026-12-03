@@ -12,7 +12,7 @@ relacionada: [ADR-019, ADR-023, ADR-029, ADR-039, ADR-042]
 **Método semântico alvo:** Apply — decisão
 **Agente:** implementador
 **Dependências:** TASK-124
-**Status:** Pendente
+**Status:** Concluída em 2026-12-03, na segunda tentativa do LOOP-4
 
 ---
 
@@ -53,10 +53,34 @@ Os cenários 8 a 19 e 22 passam; a suíte inteira fica verde.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 8 a 19, 22
-- [ ] Os testes que já existiam seguem verdes, exceto o vermelho previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 8 a 19, 22
+- [x] Os testes que já existiam seguem verdes, exceto o vermelho previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
+
+## Resultado
+
+As duas rotas, `ConfirmPendingAsync` e `CancelPendingAsync`, e o núcleo `DecisionExecution`, com as regras puras
+em `DecisionRules`. A leitura do log é a porta `ITransactionLogReader`, com o adaptador
+`PostgreSqlTransactionLogReader` sobre a `bks.spx_recover_transaction`. O registro guarda o `rehydrate`; a
+base do executor ganhou o `DecideAsync`, que confirma ou cancela sem compensar; o gateway é retomado no NSU
+da pendente. A etapa 1 do `Cancel` na `bks.spx_log_transaction` passou a exigir `status = 'P'`.
+
+Desvios da instrução:
+
+- **Nome do arquivo:** `DecisionExecution.cs`, e não `PendingDecision.cs`. O teste da TASK-124 pede um tipo
+  com o prefixo `Decision`, e o nome fica ao lado do `CompleteExecution`.
+- **Dois testes do esquema SQL mudaram:** cancelar a linha confirmada deixou de marcá-la, pela regra 31. O
+  `LogRoutineTests` passa a provar que nada é gravado, e o `ReversalRoutineTests` marca a original à mão.
+- **Testes da TASK-124 ajustados:** o caso do `rehydrate` nulo conferia o par reportável, que o erro
+  `Business` não leva; as cem rodadas da corrida passaram a correr em sequência, para não abrir 200
+  conexões ao mesmo tempo.
+
+Documentação: a decisão e a tabela de saltos dela no `ARCHITECTURE.md`; a seção "Executar agora, decidir
+depois" no `README.md`; a etapa 1 do `Cancel` no README do SQL.
+
+- build: `0 Aviso(s) · 0 Erro(s)`
+- testes: `total: 784 · falhou: 0 · ignorados: 0`

@@ -25,6 +25,14 @@ internal sealed class CompleteExecution(
 {
     private const BksAction CompleteMask = BksAction.Validate | BksAction.Execute | BksAction.Confirm;
 
+    internal TransactionRegistry Registry => registry;
+
+    internal MessageContract Contract => contract;
+
+    internal ExecutionPorts Ports => ports;
+
+    internal BksSession Mark => mark;
+
     public async Task<BksResult<TOut>> ExecuteAsync<TIn, TOut>(ExecutionRequest<TIn> request, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -95,9 +103,10 @@ internal sealed class CompleteExecution(
         return BksResult<Prepared<TIn, TOut>>.Success(new Prepared<TIn, TOut>(admission, context, row.Value, envelope, input, answer));
     }
 
-    private async Task<BksResult<CatalogEntry>> AuthorizeAndReadCatalogAsync<TIn>(ExecutionRequest<TIn> request, CancellationToken ct)
+    /// <summary>Autoriza a máscara do modo e lê a linha ativa do catálogo, com as recusas do modo.</summary>
+    internal async Task<BksResult<CatalogEntry>> AuthorizeAndReadCatalogAsync<TIn>(ExecutionRequest<TIn> request, CancellationToken ct)
     {
-        var authorized = await ports.Authorizer.AuthorizeAsync(request.Identity, request.Code, CompleteMask, ct).ConfigureAwait(false);
+        var authorized = await ports.Authorizer.AuthorizeAsync(request.Identity, request.Code, MaskOf(request.Mode), ct).ConfigureAwait(false);
         if (!authorized.IsSuccess || !authorized.Value)
         {
             TransactionTelemetry.TagRefusal(
@@ -115,14 +124,22 @@ internal sealed class CompleteExecution(
         return row.IsSuccess ? Admitted(request, row.Value!) : row;
     }
 
+    private static BksAction MaskOf(BksExecutionMode mode) => mode switch
+    {
+        BksExecutionMode.ConfirmPending => BksAction.Confirm,
+        BksExecutionMode.CancelPending => BksAction.Cancel,
+        _ => CompleteMask,
+    };
+
     private static BksResult<CatalogEntry> Admitted<TIn>(ExecutionRequest<TIn> request, CatalogEntry row)
     {
-        if (request.Mode == BksExecutionMode.Pending && !row.WritesLog)
+        if (request.Mode != BksExecutionMode.Complete && !row.WritesLog)
         {
             return BksResult<CatalogEntry>.Failure(TransactionErrors.PendingRequiresLog(request.Code));
         }
 
-        return row.UsesIdempotency && string.IsNullOrWhiteSpace(request.IdempotencyKey)
+        return request.Mode is BksExecutionMode.Complete or BksExecutionMode.Pending
+            && row.UsesIdempotency && string.IsNullOrWhiteSpace(request.IdempotencyKey)
             ? BksResult<CatalogEntry>.Failure(TransactionErrors.KeyRequired(request.Code))
             : BksResult<CatalogEntry>.Success(row);
     }
@@ -150,7 +167,8 @@ internal sealed class CompleteExecution(
     // Tempo esgotado deixa o desfecho em aberto: a chave fica em 1 para a apuração.
     private static bool IsTimeout<TOut>(BksResult<TOut> result) => result.Errors[0].Code == BksErrorCodes.SptTimeout;
 
-    private BksTransactionContext ContextOf<TIn>(ExecutionRequest<TIn> request, CatalogEntry row) => new()
+    /// <summary>O contexto da transação, montado uma vez depois do catálogo.</summary>
+    internal BksTransactionContext ContextOf<TIn>(ExecutionRequest<TIn> request, CatalogEntry row) => new()
     {
         TenantId = options.TenantId,
         UserId = request.Identity.Subject,
@@ -164,9 +182,11 @@ internal sealed class CompleteExecution(
         TraceId = Activity.Current?.TraceId.ToHexString(),
         SpanId = Activity.Current?.SpanId.ToHexString(),
         Mode = request.Mode,
+        TransactionSeqLogId = request.TransactionSeqLogId,
     };
 
-    private BksResult<TOut> Report<TOut>(Activity? activity, BksResult<TOut> result)
+    /// <summary>Devolve o sucesso como veio; na falha, acrescenta o par reportável e marca o span.</summary>
+    internal BksResult<TOut> Report<TOut>(Activity? activity, BksResult<TOut> result)
     {
         if (result.IsSuccess)
         {

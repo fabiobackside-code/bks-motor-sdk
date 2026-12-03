@@ -28,6 +28,12 @@ internal sealed class ActionGateway(
     /// <summary>Verdadeiro no modo pendente: o executor para depois do <c>Execute</c>.</summary>
     public bool StopsAfterExecute => context.Mode == BksExecutionMode.Pending;
 
+    /// <summary>A action da decisão: <c>Confirm</c> no modo de confirmar, <c>Cancel</c> nos demais.</summary>
+    public BksAction Decision => context.Mode == BksExecutionMode.ConfirmPending ? BksAction.Confirm : BksAction.Cancel;
+
+    /// <summary>Retoma a pendente: as actions seguintes levam o NSU dela.</summary>
+    public void Resume(long transactionSeqLogId) => ExecutedTransactionId = transactionSeqLogId;
+
     /// <summary>A causa do <c>Cancel</c> quando a chamada é cancelada entre o <c>Execute</c> e o <c>Confirm</c>.</summary>
     public BksError CancellationCause { get; } = TransactionErrors.CallCancelled();
 

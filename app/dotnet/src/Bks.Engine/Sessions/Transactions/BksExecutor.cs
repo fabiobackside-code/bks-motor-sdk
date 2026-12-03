@@ -16,4 +16,6 @@ public abstract class BksExecutor<TEnvelope, TOut>
     }
 
     internal abstract Task<BksResult<TOut>> RunAsync(TEnvelope envelope, BksActionMessage input, ActionGateway gateway, CancellationToken ct);
+
+    internal abstract Task<BksResult<TOut>> DecideAsync(TEnvelope envelope, TOut executed, ActionGateway gateway, CancellationToken ct);
 }

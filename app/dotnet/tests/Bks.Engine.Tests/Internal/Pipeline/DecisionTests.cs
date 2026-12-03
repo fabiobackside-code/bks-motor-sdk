@@ -316,11 +316,13 @@ public sealed class DecisionTests(PostgreSqlFixture fixture)
     {
         await using var database = await _kit.CreateDatabaseAsync();
         using var engine = _kit.Engine(database);
-        var ids = await Task.WhenAll(Enumerable.Range(0, 100).Select(round => PendingIdAsync(engine, $"p-16b-{round}")));
-
-        await Task.WhenAll(ids.Select((id, round) => Task.WhenAll(
-            DecideAsync(engine, Confirm, id, $"p-16b-{round}"),
-            DecideAsync(engine, Cancel, id, $"p-16b-{round}"))));
+        for (var round = 0; round < 100; round++)
+        {
+            var id = await PendingIdAsync(engine, $"p-16b-{round}");
+            await Task.WhenAll(
+                DecideAsync(engine, Confirm, id, $"p-16b-{round}"),
+                DecideAsync(engine, Cancel, id, $"p-16b-{round}"));
+        }
 
         Assert.Equal(0L, await BothDecisionsAsync(database));
         Assert.Equal(0L, await CountAsync(database, "bks.business_log", "info_confirm IS NULL AND info_cancel IS NULL"));

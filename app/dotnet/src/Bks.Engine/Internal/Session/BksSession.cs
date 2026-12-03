@@ -47,6 +47,18 @@ internal sealed class BksSession(SessionOpening opening) : IBksSession
     public Task<BksResult<TOut>> ExecutePendingAsync<TIn, TOut>(string code, TIn input, string? idempotencyKey, CancellationToken ct) =>
         ExecutionOf().ExecuteAsync<TIn, TOut>(RequestOf(code, input, idempotencyKey, BksExecutionMode.Pending), ct);
 
+    public Task<BksResult<TOut>> ConfirmPendingAsync<TOut>(BksPendingKey pending, string? idempotencyKey, CancellationToken ct) =>
+        DecisionOf().DecideAsync<TOut>(DecisionRequestOf(pending, idempotencyKey, BksExecutionMode.ConfirmPending), ct);
+
+    public Task<BksResult<TOut>> CancelPendingAsync<TOut>(BksPendingKey pending, string? idempotencyKey, CancellationToken ct) =>
+        DecisionOf().DecideAsync<TOut>(DecisionRequestOf(pending, idempotencyKey, BksExecutionMode.CancelPending), ct);
+
+    private ExecutionRequest<BksPendingKey> DecisionRequestOf(BksPendingKey pending, string? idempotencyKey, BksExecutionMode mode) =>
+        RequestOf(pending.TransactionCode, pending, idempotencyKey, mode) with { TransactionSeqLogId = pending.TransactionSeqLogId };
+
+    private DecisionExecution DecisionOf() =>
+        new(ExecutionOf(), opening.Scope.ServiceProvider.GetRequiredService<ITransactionLogReader>());
+
     private ExecutionRequest<TIn> RequestOf<TIn>(string code, TIn input, string? idempotencyKey, BksExecutionMode mode)
     {
         ArgumentNullException.ThrowIfNull(code);

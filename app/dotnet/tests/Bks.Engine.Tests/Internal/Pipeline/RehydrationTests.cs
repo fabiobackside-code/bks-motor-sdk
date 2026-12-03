@@ -65,7 +65,9 @@ public sealed class RehydrationTests(PostgreSqlFixture fixture)
 
         var result = await DecideAsync(engine, Confirm, id, "p-19", transactionCode);
 
-        PipelineTestKit.AssertFailure(result, type, code);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(type, result.Errors[0].Type);
+        Assert.Equal(code, result.Errors[0].Code);
         Assert.Empty(_kit.Calls.Spt);
         Assert.Equal("P,-", await LogStateAsync(database, id));
     }

@@ -22,4 +22,10 @@ public interface IBksSession : IAsyncDisposable
 
     /// <summary>Executa a transação do código e para antes do <c>Confirm</c>; exige código que grava log.</summary>
     Task<BksResult<TOut>> ExecutePendingAsync<TIn, TOut>(string code, TIn input, string? idempotencyKey, CancellationToken ct);
+
+    /// <summary>Confirma a pendente; o cabeçalho e a chave são os da execução, e a decisão repetida devolve o desfecho.</summary>
+    Task<BksResult<TOut>> ConfirmPendingAsync<TOut>(BksPendingKey pending, string? idempotencyKey, CancellationToken ct);
+
+    /// <summary>Cancela a pendente; o cabeçalho e a chave são os da execução, e a decisão repetida devolve o desfecho.</summary>
+    Task<BksResult<TOut>> CancelPendingAsync<TOut>(BksPendingKey pending, string? idempotencyKey, CancellationToken ct);
 }

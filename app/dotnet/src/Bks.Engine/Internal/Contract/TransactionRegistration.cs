@@ -28,11 +28,21 @@ internal interface ITransactionBinding<TIn, TOut>
         object executor, BksTransactionEnvelope<TOut> envelope, BksActionMessage input, ActionGateway gateway, CancellationToken ct);
 }
 
-/// <summary>O registro de um código com os tipos da transação e a fábrica do envelope.</summary>
+/// <summary>O registro visto só pela saída: reidrata o envelope da pendente e conduz a decisão.</summary>
+internal interface IDecisionBinding<TOut>
+{
+    BksTransactionEnvelope<TOut>? Rehydrate(BksEnvelopeSeed seed, BksRecordedExecution recorded);
+
+    Task<BksResult<TOut>> DecideAsync(object executor, BksTransactionEnvelope<TOut> envelope, TOut executed, ActionGateway gateway, CancellationToken ct);
+}
+
+/// <summary>O registro de um código com os tipos da transação e as fábricas do envelope.</summary>
 internal sealed record TransactionRegistration<TIn, TEnvelope, TOut>(
     string Code,
     Func<BksEnvelopeSeed, TIn, TEnvelope> Create,
-    Type ExecutorType) : ITransactionRegistration, ITransactionBinding<TIn, TOut>
+    Type ExecutorType,
+    Func<BksEnvelopeSeed, BksRecordedExecution, TEnvelope?>? RehydrateFrom = null)
+    : ITransactionRegistration, ITransactionBinding<TIn, TOut>, IDecisionBinding<TOut>
     where TEnvelope : BksTransactionEnvelope<TOut>
 {
     public Type InputType => typeof(TIn);
@@ -44,4 +54,11 @@ internal sealed record TransactionRegistration<TIn, TEnvelope, TOut>(
     public Task<BksResult<TOut>> RunAsync(
         object executor, BksTransactionEnvelope<TOut> envelope, BksActionMessage input, ActionGateway gateway, CancellationToken ct) =>
         ((BksExecutor<TEnvelope, TOut>)executor).RunAsync((TEnvelope)envelope, input, gateway, ct);
+
+    public BksTransactionEnvelope<TOut>? Rehydrate(BksEnvelopeSeed seed, BksRecordedExecution recorded) =>
+        RehydrateFrom is null ? Create(seed, recorded.ReadInput<TIn>()!) : RehydrateFrom(seed, recorded);
+
+    public Task<BksResult<TOut>> DecideAsync(
+        object executor, BksTransactionEnvelope<TOut> envelope, TOut executed, ActionGateway gateway, CancellationToken ct) =>
+        ((BksExecutor<TEnvelope, TOut>)executor).DecideAsync((TEnvelope)envelope, executed, gateway, ct);
 }

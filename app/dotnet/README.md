@@ -246,6 +246,34 @@ O contexto da transação, `BksTransactionContext`, é imutável e não traz ret
 log gera no `Execute` volta em `BksResult<T>.TransactionSeqLogId`. O campo de mesmo nome no contexto vem
 nulo na execução e, na decisão sobre uma pendente, traz o NSU do `BksPendingKey`.
 
+### Executar agora, decidir depois
+
+`ExecutePendingAsync` valida, aplica a regra e executa, e para antes do `Confirm`. O código precisa gravar
+log; sem `writes_log`, recusa com `Contract` `40011`. O sucesso traz a saída do `Execute` e o NSU, e com
+idempotência a chave fica aguardando decisão: o reenvio dela devolve a mesma saída.
+
+A decisão vem depois, pela mesma sessão ou por outra com o mesmo cabeçalho:
+
+```csharp
+var pending = new BksPendingKey(result.TransactionSeqLogId!.Value, "SAMPLE.NOTE");
+var confirmed = await session.ConfirmPendingAsync<NoteOutput>(pending, idempotencyKey, ct);
+var cancelled = await session.CancelPendingAsync<NoteOutput>(pending, idempotencyKey, ct);
+```
+
+| Situação | Resposta |
+|---|---|
+| pendente | confirma, ou cancela com a causa `Business` `60705` |
+| decisão repetida | o desfecho da primeira vez, sem chamar a `spt` |
+| cabeçalho diferente do da execução | `Business` `60700`, com o nome do campo |
+| sem pendente com esse NSU e código, ou cancelar a confirmada, ou confirmar a estornada | `Business` `60701` |
+| confirmar a cancelada | `Business` `60702` |
+| cancelar a estornada | `Business` `60703` |
+
+Para remontar o envelope, a decisão usa a fábrica do registro. Com
+`Envelope(create, rehydrate)`, chama `rehydrate` com a semente e um `BksRecordedExecution`, que lê a entrada e
+a saída gravadas no `Execute`; nulo recusa com `60704`. Sem `rehydrate`, chama `create` com a entrada
+gravada. A falha da decisão não compensa: a transação segue pendente, e pode ser decidida de novo.
+
 A autorização é a porta `IBksAuthorizer`: recebe a identidade, o código e a máscara de actions pedida, e
 devolve `BksResult<bool>`.
 

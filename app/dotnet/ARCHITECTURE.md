@@ -753,6 +753,45 @@ O gateway não envolve a action. O `Bind` devolve a chamada amarrada, a base a e
 `50201`. O teste `ExecutionPathTests` captura a pilha no runner e exige este mesmo caminho, com no
 máximo seis métodos do motor entre a sessão e o runner.
 
+### A decisão sobre a pendente é um núcleo à parte
+
+`ExecutePendingAsync` usa o mesmo caminho do `ExecuteAsync`: o modo viaja no pedido, e o executor para
+depois do `Execute`. As duas decisões, `ConfirmPendingAsync` e `CancelPendingAsync`, têm um núcleo
+próprio, `DecisionExecution`, em `Internal/Pipeline/`. Ele reaproveita do `CompleteExecution` a
+autorização, o catálogo, o contexto e o par reportável, e acrescenta o que só a decisão faz:
+
+1. lê a transação pela porta `ITransactionLogReader`, cujo adaptador chama a `bks.spx_recover_transaction`;
+2. recusa com `60701` a transação ausente e a de outro código, sem dizer qual dos dois casos houve, porque a
+   leitura já é feita só no tenant da sessão;
+3. compara o cabeçalho da sessão com o gravado, na ordem `UserId`, `DeviceId`, `Channel`,
+   `IdempotencyKey` e, quando a execução gravou um, `ApproverId`; a diferença recusa com `60700` nomeando a
+   propriedade, sem os valores;
+4. aplica a tabela de aceitação pelo `status` e pela marca `reversed_at`; o reenvio do desfecho sai do log,
+   sem chamar a `spt`;
+5. reidrata o envelope pela fábrica do registro, `rehydrate` ou `create` com a entrada gravada, e chama a
+   action pelo mesmo `ActionGateway`, retomado no NSU da pendente.
+
+As regras puras, sem porta nem efeito, ficam em `DecisionRules`, no mesmo arquivo. A decisão não compensa: a
+falha da action devolve o erro, e a transação segue pendente.
+
+Do `ConfirmPendingAsync` ao runner são, no máximo, sete métodos do motor:
+
+| Salto | Método |
+|---|---|
+| 1 | `DecisionExecution.DecideAsync` |
+| 2 | `DecisionExecution.RunAsync` |
+| 3 | `DecisionExecution.ActAsync` |
+| 4 | `TransactionRegistration.DecideAsync` |
+| 5 | `BksTransactionalExecutor.DecideAsync` |
+| 6 | `BksTransactionalExecutor.ConfirmAsync` ou `CancelAsync` |
+| 7 | `ActionGateway.Bind` |
+
+A leitura do log, o cabeçalho e a tabela rodam em sequência, e já retornaram quando a action começa. O
+teste `ExecutionPathTests` mede as três rotas novas, com teto de sete.
+
+> *Decisão: a etapa 1 do `Cancel` no log só acha a linha pendente, `status = 'P'`, como a do `Confirm`.
+> Duas decisões simultâneas gravam uma só, e a segunda recusa com `60701` (FEAT da 4c-1, regra 31).*
+
 ### A máscara e o `p_context` pelo catálogo
 
 A máscara, os estados e o `p_context` de cada chamada saem de um ponto só, `ActionMask.Compose`, em

@@ -155,7 +155,9 @@ A chamada sem transição, com a action `0` ou só com o bit de registro, não f
 registro que devolve `p_rows = 0` encerra a `spt` sem gravar. No `Execute`, é a chamada repetida, e ela
 devolve o desfecho, e não uma recusa. No `Confirm` e no `Cancel`, não há linha pendente a decidir: a
 transação já foi decidida, inclusive por outra decisão simultânea, e a `spt` recusa com `60701`, `Business`,
-"não há transação N pendente a decidir".
+"não há transação N pendente a decidir". A etapa 1 do `Cancel` na `bks.spx_log_transaction` só acha a linha
+em `P` sem marca, como a do `Confirm`: cancelar a confirmada não grava nada, e o estorno dela é pela
+`bks.spx_reverse_transaction`.
 
 O bloco com `EXCEPTION` envolve do registro da etapa 1 ao da etapa 2, e o `COMMIT` fica fora dele: o
 PostgreSQL não aceita `COMMIT` dentro de bloco com `EXCEPTION`. Por isso a `spt` é chamada por `CALL`,

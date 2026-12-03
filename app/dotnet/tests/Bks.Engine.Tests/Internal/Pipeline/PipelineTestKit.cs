@@ -56,6 +56,7 @@ internal static class PipelineTestKit
         services.AddSingleton<ICatalogReader>(new FakeCatalog(log, row ?? NoteRow()));
         services.AddSingleton<IIdempotencyStore>(new FakeKeyStore(log));
         services.AddSingleton<ISptRunner>(new FakeRunner(log));
+        services.AddSingleton<ITransactionLogReader>(new FakeLogReader());
         if (authorizer is not null)
         {
             services.AddSingleton(authorizer);
@@ -101,6 +102,15 @@ internal static class PipelineTestKit
         protected override Task<BksResult<NoteOutput>> ApplyRuleAsync(NoteEnvelope envelope, NoteOutput validation, CancellationToken ct) =>
             Task.FromResult(BksResult<NoteOutput>.Success(validation));
     }
+}
+
+/// <summary>O log com a transação 1 da nota pendente, gravada com o cabeçalho da convenção e sem chave.</summary>
+internal sealed class FakeLogReader : ITransactionLogReader
+{
+    public Task<BksResult<RecordedTransaction?>> ReadAsync(string tenantId, long transactionSeqLogId, CancellationToken ct) =>
+        Task.FromResult(BksResult<RecordedTransaction?>.Success(new RecordedTransaction(
+            transactionSeqLogId, PipelineTestKit.Note, "u-1", "dev-1", "wallet", null, null, false, false, null,
+            """{"input": {"text": "olá"}, "output": {"transactionSeqLogId": 1}}""", null, null)));
 }
 
 /// <summary>Quantas vezes cada porta dublada e a fábrica do envelope foram chamadas.</summary>

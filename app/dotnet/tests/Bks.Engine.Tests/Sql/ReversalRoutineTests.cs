@@ -49,7 +49,7 @@ public sealed class ReversalRoutineTests(PostgreSqlFixture fixture)
     {
         await using var connection = await _kit.CreateInstalledDatabaseAsync();
         var original = await ConfirmedAsync(connection, "k-1");
-        await LogAsync(connection, new LogCall(1, CancelRegister, "k-1", TransactionSeqLogId: original, Input: "{}"));
+        await SqlTestKit.ExecuteAsync(connection, $"UPDATE bks.business_log SET reversed_at = now() WHERE transaction_id = {original}");
         var reversal = await ExecuteStageOneAsync(connection, "k-2");
 
         await AssertRefusedAsync(connection, 60603, () => ReverseAsync(connection, original, reversal));

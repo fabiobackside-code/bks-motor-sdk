@@ -67,7 +67,7 @@ public static class BksEngineServiceCollectionExtensions
         var create = builder.Create ?? throw new BksCompositionException($"A transação {code} não declara o envelope.");
         var executor = builder.ExecutorType ?? throw new BksCompositionException($"A transação {code} não declara o executor.");
 
-        if (!RegistryOf(services).TryAdd(new TransactionRegistration<TIn, TEnvelope, TOut>(code, create, executor)))
+        if (!RegistryOf(services).TryAdd(new TransactionRegistration<TIn, TEnvelope, TOut>(code, create, executor, builder.Rehydrate)))
         {
             throw new BksCompositionException($"A transação {code} já foi registrada.");
         }
@@ -145,6 +145,7 @@ public static class BksEngineServiceCollectionExtensions
         services.TryAddScoped<ICatalogReader, PostgreSqlCatalogReader>();
         services.TryAddScoped<ISptRunner, PostgreSqlSptRunner>();
         services.TryAddScoped<IIdempotencyStore, PostgreSqlIdempotencyStore>();
+        services.TryAddScoped<ITransactionLogReader, PostgreSqlTransactionLogReader>();
     }
 
     private static IConnectionPolicy ConnectionPolicyOf(BksDatabase database) => database switch
