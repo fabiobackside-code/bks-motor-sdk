@@ -39,11 +39,11 @@ public sealed class PendingSurfaceTests
     }
 
     [Fact]
-    public void ExecutionMode_HasThePendingModes_WithCompleteAtZero()
+    public void ExecutionMode_HasThePendingAndReverseModes_WithCompleteAtZero()
     {
         var names = Enum.GetNames<BksExecutionMode>();
 
-        Assert.Equal(["CancelPending", "Complete", "ConfirmPending", "Pending"], names.Order());
+        Assert.Equal(["CancelPending", "Complete", "ConfirmPending", "Pending", "Reverse"], names.Order());
         Assert.Equal(0, (int)BksExecutionMode.Complete);
     }
 
