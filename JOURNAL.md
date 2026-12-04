@@ -7,6 +7,34 @@
 
 ---
 
+## 2026-12-04 · A 4c-2 especificada e na metade: recuperar, encerrar e estornar
+
+A entrevista fechou a 4c-2 no `ADR-062`. A recuperação acha a transação pelo NSU (número sequencial único) ou
+pela chave. A chave grava quem a abriu, e só esse usuário encerra a execução desconhecida. O estorno vira
+`ReverseAsync`, ligado por `.Reverses(code)`. A FEAT (especificação de feature), o TEST e as TASKs 130 a 143
+foram aprovados. As TASKs 130 a 135 rodaram na primeira tentativa: os renomes, a superfície, o SQL e os testes
+da recuperação. Suíte em `total: 846 · falhou: 22 · concluído com êxito: 824 · ignorados: 0`, os 22 previstos.
+Commits `bbf22db` a `8fee294`. Pausada antes da TASK-136, com uma decisão aberta: quem grava o `Cancel` que
+falhou na trilha.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 180 | 107.963 | 276.863 | 16.465.596 | 16.850.602 | US$ 13,7014 |
+| **TOTAL** | **180** | **107.963** | **276.863** | **16.465.596** | **16.850.602** | **US$ 13,7014** |
+
+Acumulado do processo: **1.228.529.101 tokens — US$ 910,9313**.
+
+### Modelos usados
+
+| Agente | Modelo | Invocações | Tokens |
+|---|---|---:|---:|
+| `bks:builder` | ? | 1 | 245.189 |
+
+Três agentes construtores fizeram os pares 131-132, 133-134 e 135; o script só registrou a última
+notificação.
+
 ## 2026-12-03 · A 4c-1 entregue: decidir depois
 
 A TASK-125 fez as duas decisões, `ConfirmPendingAsync` e `CancelPendingAsync`, num núcleo próprio,

@@ -3,56 +3,72 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-03, T-13 concluída: a 4c-1 entregue pelas TASKs 118 a 129; 786 testes
-> verdes
+> Última atualização: 2026-12-04, 4c-2 em andamento: TASKs 130 a 135 feitas, pausada antes da TASK-136
+> a pedido do autor
 
 ---
 
 ## Em uma frase
 
-**O motor conduz a transação inteira no PostgreSQL, com compensação, reenvio e, desde a 4c-1, a execução
-pendente com decisão posterior.** `ExecutePendingAsync` executa e para antes do `Confirm`;
-`ConfirmPendingAsync` e `CancelPendingAsync` decidem depois, pelo `BksPendingKey`, com o mesmo cabeçalho da
-execução, a tabela de aceitação, a reidratação do envelope e a decisão repetida como reenvio. A API de exemplo
-mostra o fluxo no pagamento da carteira, `WALLET.PAYMENT`. Faltam a 4c-2, a 4d, a telemetria e a publicação.
+**O motor conduz a transação inteira no PostgreSQL, com compensação, reenvio e a execução pendente com
+decisão posterior; a 4c-2, que traz a recuperação, o encerramento da chave presa e o estorno como
+operação do motor, está na metade.** O SQL da 4c-2 já está pronto, e os testes da recuperação estão
+escritos e em vermelho. Faltam as rotas `RecoverAsync`, `RecoverByKeyAsync`, `CloseUnknownAsync` e
+`ReverseAsync`, o exemplo, a documentação, e depois a 4d, a telemetria e a publicação.
 
 ---
 
 ## Fase atual
 
-**T-13 concluída: a 4c-1 inteira, TASKs 118 a 129. Build sem cache com `0 Aviso(s) · 0 Erro(s)` e
-`total: 786 · falhou: 0 · concluído com êxito: 786 · ignorados: 0`. Próxima: a T-12 da 4c-2.**
+**4c-2 especificada e aprovada em 2026-12-04 (FEAT, TEST e TASKs 130 a 143). Feitas as TASKs 130 a 135. A
+suíte está em `total: 846 · falhou: 22 · concluído com êxito: 824 · ignorados: 0`, e os 22 são o vermelho
+previsto da TASK-135, que a TASK-136 resolve. Próxima: a TASK-136.**
 
 | TASK | Entrega | Testes ao fim |
 |---|---|---|
-| 118 e 119 | a superfície do pendente: tipos, modos, `Envelope(create, rehydrate)` e as constantes | 726 · 0 |
-| 120 e 121 | o SQL: chave em 4 com `raw_data`, recuperação com as saídas, recusa `60701` na etapa 1 | 734 · 0 |
-| 122 e 123 | o modo pendente no núcleo e o reenvio da chave em 4 | 741 · 0 |
-| 129 | o NSU vira `TransactionSeqLogId` e entra no contexto (ADR-061) | 741 · 0 |
-| 124 | 43 testes das decisões, da reidratação e dos saltos | 784 · 42 previstas |
-| 125 | as duas decisões no núcleo `DecisionExecution`, a porta `ITransactionLogReader` e a etapa 1 do `Cancel` só na pendente; duas tentativas | 784 · 0 |
-| 126 | o pagamento pendente na API de exemplo, com `rehydrate`, as três rotas, o `.http` e o teste do cenário 24; duas tentativas | 786 · 0 |
-| 127 | a documentação: os sete códigos, o modo no núcleo e a chave em 4; guarda de escrita com `0 achado(s)` | 786 · 0 |
-| 128 | a validação e os status da FEAT, do TEST e do índice | 786 · 0 |
+| 130 | `BksPendingKey` vira `BksTransactionKey`, e `PendingModeRequiresLog`, `OperationRequiresLog` | 786 · 0 |
+| 131 | os testes da superfície nova: tipos, modo `Reverse`, `ReversalOf`, `.Reverses` e cinco códigos | 802 · 19 previstas |
+| 132 | os tipos, o modo, a ligação e as constantes `40012`, `40013` e `60706` a `60708` | 802 · 0 |
+| 133 | os testes do SQL: dono da chave, recuperação pela chave, guarda da etapa 1, NSU no contexto | 823 · 22 previstas |
+| 134 | o SQL: `user_id` e `device_id` na chave, `p_key_*` na recuperação, guarda e recusa `60708` | 823 · 0 |
+| 135 | 23 testes da recuperação, cenários 1 a 9 e bordas `E1` e `E2` | 846 · 22 previstas |
+
+Commits `bbf22db` (as especificações) e de `70d05d6` a `8fee294`. Todas as TASKs passaram na primeira
+tentativa, e não há `sessions/2026-12-04-loop.md`.
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | **v26**, rascunho, de 2026-12-03, com a 4c-1 fixada e o estado da entrega; o v25 em `docs/history/` |
-| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; T-00 a T-11 concluídas, T-12 e T-13 feitas para a 4c-1. A tabela do plano ainda marca T-08 a T-11 como pendentes |
+| CONTEXT | **v26**, rascunho, de 2026-12-03; defasado pela 4c-1 concluída e pela 4c-2 |
+| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; a tabela ainda marca T-08 a T-13 como pendentes |
 | PRD (documento de requisitos do produto) | **v14**, rascunho, de 2026-12-01, sobre o CONTEXT v22 |
-| FEATs das guardas, composição, esquema SQL, 4a e reenvio e cache | **concluídas**: TASKs 001 a 117 |
-| FEAT 4c-1, pendente e decisão | **concluída em 2026-12-03**: TASKs 118 a 129 |
-| FEAT 4c-2 | a especificar depois da 4c-1: recuperação pública, estorno e linha de log sem chave |
+| FEATs das guardas, composição, esquema SQL, 4a, reenvio e cache, e 4c-1 | **concluídas**: TASKs 001 a 129 |
+| FEAT 4c-2, `FEAT-recuperacao-estorno` | **aprovada em 2026-12-04**; TASKs 130 a 135 feitas, 136 a 143 pendentes |
 | FEATs 4d, telemetria, publicação e documentação | a especificar |
 
 ---
 
 ## O que trava
 
+### Decisão pendente: quem grava o `Cancel` que falhou na trilha
+
+A regra 11 da 4c-2 apura `CompensationFailed` quando o último passo da trilha é um `Cancel` que falhou.
+A TASK-135 rodou o caso real e mostrou que nada grava esse passo hoje: a trilha fica só com o passo do pedido
+da chave, e a transação fica igual à órfã em `P`, que deve sair como `Executed`. O teste do cenário 3 põe o
+passo à mão (ação `Cancel`, estado 1, código `50204`). A apuração da TASK-136 vai ler esse formato. Gravar o
+passo de verdade exige mudar o `ActionGateway` ou o template da `spt`, e a regra 44 da FEAT diz que o
+`ExecuteAsync` não muda. A escolha é do autor, antes ou durante a TASK-136.
+
+### Pendência para a TASK-141
+
+As `spt` da API de exemplo não ganharam a recusa `60708` na TASK-134. Sem ela, uma `spt` atrasada da
+carteira commitaria a reserva sem linha no log depois do encerramento da chave. A `930-spt_sample_note_read`
+não grava log e não precisa.
+
 ### Canônico defasado
 
-O `docs/canonical/CONTEXT.md` v26 é anterior ao fechamento da 4c-1: a FEAT, o TEST, o índice e as TASKs 125
-a 128 são mais novos que ele. Quem destrava é o `/bks:canonize`.
+O `docs/canonical/CONTEXT.md` v26 é anterior ao fechamento da 4c-1 e a toda a 4c-2: a
+`FEAT-pendente-decisao`, a `FEAT-recuperacao-estorno`, os dois TEST (especificações de teste), os dois
+índices, as TASKs 125 a 143 e o `ADR-062` são mais novos que ele. Quem destrava é o `/bks:canonize`.
 
 O autor pediu para concluir o motor antes de qualquer acerto de consistência de documentação. Os
 desalinhamentos conhecidos ficam registrados aqui, sem trabalho: o `CLAUDE.md` aponta para
@@ -100,17 +116,20 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 ## Próximo passo
 
-1. **T-12 da 4c-2:** `/bks:spec` da recuperação pública, do estorno e da linha de log sem chave.
-2. **`/bks:canonize`** para levar a 4c-1 concluída ao CONTEXT.
+1. **TASK-136 a TASK-143 pelo `/bks:loop`**, com o Docker Desktop aberto, decidindo antes da 136 quem grava o
+   `Cancel` que falhou na trilha.
+2. **`/bks:canonize`** para levar a 4c-1 e a 4c-2 ao CONTEXT.
 3. **T-14 e T-15:** 4d e telemetria; depois revisão, refatoração e publicação (T-16 a T-18).
 
 ## Decisões desta sessão
 
 | Decisão | Onde ficou |
 |---|---|
-| A etapa 1 do `Cancel` na `bks.spx_log_transaction` só acha a linha em `P` sem marca; cancelar a confirmada não grava nada, e o estorno dela é pela `bks.spx_reverse_transaction` | FEAT, regra 31; TASK-125; `ARCHITECTURE.md` e README do SQL |
-| A decisão é um núcleo próprio, `DecisionExecution`, e não `PendingDecision`: o teste de saltos pede o prefixo `Decision` | TASK-125, desvios |
-| O pagamento do exemplo grava como entrada a `PaymentOrder`, e o `rehydrate` a lê na decisão | TASK-126; README do exemplo |
+| Recuperação pelo NSU ou pela chave, com a autorização do código; data contábil, agência e posto fora da identidade | `ADR-062`, item 1; FEAT 4c-2, regras 1 a 17 |
+| A chave grava quem a abriu; o encerramento da execução desconhecida exige o mesmo usuário, dispositivo e canal; a `spt` atrasada não grava | `ADR-062`, item 2; FEAT 4c-2, regras 18 a 24 |
+| O estorno é `ReverseAsync`, só no modo completo, ligado por `.Reverses(code)`, com o NSU da original no `p_context` e sem o cabeçalho da original | `ADR-062`, item 3; FEAT 4c-2, regras 25 a 35 |
+| `BksTransactionKey` e `OperationRequiresLog` no lugar dos nomes da 4c-1 | `ADR-062`, item 4; TASK-130 |
+| A etapa 1 do `Execute` só recusa a chave que existe e não está em andamento; a chave ausente insere como antes | TASK-134, desvios |
 
 ## O que o motor é, em resumo
 
@@ -201,7 +220,8 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | `ADR-058` | os nomes públicos da mensagem e da semente ficam; o `From` passa a ser genérico |
 | `ADR-059` | os códigos de erro do motor viram constantes públicas antes do 1.0.0 |
 | `ADR-060` | a chave e a trilha não têm chave estrangeira; quem limpa remove as duas juntas |
-| `ADR-061` | o NSU do log se chama `TransactionSeqLogId` e viaja no contexto na decisão; completa o ADR-053 |
+| `ADR-061` | o NSU do log se chama `TransactionSeqLogId` e viaja no contexto na decisão; completa o ADR-053 — o `BksPendingKey` renomeado pelo `ADR-062` |
+| **`ADR-062`** | **recuperação, encerramento da chave presa e estorno como operações do motor** |
 
 ---
 
@@ -217,8 +237,8 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | Documentos normativos | `docs/canonical/PACOTES.md` (sem o cache distribuído; DI, `Npgsql` e `Testcontainers.PostgreSql` com versão) e `docs/canonical/VOCABULARIO.md` (34 tipos, 28 `entregue`) |
 | Código | `app/dotnet/` — solution, API de exemplo em `samples/Bks.Engine.Sample.Api/`, `Bks.Engine` com a composição em `Hosting/` e `Diagnostics/`, o resultado em `Sessions/Results/`, a sessão em `Sessions/`, as portas em `Extensibility/`, a abertura em `Internal/Session/`, as portas internas em `Internal/Ports/` e a política do PostgreSQL em `Internal/Database/PostgreSql/`, e `Internal/` no layout do 3.0.0; `Bks.Engine.Tests` com o leitor de documentos, as guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, baseline de pacotes, orçamento de comentário e vocabulário |
 | Scripts SQL | `app/sql/postgresql/` — `tables/`, `functions/`, `procedures/`, `version/`, `verify/`, `templates/`, `samples/` e `migrations/` vazia; o roteiro em `app/sql/README.md` |
-| Tasks | `specs/tasks/TASK-001` a `TASK-129`; 001 a 124 e 129 concluídas; índices da 4a em `INDEX-transacao-executor.md` e `INDEX-correcoes-4a.md`, e do reenvio e cache em `INDEX-idempotencia-replay-cache.md` |
-| Decisões | `decisions/ADR-001.md` a `ADR-061.md` |
+| Tasks | `specs/tasks/TASK-001` a `TASK-143`; 001 a 135 concluídas; índices da 4a em `INDEX-transacao-executor.md` e `INDEX-correcoes-4a.md`, do reenvio e cache em `INDEX-idempotencia-replay-cache.md`, da 4c-1 em `INDEX-pendente-decisao.md` e da 4c-2 em `INDEX-recuperacao-estorno.md` |
+| Decisões | `decisions/ADR-001.md` a `ADR-062.md` |
 | Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
 | Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-12-02.md` |
 | Pareceres de manutenibilidade | `outputs/maintainability/`, de 2026-11-24 e de 2026-12-01, e o `backlog-1.0.0.md`; critério em `docs/prompts/prompt-maintainability-2026-12-01.md`, e os scripts de medição em `docs/prompts/maintainability-tools/` |
