@@ -76,6 +76,73 @@ public sealed class RecoveryTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
+    public async Task SpxRecoverTransaction_ByKeyWithoutLogRow_ReturnsTheKeyStateOwnerAndAge_AndWritesNothing()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        await WriteKeyAsync(connection, "k-1", 1, userId: "u-1", deviceId: "dev-1");
+        await AgeKeyAsync(connection, "k-1", 45);
+        var before = await SnapshotAsync(connection);
+
+        var row = await RecoverAsync(connection, null, "k-1");
+
+        Assert.Equal(false, row["p_found"]);
+        Assert.Equal("k-1", row["p_idempotency_key"]);
+        Assert.Equal(Channel, row["p_channel"]);
+        Assert.Equal((short)1, row["p_key_status"]);
+        Assert.Equal("u-1", row["p_key_user_id"]);
+        Assert.Equal("dev-1", row["p_key_device_id"]);
+        Assert.InRange(Assert.IsType<long>(row["p_key_age_seconds"]), 45, 120);
+        Assert.Null(row["p_user_id"]);
+        Assert.Equal(before, await SnapshotAsync(connection));
+    }
+
+    [Fact]
+    public async Task SpxRecoverTransaction_ByKeyWithoutLogRow_ReportsAFailedKey()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        await WriteKeyAsync(connection, "k-1", 1, userId: "u-1", deviceId: "dev-1");
+        await WriteKeyAsync(connection, "k-1", 3, error: """{"code": 60150}""");
+
+        var row = await RecoverAsync(connection, null, "k-1");
+
+        Assert.Equal(false, row["p_found"]);
+        Assert.Equal((short)3, row["p_key_status"]);
+        Assert.Equal("u-1", row["p_key_user_id"]);
+        Assert.Equal("dev-1", row["p_key_device_id"]);
+    }
+
+    [Fact]
+    public async Task SpxRecoverTransaction_WithoutKeyAndWithoutLogRow_ReturnsNoKeyState()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+
+        var row = await RecoverAsync(connection, null, "k-none");
+
+        Assert.Equal(false, row["p_found"]);
+        Assert.Null(row["p_key_status"]);
+        Assert.Null(row["p_key_user_id"]);
+        Assert.Null(row["p_key_device_id"]);
+        Assert.Null(row["p_key_age_seconds"]);
+    }
+
+    [Fact]
+    public async Task SpxRecoverTransaction_WithTheLogRow_ReturnsTheKeyOwnerAndAgeToo()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        await WriteKeyAsync(connection, "k-1", 1, userId: "u-1", deviceId: "dev-1");
+        var id = await ExecuteStageOneAsync(connection, "k-1");
+        await AgeKeyAsync(connection, "k-1", 30);
+
+        var row = await RecoverAsync(connection, id);
+
+        Assert.Equal(true, row["p_found"]);
+        Assert.Equal((short)1, row["p_key_status"]);
+        Assert.Equal("u-1", row["p_key_user_id"]);
+        Assert.Equal("dev-1", row["p_key_device_id"]);
+        Assert.InRange(Assert.IsType<long>(row["p_key_age_seconds"]), 30, 120);
+    }
+
+    [Fact]
     public async Task FcnIdempotencyAttempt_ReturnsTheTrailInOrder_AndNothingForAKeyWithoutTrail()
     {
         await using var connection = await _kit.CreateInstalledDatabaseAsync();

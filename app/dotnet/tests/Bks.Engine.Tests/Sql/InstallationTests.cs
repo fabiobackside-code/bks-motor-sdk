@@ -34,6 +34,37 @@ public sealed class InstallationTests(PostgreSqlFixture fixture)
         Assert.Equal(kind, await KindOfAsync(connection, name));
     }
 
+    [Theory]
+    [InlineData("user_id")]
+    [InlineData("device_id")]
+    public async Task Install_GivesTheKeyTheOwnerColumns_AsCommentedText(string column)
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+
+        Assert.Equal("text|t", await SqlTestKit.ScalarAsync<string>(connection, $"""
+            SELECT c.data_type || '|' || (col_description('bks.idempotency'::regclass, c.ordinal_position) IS NOT NULL)::text::char
+            FROM information_schema.columns AS c
+            WHERE c.table_schema = 'bks' AND c.table_name = 'idempotency' AND c.column_name = '{column}'
+            """));
+    }
+
+    [Fact]
+    public async Task Install_RecoveryReadsTheKeyOwnerAndAge_AndTheSpxIdempotencyTakesThem()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+
+        Assert.Equal("p_key_status,p_key_user_id,p_key_device_id,p_key_age_seconds", await SqlTestKit.ScalarAsync<string>(connection, """
+            SELECT string_agg(name, ',' ORDER BY ord)
+            FROM pg_proc AS p, unnest(p.proargnames) WITH ORDINALITY AS a(name, ord)
+            WHERE p.pronamespace = 'bks'::regnamespace AND p.proname = 'spx_recover_transaction' AND name LIKE 'p\_key\_%'
+            """));
+        Assert.Equal("p_user_id,p_device_id", await SqlTestKit.ScalarAsync<string>(connection, """
+            SELECT string_agg(name, ',' ORDER BY ord)
+            FROM pg_proc AS p, unnest(p.proargnames) WITH ORDINALITY AS a(name, ord)
+            WHERE p.pronamespace = 'bks'::regnamespace AND p.proname = 'spx_idempotency' AND name IN ('p_user_id', 'p_device_id')
+            """));
+    }
+
     [Fact]
     public async Task Install_WritesVersion100()
     {

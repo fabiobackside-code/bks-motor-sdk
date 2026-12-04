@@ -229,6 +229,73 @@ public sealed class LogRoutineTests(PostgreSqlFixture fixture)
             "SELECT count(*) FROM bks.business_log WHERE tenant_id = 'acme' AND channel = 'wallet' AND idempotency_key IS NULL"));
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task Execute_StageOne_WithAConcludedKey_InsertsNothing_AndReturnsRowsZero(short concluded)
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        await WriteKeyAsync(connection, "k-1", 1);
+        await WriteKeyAsync(connection, "k-1", concluded, rawData: concluded == 2 ? Output : null, error: concluded == 3 ? """{"code": 60708}""" : null);
+        var before = await SnapshotAsync(connection);
+
+        var row = await LogAsync(connection, new LogCall(1, ExecuteRegister, "k-1", Input: "{}", ReferenceDate: ReferenceDate));
+
+        Assert.Equal(0, row["p_rows"]);
+        Assert.Equal(0L, await ScalarAsync<long>(connection, "SELECT count(*) FROM bks.business_log"));
+        Assert.Equal(before, await SnapshotAsync(connection));
+    }
+
+    [Fact]
+    public async Task Execute_StageOne_WithAPendingKey_Inserts_AsToday()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        await WriteKeyAsync(connection, "k-1", 1);
+
+        var row = await LogAsync(connection, new LogCall(1, ExecuteRegister, "k-1", Input: "{}", ReferenceDate: ReferenceDate));
+
+        Assert.Equal(1, row["p_rows"]);
+        Assert.Equal(1L, await ScalarAsync<long>(connection, "SELECT count(*) FROM bks.business_log WHERE idempotency_key = 'k-1'"));
+    }
+
+    [Fact]
+    public async Task Execute_StageOne_WithoutKey_Inserts_AsToday()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+
+        var row = await LogAsync(connection, new LogCall(1, ExecuteRegister, null, Input: "{}", ReferenceDate: ReferenceDate));
+
+        Assert.Equal(1, row["p_rows"]);
+        Assert.Equal(1L, await ScalarAsync<long>(connection, "SELECT count(*) FROM bks.business_log"));
+    }
+
+    [Fact]
+    public async Task Execute_StageOne_WaitsForAKeyBeingConcluded_AndThenInsertsNothing()
+    {
+        await using var closer = await _kit.CreateInstalledDatabaseAsync();
+        await WriteKeyAsync(closer, "k-1", 1);
+        await using var late = await OpenSecondAsync(closer);
+        await SqlTestKit.ExecuteAsync(closer, "BEGIN");
+        await WriteKeyAsync(closer, "k-1", 3, error: """{"code": 60708}""");
+
+        var stageOne = LogAsync(late, new LogCall(1, ExecuteRegister, "k-1", Input: "{}", ReferenceDate: ReferenceDate));
+        var finishedEarly = await Task.WhenAny(stageOne, Task.Delay(1500, TestContext.Current.CancellationToken)) == stageOne;
+        await SqlTestKit.ExecuteAsync(closer, "COMMIT");
+        var row = await stageOne.WaitAsync(System.TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
+        Assert.False(finishedEarly, "a etapa 1 não esperou o lock da chave");
+        Assert.Equal(0, row["p_rows"]);
+        Assert.Equal(0L, await ScalarAsync<long>(closer, "SELECT count(*) FROM bks.business_log"));
+    }
+
+    private async Task<NpgsqlConnection> OpenSecondAsync(NpgsqlConnection first)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(fixture.ServerConnectionString) { Database = first.Database, Pooling = false };
+        var second = new NpgsqlConnection(builder.ConnectionString);
+        await second.OpenAsync(TestContext.Current.CancellationToken);
+        return second;
+    }
+
     private static async Task<long> PendingWithoutKeyAsync(NpgsqlConnection connection)
     {
         var row = await LogAsync(connection, new LogCall(1, ExecuteRegister, null, Input: "{}", ReferenceDate: ReferenceDate));

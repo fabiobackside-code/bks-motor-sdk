@@ -19,14 +19,15 @@ public sealed class SampleReversalTests(PostgreSqlFixture fixture)
         var original = await SampleNoteTests.ConfirmedNoteAsync(connection, "k-1");
         await WriteKeyAsync(connection, "k-2", 1);
 
-        var executed = await SptAsync(connection, Reversal, ExecuteRegister, "k-2", $$"""{"original_transaction_id": {{original}}}""");
+        var context = ContextOf(original);
+        var executed = await SptAsync(connection, Reversal, ExecuteRegister, "k-2", "{}", context: context);
 
         Assert.Equal(0, executed["p_status"]);
         var reversal = (long)executed["p_transaction_id"]!;
         Assert.Equal($"P|f|{original}", await RowAsync(connection, reversal, "reversal_of"));
         Assert.Equal($"C|t|{reversal}", await RowAsync(connection, original, "reversal_transaction_id"));
 
-        var cancelled = await SptAsync(connection, Reversal, CancelRegister, "k-2", $$"""{"original_transaction_id": {{original}}}""", reversal);
+        var cancelled = await SptAsync(connection, Reversal, CancelRegister, "k-2", "{}", reversal, context);
 
         Assert.Equal(0, cancelled["p_status"]);
         Assert.Equal("C|f|", await RowAsync(connection, original, "reversal_transaction_id"));
@@ -41,15 +42,18 @@ public sealed class SampleReversalTests(PostgreSqlFixture fixture)
         await using var connection = await _kit.CreateInstalledDatabaseAsync(withSamples: true);
         var original = await SampleNoteTests.ConfirmedNoteAsync(connection, "k-95-0");
         await WriteKeyAsync(connection, "k-95-920", 1);
-        var payload = $$"""{"original_transaction_id": {{original}}{{error}}}""";
-        var executed = await SptAsync(connection, Reversal, ExecuteRegister, "k-95-920", payload);
+        var payload = $$"""{"compensation": true{{error}}}""";
+        var context = ContextOf(original);
+        var executed = await SptAsync(connection, Reversal, ExecuteRegister, "k-95-920", payload, context: context);
 
-        var cancelled = await SptAsync(connection, Reversal, CancelRegister, "k-95-920", payload, (long)executed["p_transaction_id"]!);
+        var cancelled = await SptAsync(connection, Reversal, CancelRegister, "k-95-920", payload, (long)executed["p_transaction_id"]!, context);
 
         Assert.Equal(0, cancelled["p_status"]);
         Assert.Equal("3|" + code, await SqlTestKit.ScalarAsync<string>(connection,
             "SELECT status || '|' || (error ->> 'code') FROM bks.idempotency WHERE idempotency_key = 'k-95-920'"));
     }
+
+    private static string ContextOf(long original) => $$"""{"reversal_of": {{original}}}""";
 
     private static Task<string> RowAsync(NpgsqlConnection connection, long id, string link) =>
         SqlTestKit.ScalarAsync<string>(connection, $"""

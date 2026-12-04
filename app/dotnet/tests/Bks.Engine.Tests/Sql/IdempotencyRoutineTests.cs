@@ -91,6 +91,35 @@ public sealed class IdempotencyRoutineTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
+    public async Task SpxIdempotency_RecordsWhoOpenedTheKey_AndLaterWritesDoNotChangeIt()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+
+        await WriteKeyAsync(connection, Tenant, 1, userId: "u-1", deviceId: "dev-1");
+
+        Assert.Equal("u-1|dev-1", await OwnerAsync(connection));
+
+        await WriteKeyAsync(connection, Tenant, 4, rawData: """{"transaction_id": 10}""", transactionId: 10, userId: "u-2", deviceId: "dev-2");
+        await WriteKeyAsync(connection, Tenant, 2, rawData: """{"note": 1}""", userId: "u-3", deviceId: "dev-3");
+
+        Assert.Equal("u-1|dev-1", await OwnerAsync(connection));
+    }
+
+    [Fact]
+    public async Task SpxIdempotency_RequestOnAnExistingKey_DoesNotReplaceTheOwner()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        await WriteKeyAsync(connection, Tenant, 1, userId: "u-1", deviceId: "dev-1");
+
+        await WriteKeyAsync(connection, Tenant, 1, userId: "u-2", deviceId: "dev-2");
+
+        Assert.Equal("u-1|dev-1", await OwnerAsync(connection));
+    }
+
+    private static Task<string> OwnerAsync(NpgsqlConnection connection) => ScalarAsync<string>(connection,
+        "SELECT coalesce(user_id, '-') || '|' || coalesce(device_id, '-') FROM bks.idempotency WHERE tenant_id = 'acme'");
+
+    [Fact]
     public async Task SpxIdempotency_ThrowsOnConcludedKey_AndChangesNothing()
     {
         await using var connection = await _kit.CreateInstalledDatabaseAsync();
@@ -172,14 +201,22 @@ public sealed class IdempotencyRoutineTests(PostgreSqlFixture fixture)
         """);
 
     private static async Task WriteKeyAsync(
-        NpgsqlConnection connection, string tenant, short status, string? rawData = null, string? error = null, long? transactionId = null)
+        NpgsqlConnection connection, string tenant, short status, string? rawData = null, string? error = null,
+        long? transactionId = null, string? userId = null, string? deviceId = null)
     {
-        await using var command = new NpgsqlCommand("""
+        var owner = userId is null && deviceId is null ? string.Empty : ", p_user_id => @user_id, p_device_id => @device_id";
+        await using var command = new NpgsqlCommand($"""
             CALL bks.spx_idempotency(
                 p_tenant_id => @tenant, p_channel => @channel, p_idempotency_key => @key,
                 p_transaction_code => @code, p_action => @action, p_status => @status,
-                p_transaction_id => @transaction_id, p_raw_data => @raw_data, p_error => @error)
+                p_transaction_id => @transaction_id, p_raw_data => @raw_data, p_error => @error{owner})
             """, connection);
+        if (owner.Length > 0)
+        {
+            command.Parameters.AddWithValue("user_id", NpgsqlDbType.Text, (object?)userId ?? System.DBNull.Value);
+            command.Parameters.AddWithValue("device_id", NpgsqlDbType.Text, (object?)deviceId ?? System.DBNull.Value);
+        }
+
         command.Parameters.AddWithValue("tenant", tenant);
         command.Parameters.AddWithValue("channel", Channel);
         command.Parameters.AddWithValue("key", Key);

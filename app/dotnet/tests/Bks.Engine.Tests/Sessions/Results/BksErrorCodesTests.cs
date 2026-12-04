@@ -113,6 +113,7 @@ public sealed class BksErrorCodesTests
     {
         { "SptUnexpectedFailure", "templates/spt_template.sql" },
         { "SptCalledWithoutLog", "templates/spt_template.sql" },
+        { "ExecutionClosed", "templates/spt_template.sql" },
         { "ReversalOriginalNotFound", "procedures/230-spx_reverse_transaction.sql" },
         { "ReversalOriginalIsReversal", "procedures/230-spx_reverse_transaction.sql" },
         { "ReversalOriginalNotConfirmed", "procedures/230-spx_reverse_transaction.sql" },

@@ -235,26 +235,87 @@ public sealed class SptStageOneRefusalTests(PostgreSqlFixture fixture)
         await using var connection = await _kit.CreateInstalledDatabaseAsync(withSamples: true);
         var original = await SampleNoteTests.ConfirmedNoteAsync(connection, "k-1");
         await SqlRoutines.WriteKeyAsync(connection, "k-2", 1);
-        var payload = $$"""{"original_transaction_id": {{original}}}""";
-        var executed = await SqlRoutines.SptAsync(connection, Reversal, SqlRoutines.ExecuteRegister, "k-2", payload);
+        var context = $$"""{"reversal_of": {{original}}}""";
+        var executed = await SqlRoutines.SptAsync(connection, Reversal, SqlRoutines.ExecuteRegister, "k-2", "{}", context: context);
         var reversal = Assert.IsType<long>(executed["p_transaction_id"]);
-        Assert.Equal(0, (await SqlRoutines.SptAsync(connection, Reversal, decision, "k-2", payload, reversal))["p_status"]);
+        Assert.Equal(0, (await SqlRoutines.SptAsync(connection, Reversal, decision, "k-2", "{}", reversal, context))["p_status"]);
 
-        await AssertRefusedAsync(connection, Reversal, decision, "k-2", payload, reversal);
+        await AssertRefusedAsync(connection, Reversal, decision, "k-2", "{}", reversal, context);
     }
 
     private static async Task AssertRefusedAsync(
-        NpgsqlConnection connection, string spt, short decision, string key, string payload, long id)
+        NpgsqlConnection connection, string spt, short decision, string key, string payload, long id, string? context = null)
     {
         var before = await SqlRoutines.SnapshotAsync(connection);
 
-        var again = await SqlRoutines.SptAsync(connection, spt, decision, key, payload, id);
+        var again = await SqlRoutines.SptAsync(connection, spt, decision, key, payload, id, context);
 
-        Assert.Equal(60701, again["p_status"]);
-        using var error = JsonDocument.Parse(Assert.IsType<string>(again["p_error"]));
-        Assert.Equal("Business", error.RootElement.GetProperty("type").GetString());
-        Assert.Equal(60701, error.RootElement.GetProperty("code").GetInt32());
-        Assert.Null(again["p_payload_out"]);
+        AssertRefusal(again, 60701);
         Assert.Equal(before, await SqlRoutines.SnapshotAsync(connection));
+    }
+
+    internal static void AssertRefusal(IReadOnlyDictionary<string, object?> result, int code)
+    {
+        Assert.Equal(code, result["p_status"]);
+        using var error = JsonDocument.Parse(Assert.IsType<string>(result["p_error"]));
+        Assert.Equal("Business", error.RootElement.GetProperty("type").GetString());
+        Assert.Equal(code, error.RootElement.GetProperty("code").GetInt32());
+        Assert.Null(result["p_payload_out"]);
+    }
+}
+
+[Collection(PostgreSqlCollection.Name)]
+public sealed class SptLateExecuteRefusalTests(PostgreSqlFixture fixture)
+{
+    private const string Note = "bks_sample.spt_sample_note";
+    private const string Reversal = "bks_sample.spt_sample_note_reversal";
+    private const string ClosedKey = """{"type": "Business", "code": 60708, "message": "m", "source": "s"}""";
+
+    private readonly SqlTestKit _kit = new(fixture);
+
+    public static TheoryData<string> Spts => new() { SqlRoutines.TemplateSpt, Note, Reversal };
+
+    [Theory]
+    [MemberData(nameof(Spts))]
+    public async Task Execute_WithAKeyAlreadyClosed_Refuses60708_AndWritesNothing(string spt)
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync(withSamples: true);
+        await SqlRoutines.InstallTemplateAsync(connection);
+        var context = await ContextAsync(connection, spt);
+        await SqlRoutines.WriteKeyAsync(connection, "r-13", 1);
+        await SqlRoutines.WriteKeyAsync(connection, "r-13", 3, error: ClosedKey);
+        var before = await SqlRoutines.SnapshotAsync(connection);
+
+        var late = await SqlRoutines.SptAsync(connection, spt, SqlRoutines.ExecuteRegister, "r-13", SampleNoteTests.Hello, context: context);
+
+        SptStageOneRefusalTests.AssertRefusal(late, 60708);
+        Assert.Equal(0L, await SqlTestKit.ScalarAsync<long>(connection, "SELECT count(*) FROM bks.business_log WHERE idempotency_key = 'r-13'"));
+        Assert.Equal(before, await SqlRoutines.SnapshotAsync(connection));
+    }
+
+    [Theory]
+    [MemberData(nameof(Spts))]
+    public async Task Execute_WithAKeyStillInProgress_InsertsTheRow_AsToday(string spt)
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync(withSamples: true);
+        await SqlRoutines.InstallTemplateAsync(connection);
+        var context = await ContextAsync(connection, spt);
+        await SqlRoutines.WriteKeyAsync(connection, "r-13", 1);
+
+        var executed = await SqlRoutines.SptAsync(connection, spt, SqlRoutines.ExecuteRegister, "r-13", SampleNoteTests.Hello, context: context);
+
+        Assert.Equal(0, executed["p_status"]);
+        Assert.Equal(1L, await SqlTestKit.ScalarAsync<long>(connection, "SELECT count(*) FROM bks.business_log WHERE idempotency_key = 'r-13'"));
+    }
+
+    private static async Task<string?> ContextAsync(NpgsqlConnection connection, string spt)
+    {
+        if (spt != Reversal)
+        {
+            return null;
+        }
+
+        var original = await SampleNoteTests.ConfirmedNoteAsync(connection, "k-0");
+        return $$"""{"reversal_of": {{original}}}""";
     }
 }

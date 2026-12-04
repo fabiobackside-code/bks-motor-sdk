@@ -153,17 +153,24 @@ internal static class SqlRoutines
         return await ReadRowAsync(command);
     }
 
-    /// <summary>Uma chamada a <c>bks.spx_idempotency</c> com a chave do cenário.</summary>
+    /// <summary>Uma chamada a <c>bks.spx_idempotency</c> com a chave do cenário; usuário e dispositivo só vão quando pedidos.</summary>
     public static async Task WriteKeyAsync(
         NpgsqlConnection connection, string key, short status, short action = Execute, long? transactionId = null,
-        string? rawData = null, string? error = null, string? channel = Channel)
+        string? rawData = null, string? error = null, string? channel = Channel, string? userId = null, string? deviceId = null)
     {
-        await using var command = new NpgsqlCommand("""
+        var owner = userId is null && deviceId is null ? string.Empty : ", p_user_id => @user_id, p_device_id => @device_id";
+        await using var command = new NpgsqlCommand($"""
             CALL bks.spx_idempotency(
                 p_tenant_id => @tenant, p_channel => @channel, p_idempotency_key => @key,
                 p_transaction_code => @code, p_action => @action, p_status => @status,
-                p_transaction_id => @transaction_id, p_raw_data => @raw_data, p_error => @error)
+                p_transaction_id => @transaction_id, p_raw_data => @raw_data, p_error => @error{owner})
             """, connection);
+        if (owner.Length > 0)
+        {
+            command.Parameters.AddWithValue("user_id", NpgsqlDbType.Text, (object?)userId ?? DBNull.Value);
+            command.Parameters.AddWithValue("device_id", NpgsqlDbType.Text, (object?)deviceId ?? DBNull.Value);
+        }
+
         command.Parameters.AddWithValue("tenant", NpgsqlDbType.Text, Tenant);
         command.Parameters.AddWithValue("channel", NpgsqlDbType.Text, (object?)channel ?? DBNull.Value);
         command.Parameters.AddWithValue("key", NpgsqlDbType.Text, key);
@@ -175,6 +182,12 @@ internal static class SqlRoutines
         command.Parameters.AddWithValue("error", NpgsqlDbType.Jsonb, (object?)error ?? DBNull.Value);
         await command.ExecuteNonQueryAsync();
     }
+
+    /// <summary>Recua o <c>created_at</c> da chave pelos segundos pedidos, para envelhecê-la.</summary>
+    public static Task AgeKeyAsync(NpgsqlConnection connection, string key, int seconds) =>
+        SqlTestKit.ExecuteAsync(connection, $"""
+            UPDATE bks.idempotency SET created_at = now() - interval '{seconds} seconds' WHERE idempotency_key = '{key}'
+            """);
 
     private static async Task<IReadOnlyDictionary<string, object?>> ReadRowAsync(NpgsqlCommand command)
     {
