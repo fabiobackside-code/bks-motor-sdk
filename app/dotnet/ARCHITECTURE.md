@@ -1003,8 +1003,15 @@ nada, é o `output` que o `Execute` gravou no log. Ele sai do próprio log, sem 
 parâmetro a mais abriria espaço para o log e a chave divergirem.
 
 A recuperação lê pela `bks.spx_recover_transaction`, pelo id ou pela chave, e devolve o cabeçalho, o
-status, a marca de estorno, o `info_execute` e o estado da chave. Os passos vêm da trilha, pela
-`bks.fcn_idempotency_attempt`, só com metadados.
+status, a marca de estorno, o `info_execute` e o estado da chave. Pela chave, ela acha a execução mesmo
+sem linha no log, e devolve o usuário e o dispositivo que abriram a chave e a idade dela em segundos,
+medida pelo relógio do banco. Os passos vêm da trilha, pela `bks.fcn_idempotency_attempt`, só com
+metadados.
+
+A `bks.spx_idempotency` grava o usuário e o dispositivo só quando a chave nasce. A etapa 1 do `Execute` na
+`bks.spx_log_transaction` lê a chave sob lock compartilhado e só insere a linha com a chave em andamento
+ou ausente. Com a chave concluída ela devolve `p_rows` 0, e a `spt` recusa com `60708`: a execução já foi
+encerrada, e a `spt` atrasada não grava.
 
 ### A marca de estorno
 

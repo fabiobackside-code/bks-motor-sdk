@@ -12,7 +12,7 @@ relacionada: [ADR-049, ADR-051, ADR-053, ADR-054]
 **Método semântico alvo:** Apply — esquema SQL
 **Agente:** implementador
 **Dependências:** TASK-133
-**Status:** Pendente
+**Status:** Concluída em 2026-12-04
 
 ---
 
@@ -52,10 +52,34 @@ Os testes da TASK-133 passam; a suíte inteira fica verde, e a instalação limp
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 9 e 13, no SQL; 21
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 9 e 13, no SQL; 21
+- [x] Os testes que já existiam seguem verdes
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
+
+## Resultado
+
+Primeira tentativa. A chave ganhou `user_id` e `device_id`, e a `bks.spx_idempotency` os recebe em
+`p_user_id` e `p_device_id`, com padrão nulo, e remove as duas assinaturas antigas. A recuperação ganhou
+`p_key_user_id`, `p_key_device_id` e `p_key_age_seconds`, ao lado do `p_key_status`, e acha a chave sem
+linha no log. A etapa 1 do `Execute` lê a chave sob lock compartilhado. O template e as duas `spt` de
+exemplo recusam com `60708`, e a de estorno lê a original de `p_context ->> 'reversal_of'`. O adapter da
+chave passa o usuário e o dispositivo do contexto da transação. O adapter da leitura do log não mudou: lê
+as colunas pelo nome, e os parâmetros novos só se somam.
+
+Decisões e desvios:
+
+- A etapa 1 recusa só a chave que existe e não está em andamento. A chave ausente insere como hoje, para os
+  testes que gravam o log antes da chave seguirem verdes; o motor sempre grava a chave antes da `spt`.
+- As duas chamadas internas da `bks.spx_log_transaction` à `bks.spx_idempotency` passaram a levar os dois
+  parâmetros novos como nulos, porque a chamada é posicional.
+- Dois testes da TASK-133 usavam o `SnapshotAsync` sem a tabela da nota e falhavam por isso, não pelo
+  comportamento; passaram a instalar as amostras (`LogRoutineTests.cs` e `RecoveryTests.cs`).
+- `app/dotnet/ARCHITECTURE.md` ganhou o parágrafo da chave, da recuperação e da guarda, por regra de entrega.
+- A `930-spt_sample_note_read.sql` e as `spt` da API de exemplo não ganharam a recusa `60708`: fora da lista.
+
+- build: `0 Aviso(s) · 0 Erro(s)`
+- testes: `total: 823 · falhou: 0 · concluído com êxito: 823`

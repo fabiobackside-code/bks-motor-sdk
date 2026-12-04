@@ -28,7 +28,7 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
             p_tenant_id => @tenant, p_channel => @channel, p_idempotency_key => @key,
             p_transaction_code => @code, p_action => @action, p_status => @status,
             p_transaction_id => @transactionId, p_raw_data => @rawData::jsonb,
-            p_error => @error::jsonb, p_rows => NULL)
+            p_error => @error::jsonb, p_user_id => @userId, p_device_id => @deviceId, p_rows => NULL)
         """;
 
     public async Task<BksResult<KeyOutcome>> ReadAsync(BksTransactionContext context, CancellationToken ct)
@@ -88,6 +88,7 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
         {
             tenant = context.TenantId, channel = context.Channel, key = context.IdempotencyKey, code = context.TransactionCode,
             action = Execute, status = write.Status, transactionId = write.TransactionSeqLogId, rawData = write.RawData, error = write.Error,
+            userId = context.UserId, deviceId = context.DeviceId,
         };
         try
         {

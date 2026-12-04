@@ -1,6 +1,7 @@
--- Lê o log pelo id ou, sem ele, pela chave; só lê.
--- A assinatura sem p_info_confirm e p_info_cancel não pode ficar instalada ao lado da atual.
+-- Lê o log pelo id ou, sem ele, pela chave, e a chave ao lado; só lê.
+-- As assinaturas sem os parâmetros da chave não podem ficar instaladas ao lado da atual.
 DROP PROCEDURE IF EXISTS bks.spx_recover_transaction(text, bigint, text, text, boolean, text, text, text, date, jsonb, text, text, timestamptz, bigint, bigint, jsonb, timestamptz, timestamptz, smallint);
+DROP PROCEDURE IF EXISTS bks.spx_recover_transaction(text, bigint, text, text, boolean, text, text, text, date, jsonb, text, text, timestamptz, bigint, bigint, jsonb, jsonb, jsonb, timestamptz, timestamptz, smallint);
 
 CREATE OR REPLACE PROCEDURE bks.spx_recover_transaction(
     p_tenant_id                     text,
@@ -23,9 +24,15 @@ CREATE OR REPLACE PROCEDURE bks.spx_recover_transaction(
     INOUT p_info_cancel             jsonb       DEFAULT NULL,
     INOUT p_created_at              timestamptz DEFAULT NULL,
     INOUT p_completed_at            timestamptz DEFAULT NULL,
-    INOUT p_key_status              smallint    DEFAULT NULL)
+    INOUT p_key_status              smallint    DEFAULT NULL,
+    INOUT p_key_user_id             text        DEFAULT NULL,
+    INOUT p_key_device_id           text        DEFAULT NULL,
+    INOUT p_key_age_seconds         bigint      DEFAULT NULL)
 LANGUAGE plpgsql
 AS $$
+DECLARE
+    v_channel text := coalesce(p_channel, '');
+    v_key     text := p_idempotency_key;
 BEGIN
     IF p_transaction_id IS NULL AND p_idempotency_key IS NULL THEN
         RAISE EXCEPTION 'bks.spx_recover_transaction: informe p_transaction_id ou p_idempotency_key'
@@ -43,18 +50,27 @@ BEGIN
     FROM bks.business_log AS l
     WHERE l.tenant_id = p_tenant_id
       AND ((p_transaction_id IS NOT NULL AND l.transaction_id = p_transaction_id)
-        OR (p_transaction_id IS NULL AND l.channel = coalesce(p_channel, '') AND l.idempotency_key = p_idempotency_key));
+        OR (p_transaction_id IS NULL AND l.channel = v_channel AND l.idempotency_key = v_key));
 
     p_found := FOUND;
-    IF NOT p_found THEN
+    IF p_found THEN
+        v_channel := p_channel;
+        v_key := p_idempotency_key;
+    ELSE
+        p_channel := v_channel;
+        p_idempotency_key := v_key;
+    END IF;
+
+    IF v_key IS NULL THEN
         RETURN;
     END IF;
 
-    SELECT i.status INTO p_key_status
+    SELECT i.status, i.user_id, i.device_id, floor(extract(epoch FROM now() - i.created_at))::bigint
+    INTO p_key_status, p_key_user_id, p_key_device_id, p_key_age_seconds
     FROM bks.idempotency AS i
-    WHERE i.tenant_id = p_tenant_id AND i.channel = p_channel AND i.idempotency_key = p_idempotency_key;
+    WHERE i.tenant_id = p_tenant_id AND i.channel = v_channel AND i.idempotency_key = v_key;
 END;
 $$;
 
-COMMENT ON PROCEDURE bks.spx_recover_transaction(text, bigint, text, text, boolean, text, text, text, date, jsonb, text, text, timestamptz, bigint, bigint, jsonb, jsonb, jsonb, timestamptz, timestamptz, smallint) IS
-    'Lê o log para a recuperação e a decisão, pelo id ou pela chave: devolve o cabeçalho, o status, a marca de estorno, o info_execute com a entrada e a saída do Execute, o info_confirm e o info_cancel com as do Confirm e do Cancel, e o estado da chave. Só lê.';
+COMMENT ON PROCEDURE bks.spx_recover_transaction(text, bigint, text, text, boolean, text, text, text, date, jsonb, text, text, timestamptz, bigint, bigint, jsonb, jsonb, jsonb, timestamptz, timestamptz, smallint, text, text, bigint) IS
+    'Lê o log para a recuperação e a decisão, pelo id ou pela chave: devolve o cabeçalho, o status, a marca de estorno, o info_execute com a entrada e a saída do Execute, o info_confirm e o info_cancel com as do Confirm e do Cancel. Devolve também o estado da chave, o usuário e o dispositivo que a abriram e a idade dela em segundos, medida pelo now() do banco; sem linha no log, p_found é falso e a chave sai mesmo assim. Só lê.';

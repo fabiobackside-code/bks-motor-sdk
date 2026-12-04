@@ -77,10 +77,15 @@ BEGIN
                 p_transaction_id => p_transaction_id, p_rows => v_rows);
             IF v_rows = 0 THEN
                 -- Confirm ou Cancel sem linha a decidir: outra decisão chegou antes ou a transação não está pendente.
+                -- Execute com a chave já concluída: a execução foi encerrada e a spt chegou atrasada.
                 IF v_transition IN (c_confirm, c_cancel) THEN
                     p_status := 60701;
                     p_error := jsonb_build_object('type', 'Business', 'code', 60701,
                         'message', format('não há transação %s pendente a decidir', p_transaction_id), 'source', c_source);
+                ELSE
+                    p_status := 60708;
+                    p_error := jsonb_build_object('type', 'Business', 'code', 60708,
+                        'message', 'A execução já foi encerrada', 'source', c_source);
                 END IF;
                 RETURN;
             END IF;

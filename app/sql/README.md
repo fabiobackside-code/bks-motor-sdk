@@ -125,11 +125,15 @@ preenche o catálogo:
 | a `bks.spx_idempotency` grava `transaction_id` e `raw_data` também no estado 4, aguardando decisão; a passagem para 2 troca o `raw_data` | nada muda | nenhum efeito |
 | a `bks.spx_recover_transaction` devolve `p_info_execute`, `p_info_confirm` e `p_info_cancel`, cada um com a entrada e a saída gravadas, e só lê | nada muda | nenhum efeito |
 | a etapa 1 do `Confirm` e do `Cancel` que não acha linha recusa com `60701`, `Business` | o template devolve a recusa sem gravar; copie o bloco como está | nenhum efeito |
+| a `bks.idempotency` tem `user_id` e `device_id`, e a `bks.spx_idempotency` recebe `p_user_id` e `p_device_id` e os grava só quando a chave nasce | nada muda: a `spt` não chama a rotina da chave | a chave guarda quem a abriu, e o motor confere isso no encerramento |
+| a `bks.spx_recover_transaction` acha pela chave mesmo sem linha no log: `p_found` falso, e devolve `p_key_status`, `p_key_user_id`, `p_key_device_id` e `p_key_age_seconds`, a idade em segundos pelo `now()` do banco | nada muda | o estado da execução sem log sai da chave e da idade dela |
+| a etapa 1 do `Execute` com chave só insere se a chave não existe ou está em andamento, e lê a chave sob lock compartilhado; com a chave concluída devolve `p_rows = 0` | o template, a nota e o estorno recusam com `60708`, `Business`, e desfazem; copie o bloco como está | a `spt` atrasada, de uma execução já encerrada, não grava nada |
+| a `spt` de estorno lê o NSU (número sequencial único) da original de `p_context ->> 'reversal_of'` | leia a original do contexto, não do payload | nenhum efeito |
 | as etapas 2 do `Confirm` e do `Cancel` só tocam a chave quando há chave | a `spt` com log e sem idempotência funciona com a chave nula | o código com `writes_log` e sem `uses_idempotency` grava o log sem linha em `bks.idempotency` |
 
-A assinatura da `bks.spx_idempotency` tem o `p_rows` no fim, com padrão nulo. O script apaga a assinatura
-sem o parâmetro antes de criar a nova, para as duas não ficarem instaladas lado a lado. A
-`bks.spx_recover_transaction` faz o mesmo com a assinatura sem `p_info_confirm` e `p_info_cancel`.
+A assinatura da `bks.spx_idempotency` tem `p_user_id`, `p_device_id` e o `p_rows` no fim, todos com padrão
+nulo. O script apaga as assinaturas antigas antes de criar a nova, para não ficarem instaladas lado a
+lado. A `bks.spx_recover_transaction` faz o mesmo com as assinaturas sem os parâmetros `p_key_*`.
 
 ## Uma `spt` nova a partir do template
 
@@ -200,10 +204,10 @@ ele, vale o `p_error` da `spt`, e sem os dois a chave recebe o `60999`, "A trans
 `postgresql/samples/` mostra o template em uso, sobre uma nota em `bks_sample.note`. Não faz parte da
 instalação: aplique depois dela, em base de teste, rodando os scripts da pasta em ordem de nome.
 
-| `spt` | O que mostra | Campo do `p_payload` |
+| `spt` | O que mostra | Campo de entrada |
 |---|---|---|
-| `bks_sample.spt_sample_note` | a transação que grava: `Validate` recusa texto vazio com `60100`, `Execute` grava a nota, `Confirm` a confirma, `Cancel` a apaga | `text` |
-| `bks_sample.spt_sample_note_reversal` | o estorno: marca a nota original no `Execute` e desfaz a marca no `Cancel` | `original_transaction_id` |
+| `bks_sample.spt_sample_note` | a transação que grava: `Validate` recusa texto vazio com `60100`, `Execute` grava a nota, `Confirm` a confirma, `Cancel` a apaga | `text`, no `p_payload` |
+| `bks_sample.spt_sample_note_reversal` | o estorno: marca a nota original no `Execute` e desfaz a marca no `Cancel` | `reversal_of`, no `p_context` |
 | `bks_sample.spt_sample_note_read` | a consulta: devolve a nota em `p_payload_out`, sem registro e sem gravar | `transaction_id` |
 
 A `spt_sample_note` também mostra a falha que desfaz tudo. Sem o campo `text`, o `NOT NULL` da nota

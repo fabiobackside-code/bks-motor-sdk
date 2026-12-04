@@ -78,7 +78,7 @@ public sealed class RecoveryTests(PostgreSqlFixture fixture)
     [Fact]
     public async Task SpxRecoverTransaction_ByKeyWithoutLogRow_ReturnsTheKeyStateOwnerAndAge_AndWritesNothing()
     {
-        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        await using var connection = await _kit.CreateInstalledDatabaseAsync(withSamples: true);
         await WriteKeyAsync(connection, "k-1", 1, userId: "u-1", deviceId: "dev-1");
         await AgeKeyAsync(connection, "k-1", 45);
         var before = await SnapshotAsync(connection);

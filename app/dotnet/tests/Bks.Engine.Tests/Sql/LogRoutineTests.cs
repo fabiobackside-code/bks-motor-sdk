@@ -234,7 +234,7 @@ public sealed class LogRoutineTests(PostgreSqlFixture fixture)
     [InlineData(3)]
     public async Task Execute_StageOne_WithAConcludedKey_InsertsNothing_AndReturnsRowsZero(short concluded)
     {
-        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        await using var connection = await _kit.CreateInstalledDatabaseAsync(withSamples: true);
         await WriteKeyAsync(connection, "k-1", 1);
         await WriteKeyAsync(connection, "k-1", concluded, rawData: concluded == 2 ? Output : null, error: concluded == 3 ? """{"code": 60708}""" : null);
         var before = await SnapshotAsync(connection);

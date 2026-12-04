@@ -1,6 +1,7 @@
 -- Grava o estado da chave e acrescenta a linha da trilha, na transação de quem chama.
--- A assinatura sem p_rows não pode ficar instalada ao lado da atual.
+-- As assinaturas sem p_user_id e p_device_id não podem ficar instaladas ao lado da atual.
 DROP PROCEDURE IF EXISTS bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb);
+DROP PROCEDURE IF EXISTS bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb, integer);
 
 CREATE OR REPLACE PROCEDURE bks.spx_idempotency(
     p_tenant_id        text,
@@ -12,6 +13,8 @@ CREATE OR REPLACE PROCEDURE bks.spx_idempotency(
     p_transaction_id   bigint DEFAULT NULL,
     p_raw_data         jsonb  DEFAULT NULL,
     p_error            jsonb  DEFAULT NULL,
+    p_user_id          text   DEFAULT NULL,
+    p_device_id        text   DEFAULT NULL,
     INOUT p_rows       integer DEFAULT NULL)
 LANGUAGE plpgsql
 AS $$
@@ -43,9 +46,9 @@ BEGIN
                 USING ERRCODE = '22023';
         END IF;
 
-        INSERT INTO bks.idempotency (tenant_id, channel, idempotency_key, transaction_code, status, transaction_id, raw_data)
+        INSERT INTO bks.idempotency (tenant_id, channel, idempotency_key, transaction_code, status, transaction_id, raw_data, user_id, device_id)
         VALUES (p_tenant_id, v_channel, p_idempotency_key, p_transaction_code, p_status, p_transaction_id,
-                CASE WHEN p_status = c_waiting THEN p_raw_data END)
+                CASE WHEN p_status = c_waiting THEN p_raw_data END, p_user_id, p_device_id)
         ON CONFLICT ON CONSTRAINT pk_idempotency DO NOTHING;
 
         -- Outra sessão gravou a chave entre a leitura e o INSERT: a corrida recusa como chave existente.
@@ -89,5 +92,5 @@ BEGIN
 END;
 $$;
 
-COMMENT ON PROCEDURE bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb, integer) IS
-    'Grava o estado da chave de idempotência e acrescenta uma linha na trilha; não abre transação. Grava raw_data no estado 4, aguardando decisão, e no 2, que o substitui. Devolve p_rows = 0 quando o estado 1 é pedido numa chave que existe, sem mudar nada, e 1 nos demais caminhos. Lança 22023 para estado fora de 1 a 4, conclusão de chave ausente e gravação em chave já concluída.';
+COMMENT ON PROCEDURE bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb, text, text, integer) IS
+    'Grava o estado da chave de idempotência e acrescenta uma linha na trilha; não abre transação. Grava p_user_id e p_device_id só quando a chave nasce, e nunca os muda. Grava raw_data no estado 4, aguardando decisão, e no 2, que o substitui. Devolve p_rows = 0 quando o estado 1 é pedido numa chave que existe, sem mudar nada, e 1 nos demais caminhos. Lança 22023 para estado fora de 1 a 4, conclusão de chave ausente e gravação em chave já concluída.';

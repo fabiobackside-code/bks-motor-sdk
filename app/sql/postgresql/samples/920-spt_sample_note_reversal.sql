@@ -34,7 +34,7 @@ DECLARE
     v_register   boolean := (p_action & c_register) <> 0 AND v_transition <> 0;
     v_rows       integer;
     v_context    text;
-    v_original   bigint := (p_payload ->> 'original_transaction_id')::bigint;
+    v_original   bigint := (p_context ->> 'reversal_of')::bigint;
     v_error      jsonb;
 BEGIN
     p_status := 0;
@@ -71,10 +71,15 @@ BEGIN
                 p_reversal_of => v_original, p_transaction_id => p_transaction_id, p_rows => v_rows);
             IF v_rows = 0 THEN
                 -- Confirm ou Cancel sem linha a decidir: outra decisão chegou antes ou a transação não está pendente.
+                -- Execute com a chave já concluída: a execução foi encerrada e a spt chegou atrasada.
                 IF v_transition IN (c_confirm, c_cancel) THEN
                     p_status := 60701;
                     p_error := jsonb_build_object('type', 'Business', 'code', 60701,
                         'message', format('não há transação %s pendente a decidir', p_transaction_id), 'source', c_source);
+                ELSE
+                    p_status := 60708;
+                    p_error := jsonb_build_object('type', 'Business', 'code', 60708,
+                        'message', 'A execução já foi encerrada', 'source', c_source);
                 END IF;
                 RETURN;
             END IF;
@@ -139,4 +144,4 @@ END;
 $$;
 
 COMMENT ON PROCEDURE bks_sample.spt_sample_note_reversal(text, text, text, text, text, text, text, smallint, text, text, date, bigint, uuid, text, text, jsonb, jsonb, jsonb, jsonb, integer) IS
-    'Demonstração do estorno: a original vem no campo original_transaction_id do p_payload; marca no Execute e desfaz no Cancel pela bks.spx_reverse_transaction.';
+    'Demonstração do estorno: a original vem do campo reversal_of do p_context; marca no Execute e desfaz no Cancel pela bks.spx_reverse_transaction. A etapa 1 do Execute que não insere, por chave já concluída, recusa com 60708.';

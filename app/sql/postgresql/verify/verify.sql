@@ -35,6 +35,11 @@ BEGIN
         END IF;
     END LOOP;
 
+    IF (SELECT count(*) FROM information_schema.columns
+        WHERE table_schema = 'bks' AND table_name = 'idempotency' AND column_name IN ('user_id', 'device_id')) <> 2 THEN
+        RAISE EXCEPTION 'bks verify: falta user_id ou device_id em bks.idempotency';
+    END IF;
+
     IF NOT EXISTS (SELECT 1 FROM bks.schema_version WHERE version = '1.0.0') THEN
         RAISE EXCEPTION 'bks verify: falta a versão 1.0.0 em bks.schema_version';
     END IF;

@@ -1,4 +1,4 @@
--- Escreve o log em duas etapas por action; a guarda que não acha a linha devolve p_rows = 0 e não muda nada.
+-- Escreve o log em duas etapas por action; a guarda que não acha a linha, ou acha a chave já concluída, devolve p_rows = 0 e não muda nada.
 CREATE OR REPLACE PROCEDURE bks.spx_log_transaction(
     p_stage            smallint,
     p_action           smallint,
@@ -24,11 +24,13 @@ DECLARE
     c_confirm    constant smallint := 4;
     c_cancel     constant smallint := 8;
     c_transition constant smallint := 14;
+    c_pending    constant smallint := 1;
     c_done       constant smallint := 2;
     c_failed     constant smallint := 3;
     v_channel    text := coalesce(p_channel, '');
     v_transition integer := p_action & c_transition;
     v_raw_data   jsonb;
+    v_key_status smallint;
     v_not_executed constant jsonb := jsonb_build_object(
         'type', 'Business', 'code', 60999,
         'message', 'A transação não foi executada', 'source', 'bks.spx_log_transaction');
@@ -46,6 +48,18 @@ BEGIN
     -- [bloco] Execute
     IF v_transition = c_execute THEN
         IF p_stage = 1 THEN
+            IF p_idempotency_key IS NOT NULL THEN
+                -- A chave concluída por outra sessão recusa a linha; o lock compartilhado espera quem a conclui.
+                SELECT i.status INTO v_key_status
+                FROM bks.idempotency AS i
+                WHERE i.tenant_id = p_tenant_id AND i.channel = v_channel AND i.idempotency_key = p_idempotency_key
+                FOR SHARE;
+                IF FOUND AND v_key_status <> c_pending THEN
+                    p_rows := 0;
+                    RETURN;
+                END IF;
+            END IF;
+
             p_transaction_id := nextval('bks.transaction_id_seq');
             INSERT INTO bks.business_log
                 (tenant_id, transaction_id, channel, idempotency_key, user_id, device_id, approver_id,
@@ -82,7 +96,7 @@ BEGIN
         IF p_rows > 0 AND p_idempotency_key IS NOT NULL THEN
             -- A chave concluída devolve 1 em p_rows, o mesmo valor que a linha do log deixou.
             CALL bks.spx_idempotency(p_tenant_id, v_channel, p_idempotency_key, p_transaction_code,
-                                     p_action, c_done, p_transaction_id, v_raw_data, NULL, p_rows);
+                                     p_action, c_done, p_transaction_id, v_raw_data, NULL, NULL, NULL, p_rows);
         END IF;
         RETURN;
     END IF;
@@ -105,10 +119,10 @@ BEGIN
     IF p_rows > 0 AND p_idempotency_key IS NOT NULL THEN
         -- A chave concluída devolve 1 em p_rows, o mesmo valor que a linha do log deixou.
         CALL bks.spx_idempotency(p_tenant_id, v_channel, p_idempotency_key, p_transaction_code,
-                                 p_action, c_failed, p_transaction_id, NULL, coalesce(p_error, v_not_executed), p_rows);
+                                 p_action, c_failed, p_transaction_id, NULL, coalesce(p_error, v_not_executed), NULL, NULL, p_rows);
     END IF;
 END;
 $$;
 
 COMMENT ON PROCEDURE bks.spx_log_transaction(smallint, smallint, text, text, text, text, text, text, text, date, jsonb, jsonb, jsonb, jsonb, bigint, bigint, integer) IS
-    'Escreve o log de negócio da spt em duas etapas por action: a 1 antes do negócio, a 2 depois. A etapa 2 do Confirm e a do Cancel concluem a chave, quando há chave; a do Confirm grava a saída do Confirm ou, vazia, a do Execute. Lança 22023 para etapa fora de 1 e 2 e para action sem exatamente um bit de transição.';
+    'Escreve o log de negócio da spt em duas etapas por action: a 1 antes do negócio, a 2 depois. A etapa 1 do Execute com chave não insere, e devolve p_rows = 0, quando a chave existe e não está em andamento; lê a chave sob lock compartilhado. A etapa 2 do Confirm e a do Cancel concluem a chave, quando há chave; a do Confirm grava a saída do Confirm ou, vazia, a do Execute. Lança 22023 para etapa fora de 1 e 2 e para action sem exatamente um bit de transição.';

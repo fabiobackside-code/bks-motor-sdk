@@ -76,10 +76,15 @@ BEGIN
                 p_reversal_of => NULL, p_transaction_id => p_transaction_id, p_rows => v_rows);
             IF v_rows = 0 THEN
                 -- Confirm ou Cancel sem linha a decidir: outra decisão chegou antes ou a transação não está pendente.
+                -- Execute com a chave já concluída: a execução foi encerrada e a spt chegou atrasada.
                 IF v_transition IN (c_confirm, c_cancel) THEN
                     p_status := 60701;
                     p_error := jsonb_build_object('type', 'Business', 'code', 60701,
                         'message', format('não há transação %s pendente a decidir', p_transaction_id), 'source', c_source);
+                ELSE
+                    p_status := 60708;
+                    p_error := jsonb_build_object('type', 'Business', 'code', 60708,
+                        'message', 'A execução já foi encerrada', 'source', c_source);
                 END IF;
                 RETURN;
             END IF;
@@ -132,4 +137,4 @@ END;
 $$;
 
 COMMENT ON PROCEDURE bks_sample.spt_sample_note(text, text, text, text, text, text, text, smallint, text, text, date, bigint, uuid, text, text, jsonb, jsonb, jsonb, jsonb, integer) IS
-    'Demonstração do template: Validate recusa texto vazio com 60100, Execute grava a nota, Confirm a confirma e Cancel a apaga.';
+    'Demonstração do template: Validate recusa texto vazio com 60100, Execute grava a nota, Confirm a confirma e Cancel a apaga. A etapa 1 do Execute que não insere, por chave já concluída, recusa com 60708.';
