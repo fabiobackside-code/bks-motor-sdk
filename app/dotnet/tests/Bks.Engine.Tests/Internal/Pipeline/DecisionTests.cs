@@ -28,9 +28,9 @@ public sealed class DecisionTests(PostgreSqlFixture fixture)
         await using var database = await _kit.CreateDatabaseAsync();
         using var engine = _kit.Engine(database);
 
-        var result = await DecideAsync<ReadNote>(engine, route, new BksPendingKey(1, Read), null);
+        var result = await DecideAsync<ReadNote>(engine, route, new BksTransactionKey(1, Read), null);
 
-        PipelineTestKit.AssertFailure(result, BksErrorType.Contract, BksErrorCodes.PendingModeRequiresLog);
+        PipelineTestKit.AssertFailure(result, BksErrorType.Contract, BksErrorCodes.OperationRequiresLog);
         Assert.Empty(_kit.Calls.Spt);
     }
 
@@ -401,7 +401,7 @@ public sealed class DecisionTests(PostgreSqlFixture fixture)
         using var engine = _kit.Engine(database);
         var id = await PendingIdAsync(engine, "p-e5");
 
-        var result = await DecideAsync<ReadNote>(engine, Confirm, new BksPendingKey(id, Note), "p-e5");
+        var result = await DecideAsync<ReadNote>(engine, Confirm, new BksTransactionKey(id, Note), "p-e5");
 
         PipelineTestKit.AssertFailure(result, BksErrorType.Contract, BksErrorCodes.TransactionTypesMismatch);
     }

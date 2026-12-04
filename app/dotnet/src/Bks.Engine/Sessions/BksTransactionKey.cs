@@ -2,11 +2,11 @@ using System;
 
 namespace Bks.Engine.Sessions;
 
-/// <summary>A transação pendente a decidir: o número que a execução devolveu e o código dela.</summary>
-public readonly record struct BksPendingKey
+/// <summary>Uma transação pelo número que a execução devolveu e pelo código dela.</summary>
+public readonly record struct BksTransactionKey
 {
     /// <summary>Cria a identificação; recusa código vazio.</summary>
-    public BksPendingKey(long transactionSeqLogId, string transactionCode)
+    public BksTransactionKey(long transactionSeqLogId, string transactionCode)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(transactionCode);
         TransactionSeqLogId = transactionSeqLogId;

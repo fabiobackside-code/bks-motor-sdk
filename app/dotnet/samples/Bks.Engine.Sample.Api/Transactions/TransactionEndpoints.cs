@@ -50,10 +50,10 @@ public static class TransactionEndpoints
         this RouteGroupBuilder group, string route, string channel, string code, Decision decision) =>
         group.MapPost(route, (long id, HttpRequest request, IBksSessionFactory sessions, ILoggerFactory loggers, CancellationToken ct) =>
             RunAsync(request, channel, sessions, loggers, ct, session =>
-                Decide<TOut>(session, decision, new BksPendingKey(id, code), RequestHeaders.Optional(request, KeyHeader), ct)));
+                Decide<TOut>(session, decision, new BksTransactionKey(id, code), RequestHeaders.Optional(request, KeyHeader), ct)));
 
     private static Task<BksResult<TOut>> Decide<TOut>(
-        IBksSession session, Decision decision, BksPendingKey pending, string? key, CancellationToken ct) =>
+        IBksSession session, Decision decision, BksTransactionKey pending, string? key, CancellationToken ct) =>
         decision == Decision.Confirm
             ? session.ConfirmPendingAsync<TOut>(pending, key, ct)
             : session.CancelPendingAsync<TOut>(pending, key, ct);

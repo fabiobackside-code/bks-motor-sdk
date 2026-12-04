@@ -12,7 +12,10 @@ relacionada: [ADR-061]
 **Método semântico alvo:** Apply — renome
 **Agente:** implementador
 **Dependências:** nenhuma
-**Status:** Pendente
+**Status:** Concluída em 2026-12-04, na primeira tentativa do LOOP-4. O tipo e o arquivo viraram
+`BksTransactionKey`, e a constante virou `OperationRequiresLog`, nos 18 arquivos de `app/` e no
+`VOCABULARIO.md`; os resumos de contrato dos dois passaram a descrever o uso amplo. Build sem cache com
+`0 Aviso(s) · 0 Erro(s)`; testes com `total: 786 · falhou: 0`.
 
 ---
 
@@ -47,10 +50,10 @@ suíte inteira segue verde, com 786 testes.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 23, na parte dos nomes
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 23, na parte dos nomes
+- [x] Os testes que já existiam seguem verdes
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

@@ -34,7 +34,7 @@ public sealed class BksErrorCodesTests
         { "IdempotencyKeyAlreadyRegistered", 40008 },
         { "ConcurrentSessionUse", 40009 },
         { "ExecutionInProgress", 40010 },
-        { "PendingModeRequiresLog", 40011 },
+        { "OperationRequiresLog", 40011 },
         { "UnexpectedSessionFailure", 50001 },
         { "UnexpectedExecutionFailure", 50002 },
         { "CatalogEntryNotFound", 50101 },

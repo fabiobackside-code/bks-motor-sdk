@@ -301,7 +301,7 @@ transação.
 
 O `TransactionSeqLogId` é o NSU (número sequencial único) do log: o número que a sequência `bks.transaction_id_seq` dá à transação
 na etapa 1 do `Execute`. O contexto também tem o campo, mas só na decisão sobre uma pendente ele vem
-preenchido, com o número que quem decide passou no `BksPendingKey`. Na execução ele fica nulo, porque o
+preenchido, com o número que quem decide passou no `BksTransactionKey`. Na execução ele fica nulo, porque o
 número ainda não existe quando a fábrica do envelope roda. Assim o contexto nunca recebe o que a `spt`
 devolveu, e a fábrica da decisão sabe qual transação está remontando.
 
@@ -442,7 +442,7 @@ diz onde procurar a causa. A coluna do meio é o que provoca o erro, e a última
 | `40008` | `IdempotencyKeyAlreadyRegistered` | `Contract` | a corrida de duas sessões na mesma chave, ou a chave já usada por outro código | `bks.idempotency`, coluna `transaction_code`, e o span `bks.idempotency.check` |
 | `40009` | `ConcurrentSessionUse` | `Contract` | a mesma sessão usada por duas chamadas ao mesmo tempo | o host, que compartilhou a sessão |
 | `40010` | `ExecutionInProgress` | `Contract` | a chave em andamento | a chamada original ainda rodando, ou a chave em 1 depois de um tempo esgotado |
-| `40011` | `PendingModeRequiresLog` | `Contract` | o modo pendente ou a decisão num código sem `writes_log` | a coluna `writes_log` do catálogo |
+| `40011` | `OperationRequiresLog` | `Contract` | o modo pendente ou a decisão num código sem `writes_log` | a coluna `writes_log` do catálogo |
 | `50002` | `UnexpectedExecutionFailure` | `Infrastructure` | exceção inesperada de porta, fábrica ou executor | o tipo da exceção no span `bks.transaction.execute` |
 | `50101` | `CatalogEntryNotFound` | `Infrastructure` | o código sem linha ativa no catálogo | `bks.transaction_catalog`, coluna `active` |
 | `50102` | `CatalogEntryUnreadable` | `Infrastructure` | schema ilegível ou `spt_name` fora do formato | os schemas e o `spt_name` da linha do catálogo |
@@ -457,7 +457,7 @@ diz onde procurar a causa. A coluna do meio é o que provoca o erro, e a última
 | `50204` | `CompensationFailed` | `Infrastructure` | o `Cancel` da compensação falhou | o span `bks.spt.exec` do `Cancel` e a linha do log |
 | `50301` | `CriticalIdempotencyCacheFailed` | `Infrastructure` | o cache declarado crítico falhou ou lançou | o evento `bks.error` do span `bks.idempotency.check` e o próprio cache |
 | `60700` | `DecisionHeaderMismatch` | `Business` | o cabeçalho da decisão difere do da execução; a mensagem nomeia o campo | a sessão que decide contra o usuário, o dispositivo, o canal, a chave e o aprovador gravados no log |
-| `60701` | `NoPendingTransaction` | `Business` | não há pendente com esse NSU e código no tenant, ou a decisão não cabe no estado | o `BksPendingKey` e o `status` e o `reversed_at` da linha do log |
+| `60701` | `NoPendingTransaction` | `Business` | não há pendente com esse NSU e código no tenant, ou a decisão não cabe no estado | o `BksTransactionKey` e o `status` e o `reversed_at` da linha do log |
 | `60702` | `ConfirmOfCancelledTransaction` | `Business` | confirmar a pendente já cancelada | a linha do log, com `status` P e marca |
 | `60703` | `CancelOfReversedTransaction` | `Business` | cancelar a transação já estornada; a mensagem traz o estorno | o `reversal_transaction_id` da linha do log |
 | `60704` | `RehydrationReturnedNull` | `Business` | o `rehydrate` do registro devolveu nulo | a fábrica de reidratação contra a entrada gravada no `info_execute` |

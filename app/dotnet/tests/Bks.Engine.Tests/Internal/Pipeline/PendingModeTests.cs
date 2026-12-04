@@ -99,7 +99,7 @@ public sealed class PendingModeTests(PostgreSqlFixture fixture) : IDisposable
 
         var result = await PendingAsync<NoteId, ReadNote>(engine, Read, new NoteId(1), null);
 
-        PipelineTestKit.AssertFailure(result, BksErrorType.Contract, BksErrorCodes.PendingModeRequiresLog);
+        PipelineTestKit.AssertFailure(result, BksErrorType.Contract, BksErrorCodes.OperationRequiresLog);
         Assert.Empty(_kit.Calls.Spt);
     }
 

@@ -37,7 +37,7 @@ public sealed class SamplePaymentTests(PostgreSqlFixture fixture)
         Assert.Equal("1500.00,100.00", await AccountAsync(database));
         Assert.Equal(pending.Value, resent.Value);
         Assert.Equal(pending.TransactionSeqLogId, resent.TransactionSeqLogId);
-        var key = new BksPendingKey(pending.TransactionSeqLogId!.Value, WalletModule.Payment);
+        var key = new BksTransactionKey(pending.TransactionSeqLogId!.Value, WalletModule.Payment);
 
         var stranger = await DecideAsync(engine, "u-2", key, "pag-001", Decision.Confirm);
         var confirmed = await DecideAsync(engine, Owner, key, "pag-001", Decision.Confirm);
@@ -60,7 +60,7 @@ public sealed class SamplePaymentTests(PostgreSqlFixture fixture)
         Assert.Equal("1500.00,250.00", await AccountAsync(database));
 
         var cancelled = await DecideAsync(engine, Owner,
-            new BksPendingKey(pending.TransactionSeqLogId!.Value, WalletModule.Payment), "pag-002", Decision.Cancel);
+            new BksTransactionKey(pending.TransactionSeqLogId!.Value, WalletModule.Payment), "pag-002", Decision.Cancel);
 
         Assert.True(cancelled.IsSuccess, EndToEndTestKit.Errors(cancelled));
         Assert.Equal("1500.00,0.00", await AccountAsync(database));
@@ -75,7 +75,7 @@ public sealed class SamplePaymentTests(PostgreSqlFixture fixture)
     }
 
     private static async Task<BksResult<PaymentReserved>> DecideAsync(
-        ServiceProvider engine, string user, BksPendingKey pending, string key, Decision decision)
+        ServiceProvider engine, string user, BksTransactionKey pending, string key, Decision decision)
     {
         await using var session = await OpenAsync(engine, user);
         var ct = TestContext.Current.CancellationToken;

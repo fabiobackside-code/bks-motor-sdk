@@ -115,7 +115,7 @@ public sealed partial class ExecutionPathTests
 
         var result = action == BksAction.Execute
             ? await session.ExecutePendingAsync<NoteInput, NoteOutput>(Note, Hello, null, ct)
-            : await DecisionTestKit.DecideAsync<NoteOutput>(session, route, new Bks.Engine.Sessions.BksPendingKey(1, Note), null, ct);
+            : await DecisionTestKit.DecideAsync<NoteOutput>(session, route, new Bks.Engine.Sessions.BksTransactionKey(1, Note), null, ct);
 
         Assert.True(result.IsSuccess, string.Join("; ", result.Errors.Select(error => $"{error.Code} {error.Message}")));
         Assert.NotNull(runner.Execute);

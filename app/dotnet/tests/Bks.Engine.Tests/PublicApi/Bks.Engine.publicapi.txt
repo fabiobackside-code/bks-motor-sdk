@@ -51,7 +51,7 @@ F:Bks.Engine.Sessions.Results.BksErrorCodes.NoPendingTransaction
 F:Bks.Engine.Sessions.Results.BksErrorCodes.NotAuthorized
 F:Bks.Engine.Sessions.Results.BksErrorCodes.OutputViolatesOutputSchema
 F:Bks.Engine.Sessions.Results.BksErrorCodes.PayloadViolatesInputSchema
-F:Bks.Engine.Sessions.Results.BksErrorCodes.PendingModeRequiresLog
+F:Bks.Engine.Sessions.Results.BksErrorCodes.OperationRequiresLog
 F:Bks.Engine.Sessions.Results.BksErrorCodes.ReferenceDateUnavailable
 F:Bks.Engine.Sessions.Results.BksErrorCodes.RehydrationReturnedNull
 F:Bks.Engine.Sessions.Results.BksErrorCodes.ReversalAlreadyConfirmed
@@ -116,10 +116,10 @@ M:Bks.Engine.Hosting.BksTransactionBuilder`3.Envelope(System.Func{Bks.Engine.Ses
 M:Bks.Engine.Hosting.BksTransactionBuilder`3.Envelope(System.Func{Bks.Engine.Sessions.Transactions.BksEnvelopeSeed,`0,`1},System.Func{Bks.Engine.Sessions.Transactions.BksEnvelopeSeed,Bks.Engine.Sessions.Transactions.BksRecordedExecution,`1})
 M:Bks.Engine.Hosting.BksTransactionBuilder`3.Executor``1
 M:Bks.Engine.Sessions.BksIdentity.#ctor
-M:Bks.Engine.Sessions.BksPendingKey.#ctor(System.Int64,System.String)
+M:Bks.Engine.Sessions.BksTransactionKey.#ctor(System.Int64,System.String)
 M:Bks.Engine.Sessions.BksRequestHeader.#ctor(System.String,System.String,System.String,System.String,System.String,System.Collections.Generic.IReadOnlyDictionary{System.String,System.String})
-M:Bks.Engine.Sessions.IBksSession.CancelPendingAsync``1(Bks.Engine.Sessions.BksPendingKey,System.String,System.Threading.CancellationToken)
-M:Bks.Engine.Sessions.IBksSession.ConfirmPendingAsync``1(Bks.Engine.Sessions.BksPendingKey,System.String,System.Threading.CancellationToken)
+M:Bks.Engine.Sessions.IBksSession.CancelPendingAsync``1(Bks.Engine.Sessions.BksTransactionKey,System.String,System.Threading.CancellationToken)
+M:Bks.Engine.Sessions.IBksSession.ConfirmPendingAsync``1(Bks.Engine.Sessions.BksTransactionKey,System.String,System.Threading.CancellationToken)
 M:Bks.Engine.Sessions.IBksSession.ExecuteAsync``2(System.String,``0,System.String,System.Threading.CancellationToken)
 M:Bks.Engine.Sessions.IBksSession.ExecutePendingAsync``2(System.String,``0,System.String,System.Threading.CancellationToken)
 M:Bks.Engine.Sessions.IBksSessionFactory.OpenAsync(Bks.Engine.Sessions.BksRequestHeader,System.Threading.CancellationToken)
@@ -164,8 +164,8 @@ P:Bks.Engine.Sessions.BksIdentity.Roles
 P:Bks.Engine.Sessions.BksIdentity.Scopes
 P:Bks.Engine.Sessions.BksIdentity.Subject
 P:Bks.Engine.Sessions.BksIdentity.TenantId
-P:Bks.Engine.Sessions.BksPendingKey.TransactionCode
-P:Bks.Engine.Sessions.BksPendingKey.TransactionSeqLogId
+P:Bks.Engine.Sessions.BksTransactionKey.TransactionCode
+P:Bks.Engine.Sessions.BksTransactionKey.TransactionSeqLogId
 P:Bks.Engine.Sessions.BksRequestHeader.ApproverId
 P:Bks.Engine.Sessions.BksRequestHeader.Channel
 P:Bks.Engine.Sessions.BksRequestHeader.Credential
@@ -216,7 +216,7 @@ T:Bks.Engine.Hosting.BksEngineOptions
 T:Bks.Engine.Hosting.BksEngineServiceCollectionExtensions
 T:Bks.Engine.Hosting.BksTransactionBuilder`3
 T:Bks.Engine.Sessions.BksIdentity
-T:Bks.Engine.Sessions.BksPendingKey
+T:Bks.Engine.Sessions.BksTransactionKey
 T:Bks.Engine.Sessions.BksRequestHeader
 T:Bks.Engine.Sessions.IBksSession
 T:Bks.Engine.Sessions.IBksSessionFactory

@@ -28,7 +28,7 @@ internal static class DecisionTestKit
 
     /// <summary>Abre uma sessão e decide a pendente pela rota dada.</summary>
     public static async Task<BksResult<TOut>> DecideAsync<TOut>(
-        ServiceProvider engine, string route, BksPendingKey pending, string? key, BksRequestHeader? header = null, CancellationToken? ct = null)
+        ServiceProvider engine, string route, BksTransactionKey pending, string? key, BksRequestHeader? header = null, CancellationToken? ct = null)
     {
         await using var session = await OpenAsync(engine, header);
         return await DecideAsync<TOut>(session, route, pending, key, ct ?? TestContext.Current.CancellationToken);
@@ -37,11 +37,11 @@ internal static class DecisionTestKit
     /// <summary>Decide a pendente da nota pela rota dada.</summary>
     public static Task<BksResult<Created>> DecideAsync(
         ServiceProvider engine, string route, long id, string? key, string code = Note, BksRequestHeader? header = null, CancellationToken? ct = null) =>
-        DecideAsync<Created>(engine, route, new BksPendingKey(id, code), key, header, ct);
+        DecideAsync<Created>(engine, route, new BksTransactionKey(id, code), key, header, ct);
 
     /// <summary>Chama a rota de decisão na sessão; sem a rota, o teste falha nomeando-a.</summary>
     public static Task<BksResult<TOut>> DecideAsync<TOut>(
-        IBksSession session, string route, BksPendingKey pending, string? key, CancellationToken ct)
+        IBksSession session, string route, BksTransactionKey pending, string? key, CancellationToken ct)
     {
         var method = typeof(IBksSession).GetMethod(route);
         Assert.True(method is not null, $"IBksSession não tem {route}");

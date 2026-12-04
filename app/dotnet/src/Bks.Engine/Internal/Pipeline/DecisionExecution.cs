@@ -15,7 +15,7 @@ namespace Bks.Engine.Internal.Pipeline;
 /// <summary>A decisão sobre a pendente: registro, autorização, catálogo, leitura do log, cabeçalho, aceitação, reidratação e action.</summary>
 internal sealed class DecisionExecution(CompleteExecution core, ITransactionLogReader log)
 {
-    public async Task<BksResult<TOut>> DecideAsync<TOut>(ExecutionRequest<BksPendingKey> request, CancellationToken ct)
+    public async Task<BksResult<TOut>> DecideAsync<TOut>(ExecutionRequest<BksTransactionKey> request, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         using var activity = TransactionTelemetry.StartExecute(request.Code, request.Identity.Channel);
@@ -58,7 +58,7 @@ internal sealed class DecisionExecution(CompleteExecution core, ITransactionLogR
             : BksResult<Admission<TOut>>.Failure(TransactionErrors.ConcurrentUse());
     }
 
-    private async Task<BksResult<TOut>> RunAsync<TOut>(ExecutionRequest<BksPendingKey> request, Admission<TOut> admission, CancellationToken ct)
+    private async Task<BksResult<TOut>> RunAsync<TOut>(ExecutionRequest<BksTransactionKey> request, Admission<TOut> admission, CancellationToken ct)
     {
         var row = await core.AuthorizeAndReadCatalogAsync(request, ct).ConfigureAwait(false);
         if (!row.IsSuccess)
@@ -128,7 +128,7 @@ internal enum Verdict
 internal static class DecisionRules
 {
     /// <summary>A recusa antes da tabela: a pendente ausente, de outro código, ou o cabeçalho diferente.</summary>
-    public static BksError? Refusal(ExecutionRequest<BksPendingKey> request, RecordedTransaction? pending)
+    public static BksError? Refusal(ExecutionRequest<BksTransactionKey> request, RecordedTransaction? pending)
     {
         var id = request.Input.TransactionSeqLogId;
         if (pending is null || pending.TransactionCode != request.Code)
@@ -200,7 +200,7 @@ internal static class DecisionRules
         return output is null && !confirm ? BksResult<TOut>.Failure(TransactionErrors.NotExecuted()) : OutputOf<TOut>(output);
     }
 
-    private static string? MismatchOf(ExecutionRequest<BksPendingKey> request, RecordedTransaction pending)
+    private static string? MismatchOf(ExecutionRequest<BksTransactionKey> request, RecordedTransaction pending)
     {
         if (request.Identity.Subject != pending.UserId)
         {

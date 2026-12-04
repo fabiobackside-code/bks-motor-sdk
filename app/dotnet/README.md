@@ -244,7 +244,7 @@ chamar a `spt` viram `Infrastructure` `50201`; o `ValidateAsync` pode não chama
 do `Confirm` e, quando ela vem vazia, a do `Execute`.
 O contexto da transação, `BksTransactionContext`, é imutável e não traz retorno da `spt`. O NSU (número sequencial único) que o
 log gera no `Execute` volta em `BksResult<T>.TransactionSeqLogId`. O campo de mesmo nome no contexto vem
-nulo na execução e, na decisão sobre uma pendente, traz o NSU do `BksPendingKey`.
+nulo na execução e, na decisão sobre uma pendente, traz o NSU do `BksTransactionKey`.
 
 ### Executar agora, decidir depois
 
@@ -255,7 +255,7 @@ idempotência a chave fica aguardando decisão: o reenvio dela devolve a mesma s
 A decisão vem depois, pela mesma sessão ou por outra com o mesmo cabeçalho:
 
 ```csharp
-var pending = new BksPendingKey(result.TransactionSeqLogId!.Value, "SAMPLE.NOTE");
+var pending = new BksTransactionKey(result.TransactionSeqLogId!.Value, "SAMPLE.NOTE");
 var confirmed = await session.ConfirmPendingAsync<NoteOutput>(pending, idempotencyKey, ct);
 var cancelled = await session.CancelPendingAsync<NoteOutput>(pending, idempotencyKey, ct);
 ```

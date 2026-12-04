@@ -33,8 +33,8 @@ public static class BksErrorCodes
     /// <summary>Chave de idempotência cuja chamada ainda está em execução ou aguardando decisão.</summary>
     public const int ExecutionInProgress = 40010;
 
-    /// <summary>Modo pendente ou decisão num código que não grava log.</summary>
-    public const int PendingModeRequiresLog = 40011;
+    /// <summary>Operação que depende do log num código que não grava log.</summary>
+    public const int OperationRequiresLog = 40011;
 
     /// <summary>Falha inesperada na abertura da sessão.</summary>
     public const int UnexpectedSessionFailure = 50001;

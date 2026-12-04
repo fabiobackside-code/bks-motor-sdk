@@ -10,7 +10,7 @@ namespace Bks.Engine.Tests.PublicApi;
 
 public sealed class PendingSurfaceTests
 {
-    private const string PendingKeyTypeName = "Bks.Engine.Sessions.BksPendingKey";
+    private const string PendingKeyTypeName = "Bks.Engine.Sessions.BksTransactionKey";
     private const string RecordedTypeName = "Bks.Engine.Sessions.Transactions.BksRecordedExecution";
 
     [Fact]
@@ -18,7 +18,7 @@ public sealed class PendingSurfaceTests
     {
         var key = IdempotencyCacheShapeTests.EngineType(PendingKeyTypeName);
 
-        Assert.True(key.IsValueType && key.GetCustomAttributes().Any(a => a.GetType().Name == "IsReadOnlyAttribute"), "BksPendingKey deve ser readonly struct");
+        Assert.True(key.IsValueType && key.GetCustomAttributes().Any(a => a.GetType().Name == "IsReadOnlyAttribute"), "BksTransactionKey deve ser readonly struct");
         Assert.NotNull(key.GetMethod("PrintMembers", BindingFlags.NonPublic | BindingFlags.Instance));
         Assert.Equal(typeof(long), key.GetProperty("TransactionSeqLogId")?.PropertyType);
         Assert.Equal(typeof(string), key.GetProperty("TransactionCode")?.PropertyType);

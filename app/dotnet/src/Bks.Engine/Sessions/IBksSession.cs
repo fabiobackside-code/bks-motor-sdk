@@ -24,8 +24,8 @@ public interface IBksSession : IAsyncDisposable
     Task<BksResult<TOut>> ExecutePendingAsync<TIn, TOut>(string code, TIn input, string? idempotencyKey, CancellationToken ct);
 
     /// <summary>Confirma a pendente; o cabeçalho e a chave são os da execução, e a decisão repetida devolve o desfecho.</summary>
-    Task<BksResult<TOut>> ConfirmPendingAsync<TOut>(BksPendingKey pending, string? idempotencyKey, CancellationToken ct);
+    Task<BksResult<TOut>> ConfirmPendingAsync<TOut>(BksTransactionKey pending, string? idempotencyKey, CancellationToken ct);
 
     /// <summary>Cancela a pendente; o cabeçalho e a chave são os da execução, e a decisão repetida devolve o desfecho.</summary>
-    Task<BksResult<TOut>> CancelPendingAsync<TOut>(BksPendingKey pending, string? idempotencyKey, CancellationToken ct);
+    Task<BksResult<TOut>> CancelPendingAsync<TOut>(BksTransactionKey pending, string? idempotencyKey, CancellationToken ct);
 }

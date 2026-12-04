@@ -21,7 +21,7 @@ a confronta com os tipos exportados; o teste não guarda cópia dela.
 | sessão aberta pelo consumidor | `IBksSession` | `Bks.Engine.Sessions` | entregue |
 | fábrica que abre a sessão | `IBksSessionFactory` | `Bks.Engine.Sessions` | entregue |
 | o que o host entrega para abrir a sessão | `BksRequestHeader` | `Bks.Engine.Sessions` | entregue |
-| identificação da transação pendente a decidir | `BksPendingKey` | `Bks.Engine.Sessions` | entregue |
+| identificação de uma transação pelo NSU e pelo código: a pendente a decidir, a recuperada e a original do estorno | `BksTransactionKey` | `Bks.Engine.Sessions` | entregue |
 | identidade resolvida na abertura da sessão | `BksIdentity` | `Bks.Engine.Sessions` | entregue |
 | resultado com a coleção de erros | `BksResult<T>` | `Bks.Engine.Sessions.Results` | entregue |
 | erro com natureza, origem, código, mensagem e fonte | `BksError` | `Bks.Engine.Sessions.Results` | entregue |
