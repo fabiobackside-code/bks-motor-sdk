@@ -36,6 +36,12 @@ public static class BksErrorCodes
     /// <summary>Operação que depende do log num código que não grava log.</summary>
     public const int OperationRequiresLog = 40011;
 
+    /// <summary>Estorno de uma transação de outro código que o declarado.</summary>
+    public const int ReversalOfOtherCode = 40012;
+
+    /// <summary>Estorno por um código que não está ligado ao código da original.</summary>
+    public const int ReversalRouteMismatch = 40013;
+
     /// <summary>Falha inesperada na abertura da sessão.</summary>
     public const int UnexpectedSessionFailure = 50001;
 
@@ -125,6 +131,15 @@ public static class BksErrorCodes
 
     /// <summary>Causa do cancelamento pedido pela decisão.</summary>
     public const int CancelledByDecision = 60705;
+
+    /// <summary>Não há transação com esse número e código para esse tenant.</summary>
+    public const int TransactionNotFound = 60706;
+
+    /// <summary>Encerramento de execução que não está com desfecho desconhecido.</summary>
+    public const int CloseRequiresUnknownExecution = 60707;
+
+    /// <summary>Execução já encerrada pelo consumidor.</summary>
+    public const int ExecutionClosed = 60708;
 
     /// <summary>Transação não concluída: o erro reportável padrão de toda falha.</summary>
     public const int TransactionNotCompleted = 60999;

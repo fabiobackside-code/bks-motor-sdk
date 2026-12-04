@@ -30,14 +30,18 @@ a confronta com os tipos exportados; o teste não guarda cópia dela.
 | códigos de erro do motor, como constantes pelo significado | `BksErrorCodes` | `Bks.Engine.Sessions.Results` | entregue |
 | actions por bitmask | `BksAction` | `Bks.Engine.Sessions.Transactions` | entregue |
 | o que o log gravou no `Execute`, lido na reidratação | `BksRecordedExecution` | `Bks.Engine.Sessions.Transactions` | entregue |
-| estado da transação | `BksStatus` | `Bks.Engine.Sessions.Transactions` | planejado |
+| estado da transação, com os oito estados da máquina | `BksStatus` | `Bks.Engine.Sessions.Transactions` | entregue |
+| o que o consumidor pode fazer com a transação no estado dela | `BksAllowedAction` | `Bks.Engine.Sessions.Transactions` | entregue |
+| estado apurado de uma transação, com cabeçalho, passos e actions permitidas | `BksTransactionState` | `Bks.Engine.Sessions.Transactions` | entregue |
+| cabeçalho com que a execução correu, sem credencial | `BksExecutionHeader` | `Bks.Engine.Sessions.Transactions` | entregue |
+| passo da trilha da chave que mudou o estado | `BksTransactionStep` | `Bks.Engine.Sessions.Transactions` | entregue |
 | base da etapa de validação da entrada | `BksValidationStep<TIn>` | `Bks.Engine.Sessions.Transactions` | planejado |
 | base da etapa de pós-processamento | `BksPostProcessingStep<TEnvelope, TOut>` | `Bks.Engine.Sessions.Transactions` | planejado |
 | base comum dos executores, que o consumidor não deriva | `BksExecutor<TEnvelope, TOut>` | `Bks.Engine.Sessions.Transactions` | entregue |
 | base de toda transação, de gravação ou de consulta, com compensação | `BksTransactionalExecutor<TEnvelope, TValidation, TOut>` | `Bks.Engine.Sessions.Transactions` | entregue |
 | chamada à `spt` amarrada à action | `BksSptCall<T>` | `Bks.Engine.Sessions.Transactions` | entregue |
 | mensagem da action | `BksActionMessage` | `Bks.Engine.Sessions.Transactions` | entregue |
-| modo de execução: completo, pendente, avaliação e as decisões | `BksExecutionMode` | `Bks.Engine.Sessions.Transactions` | entregue |
+| modo de execução: completo, pendente, as decisões e o estorno | `BksExecutionMode` | `Bks.Engine.Sessions.Transactions` | entregue |
 | contexto da transação, imutável e sem retorno da `spt` | `BksTransactionContext` | `Bks.Engine.Sessions.Transactions` | entregue |
 | envelope da transação, que diz a mensagem de cada action | `BksTransactionEnvelope<TOut>` | `Bks.Engine.Sessions.Transactions` | entregue |
 | semente que o motor entrega à fábrica do envelope | `BksEnvelopeSeed` | `Bks.Engine.Sessions.Transactions` | entregue |

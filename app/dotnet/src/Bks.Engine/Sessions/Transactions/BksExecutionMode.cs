@@ -14,4 +14,7 @@ public enum BksExecutionMode
 
     /// <summary>Cancela a transação pendente.</summary>
     CancelPending = 3,
+
+    /// <summary>Estorna uma transação confirmada: executa e confirma numa requisição.</summary>
+    Reverse = 4,
 }

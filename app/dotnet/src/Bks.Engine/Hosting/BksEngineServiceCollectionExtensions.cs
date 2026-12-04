@@ -67,7 +67,7 @@ public static class BksEngineServiceCollectionExtensions
         var create = builder.Create ?? throw new BksCompositionException($"A transação {code} não declara o envelope.");
         var executor = builder.ExecutorType ?? throw new BksCompositionException($"A transação {code} não declara o executor.");
 
-        if (!RegistryOf(services).TryAdd(new TransactionRegistration<TIn, TEnvelope, TOut>(code, create, executor, builder.Rehydrate)))
+        if (!RegistryOf(services).TryAdd(new TransactionRegistration<TIn, TEnvelope, TOut>(code, create, executor, builder.Rehydrate, builder.ReversesCode)))
         {
             throw new BksCompositionException($"A transação {code} já foi registrada.");
         }

@@ -18,6 +18,8 @@ public sealed class BksTransactionBuilder<TIn, TEnvelope, TOut>
 
     internal Func<BksEnvelopeSeed, BksRecordedExecution, TEnvelope?>? Rehydrate { get; private set; }
 
+    internal string? ReversesCode { get; private set; }
+
     internal Type? ExecutorType { get; private set; }
 
     /// <summary>Declara a fábrica do envelope, pura: monta o envelope a partir da semente e da entrada.</summary>
@@ -36,6 +38,14 @@ public sealed class BksTransactionBuilder<TIn, TEnvelope, TOut>
         ArgumentNullException.ThrowIfNull(rehydrate);
         Envelope(create);
         Rehydrate = rehydrate;
+        return this;
+    }
+
+    /// <summary>Declara que o código é de estorno e desfaz o código informado.</summary>
+    public BksTransactionBuilder<TIn, TEnvelope, TOut> Reverses(string code)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        ReversesCode = code;
         return this;
     }
 

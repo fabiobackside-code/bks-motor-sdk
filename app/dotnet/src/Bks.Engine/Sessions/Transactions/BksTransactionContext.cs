@@ -48,4 +48,7 @@ public sealed record BksTransactionContext
 
     /// <summary>O NSU que o log deu à transação; nulo na execução, o da pendente na decisão.</summary>
     public long? TransactionSeqLogId { get; init; }
+
+    /// <summary>O número da transação original no estorno; nulo fora dele.</summary>
+    public long? ReversalOf { get; init; }
 }

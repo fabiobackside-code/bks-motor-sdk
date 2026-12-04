@@ -12,7 +12,13 @@ relacionada: [ADR-049, ADR-051]
 **Método semântico alvo:** Apply — superfície
 **Agente:** implementador
 **Dependências:** TASK-131
-**Status:** Pendente
+**Status:** Concluída em 2026-12-04, na primeira tentativa do LOOP-4. `BksTransactionState`, `BksExecutionHeader`,
+`BksTransactionStep`, `BksStatus` e `BksAllowedAction`; o modo `Reverse`; `BksTransactionContext.ReversalOf`;
+`BksTransactionBuilder.Reverses(code)` guardando o código no registro; as cinco constantes; o `VOCABULARIO.md`
+com o `BksStatus` entregue e os tipos novos. Build com `0 Aviso(s) · 0 Erro(s)`; testes com
+`total: 802 · falhou: 0 · concluído com êxito: 802 · ignorados: 0`.
+
+Desvio: `BksEngineServiceCollectionExtensions.cs` mudou uma linha, para passar o código do estorno ao registro.
 
 ---
 
@@ -51,10 +57,10 @@ Os testes da TASK-131 passam; a suíte inteira fica verde.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 23
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 23
+- [x] Os testes que já existiam seguem verdes
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes

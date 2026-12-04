@@ -17,6 +17,8 @@ internal interface ITransactionRegistration
     Type OutputType { get; }
 
     Type ExecutorType { get; }
+
+    string? ReversesCode { get; }
 }
 
 /// <summary>O registro visto pelos tipos de entrada e saída: cria o envelope e conduz o executor do código.</summary>
@@ -41,7 +43,8 @@ internal sealed record TransactionRegistration<TIn, TEnvelope, TOut>(
     string Code,
     Func<BksEnvelopeSeed, TIn, TEnvelope> Create,
     Type ExecutorType,
-    Func<BksEnvelopeSeed, BksRecordedExecution, TEnvelope?>? RehydrateFrom = null)
+    Func<BksEnvelopeSeed, BksRecordedExecution, TEnvelope?>? RehydrateFrom = null,
+    string? ReversesCode = null)
     : ITransactionRegistration, ITransactionBinding<TIn, TOut>, IDecisionBinding<TOut>
     where TEnvelope : BksTransactionEnvelope<TOut>
 {
