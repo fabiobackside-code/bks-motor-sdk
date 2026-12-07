@@ -106,7 +106,7 @@ internal sealed class RecoveryExecution(CompleteExecution core, ITransactionLogR
 
     private async Task<BksResult<BksTransactionState>> ConcludeAsync(BksTransactionContext context, Closing closing, CancellationToken ct)
     {
-        var concluded = await core.Ports.Keys.FailAsync(context, TransactionErrors.ExecutionClosed(), ct).ConfigureAwait(false);
+        var concluded = await core.Ports.Keys.CloseUnloggedAsync(context, TransactionErrors.ExecutionClosed(), ct).ConfigureAwait(false);
         var after = await ReadByKeyAsync(closing.Target, context.IdempotencyKey!, ct).ConfigureAwait(false);
         if (!after.IsSuccess)
         {
@@ -114,15 +114,18 @@ internal sealed class RecoveryExecution(CompleteExecution core, ITransactionLogR
         }
 
         var state = RecoveryRules.StateOf(after.Value!, closing.Row.TimeoutSeconds, closing.Target.Channel);
-        if (concluded.IsSuccess)
+        if (concluded is { IsSuccess: true, Value: 1 } && IsClosed(state))
         {
             return BksResult<BksTransactionState>.Success(state);
         }
 
-        return state.Status == BksStatus.ExecutionUnknown
+        return !concluded.IsSuccess && state.Status == BksStatus.ExecutionUnknown
             ? BksResult<BksTransactionState>.Failure(concluded.Errors)
             : BksResult<BksTransactionState>.Failure(TransactionErrors.CloseRequiresUnknownExecution(state.Status));
     }
+
+    private static bool IsClosed(BksTransactionState state) =>
+        state.Status == BksStatus.Cancelled && state.Steps.Count > 0 && state.Steps[^1].Code == BksErrorCodes.ExecutionClosed;
 
     private Task<BksResult<Reading>> ReadAsync(ReadOf read, Lookup lookup, CancellationToken ct) =>
         lookup.TransactionSeqLogId is { } id ? ReadByIdAsync(read, id, ct) : ReadByKeyAsync(read, lookup.Key!, ct);

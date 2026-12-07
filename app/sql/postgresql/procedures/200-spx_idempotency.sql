@@ -3,6 +3,7 @@
 DROP PROCEDURE IF EXISTS bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb);
 DROP PROCEDURE IF EXISTS bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb, integer);
 DROP PROCEDURE IF EXISTS bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb, text, text, integer);
+DROP PROCEDURE IF EXISTS bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb, text, text, integer, boolean);
 
 CREATE OR REPLACE PROCEDURE bks.spx_idempotency(
     p_tenant_id        text,
@@ -17,7 +18,8 @@ CREATE OR REPLACE PROCEDURE bks.spx_idempotency(
     p_user_id          text   DEFAULT NULL,
     p_device_id        text   DEFAULT NULL,
     INOUT p_rows       integer DEFAULT NULL,
-    p_attempt_only     boolean DEFAULT false)
+    p_attempt_only     boolean DEFAULT false,
+    p_close_unlogged   boolean DEFAULT false)
 LANGUAGE plpgsql
 AS $$
 DECLARE
@@ -42,6 +44,23 @@ BEGIN
       AND i.channel = v_channel
       AND i.idempotency_key = p_idempotency_key
     FOR UPDATE;
+
+    IF p_close_unlogged THEN
+        IF p_attempt_only OR p_status IS DISTINCT FROM c_failed THEN
+            RAISE EXCEPTION 'bks.spx_idempotency: p_close_unlogged exige p_status % e não combina com p_attempt_only', c_failed
+                USING ERRCODE = '22023';
+        END IF;
+
+        -- A conclusão só vale para a chave pendente e sem linha no log, conferido sob o lock da chave.
+        IF NOT FOUND OR v_current <> c_pending OR EXISTS (
+            SELECT 1 FROM bks.business_log AS b
+            WHERE b.tenant_id = p_tenant_id
+              AND b.channel = v_channel
+              AND b.idempotency_key = p_idempotency_key) THEN
+            p_rows := 0;
+            RETURN;
+        END IF;
+    END IF;
 
     IF p_attempt_only THEN
         -- Só registra o passo com o estado atual da chave; chave ausente não tem trilha.
@@ -103,5 +122,5 @@ BEGIN
 END;
 $$;
 
-COMMENT ON PROCEDURE bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb, text, text, integer, boolean) IS
-    'Grava o estado da chave de idempotência e acrescenta uma linha na trilha; não abre transação. Grava p_user_id e p_device_id só quando a chave nasce, e nunca os muda. Grava raw_data no estado 4, aguardando decisão, e no 2, que o substitui. Devolve p_rows = 0 quando o estado 1 é pedido numa chave que existe, sem mudar nada, e 1 nos demais caminhos. Com p_attempt_only verdadeiro, só acrescenta à trilha o passo da action com o estado atual da chave e o código e a mensagem de p_error, sem mudar a chave; ignora p_status e, numa chave ausente, não grava nada e devolve p_rows = 0. Lança 22023 para estado fora de 1 a 4, conclusão de chave ausente e gravação em chave já concluída.';
+COMMENT ON PROCEDURE bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb, text, text, integer, boolean, boolean) IS
+    'Grava o estado da chave de idempotência e acrescenta uma linha na trilha; não abre transação. Grava p_user_id e p_device_id só quando a chave nasce, e nunca os muda. Grava raw_data no estado 4, aguardando decisão, e no 2, que o substitui. Devolve p_rows = 0 quando o estado 1 é pedido numa chave que existe, sem mudar nada, e 1 nos demais caminhos. Com p_attempt_only verdadeiro, só acrescenta à trilha o passo da action com o estado atual da chave e o código e a mensagem de p_error, sem mudar a chave; ignora p_status e, numa chave ausente, não grava nada e devolve p_rows = 0. Com p_close_unlogged verdadeiro, só conclui em 3 (exige p_status 3) se a chave existe, está em 1 e não há linha no bks.business_log do mesmo tenant, canal e chave, tudo sob o lock da chave; caso contrário não muda nada e devolve p_rows = 0, inclusive para chave ausente ou já concluída. Lança 22023 para estado fora de 1 a 4, conclusão de chave ausente e gravação em chave já concluída.';

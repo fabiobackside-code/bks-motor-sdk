@@ -79,3 +79,15 @@ Desvios da instrução:
 
 - build: `0 Aviso(s) · 0 Erro(s)`
 - testes: `total: 867 · falhou: 0 · concluído com êxito: 867 · ignorados: 0`
+
+Correção posterior (achado de segurança, TOCTOU): a conclusão pela `FailAsync` não conferia o log sob o lock
+da chave, e uma `spt` atrasada que gravasse a linha entre a apuração e a conclusão deixava a chave encerrada
+com efeito gravado, e o motor devolvia sucesso. A conclusão passou a ser condicional no SQL: a
+`bks.spx_idempotency` ganhou `p_close_unlogged`, que só conclui a chave em 1 sem linha em
+`bks.business_log`, sob o `FOR UPDATE`, e senão devolve `p_rows = 0`. O `IIdempotencyStore` ganhou
+`CloseUnloggedAsync`, e o `ConcludeAsync` só devolve sucesso se a procedure concluiu e o estado relido é
+`Cancelled` com `60708`; fora disso devolve `60707`. Isto supera os desvios `IIdempotencyStore` e
+`Corrida` acima.
+
+- build: `0 Aviso(s) · 0 Erro(s)`
+- testes: `total: 896 · falhou: 0 · concluído com êxito: 896 · ignorados: 0`

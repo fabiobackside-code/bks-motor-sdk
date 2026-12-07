@@ -850,14 +850,18 @@ dispositivo gravados na chave, nessa ordem, e a primeira diferença recusa com `
 sem os valores. O canal não é conferido à parte: a leitura já o usa, e a chave de outro canal não é achada.
 
 Só a `ExecutionUnknown` passa. Qualquer outro estado recusa com `60707`, nomeando o estado apurado, e nada
-muda. O encerramento conclui a chave em erro, com a causa `60708`, pela mesma `IdempotencyStep.FailAsync`
-da falha antes do `Execute`; o passo da trilha fica com a action `Execute`, porque é ela que ficou sem
-desfecho. O motor não chama a `spt` nem grava log. O resultado é o estado lido de novo depois da
-conclusão, `Cancelled`.
+muda. O encerramento conclui a chave em erro, com a causa `60708`, pela `IdempotencyStep.CloseUnloggedAsync`;
+o passo da trilha fica com a action `Execute`, porque é ela que ficou sem desfecho. O motor não chama a
+`spt` nem grava log. O resultado é o estado lido de novo depois da conclusão, `Cancelled` com a causa
+`60708`.
 
-Na corrida, a segunda conclusão encontra a chave já concluída, e a `bks.spx_idempotency` lança `22023`. O
-motor lê o estado de novo e, se ele já não é `ExecutionUnknown`, devolve `60707` com esse estado, sem
-deixar a exceção do banco escapar.
+A conclusão é condicional e atômica no SQL: a `bks.spx_idempotency`, com `p_close_unlogged`, confere sob o
+`FOR UPDATE` da chave que ela segue em 1 e que não há linha no `bks.business_log`, e só então conclui. A
+apuração do motor é uma leitura anterior e pode envelhecer: uma `spt` atrasada que grave a linha entre a
+leitura e a conclusão seria encerrada por cima de um efeito já gravado. Quando a procedure recusa
+(`p_rows = 0`), nada muda e o motor lê o estado de novo e devolve `60707` com ele, nunca sucesso. É o que
+resolve também a corrida de duas chamadas: a segunda encontra a chave já concluída, recebe `p_rows = 0` e
+devolve `60707` com `Cancelled`, sem exceção do banco.
 
 Da rota à porta da chave são seis métodos do motor:
 
@@ -868,7 +872,7 @@ Da rota à porta da chave são seis métodos do motor:
 | 3 | `RecoveryExecution.RunAsync` |
 | 4 | `RecoveryExecution.CloseAsync` |
 | 5 | `RecoveryExecution.ConcludeAsync` |
-| 6 | `IdempotencyStep.FailAsync` |
+| 6 | `IdempotencyStep.CloseUnloggedAsync` |
 
 O teste `ExecutionPathTests` mede a rota até a porta da chave, com teto de sete.
 

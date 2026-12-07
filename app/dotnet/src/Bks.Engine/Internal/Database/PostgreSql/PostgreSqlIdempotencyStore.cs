@@ -29,7 +29,7 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
             p_transaction_code => @code, p_action => @action, p_status => @status,
             p_transaction_id => @transactionId, p_raw_data => @rawData::jsonb,
             p_error => @error::jsonb, p_user_id => @userId, p_device_id => @deviceId, p_rows => NULL,
-            p_attempt_only => @attemptOnly)
+            p_attempt_only => @attemptOnly, p_close_unlogged => @closeUnlogged)
         """;
 
     public async Task<BksResult<KeyOutcome>> ReadAsync(BksTransactionContext context, CancellationToken ct)
@@ -68,6 +68,12 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
         return RunAsync(context, new KeyWrite(Failed, null, null, Declared(error)), ct);
     }
 
+    public Task<BksResult<int>> CloseUnloggedAsync(BksTransactionContext context, BksError error, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        return RunAsync(context, new KeyWrite(Failed, null, null, Declared(error), CloseUnlogged: true), ct);
+    }
+
     public Task<BksResult<int>> RecordAttemptAsync(BksTransactionContext context, BksAction action, BksError error, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(error);
@@ -96,7 +102,7 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
         {
             tenant = context.TenantId, channel = context.Channel, key = context.IdempotencyKey, code = context.TransactionCode,
             action = write.Action, status = write.Status, transactionId = write.TransactionSeqLogId, rawData = write.RawData, error = write.Error,
-            userId = context.UserId, deviceId = context.DeviceId, attemptOnly = write.AttemptOnly,
+            userId = context.UserId, deviceId = context.DeviceId, attemptOnly = write.AttemptOnly, closeUnlogged = write.CloseUnlogged,
         };
         try
         {
@@ -111,7 +117,7 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
     }
 
     private sealed record KeyWrite(
-        short Status, long? TransactionSeqLogId, string? RawData, string? Error, short Action = Execute, bool AttemptOnly = false);
+        short Status, long? TransactionSeqLogId, string? RawData, string? Error, short Action = Execute, bool AttemptOnly = false, bool CloseUnlogged = false);
 
     private sealed class KeyRow
     {

@@ -290,14 +290,19 @@ public sealed partial class ExecutionPathTests
 
     private sealed class AgedKeyReader : ITransactionLogReader
     {
+        private int _reads;
+
         public Task<BksResult<RecordedTransaction?>> ReadAsync(string tenantId, long transactionSeqLogId, CancellationToken ct) =>
             Task.FromResult(BksResult<RecordedTransaction?>.Success(null));
 
         public Task<BksResult<KeyedRead>> ReadByKeyAsync(string tenantId, string? channel, string idempotencyKey, CancellationToken ct) =>
-            Task.FromResult(BksResult<KeyedRead>.Success(new KeyedRead(null, new KeyState(1, Note, "u-1", "dev-1", 3600))));
+            Task.FromResult(BksResult<KeyedRead>.Success(new KeyedRead(
+                null, new KeyState(System.Threading.Interlocked.Increment(ref _reads) > 1 ? 3 : 1, Note, "u-1", "dev-1", 3600))));
 
         public Task<BksResult<IReadOnlyList<KeyStep>>> ReadTrailAsync(string tenantId, string? channel, string idempotencyKey, CancellationToken ct) =>
-            Task.FromResult(BksResult<IReadOnlyList<KeyStep>>.Success([]));
+            Task.FromResult(BksResult<IReadOnlyList<KeyStep>>.Success(_reads > 1
+                ? [new KeyStep(BksAction.Execute, 3, BksErrorCodes.ExecutionClosed, null, DateTimeOffset.UnixEpoch)]
+                : []));
     }
 
     private sealed class StackKeyStore : IIdempotencyStore
@@ -313,10 +318,13 @@ public sealed partial class ExecutionPathTests
         public Task<BksResult<int>> AwaitDecisionAsync(BksTransactionContext context, long transactionId, string? rawData, CancellationToken ct) =>
             _inner.AwaitDecisionAsync(context, transactionId, rawData, ct);
 
-        public Task<BksResult<int>> FailAsync(BksTransactionContext context, BksError error, CancellationToken ct)
+        public Task<BksResult<int>> FailAsync(BksTransactionContext context, BksError error, CancellationToken ct) =>
+            _inner.FailAsync(context, error, ct);
+
+        public Task<BksResult<int>> CloseUnloggedAsync(BksTransactionContext context, BksError error, CancellationToken ct)
         {
             Fail = new StackTrace(false);
-            return _inner.FailAsync(context, error, ct);
+            return _inner.CloseUnloggedAsync(context, error, ct);
         }
 
         public Task<BksResult<int>> RecordAttemptAsync(BksTransactionContext context, BksAction action, BksError error, CancellationToken ct) =>

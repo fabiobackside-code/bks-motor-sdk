@@ -195,6 +195,41 @@ public sealed class CloseUnknownTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
+    public async Task LogLineAppearingAfterTheRead_Refuses60707_NamingExecuted_AndTheKeyStaysInProgress()
+    {
+        await using var database = await _kit.CreateDatabaseAsync();
+        var inserted = false;
+        using var engine = _kit.Engine(database, configure: services =>
+        {
+            services.AddScoped<PostgreSqlTransactionLogReader>();
+            services.AddScoped<ITransactionLogReader>(provider => new HookedReader(provider.GetRequiredService<PostgreSqlTransactionLogReader>(), async () =>
+            {
+                if (inserted)
+                {
+                    return;
+                }
+
+                inserted = true;
+                await SqlTestKit.ExecuteAsync(database, """
+                    INSERT INTO bks.business_log (tenant_id, transaction_id, channel, idempotency_key, user_id, device_id, transaction_code, status)
+                    VALUES ('acme', 9001, 'wallet', 'r-race', 'u-1', 'dev-1', 'SAMPLE.NOTE', 'P')
+                    """);
+            }));
+        });
+        await OpenKeyAsync(database, "r-race");
+        await AgeAsync(database, "r-race");
+        var trailBefore = await TrailAsync(database, "r-race");
+
+        var result = await CloseUnknownAsync(engine, Note, "r-race");
+
+        Assert.True(inserted);
+        var error = Assert.Single(result.Errors, item => item.Code == BksErrorCodes.CloseRequiresUnknownExecution);
+        Assert.Contains(nameof(BksStatus.Executed), error.Message, StringComparison.Ordinal);
+        Assert.Equal("1,", await KeyStateAsync(database, "r-race"));
+        Assert.Equal(trailBefore, await TrailAsync(database, "r-race"));
+    }
+
+    [Fact]
     public async Task KeyThatDoesNotExist_Refuses60706_WithTheWordKey_NeverTheValue()
     {
         await using var database = await _kit.CreateDatabaseAsync();
@@ -270,6 +305,22 @@ public sealed class CloseUnknownTests(PostgreSqlFixture fixture)
 
             return order <= parties ? _open.Task.WaitAsync(TimeSpan.FromSeconds(30)) : Task.CompletedTask;
         }
+    }
+
+    private sealed class HookedReader(ITransactionLogReader inner, Func<Task> afterKeyRead) : ITransactionLogReader
+    {
+        public Task<BksResult<RecordedTransaction?>> ReadAsync(string tenantId, long transactionSeqLogId, CancellationToken ct) =>
+            inner.ReadAsync(tenantId, transactionSeqLogId, ct);
+
+        public async Task<BksResult<KeyedRead>> ReadByKeyAsync(string tenantId, string? channel, string idempotencyKey, CancellationToken ct)
+        {
+            var read = await inner.ReadByKeyAsync(tenantId, channel, idempotencyKey, ct);
+            await afterKeyRead();
+            return read;
+        }
+
+        public Task<BksResult<IReadOnlyList<KeyStep>>> ReadTrailAsync(string tenantId, string? channel, string idempotencyKey, CancellationToken ct) =>
+            inner.ReadTrailAsync(tenantId, channel, idempotencyKey, ct);
     }
 
     private sealed class GatedReader(ITransactionLogReader inner, ReadGate gate) : ITransactionLogReader

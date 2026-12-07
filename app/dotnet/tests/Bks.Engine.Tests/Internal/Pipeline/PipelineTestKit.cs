@@ -171,6 +171,12 @@ internal sealed class FakeKeyStore(PortLog log) : IIdempotencyStore
         return Task.FromResult(BksResult<int>.Success(1));
     }
 
+    public Task<BksResult<int>> CloseUnloggedAsync(BksTransactionContext context, BksError error, CancellationToken ct)
+    {
+        log.KeyCalls++;
+        return Task.FromResult(BksResult<int>.Success(1));
+    }
+
     public Task<BksResult<int>> RecordAttemptAsync(BksTransactionContext context, BksAction action, BksError error, CancellationToken ct)
     {
         log.KeyCalls++;

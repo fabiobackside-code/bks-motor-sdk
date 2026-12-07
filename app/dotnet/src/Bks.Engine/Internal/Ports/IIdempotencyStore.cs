@@ -20,6 +20,9 @@ internal interface IIdempotencyStore
     /// <summary>Conclui a chave do contexto em 3, com o erro da falha antes do commit do <c>Execute</c>.</summary>
     Task<BksResult<int>> FailAsync(BksTransactionContext context, BksError error, CancellationToken ct);
 
+    /// <summary>Conclui em 3 a chave do contexto só se ela está em 1 e sem linha no log, sob o lock da chave; devolve 0 quando recusa, sem mudar nada.</summary>
+    Task<BksResult<int>> CloseUnloggedAsync(BksTransactionContext context, BksError error, CancellationToken ct);
+
     /// <summary>Acrescenta à trilha da chave do contexto o passo da action com o erro, sem mudar o estado da chave.</summary>
     Task<BksResult<int>> RecordAttemptAsync(BksTransactionContext context, BksAction action, BksError error, CancellationToken ct);
 }

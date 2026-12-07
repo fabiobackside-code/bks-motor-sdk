@@ -145,6 +145,90 @@ public sealed class IdempotencyRoutineTests(PostgreSqlFixture fixture)
         Assert.Equal(0L, await ScalarAsync<long>(connection, "SELECT count(*) FROM bks.idempotency_attempt"));
     }
 
+    [Fact]
+    public async Task SpxIdempotency_CloseUnlogged_ConcludesAPendingKeyWithoutALogLine()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        await WriteKeyAsync(connection, Tenant, 1);
+
+        var rows = await CloseUnloggedAsync(connection, Key);
+
+        Assert.Equal(1, rows);
+        Assert.Equal("3,60708", await ScalarAsync<string>(connection,
+            "SELECT status || ',' || (error ->> 'code') FROM bks.idempotency WHERE tenant_id = 'acme'"));
+        Assert.Equal("1:2:1:|2:2:3:60708", await ScalarAsync<string>(connection, """
+            SELECT string_agg(sequence || ':' || action || ':' || status || ':' || coalesce(code::text, ''), '|' ORDER BY sequence)
+              FROM bks.idempotency_attempt WHERE tenant_id = 'acme'
+            """));
+    }
+
+    [Fact]
+    public async Task SpxIdempotency_CloseUnlogged_WithALogLine_RefusesAndChangesNothing()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        await WriteKeyAsync(connection, Tenant, 1);
+        await SqlTestKit.ExecuteAsync(connection, """
+            INSERT INTO bks.business_log (tenant_id, transaction_id, channel, idempotency_key, user_id, device_id, transaction_code, status)
+            VALUES ('acme', 1, 'wallet', 'k-1', 'u-1', 'dev-1', 'note', 'P')
+            """);
+        var before = await ScalarAsync<string>(connection, SnapshotSql);
+
+        var rows = await CloseUnloggedAsync(connection, Key);
+
+        Assert.Equal(0, rows);
+        Assert.Equal(before, await ScalarAsync<string>(connection, SnapshotSql));
+        Assert.Equal(1, await ScalarAsync<int>(connection, "SELECT status FROM bks.idempotency WHERE tenant_id = 'acme'"));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task SpxIdempotency_CloseUnlogged_OnAnotherStatus_RefusesAndChangesNothing(short status)
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        await WriteKeyAsync(connection, Tenant, 1);
+        await WriteKeyAsync(connection, Tenant, status, rawData: status == 3 ? null : """{"note": 1}""", error: status == 3 ? """{"code": 60150}""" : null);
+        var before = await ScalarAsync<string>(connection, SnapshotSql);
+
+        var rows = await CloseUnloggedAsync(connection, Key);
+
+        Assert.Equal(0, rows);
+        Assert.Equal(before, await ScalarAsync<string>(connection, SnapshotSql));
+    }
+
+    [Fact]
+    public async Task SpxIdempotency_CloseUnlogged_OnAnAbsentKey_RefusesAndWritesNothing()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+
+        var rows = await CloseUnloggedAsync(connection, "k-none");
+
+        Assert.Equal(0, rows);
+        Assert.Equal(0L, await ScalarAsync<long>(connection, "SELECT count(*) FROM bks.idempotency"));
+        Assert.Equal(0L, await ScalarAsync<long>(connection, "SELECT count(*) FROM bks.idempotency_attempt"));
+    }
+
+    private const string SnapshotSql = """
+        SELECT concat_ws(' | ',
+            (SELECT coalesce(jsonb_agg(to_jsonb(i)), '[]')::text FROM bks.idempotency AS i),
+            (SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.sequence), '[]')::text FROM bks.idempotency_attempt AS a))
+        """;
+
+    private static async Task<int?> CloseUnloggedAsync(NpgsqlConnection connection, string key)
+    {
+        await using var command = new NpgsqlCommand("""
+            CALL bks.spx_idempotency(
+                p_tenant_id => 'acme', p_channel => 'wallet', p_idempotency_key => @key,
+                p_transaction_code => 'note', p_action => 2::smallint, p_status => 3::smallint,
+                p_error => '{"code": 60708}'::jsonb, p_rows => NULL, p_close_unlogged => true)
+            """, connection);
+        command.Parameters.AddWithValue("key", key);
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        return reader.GetInt32(reader.GetOrdinal("p_rows"));
+    }
+
     private static async Task<int?> AttemptOnlyAsync(NpgsqlConnection connection, string key, string error)
     {
         await using var command = new NpgsqlCommand("""
