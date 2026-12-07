@@ -236,6 +236,6 @@ O fluxo do `.http`:
 4. o segundo estorno do mesmo pagamento recusa com `60603`;
 5. a recuperação da original traz `Reversed`, com o NSU do estorno.
 
-Toda `spt` da carteira, da academia e da clínica que grava segue o template do motor, inclusive a recusa
-`60708` na etapa 1 do `Execute` que não insere: com a chave já concluída, por encerramento, uma `spt` atrasada
-não commita nada.
+Toda `spt` da carteira, da academia e da clínica que grava segue o template do motor. Isso inclui a recusa
+`60708` quando a etapa 1 do `Execute` não insere. Com a chave já encerrada, uma `spt` atrasada não commita
+nada.

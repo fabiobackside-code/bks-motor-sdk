@@ -57,6 +57,29 @@ SELECT * FROM bks.fcn_idempotency('demo', 'gym', 'k-inexistente');
 --       0 |                  |                |          |
 ```
 
+## A chave guarda quem a abriu e a recuperação a acha sem log
+
+A tabela `bks.idempotency` tem duas colunas além do estado: `user_id` e `device_id`. A
+`bks.spx_idempotency` as recebe em `p_user_id` e `p_device_id`, com padrão nulo, e as grava só quando a
+chave nasce. É com elas que o motor confere, no encerramento, que a mesma pessoa e o mesmo dispositivo
+abriram a execução.
+
+A `bks.spx_recover_transaction` acha a transação pelo NSU (número sequencial único) ou pela chave, e
+continua só lendo. Pela chave, ela acha também a execução que nunca gravou linha no log: devolve
+`p_found` falso e, em `p_key_status`, `p_key_user_id`, `p_key_device_id` e `p_key_age_seconds`, o estado da
+chave, quem a abriu e a idade dela em segundos. A idade sai do `now()` do banco, para o estado não depender
+do relógio da aplicação. Os passos vêm da `bks.fcn_idempotency_attempt`, só com metadados.
+
+A etapa 1 do `Execute` na `bks.spx_log_transaction` tem uma guarda. Ela lê a chave sob lock compartilhado e
+só insere a linha quando a chave não existe ou está em andamento. Com a chave concluída, devolve
+`p_rows = 0` sem gravar, e o template da `spt` recusa com `60708` e desfaz a transação. Assim a `spt` de uma
+execução já encerrada, que ainda rodava no banco, não grava nada. A chave ausente insere como antes,
+porque o motor sempre grava a chave antes de chamar a `spt`.
+
+O encerramento usa o `p_close_unlogged` da `bks.spx_idempotency`: sob o `FOR UPDATE` da chave, ela só
+conclui em 3 se a chave está em 1 e não há linha em `bks.business_log`. Senão devolve `p_rows = 0` e nada
+muda.
+
 ## Versão e migrações
 
 A versão deste esquema é a `1.0.0`. Depois dela, mudança no esquema só entra por `migrations/`: um script
@@ -113,8 +136,8 @@ Desfazer com um estorno que não marcou a original não é recusa: devolve `p_ro
 
 ## O que o esquema da versão 1.0.0 traz para a transação
 
-O esquema `1.0.0` é o que o executor do motor espera. Oito pontos mexem com quem escreve uma `spt` ou
-preenche o catálogo:
+O esquema `1.0.0` é o que o executor do motor espera. Os pontos desta tabela mexem com quem escreve uma
+`spt` ou preenche o catálogo:
 
 | No esquema | Para quem escreve a `spt` | Para quem preenche o catálogo |
 |---|---|---|
@@ -130,7 +153,7 @@ preenche o catálogo:
 | a `bks.spx_idempotency` aceita `p_attempt_only`, que só acrescenta o passo da action à trilha com o estado atual da chave, sem mudar a chave; chave ausente não grava nada | nada muda: a `spt` não chama a rotina da chave | a compensação que falhou deixa o passo `Cancel` com `50204` na trilha |
 | a `bks.spx_idempotency` aceita `p_close_unlogged`, que só conclui a chave em 3 se ela está em 1 e não há linha em `bks.business_log` para o tenant, o canal e a chave, conferido sob o lock da chave; senão devolve `p_rows = 0` sem mudar nada | nada muda: a `spt` não chama a rotina da chave | o encerramento da execução desconhecida não alcança a chave de uma `spt` atrasada que acabou de gravar a linha |
 | a etapa 1 do `Execute` com chave só insere se a chave não existe ou está em andamento, e lê a chave sob lock compartilhado; com a chave concluída devolve `p_rows = 0` | o template, a nota e o estorno recusam com `60708`, `Business`, e desfazem; copie o bloco como está | a `spt` atrasada, de uma execução já encerrada, não grava nada |
-| a `spt` de estorno lê o NSU (número sequencial único) da original de `p_context ->> 'reversal_of'` | leia a original do contexto, não do payload | nenhum efeito |
+| a `spt` de estorno lê o NSU da original de `p_context ->> 'reversal_of'` | leia a original do contexto, não do payload | nenhum efeito |
 | as etapas 2 do `Confirm` e do `Cancel` só tocam a chave quando há chave | a `spt` com log e sem idempotência funciona com a chave nula | o código com `writes_log` e sem `uses_idempotency` grava o log sem linha em `bks.idempotency` |
 
 A assinatura da `bks.spx_idempotency` tem `p_user_id`, `p_device_id` e o `p_rows` no fim, todos com padrão

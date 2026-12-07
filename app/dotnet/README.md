@@ -279,20 +279,72 @@ gravada. A falha da decisão não compensa: a transação segue pendente, e pode
 A autorização é a porta `IBksAuthorizer`: recebe a identidade, o código e a máscara de actions pedida, e
 devolve `BksResult<bool>`.
 
+### Depois da execução: quatro rotas e um estado
+
+Quatro rotas da sessão cuidam da transação depois que ela executou: `RecoverAsync`, `RecoverByKeyAsync`,
+`CloseUnknownAsync` e `ReverseAsync`. As três primeiras nunca chamam a `spt`.
+
+| Rota | Para que serve | O que grava | Recusas próprias |
+|---|---|---|---|
+| `RecoverAsync` | apura o estado pelo NSU e pelo código | nada | `60706` |
+| `RecoverByKeyAsync` | apura o estado pela chave de idempotência e pelo código | nada | `60706` |
+| `CloseUnknownAsync` | encerra a chave presa de uma execução que nunca gravou | a chave, com a causa `60708` | `60707`, `60700`, `40007` |
+| `ReverseAsync` | estorna a transação confirmada | o log e a marca na original, pela `spt` de estorno | `60600` a `60603`, `40012`, `40013` |
+
+As quatro recusam com `40011` o código sem `writes_log`, porque sem log não há o que apurar, encerrar ou
+estornar. As três de leitura e encerramento passam pela mesma autorização da execução do código.
+
+O estado devolvido é um `BksTransactionState`, e o `Status` é um dos valores de `BksStatus`. As actions
+permitidas vêm só do estado, sem olhar o relógio nem o registro do consumidor:
+
+| `Status` | Quando | Actions permitidas |
+|---|---|---|
+| `Executing` | a chave está em andamento, dentro do tempo limite do código, ou o tempo limite é zero | nenhuma |
+| `ExecutionUnknown` | a chave está em andamento além do tempo limite e não há linha no log | `Close` |
+| `Executed` | o `Execute` gravou e a decisão não veio | `Confirm` e `Cancel` |
+| `Confirmed` | a transação foi confirmada | `Reverse` |
+| `Reversed` | a confirmada foi estornada | nenhuma |
+| `Cancelled` | a transação foi cancelada, ou a chave falhou antes de gravar | nenhuma |
+| `CompensationFailed` | o `Cancel` da compensação falhou e a transação segue gravada | nenhuma |
+
+O valor `Pending` existe no enum, mas a recuperação nunca o devolve: a chave aberta antes do `Execute` e a
+chave durante a `spt` não se distinguem pelo que o banco grava, e as duas saem como `Executing`. A action
+`Reverse` aparece na confirmada mesmo sem código de estorno registrado para ela; nesse caso, o
+`ReverseAsync` recusa na hora com `40013`.
+
 ### Recuperar o estado
 
 `RecoverAsync` apura o estado de uma transação pelo `BksTransactionKey`, e `RecoverByKeyAsync`, pelo código e
-pela chave de idempotência. As duas só leem. A resposta é um `BksTransactionState` com o status, o cabeçalho
-da execução, o gravado, os passos da trilha da chave e as actions permitidas.
+pela chave de idempotência. A resposta traz o `Status`, o cabeçalho da execução, o gravado, os passos da
+trilha da chave e as actions permitidas.
 
 ```csharp
 var state = await session.RecoverAsync(new BksTransactionKey(nsu, "SAMPLE.NOTE"), ct);
 var byKey = await session.RecoverByKeyAsync("SAMPLE.NOTE", idempotencyKey, ct);
 ```
 
+Com linha no log, o estado sai do log e da trilha. A pendente sem marca é `Executed`, ou `CompensationFailed`
+quando o último passo da trilha é um `Cancel` com `50204`. A confirmada é `Confirmed`, e a que tem a marca
+de estorno é `Reversed`, com o `ReversalTransactionId` preenchido no estorno por transação e nulo no
+estorno automático da compensação. Sem linha no log, o estado sai da chave e da idade dela, medida com o
+relógio do banco contra o tempo limite do código no catálogo.
+
+O cabeçalho traz usuário, dispositivo, aprovador, canal e chave. Sem linha no log, vem da chave, e o
+aprovador fica nulo. O gravado, um `BksRecordedExecution`, lê a entrada e a saída do `Execute` só quando
+`ReadInput<T>()` ou `ReadOutput<T>()` é chamado, e fica nulo sem linha no log. Cada passo da trilha traz a
+action, o estado da chave depois da chamada, o código, a mensagem e o instante, sem payload.
+
 A transação inexistente, a de outro código e a de outro tenant recusam com `Business` `60706`, sem dizer
-qual dos três casos houve. O código sem `writes_log` recusa com `Contract` `40011`. Num código sem chave,
-o `Cancel` que falhou na compensação não deixa rastro: o estado devolvido é `Executed`.
+qual dos três casos houve. Na busca pela chave, a mensagem diz "chave" e nunca traz o valor dela. O código
+sem `writes_log` recusa com `Contract` `40011`.
+
+A órfã do modo completo, que caiu entre o `Execute` e o `Confirm`, aparece como `Executed` e é decidida
+pelas mesmas `ConfirmPendingAsync` e `CancelPendingAsync` da pendente.
+
+**A linha de log sem chave tem uma limitação.** O código sem `uses_idempotency` não tem trilha, e o `Cancel`
+que falhou na compensação não deixa rastro. O log fica pendente e sem marca, e o estado devolvido é
+`Executed`, com `Confirm` e `Cancel` permitidos, e não `CompensationFailed`. Quem precisa distinguir esse
+caso tem de declarar a idempotência no código.
 
 ### Encerrar a execução desconhecida
 
@@ -304,15 +356,33 @@ status `Cancelled`.
 var closed = await session.CloseUnknownAsync("SAMPLE.NOTE", idempotencyKey, ct);
 ```
 
+**Encerre só quando a recuperação devolve `ExecutionUnknown`.** Sem o encerramento, o reenvio da chave presa
+recebe `40010` para sempre. O fluxo é do worker do host: ele varre as chaves órfãs, chama
+`RecoverByKeyAsync` e, quando o estado é `ExecutionUnknown` com a action `Close`, chama o encerramento.
+Quando o estado é `Executed`, a execução gravou, e a saída é decidir a pendente, não encerrar.
+
 Só passa a execução desconhecida: o estado em andamento dentro do tempo limite, qualquer transação com linha
 no log e a chave já encerrada recusam com `Business` `60707`, que nomeia o estado. O usuário ou o
 dispositivo diferente recusa com `60700`, e a chave nula ou vazia, com `40007`. Depois de encerrar, o reenvio
-da chave por `ExecuteAsync` devolve `60708`, e a `spt` atrasada não grava mais nada.
+da chave por `ExecuteAsync` devolve `60708`.
+
+A `spt` atrasada, de uma aplicação que caiu mas cujo `CALL` ainda rodava no banco, não grava depois do
+encerramento: a etapa 1 do `Execute` só insere a linha com a chave em andamento, e o template recusa com
+`60708`. No sentido inverso, a `spt` que grava a linha antes da conclusão faz o encerramento recusar com
+`60707`, porque a conclusão confere sob lock que a chave não tem linha no log.
 
 ### Estornar uma transação confirmada
 
-`ReverseAsync` estorna a original confirmada por um código de estorno, que o registro liga ao código que ele desfaz.
-O estorno executa e confirma numa requisição, e a original pode ser estornada uma vez só.
+`ReverseAsync` estorna a original confirmada por um código de estorno, que o registro liga ao código que ele
+desfaz. O estorno executa e confirma numa requisição, e não existe estorno no modo pendente.
+
+Para registrar um código de estorno, siga quatro passos:
+
+1. registre o código original primeiro, porque a ligação é conferida em `AddBksTransaction`;
+2. registre o código de estorno com `.Reverses("{código original}")`;
+3. cadastre o código de estorno no catálogo com `writes_log` ligado, e a `spt` própria dele;
+4. na `spt`, leia o NSU da original em `p_context ->> 'reversal_of'`, grave a linha com o `reversal_of` e marque a
+   original pela `bks.spx_reverse_transaction` no `Execute`.
 
 ```csharp
 services.AddBksTransaction<PaymentIn, PaymentEnvelope, PaymentOut>("WALLET.PAYMENT", ...);
@@ -323,15 +393,24 @@ var reversed = await session.ReverseAsync<PaymentIn, PaymentOut>(
     "WALLET.PAYMENT.REVERSAL", new BksTransactionKey(nsu, "WALLET.PAYMENT"), input, idempotencyKey, ct);
 ```
 
-O motor confere a original antes de chamar a `spt`. As recusas têm origem `Engine`: `60600` para a que não existe, é de
+O código de estorno só roda pelo `ReverseAsync`, e o `ReverseAsync` só roda código de estorno. O motor confere
+a original antes de chamar a `spt`. As recusas têm origem `Engine`: `60600` para a que não existe, é de
 outro código ou de outro tenant, `60601` para a que é um estorno, `60602` para a não confirmada e `60603` para a já
 estornada. O código de estorno por `ExecuteAsync` ou `ExecutePendingAsync`, e o `ReverseAsync` de código sem ligação, recusam com
-`40013`; o código do `BksTransactionKey` diferente do ligado recusa com `40012`. A `spt` recebe o NSU da original em
-`reversal_of` no `p_context`, e a falha depois do `Execute` compensa com o `Cancel`, que desfaz a marca. O reenvio da
-chave de um estorno concluído devolve a primeira resposta.
+`40013`; o código do `BksTransactionKey` diferente do ligado recusa com `40012`.
 
-A ligação é conferida em `AddBksTransaction`: o original é registrado antes do estorno, e o código ligado a si mesmo,
-a outro código de estorno ou a código não registrado recusa com `BksCompositionException`.
+A `spt` recebe o NSU da original em `reversal_of` no `p_context`, e o `BksTransactionContext.ReversalOf` o traz
+ao executor. A `spt` continua guardando sob lock: se a original mudou entre a leitura do motor e a chamada, ela
+recusa com as mesmas razões, com origem `Spt`. A falha depois do `Execute` compensa com o `Cancel`, que desfaz a
+marca. A linha do estorno cancelado fica no log e libera a original para um novo estorno. O reenvio da chave de um estorno concluído devolve a
+primeira resposta.
+
+O estorno exige autorização do código de estorno, e não a do original, e não exige o cabeçalho da original: é
+uma transação nova, normalmente de outro operador. A linha de log sem chave é estornada como qualquer outra,
+porque a original é achada pelo NSU.
+
+A ligação é conferida em `AddBksTransaction`: o código ligado a si mesmo, a outro código de estorno ou a
+código não registrado recusa com `BksCompositionException`. Dois códigos de estorno podem desfazer o mesmo original.
 
 ### Chamar a transação
 

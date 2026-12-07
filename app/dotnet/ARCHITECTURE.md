@@ -428,8 +428,8 @@ aparece na telemetria da idempotência.
 
 ### Os códigos da transação
 
-Cada recusa do `ExecuteAsync`, do `ExecutePendingAsync` e das duas decisões tem um código fixo, e o código
-diz onde procurar a causa. A coluna do meio é o que provoca o erro, e a última, o que conferir primeiro:
+Cada recusa do `ExecuteAsync`, do `ExecutePendingAsync`, das duas decisões, da recuperação, do encerramento
+e do estorno tem um código fixo, e o código diz onde procurar a causa. A coluna do meio é o que provoca o erro, e a última, o que conferir primeiro:
 
 | Código | Constante em `BksErrorCodes` | Natureza | Causa | Onde olhar |
 |---|---|---|---|---|
@@ -442,7 +442,7 @@ diz onde procurar a causa. A coluna do meio é o que provoca o erro, e a última
 | `40008` | `IdempotencyKeyAlreadyRegistered` | `Contract` | a corrida de duas sessões na mesma chave, ou a chave já usada por outro código | `bks.idempotency`, coluna `transaction_code`, e o span `bks.idempotency.check` |
 | `40009` | `ConcurrentSessionUse` | `Contract` | a mesma sessão usada por duas chamadas ao mesmo tempo | o host, que compartilhou a sessão |
 | `40010` | `ExecutionInProgress` | `Contract` | a chave em andamento | a chamada original ainda rodando, ou a chave em 1 depois de um tempo esgotado |
-| `40011` | `OperationRequiresLog` | `Contract` | o modo pendente ou a decisão num código sem `writes_log` | a coluna `writes_log` do catálogo |
+| `40011` | `OperationRequiresLog` | `Contract` | o modo pendente, a decisão, a recuperação, o encerramento ou o estorno num código sem `writes_log` | a coluna `writes_log` do catálogo |
 | `40012` | `ReversalOfOtherCode` | `Contract` | o `BksTransactionKey` da original tem código diferente do que o estorno desfaz | o `.Reverses` do registro contra o código da chave |
 | `40013` | `ReversalRouteMismatch` | `Contract` | o código de estorno por `ExecuteAsync` ou `ExecutePendingAsync`, ou o `ReverseAsync` com código sem ligação | o `.Reverses` do registro |
 | `50002` | `UnexpectedExecutionFailure` | `Infrastructure` | exceção inesperada de porta, fábrica ou executor | o tipo da exceção no span `bks.transaction.execute` |
@@ -458,16 +458,19 @@ diz onde procurar a causa. A coluna do meio é o que provoca o erro, e a última
 | `50203` | `CallCancelledBeforeConfirm` | `Infrastructure` | o token da chamada cancelado entre o `Execute` e o `Confirm`; é a causa do `Cancel` | quem cancelou o token; a chave em 3 e o `info_cancel` do log com o código |
 | `50204` | `CompensationFailed` | `Infrastructure` | o `Cancel` da compensação falhou | o span `bks.spt.exec` do `Cancel` e a linha do log |
 | `50301` | `CriticalIdempotencyCacheFailed` | `Infrastructure` | o cache declarado crítico falhou ou lançou | o evento `bks.error` do span `bks.idempotency.check` e o próprio cache |
+| `60600` | `ReversalOriginalNotFound` | `Business` | a original do estorno não existe, é de outro código ou de outro tenant | o NSU e o código no `business_log` do tenant |
+| `60601` | `ReversalOriginalIsReversal` | `Business` | a original é, ela mesma, um estorno | o `reversal_of` da linha do log |
+| `60602` | `ReversalOriginalNotConfirmed` | `Business` | a original não está confirmada | o `status` da linha do log |
+| `60603` | `ReversalOriginalAlreadyReversed` | `Business` | a original já foi estornada; vem do motor, ou da `spt` quando a original mudou depois da leitura | o `reversed_at` da linha do log |
 | `60700` | `DecisionHeaderMismatch` | `Business` | o cabeçalho da decisão difere do da execução; a mensagem nomeia o campo | a sessão que decide contra o usuário, o dispositivo, o canal, a chave e o aprovador gravados no log |
 | `60701` | `NoPendingTransaction` | `Business` | não há pendente com esse NSU e código no tenant, ou a decisão não cabe no estado | o `BksTransactionKey` e o `status` e o `reversed_at` da linha do log |
 | `60702` | `ConfirmOfCancelledTransaction` | `Business` | confirmar a pendente já cancelada | a linha do log, com `status` P e marca |
 | `60703` | `CancelOfReversedTransaction` | `Business` | cancelar a transação já estornada; a mensagem traz o estorno | o `reversal_transaction_id` da linha do log |
 | `60704` | `RehydrationReturnedNull` | `Business` | o `rehydrate` do registro devolveu nulo | a fábrica de reidratação contra a entrada gravada no `info_execute` |
 | `60705` | `CancelledByDecision` | `Business` | a causa do cancelamento pedido; o reenvio da chave cancelada o devolve | o `info_cancel` do log e a chave em 3 |
-| `60600` | `ReversalOriginalNotFound` | `Business` | a original do estorno não existe, é de outro código ou de outro tenant | o NSU e o código no `business_log` do tenant |
-| `60601` | `ReversalOriginalIsReversal` | `Business` | a original é, ela mesma, um estorno | o `reversal_of` da linha do log |
-| `60602` | `ReversalOriginalNotConfirmed` | `Business` | a original não está confirmada | o `status` da linha do log |
-| `60603` | `ReversalOriginalAlreadyReversed` | `Business` | a original já foi estornada; vem do motor, ou da `spt` quando a original mudou depois da leitura | o `reversed_at` da linha do log |
+| `60706` | `TransactionNotFound` | `Business` | a recuperação não acha a transação com esse identificador e código; a mensagem não diz se faltou a transação, o código ou o tenant | o NSU ou a chave, o código e o tenant da sessão; a chave concluída sem linha no log também recusa |
+| `60707` | `CloseRequiresUnknownExecution` | `Business` | o encerramento de estado que não é `ExecutionUnknown`; a mensagem nomeia o estado apurado | a recuperação da mesma chave, o `timeout_seconds` do catálogo e a linha do log |
+| `60708` | `ExecutionClosed` | `Business` | a causa gravada na chave encerrada; o reenvio da chave a devolve, e a etapa 1 do `Execute` da `spt` atrasada recusa com ela | a trilha da chave, com o passo `Execute` em estado 3 |
 | `70002` | `NotAuthorized` | `Security` | a autorização negou o código | o `IBksAuthorizer` e o motivo no span |
 
 O consumidor trata um código pela constante, e não pelo número, como no `README.md`. O erro que a `spt`
@@ -807,7 +810,7 @@ Do `ConfirmPendingAsync` ao runner são, no máximo, sete métodos do motor:
 | 7 | `ActionGateway.Bind` |
 
 A leitura do log, o cabeçalho e a tabela rodam em sequência, e já retornaram quando a action começa. O
-teste `ExecutionPathTests` mede as três rotas novas, com teto de sete.
+teste `ExecutionPathTests` mede as três rotas do modo pendente, `ExecutePendingAsync` e as duas decisões, com teto de sete.
 
 > *Decisão: a etapa 1 do `Cancel` no log só acha a linha pendente, `status = 'P'`, como a do `Confirm`.
 > Duas decisões simultâneas gravam uma só, e a segunda recusa com `60701` (FEAT da 4c-1, regra 31).*
@@ -823,9 +826,37 @@ a de outro tenant recusam com o mesmo `60706`; na busca pela chave, a mensagem d
 
 A apuração fica em `RecoveryRules`, sem porta nem efeito. Com linha no log, o estado sai do `status`, da
 marca `reversed_at` e do último passo da trilha: o `Cancel` com `50204` torna `CompensationFailed` a
-transação pendente. Sem linha, sai do estado da chave e da idade que o banco devolve, medida contra o
-`timeout_seconds` do catálogo; tempo limite zero nunca vira `ExecutionUnknown`, e a chave em estado 2 ou 4
-sem linha no log recusa com `60706`. As actions permitidas derivam só do estado.
+transação pendente. Sem linha, sai do estado da chave e da idade que o banco devolve, medida contra o `timeout_seconds` do
+catálogo. Tempo limite zero nunca vira `ExecutionUnknown`. A chave em estado 2 ou 4 sem linha no log recusa
+com `60706`. As actions permitidas derivam só do estado.
+
+Com linha no log, a tabela é esta:
+
+| Log | Trilha | `BksStatus` |
+|---|---|---|
+| `P`, sem marca | o último passo não é um `Cancel` com `50204` | `Executed` |
+| `P`, sem marca | o último passo é um `Cancel` com `50204` | `CompensationFailed` |
+| `C`, sem marca | qualquer | `Confirmed` |
+| `P`, com marca | qualquer | `Cancelled` |
+| `C`, com marca | qualquer | `Reversed` |
+
+Sem linha no log, a tabela é esta:
+
+| Chave | Idade | `BksStatus` |
+|---|---|---|
+| em andamento | dentro do tempo limite, ou tempo limite zero | `Executing` |
+| em andamento | além do tempo limite | `ExecutionUnknown` |
+| erro | qualquer | `Cancelled` |
+
+| `BksStatus` | Actions permitidas |
+|---|---|
+| `Executed` | `Confirm` e `Cancel` |
+| `Confirmed` | `Reverse` |
+| `ExecutionUnknown` | `Close` |
+| os demais | nenhuma |
+
+A `Reverse` da confirmada não olha o registro do consumidor: a action é da máquina de estados, e o estorno de
+código sem ligação recusa na hora com `40013`.
 
 Das duas rotas ao leitor da porta são, no máximo, sete métodos do motor:
 
@@ -837,9 +868,9 @@ Das duas rotas ao leitor da porta são, no máximo, sete métodos do motor:
 | 4 | `RecoveryExecution.ReadAsync` |
 | 5 | `RecoveryExecution.ReadByIdAsync` ou `ReadByKeyAsync` |
 
-O teste `ExecutionPathTests` mede as duas rotas até o leitor, com teto de sete. A recuperação do código
-sem chave segue a regra 13 da FEAT: sem trilha, o `Cancel` que falhou deixa o log pendente e o estado
-devolvido é `Executed`.
+O teste `ExecutionPathTests` mede as duas rotas até o leitor, com teto de sete. No código
+sem chave não há trilha: o `Cancel` que falhou deixa o log pendente e sem marca, e o estado devolvido é
+`Executed`. Essa limitação está no `README.md` do motor.
 
 ### O encerramento mora no núcleo da recuperação
 
@@ -854,6 +885,12 @@ muda. O encerramento conclui a chave em erro, com a causa `60708`, pela `Idempot
 o passo da trilha fica com a action `Execute`, porque é ela que ficou sem desfecho. O motor não chama a
 `spt` nem grava log. O resultado é o estado lido de novo depois da conclusão, `Cancelled` com a causa
 `60708`.
+
+A guarda contra a `spt` atrasada tem duas metades, uma de cada lado da conclusão. Antes dela, a etapa 1 do
+`Execute` na `bks.spx_log_transaction` lê a chave sob lock compartilhado. Ela só insere a linha com a chave
+em andamento ou ausente. Com a chave concluída, devolve `p_rows` 0, e o template da `spt` recusa com `60708`
+e desfaz a transação. Depois dela, a conclusão confere sob lock que não há linha. Juntas, as duas fecham a
+corrida em que o banco ainda roda a `spt` de uma aplicação que caiu.
 
 A conclusão é condicional e atômica no SQL: a `bks.spx_idempotency`, com `p_close_unlogged`, confere sob o
 `FOR UPDATE` da chave que ela segue em 1 e que não há linha no `bks.business_log`, e só então conclui. A
