@@ -73,7 +73,7 @@ Then  o BksStatus, o ReversalTransactionId e as actions permitidas são os da ta
 
 ```gherkin
 Given a nota cuja spt recusa o Cancel, executada por ExecuteAsync com uma falha depois do Execute
-And   o último passo da trilha é o Cancel que falhou
+Then  a trilha ganhou o passo Cancel com o código 50204, e o estado da chave não mudou
 When  recuperar o id dela
 Then  o BksStatus é CompensationFailed e não há actions permitidas
 ```

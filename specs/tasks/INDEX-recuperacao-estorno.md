@@ -3,7 +3,7 @@ relacionada: [ADR-003, ADR-019, ADR-026, ADR-030, ADR-049, ADR-051, ADR-054, ADR
 ---
 # Índice — TASKs da recuperação, do encerramento e do estorno
 
-**Feature:** `specs/features/FEAT-recuperacao-estorno.md`, regras 1 a 45
+**Feature:** `specs/features/FEAT-recuperacao-estorno.md`, regras 1 a 46
 **Test Spec:** `specs/tests/TEST-recuperacao-estorno.md`, cenários 1 a 25 e bordas `E1` a `E6`
 **TASKs:** 130 a 143
 **Status:** Aprovado em 2026-12-04

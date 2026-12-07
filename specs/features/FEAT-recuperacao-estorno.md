@@ -247,12 +247,18 @@ Cobre do PRD:
       `Execute` passam a conferir os parâmetros, as colunas e a guarda novos;
     - os testes da `spt_sample_note_reversal` passam a pôr o NSU no contexto.
 44. Nada muda no `ExecuteAsync`, no `ExecutePendingAsync` e nas decisões, além da recusa `40013` para
-    código de estorno e da gravação do usuário e do dispositivo na chave.
+    código de estorno, da gravação do usuário e do dispositivo na chave e do passo da regra 46.
 45. **Dois nomes da 4c-1 mudam.** O `BksPendingKey` passa a se chamar `BksTransactionKey`, porque serve
     também à recuperação e à original do estorno. A constante `PendingModeRequiresLog` passa a se chamar
     `OperationRequiresLog`, e o código continua `40011`. O pacote não foi publicado, então a troca não
     sobe a major. Os testes, o exemplo, a lista aprovada da superfície e a documentação acompanham.
     *(autor, 2026-12-04)*
+46. **O motor registra a compensação que falhou.** Quando o `Cancel` da compensação falha, em qualquer
+    rota que compensa, o motor grava na trilha da chave um passo com a action `Cancel`, o estado atual da
+    chave e o código `50204`, sem mudar o estado da chave. É esse passo que a regra 11 lê para apurar
+    `CompensationFailed`. A `bks.spx_idempotency` ganha o jeito de gravar o passo sem transição. O código
+    sem chave não tem trilha e segue a regra 13. A falha ao gravar o passo vai ao span como evento e não
+    muda o resultado. *(autor, 2026-12-07)*
 
 ---
 
@@ -338,7 +344,8 @@ Nenhuma integração nova e nenhum pacote NuGet novo. O SQL muda na tabela `bks.
 - **CA-02** A confirmada devolve `Confirmed` com `Reverse`. A cancelada devolve `Cancelled` sem actions.
   A estornada por transação devolve `Reversed` com o `ReversalTransactionId`, e a estornada pelo estorno
   automático devolve `Reversed` com ele nulo.
-- **CA-03** O último passo como um `Cancel` que falhou devolve `CompensationFailed` sem actions.
+- **CA-03** A compensação que falha grava o passo `Cancel` com `50204` na trilha, sem mudar a chave, e a
+  recuperação devolve `CompensationFailed` sem actions.
 - **CA-04** Pela chave, sem linha no log: a chave em andamento dentro do tempo limite devolve
   `Executing`, além dele devolve `ExecutionUnknown` com `Close`, e a chave com erro devolve `Cancelled`.
   Com o tempo limite zero, nunca devolve `ExecutionUnknown`.
