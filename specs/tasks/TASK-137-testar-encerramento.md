@@ -12,7 +12,7 @@ relacionada: [ADR-019, ADR-049, ADR-053]
 **Método semântico alvo:** Verify — encerramento
 **Agente:** testador
 **Dependências:** TASK-136
-**Status:** Pendente
+**Status:** Concluída em 2026-12-07, na primeira tentativa do LOOP-4
 
 ---
 
@@ -42,10 +42,37 @@ Os testes novos falham só por compilação ou pelo comportamento ausente; o res
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 10 a 13; `E3`, `E4`
-- [ ] Os testes que já existiam seguem verdes, exceto o vermelho previsto
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 10 a 13; `E3`, `E4`
+- [x] Os testes que já existiam seguem verdes, exceto o vermelho previsto
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
+
+## Resultado
+
+16 testes novos, dos quais 15 vermelhos: a rota `CloseUnknownAsync` ainda não existe. Ela é chamada por reflexão
+em `RecoveryTestKit`, para a suíte compilar antes de o método existir.
+
+| Arquivo | Cobre |
+|---|---|
+| `CloseUnknownTests.cs` | cenários 10 a 13; bordas `E3` e `E4`; a chave que não existe, o código sem log e a sessão sem autorização |
+| `RecoveryTestKit.cs` | a rota `CloseUnknownAsync` por reflexão |
+
+O caso b do cenário 13, com a chave em andamento, já passa no verde: é o comportamento que a guarda da TASK-133
+preserva. Não houve vermelho artificial.
+
+Desvios da instrução:
+
+- **`E4`:** o teste segura as duas leituras da chave até as duas chegarem, para as duas chamadas apurarem
+  `ExecutionUnknown` antes de qualquer conclusão. A colisão na `bks.spx_idempotency` é determinística.
+- **Cenário 11, canal:** a chave não é achada em outro canal, e o teste confere `60706` sem trocar nenhum valor.
+- **Cenário 13:** a parte do motor encerra pela rota e chama a `spt` do `spt_template.sql` direto, com a etapa 1
+  do `Execute` conferida também por `bks.spx_log_transaction`, que devolve `p_rows` 0.
+- **Dispositivo da convenção:** a sessão de teste usa `dev-1`, e a troca de dispositivo usa `dev-2`.
+- **Teste de saltos:** a rota entra no `ExecutionPathTests` na TASK-138, com a chamada direta.
+
+- build: `0 Aviso(s) · 0 Erro(s)`
+- testes: `total: 866 · falhou: 15 · concluído com êxito: 851 · ignorados: 0`, as 15 falhas com
+  `IBksSession não tem CloseUnknownAsync`
