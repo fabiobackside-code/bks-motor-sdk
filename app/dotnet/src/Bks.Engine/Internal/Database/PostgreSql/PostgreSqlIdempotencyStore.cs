@@ -28,7 +28,8 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
             p_tenant_id => @tenant, p_channel => @channel, p_idempotency_key => @key,
             p_transaction_code => @code, p_action => @action, p_status => @status,
             p_transaction_id => @transactionId, p_raw_data => @rawData::jsonb,
-            p_error => @error::jsonb, p_user_id => @userId, p_device_id => @deviceId, p_rows => NULL)
+            p_error => @error::jsonb, p_user_id => @userId, p_device_id => @deviceId, p_rows => NULL,
+            p_attempt_only => @attemptOnly)
         """;
 
     public async Task<BksResult<KeyOutcome>> ReadAsync(BksTransactionContext context, CancellationToken ct)
@@ -64,16 +65,23 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
     public Task<BksResult<int>> FailAsync(BksTransactionContext context, BksError error, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(error);
-        var declared = JsonSerializer.Serialize(new
-        {
-            type = error.Type.ToString(),
-            code = error.Code,
-            message = error.Message,
-            source = error.Source,
-            origin = error.Origin.ToString(),
-        });
-        return RunAsync(context, new KeyWrite(Failed, null, null, declared), ct);
+        return RunAsync(context, new KeyWrite(Failed, null, null, Declared(error)), ct);
     }
+
+    public Task<BksResult<int>> RecordAttemptAsync(BksTransactionContext context, BksAction action, BksError error, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        return RunAsync(context, new KeyWrite(Pending, null, null, Declared(error), (short)action, true), ct);
+    }
+
+    private static string Declared(BksError error) => JsonSerializer.Serialize(new
+    {
+        type = error.Type.ToString(),
+        code = error.Code,
+        message = error.Message,
+        source = error.Source,
+        origin = error.Origin.ToString(),
+    });
 
     private async Task<BksResult<int>> RunAsync(BksTransactionContext context, KeyWrite write, CancellationToken ct)
     {
@@ -87,8 +95,8 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
         var parameters = new
         {
             tenant = context.TenantId, channel = context.Channel, key = context.IdempotencyKey, code = context.TransactionCode,
-            action = Execute, status = write.Status, transactionId = write.TransactionSeqLogId, rawData = write.RawData, error = write.Error,
-            userId = context.UserId, deviceId = context.DeviceId,
+            action = write.Action, status = write.Status, transactionId = write.TransactionSeqLogId, rawData = write.RawData, error = write.Error,
+            userId = context.UserId, deviceId = context.DeviceId, attemptOnly = write.AttemptOnly,
         };
         try
         {
@@ -102,7 +110,8 @@ internal sealed class PostgreSqlIdempotencyStore(ISessionConnection session) : I
         }
     }
 
-    private sealed record KeyWrite(short Status, long? TransactionSeqLogId, string? RawData, string? Error);
+    private sealed record KeyWrite(
+        short Status, long? TransactionSeqLogId, string? RawData, string? Error, short Action = Execute, bool AttemptOnly = false);
 
     private sealed class KeyRow
     {

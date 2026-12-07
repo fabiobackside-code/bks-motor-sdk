@@ -646,4 +646,10 @@ internal sealed class CountingKeyStore(IIdempotencyStore inner, CallLog log) : I
         log.AddKeyCall();
         return inner.FailAsync(context, error, ct);
     }
+
+    public Task<BksResult<int>> RecordAttemptAsync(BksTransactionContext context, BksAction action, BksError error, CancellationToken ct)
+    {
+        log.AddKeyCall();
+        return inner.RecordAttemptAsync(context, action, error, ct);
+    }
 }

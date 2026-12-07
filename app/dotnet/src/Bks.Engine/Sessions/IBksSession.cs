@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Bks.Engine.Sessions.Results;
+using Bks.Engine.Sessions.Transactions;
 
 namespace Bks.Engine.Sessions;
 
@@ -28,4 +29,10 @@ public interface IBksSession : IAsyncDisposable
 
     /// <summary>Cancela a pendente; o cabeçalho e a chave são os da execução, e a decisão repetida devolve o desfecho.</summary>
     Task<BksResult<TOut>> CancelPendingAsync<TOut>(BksTransactionKey pending, string? idempotencyKey, CancellationToken ct);
+
+    /// <summary>Apura o estado da transação do NSU e do código, sem gravar nada; recusa com <c>60706</c> a que não existe.</summary>
+    Task<BksResult<BksTransactionState>> RecoverAsync(BksTransactionKey transaction, CancellationToken ct);
+
+    /// <summary>Apura o estado da transação pela chave de idempotência e pelo código, sem gravar nada; recusa com <c>60706</c> a que não existe.</summary>
+    Task<BksResult<BksTransactionState>> RecoverByKeyAsync(string code, string idempotencyKey, CancellationToken ct);
 }

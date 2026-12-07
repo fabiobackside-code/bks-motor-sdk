@@ -19,11 +19,9 @@ using static Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit;
 
 namespace Bks.Engine.Tests.Internal.Pipeline;
 
-/// <summary>As duas rotas de recuperação chamadas por reflexão, para a suíte compilar antes de elas existirem, e o preparo dos estados.</summary>
+/// <summary>As duas rotas de recuperação numa sessão aberta e o preparo dos estados.</summary>
 internal static class RecoveryTestKit
 {
-    public const string Recover = "RecoverAsync";
-    public const string RecoverByKey = "RecoverByKeyAsync";
     public const string Reversal = "SAMPLE.NOTE.REVERSAL";
 
     private const string ReversalSpt = "bks_sample.spt_sample_note_reversal";
@@ -33,7 +31,7 @@ internal static class RecoveryTestKit
         ServiceProvider engine, long id, string code = Note, BksRequestHeader? header = null)
     {
         await using var session = await OpenAsync(engine, header);
-        return await RecoverAsync(session, new BksTransactionKey(id, code), TestContext.Current.CancellationToken);
+        return await session.RecoverAsync(new BksTransactionKey(id, code), TestContext.Current.CancellationToken);
     }
 
     /// <summary>Recupera a transação pela chave e pelo código, numa sessão com o cabeçalho dado ou o da convenção.</summary>
@@ -41,16 +39,8 @@ internal static class RecoveryTestKit
         ServiceProvider engine, string code, string key, BksRequestHeader? header = null)
     {
         await using var session = await OpenAsync(engine, header);
-        return await RecoverByKeyAsync(session, code, key, TestContext.Current.CancellationToken);
+        return await session.RecoverByKeyAsync(code, key, TestContext.Current.CancellationToken);
     }
-
-    /// <summary>Chama <c>RecoverAsync</c> na sessão; sem a rota, o teste falha nomeando-a.</summary>
-    public static Task<BksResult<BksTransactionState>> RecoverAsync(IBksSession session, BksTransactionKey transaction, CancellationToken ct) =>
-        Call(session, Recover, [transaction, ct]);
-
-    /// <summary>Chama <c>RecoverByKeyAsync</c> na sessão; sem a rota, o teste falha nomeando-a.</summary>
-    public static Task<BksResult<BksTransactionState>> RecoverByKeyAsync(IBksSession session, string code, string key, CancellationToken ct) =>
-        Call(session, RecoverByKey, [code, key, ct]);
 
     /// <summary>O estado de um sucesso; a falha derruba o teste com os erros.</summary>
     public static BksTransactionState Succeeded(BksResult<BksTransactionState> result)
@@ -131,28 +121,11 @@ internal static class RecoveryTestKit
     public static Task MarkReversedAsync(NpgsqlConnection database, long id) =>
         SqlTestKit.ExecuteAsync(database, $"UPDATE bks.business_log SET reversed_at = now() WHERE transaction_id = {id}");
 
-    /// <summary>O passo de um <c>Cancel</c> que falhou na trilha da chave, como a compensação falhada o deixaria.</summary>
-    public static Task AddFailedCancelStepAsync(NpgsqlConnection database, string key, long id) =>
-        SqlTestKit.ExecuteAsync(database, $"""
-            INSERT INTO bks.idempotency_attempt
-                (tenant_id, channel, idempotency_key, sequence, action, status, transaction_id, code, message)
-            SELECT 'acme', 'wallet', '{key}', coalesce(max(sequence), 0) + 1, 24, 1, {id}, {BksErrorCodes.CompensationFailed}, 'A compensação falhou.'
-              FROM bks.idempotency_attempt
-             WHERE tenant_id = 'acme' AND channel = 'wallet' AND idempotency_key = '{key}'
-            """);
-
     private static async Task<IBksSession> OpenAsync(ServiceProvider engine, BksRequestHeader? header)
     {
         var opened = await SessionTestKit.OpenAsync(engine, header);
         Assert.True(opened.IsSuccess, string.Join("; ", opened.Errors.Select(error => $"{error.Code} {error.Message}")));
         return opened.Value!;
-    }
-
-    private static Task<BksResult<BksTransactionState>> Call(IBksSession session, string route, object[] arguments)
-    {
-        var method = typeof(IBksSession).GetMethod(route);
-        Assert.True(method is not null, $"IBksSession não tem {route}");
-        return (Task<BksResult<BksTransactionState>>)method!.Invoke(session, arguments)!;
     }
 }
 
@@ -164,6 +137,10 @@ internal sealed class RecoverySpans : IDisposable
     private readonly ConcurrentQueue<Activity> _stopped = new();
     private readonly ActivityListener _listener;
     private readonly Activity _root;
+
+    static RecoverySpans()
+    {
+    }
 
     public RecoverySpans()
     {

@@ -2,6 +2,7 @@
 -- As assinaturas sem p_user_id e p_device_id não podem ficar instaladas ao lado da atual.
 DROP PROCEDURE IF EXISTS bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb);
 DROP PROCEDURE IF EXISTS bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb, integer);
+DROP PROCEDURE IF EXISTS bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb, text, text, integer);
 
 CREATE OR REPLACE PROCEDURE bks.spx_idempotency(
     p_tenant_id        text,
@@ -15,7 +16,8 @@ CREATE OR REPLACE PROCEDURE bks.spx_idempotency(
     p_error            jsonb  DEFAULT NULL,
     p_user_id          text   DEFAULT NULL,
     p_device_id        text   DEFAULT NULL,
-    INOUT p_rows       integer DEFAULT NULL)
+    INOUT p_rows       integer DEFAULT NULL,
+    p_attempt_only     boolean DEFAULT false)
 LANGUAGE plpgsql
 AS $$
 DECLARE
@@ -27,8 +29,9 @@ DECLARE
     v_current  smallint;
     v_current_transaction_id bigint;
     v_sequence integer;
+    v_logged   smallint := p_status;
 BEGIN
-    IF p_status IS NULL OR p_status NOT BETWEEN c_pending AND c_waiting THEN
+    IF NOT p_attempt_only AND (p_status IS NULL OR p_status NOT BETWEEN c_pending AND c_waiting) THEN
         RAISE EXCEPTION 'bks.spx_idempotency: p_status % fora de 1 a 4', p_status
             USING ERRCODE = '22023';
     END IF;
@@ -40,7 +43,15 @@ BEGIN
       AND i.idempotency_key = p_idempotency_key
     FOR UPDATE;
 
-    IF NOT FOUND THEN
+    IF p_attempt_only THEN
+        -- Só registra o passo com o estado atual da chave; chave ausente não tem trilha.
+        IF NOT FOUND THEN
+            p_rows := 0;
+            RETURN;
+        END IF;
+
+        v_logged := v_current;
+    ELSIF NOT FOUND THEN
         IF p_status IN (c_done, c_failed) THEN
             RAISE EXCEPTION 'bks.spx_idempotency: p_status % numa chave ausente', p_status
                 USING ERRCODE = '22023';
@@ -84,7 +95,7 @@ BEGIN
     INSERT INTO bks.idempotency_attempt
         (tenant_id, channel, idempotency_key, sequence, action, status, transaction_id, code, message)
     VALUES
-        (p_tenant_id, v_channel, p_idempotency_key, v_sequence, p_action, p_status,
+        (p_tenant_id, v_channel, p_idempotency_key, v_sequence, p_action, v_logged,
          coalesce(p_transaction_id, v_current_transaction_id),
          (p_error ->> 'code')::integer, p_error ->> 'message');
 
@@ -92,5 +103,5 @@ BEGIN
 END;
 $$;
 
-COMMENT ON PROCEDURE bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb, text, text, integer) IS
-    'Grava o estado da chave de idempotência e acrescenta uma linha na trilha; não abre transação. Grava p_user_id e p_device_id só quando a chave nasce, e nunca os muda. Grava raw_data no estado 4, aguardando decisão, e no 2, que o substitui. Devolve p_rows = 0 quando o estado 1 é pedido numa chave que existe, sem mudar nada, e 1 nos demais caminhos. Lança 22023 para estado fora de 1 a 4, conclusão de chave ausente e gravação em chave já concluída.';
+COMMENT ON PROCEDURE bks.spx_idempotency(text, text, text, text, smallint, smallint, bigint, jsonb, jsonb, text, text, integer, boolean) IS
+    'Grava o estado da chave de idempotência e acrescenta uma linha na trilha; não abre transação. Grava p_user_id e p_device_id só quando a chave nasce, e nunca os muda. Grava raw_data no estado 4, aguardando decisão, e no 2, que o substitui. Devolve p_rows = 0 quando o estado 1 é pedido numa chave que existe, sem mudar nada, e 1 nos demais caminhos. Com p_attempt_only verdadeiro, só acrescenta à trilha o passo da action com o estado atual da chave e o código e a mensagem de p_error, sem mudar a chave; ignora p_status e, numa chave ausente, não grava nada e devolve p_rows = 0. Lança 22023 para estado fora de 1 a 4, conclusão de chave ausente e gravação em chave já concluída.';

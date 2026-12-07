@@ -122,6 +122,8 @@ M:Bks.Engine.Sessions.IBksSession.CancelPendingAsync``1(Bks.Engine.Sessions.BksT
 M:Bks.Engine.Sessions.IBksSession.ConfirmPendingAsync``1(Bks.Engine.Sessions.BksTransactionKey,System.String,System.Threading.CancellationToken)
 M:Bks.Engine.Sessions.IBksSession.ExecuteAsync``2(System.String,``0,System.String,System.Threading.CancellationToken)
 M:Bks.Engine.Sessions.IBksSession.ExecutePendingAsync``2(System.String,``0,System.String,System.Threading.CancellationToken)
+M:Bks.Engine.Sessions.IBksSession.RecoverAsync(Bks.Engine.Sessions.BksTransactionKey,System.Threading.CancellationToken)
+M:Bks.Engine.Sessions.IBksSession.RecoverByKeyAsync(System.String,System.String,System.Threading.CancellationToken)
 M:Bks.Engine.Sessions.IBksSessionFactory.OpenAsync(Bks.Engine.Sessions.BksRequestHeader,System.Threading.CancellationToken)
 M:Bks.Engine.Sessions.Results.BksError.#ctor(Bks.Engine.Sessions.Results.BksErrorType,Bks.Engine.Sessions.Results.BksErrorOrigin,System.Int32,System.String,System.String,System.String)
 M:Bks.Engine.Sessions.Results.BksResult`1.Failure(Bks.Engine.Sessions.Results.BksError)

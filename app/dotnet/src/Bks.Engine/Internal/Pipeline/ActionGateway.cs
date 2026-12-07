@@ -12,7 +12,7 @@ namespace Bks.Engine.Internal.Pipeline;
 
 /// <summary>As chamadas à <c>spt</c> de uma transação: amarra cada action ao seu <c>BksSptCall</c>, guarda a chamada e compensa.</summary>
 internal sealed class ActionGateway(
-    BksTransactionContext context, CatalogEntry row, ISptRunner runner, MessageContract contract)
+    BksTransactionContext context, CatalogEntry row, ISptRunner runner, MessageContract contract, IdempotencyStep? keys = null)
 {
     private bool _confirmed;
 
@@ -66,8 +66,19 @@ internal sealed class ActionGateway(
             cancelled = BksResult<TOut>.Failure(TransactionErrors.CompensationFailed());
         }
 
-        return cancelled.IsSuccess ? failure : BksResult<TOut>.Failure([.. failure.Errors, TransactionErrors.CompensationFailed()]);
+        if (cancelled.IsSuccess)
+        {
+            return failure;
+        }
+
+        await RecordFailedCancelAsync(live).ConfigureAwait(false);
+        return BksResult<TOut>.Failure([.. failure.Errors, TransactionErrors.CompensationFailed()]);
     }
+
+    private Task RecordFailedCancelAsync(CancellationToken ct) =>
+        keys is null || !row.UsesIdempotency || string.IsNullOrWhiteSpace(context.IdempotencyKey)
+            ? Task.CompletedTask
+            : keys.RecordFailedCancelAsync(context, TransactionErrors.CompensationFailed(), ct);
 
     /// <summary>Amarra a action à sua chamada: guarda o uso, compõe a máscara, abre o span, chama o runner e traduz a resposta.</summary>
     public ActionCall<T> Bind<T>(BksAction action, BksActionMessage message)

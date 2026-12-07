@@ -53,6 +53,24 @@ internal sealed class IdempotencyStep(IIdempotencyStore keys, IdempotencyCachePr
     public Task<BksResult<int>> FailAsync(BksTransactionContext context, BksError error, CancellationToken ct) =>
         keys.FailAsync(context, error, ct);
 
+    /// <summary>Grava na trilha o <c>Cancel</c> que falhou, sem mudar a chave; a falha vai ao span da chave, sem a mensagem, e não muda o resultado.</summary>
+    public async Task RecordFailedCancelAsync(BksTransactionContext context, BksError error, CancellationToken ct)
+    {
+        using var activity = TransactionTelemetry.StartKeyCheck(context.IdempotencyKey);
+        try
+        {
+            var written = await keys.RecordAttemptAsync(context, BksAction.Cancel, error, ct).ConfigureAwait(false);
+            if (!written.IsSuccess)
+            {
+                TransactionTelemetry.RecordFailure(activity, written.Errors);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            TransactionTelemetry.RecordException(activity, exception);
+        }
+    }
+
     private async Task<BksResult<TOut>?> DecideAsync<TOut>(BksTransactionContext context, Activity? activity, CancellationToken ct)
     {
         if (cache is not null)

@@ -279,6 +279,21 @@ gravada. A falha da decisão não compensa: a transação segue pendente, e pode
 A autorização é a porta `IBksAuthorizer`: recebe a identidade, o código e a máscara de actions pedida, e
 devolve `BksResult<bool>`.
 
+### Recuperar o estado
+
+`RecoverAsync` apura o estado de uma transação pelo `BksTransactionKey`, e `RecoverByKeyAsync`, pelo código e
+pela chave de idempotência. As duas só leem. A resposta é um `BksTransactionState` com o status, o cabeçalho
+da execução, o gravado, os passos da trilha da chave e as actions permitidas.
+
+```csharp
+var state = await session.RecoverAsync(new BksTransactionKey(nsu, "SAMPLE.NOTE"), ct);
+var byKey = await session.RecoverByKeyAsync("SAMPLE.NOTE", idempotencyKey, ct);
+```
+
+A transação inexistente, a de outro código e a de outro tenant recusam com `Business` `60706`, sem dizer
+qual dos três casos houve. O código sem `writes_log` recusa com `Contract` `40011`. Num código sem chave,
+o `Cancel` que falhou na compensação não deixa rastro: o estado devolvido é `Executed`.
+
 ### Chamar a transação
 
 A sessão executa a transação pelo código, com a entrada, a chave de idempotência e o token:
@@ -399,7 +414,7 @@ inclusive. Disparam a compensação:
 O `Cancel` leva a máscara `24` no código com `writes_log` e `8` no código sem, o `transaction_id` do
 `Execute` e a mensagem de `ToCancelMessage(cause)`, em que a causa é o primeiro erro da falha. A resposta
 continua sendo a falha que motivou a compensação, com o `TransactionSeqLogId` quando houver. Se o `Cancel`
-falha, a coleção ganha um `Infrastructure` `50204`.
+falha, a coleção ganha um `Infrastructure` `50204`, e a trilha da chave ganha o passo `Cancel` com esse código.
 
 A base não compensa em três casos:
 

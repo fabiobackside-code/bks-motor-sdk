@@ -46,6 +46,29 @@ public sealed partial class ExecutionPathTests
         Assert.True(between.Count <= MaxBetweenOfTheNewRoutes, string.Join(" → ", between));
     }
 
+    [Theory]
+    [InlineData("RecoverAsync")]
+    [InlineData("RecoverByKeyAsync")]
+    public async Task FromTheRecoveryRoutesToTheLogReader_AtMostSevenEngineMethods(string route)
+    {
+        var reader = new StackReader();
+        using var provider = Build(new PortLog(), NoteRow(usesIdempotency: false),
+            configure: services => services.AddSingleton<ITransactionLogReader>(reader));
+        var opened = await Sessions.SessionTestKit.OpenAsync(provider);
+        Assert.True(opened.IsSuccess);
+        await using var session = opened.Value!;
+        var ct = TestContext.Current.CancellationToken;
+
+        var result = route == "RecoverAsync"
+            ? await session.RecoverAsync(new Bks.Engine.Sessions.BksTransactionKey(1, Note), ct)
+            : await session.RecoverByKeyAsync(Note, "k-1", ct);
+
+        Assert.True(result.IsSuccess, string.Join("; ", result.Errors.Select(error => $"{error.Code} {error.Message}")));
+        Assert.NotNull(reader.Read);
+        var between = Between(reader.Read!, $"BksSession.{route}");
+        Assert.True(between.Count <= MaxBetweenOfTheNewRoutes, string.Join(" → ", between));
+    }
+
     [Fact]
     public void Decision_IsAnInternalTypeOfItsOwnInThePipeline()
     {
@@ -182,6 +205,28 @@ public sealed partial class ExecutionPathTests
 
     [GeneratedRegex(@"^\|\s*\d+\s*\|\s*`(?<hop>[\w]+\.[\w]+)`", RegexOptions.Multiline)]
     private static partial Regex HopRow();
+
+    private sealed class StackReader : ITransactionLogReader
+    {
+        private readonly FakeLogReader _inner = new();
+
+        public StackTrace? Read { get; private set; }
+
+        public Task<BksResult<RecordedTransaction?>> ReadAsync(string tenantId, long transactionSeqLogId, CancellationToken ct)
+        {
+            Read = new StackTrace(false);
+            return _inner.ReadAsync(tenantId, transactionSeqLogId, ct);
+        }
+
+        public Task<BksResult<KeyedRead>> ReadByKeyAsync(string tenantId, string? channel, string idempotencyKey, CancellationToken ct)
+        {
+            Read = new StackTrace(false);
+            return _inner.ReadByKeyAsync(tenantId, channel, idempotencyKey, ct);
+        }
+
+        public Task<BksResult<IReadOnlyList<KeyStep>>> ReadTrailAsync(string tenantId, string? channel, string idempotencyKey, CancellationToken ct) =>
+            _inner.ReadTrailAsync(tenantId, channel, idempotencyKey, ct);
+    }
 
     private sealed class StackRunner(BksAction captured = BksAction.Execute) : ISptRunner
     {

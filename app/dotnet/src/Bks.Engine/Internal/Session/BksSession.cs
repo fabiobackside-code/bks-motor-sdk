@@ -53,10 +53,19 @@ internal sealed class BksSession(SessionOpening opening) : IBksSession
     public Task<BksResult<TOut>> CancelPendingAsync<TOut>(BksTransactionKey pending, string? idempotencyKey, CancellationToken ct) =>
         DecisionOf().DecideAsync<TOut>(DecisionRequestOf(pending, idempotencyKey, BksExecutionMode.CancelPending), ct);
 
+    public Task<BksResult<BksTransactionState>> RecoverAsync(BksTransactionKey transaction, CancellationToken ct) =>
+        RecoveryOf().RecoverAsync(RequestOf(transaction.TransactionCode, transaction, null, BksExecutionMode.Complete), ct);
+
+    public Task<BksResult<BksTransactionState>> RecoverByKeyAsync(string code, string idempotencyKey, CancellationToken ct) =>
+        RecoveryOf().RecoverByKeyAsync(RequestOf(code, idempotencyKey, idempotencyKey, BksExecutionMode.Complete), ct);
+
     private ExecutionRequest<BksTransactionKey> DecisionRequestOf(BksTransactionKey pending, string? idempotencyKey, BksExecutionMode mode) =>
         RequestOf(pending.TransactionCode, pending, idempotencyKey, mode) with { TransactionSeqLogId = pending.TransactionSeqLogId };
 
     private DecisionExecution DecisionOf() =>
+        new(ExecutionOf(), opening.Scope.ServiceProvider.GetRequiredService<ITransactionLogReader>());
+
+    private RecoveryExecution RecoveryOf() =>
         new(ExecutionOf(), opening.Scope.ServiceProvider.GetRequiredService<ITransactionLogReader>());
 
     private ExecutionRequest<TIn> RequestOf<TIn>(string code, TIn input, string? idempotencyKey, BksExecutionMode mode)

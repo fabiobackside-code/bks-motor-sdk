@@ -711,7 +711,10 @@ transação no banco, que o gateway conhece pelas respostas da `spt`:
 O `Cancel` sai pela mesma amarração das outras actions: máscara de `ActionMask.Compose`, `Executed` como
 esperado, `Cancelled` como alvo e o `transaction_id` do `Execute`. A causa é o primeiro erro da falha, e
 a mensagem é a de `ToCancelMessage(cause)`. A resposta é a falha original. O `Cancel` que falha, ou que
-lança, acrescenta o `50204`, e o log e a chave ficam como o banco os deixou.
+lança, acrescenta o `50204`, e o log e a chave ficam como o banco os deixou. Com chave, o `ActionGateway`
+grava também na trilha da chave um passo `Cancel` com o `50204`, pela `bks.spx_idempotency` com
+`p_attempt_only`, que acrescenta o passo com o estado atual da chave e não a muda. A falha dessa gravação vai
+ao span da chave como evento, sem a mensagem, e não altera o resultado. O código sem chave não tem trilha.
 
 O gateway compensa em sequência, sem receber função. Ele recebe o executor e o envelope e chama o
 `CancelAsync` pela entrada interna `CancelThroughAsync`, já que o `CancelAsync` é protegido. Assim o
@@ -802,6 +805,34 @@ teste `ExecutionPathTests` mede as três rotas novas, com teto de sete.
 
 > *Decisão: a etapa 1 do `Cancel` no log só acha a linha pendente, `status = 'P'`, como a do `Confirm`.
 > Duas decisões simultâneas gravam uma só, e a segunda recusa com `60701` (FEAT da 4c-1, regra 31).*
+
+### A recuperação é um núcleo à parte
+
+`RecoverAsync` e `RecoverByKeyAsync` têm um núcleo próprio, `RecoveryExecution`, em `Internal/Pipeline/`.
+Ele reaproveita do `CompleteExecution` o registro, a marca de uso concorrente, a autorização, o catálogo e
+o par reportável, e só lê. A autorização leva a máscara da execução completa, e o código sem `writes_log`
+recusa com `40011` antes de ler. A porta `ITransactionLogReader` tem três leituras: pelo NSU, pela chave e
+pelo canal, e a trilha da chave pela `bks.fcn_idempotency_attempt`. A transação ausente, a de outro código e
+a de outro tenant recusam com o mesmo `60706`; na busca pela chave, a mensagem diz "chave".
+
+A apuração fica em `RecoveryRules`, sem porta nem efeito. Com linha no log, o estado sai do `status`, da
+marca `reversed_at` e do último passo da trilha: o `Cancel` com `50204` torna `CompensationFailed` a
+transação pendente. Sem linha, sai do estado da chave e da idade que o banco devolve, medida contra o
+`timeout_seconds` do catálogo; tempo limite zero nunca vira `ExecutionUnknown`, e a chave em estado 2 ou 4
+sem linha no log recusa com `60706`. As actions permitidas derivam só do estado.
+
+Das duas rotas ao leitor da porta são, no máximo, sete métodos do motor:
+
+| Salto | Método |
+|---|---|
+| 1 | `RecoveryExecution.RecoverAsync` |
+| 2 | `RecoveryExecution.RunAsync` |
+| 3 | `RecoveryExecution.ReadAsync` |
+| 4 | `RecoveryExecution.ReadByIdAsync` ou `ReadByKeyAsync` |
+
+O teste `ExecutionPathTests` mede as duas rotas até o leitor, com teto de sete. A recuperação do código
+sem chave segue a regra 13 da FEAT: sem trilha, o `Cancel` que falhou deixa o log pendente e o estado
+devolvido é `Executed`.
 
 ### A máscara e o `p_context` pelo catálogo
 

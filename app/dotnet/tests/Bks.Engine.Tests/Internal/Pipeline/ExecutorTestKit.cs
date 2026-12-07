@@ -153,4 +153,11 @@ internal sealed class RecordingKeyStore(FlowLog flow) : IIdempotencyStore
         flow.Add($"key-fail:{context.IdempotencyKey}:{error.Code}");
         return Task.FromResult(BksResult<int>.Success(1));
     }
+
+    public Task<BksResult<int>> RecordAttemptAsync(BksTransactionContext context, BksAction action, BksError error, CancellationToken ct)
+    {
+        Calls++;
+        flow.Add($"key-attempt:{context.IdempotencyKey}:{action}:{error.Code}");
+        return Task.FromResult(BksResult<int>.Success(1));
+    }
 }

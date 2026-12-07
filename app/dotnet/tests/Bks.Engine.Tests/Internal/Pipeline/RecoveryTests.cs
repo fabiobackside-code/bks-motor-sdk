@@ -79,7 +79,6 @@ public sealed class RecoveryTests(PostgreSqlFixture fixture)
         var failed = await NoteAsync(engine, "olá", "r-03", CancelFails);
         var id = Assert.IsType<long>(failed.TransactionSeqLogId);
         Assert.Equal("P,-", await LogStateAsync(database, id));
-        await AddFailedCancelStepAsync(database, "r-03", id);
 
         var state = Succeeded(await RecoverAsync(engine, id, CancelFails));
 

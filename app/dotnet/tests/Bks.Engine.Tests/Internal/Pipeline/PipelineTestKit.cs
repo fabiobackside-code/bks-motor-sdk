@@ -108,9 +108,18 @@ internal static class PipelineTestKit
 internal sealed class FakeLogReader : ITransactionLogReader
 {
     public Task<BksResult<RecordedTransaction?>> ReadAsync(string tenantId, long transactionSeqLogId, CancellationToken ct) =>
-        Task.FromResult(BksResult<RecordedTransaction?>.Success(new RecordedTransaction(
-            transactionSeqLogId, PipelineTestKit.Note, "u-1", "dev-1", "wallet", null, null, false, false, null,
-            """{"input": {"text": "olá"}, "output": {"transactionSeqLogId": 1}}""", null, null)));
+        Task.FromResult(BksResult<RecordedTransaction?>.Success(Line(transactionSeqLogId)));
+
+    public Task<BksResult<KeyedRead>> ReadByKeyAsync(string tenantId, string? channel, string idempotencyKey, CancellationToken ct) =>
+        Task.FromResult(BksResult<KeyedRead>.Success(new KeyedRead(Line(1), null)));
+
+    public Task<BksResult<IReadOnlyList<KeyStep>>> ReadTrailAsync(string tenantId, string? channel, string idempotencyKey, CancellationToken ct) =>
+        Task.FromResult(BksResult<IReadOnlyList<KeyStep>>.Success([]));
+
+    private static RecordedTransaction Line(long id) => new(
+        id, PipelineTestKit.Note, "u-1", "dev-1", "wallet", null, null, false, false, null,
+        """{"input": {"text": "olá"}, "output": {"transactionSeqLogId": 1}}""", null, null,
+        DateTimeOffset.UnixEpoch, null, null, null);
 }
 
 /// <summary>Quantas vezes cada porta dublada e a fábrica do envelope foram chamadas.</summary>
@@ -157,6 +166,12 @@ internal sealed class FakeKeyStore(PortLog log) : IIdempotencyStore
     }
 
     public Task<BksResult<int>> FailAsync(BksTransactionContext context, BksError error, CancellationToken ct)
+    {
+        log.KeyCalls++;
+        return Task.FromResult(BksResult<int>.Success(1));
+    }
+
+    public Task<BksResult<int>> RecordAttemptAsync(BksTransactionContext context, BksAction action, BksError error, CancellationToken ct)
     {
         log.KeyCalls++;
         return Task.FromResult(BksResult<int>.Success(1));

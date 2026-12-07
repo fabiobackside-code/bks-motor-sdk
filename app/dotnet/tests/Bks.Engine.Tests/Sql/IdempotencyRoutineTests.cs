@@ -116,6 +116,50 @@ public sealed class IdempotencyRoutineTests(PostgreSqlFixture fixture)
         Assert.Equal("u-1|dev-1", await OwnerAsync(connection));
     }
 
+    [Fact]
+    public async Task SpxIdempotency_AttemptOnly_AppendsTheStepWithTheCurrentStatus_AndLeavesTheKeyAlone()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        await WriteKeyAsync(connection, Tenant, 1);
+        var before = await ScalarAsync<string>(connection, "SELECT to_jsonb(i)::text FROM bks.idempotency AS i WHERE tenant_id = 'acme'");
+
+        var rows = await AttemptOnlyAsync(connection, Key, """{"code": 50204, "message": "A compensação falhou."}""");
+
+        Assert.Equal(1, rows);
+        Assert.Equal(before, await ScalarAsync<string>(connection, "SELECT to_jsonb(i)::text FROM bks.idempotency AS i WHERE tenant_id = 'acme'"));
+        Assert.Equal("1:2:1:|2:8:1:50204", await ScalarAsync<string>(connection, """
+            SELECT string_agg(sequence || ':' || action || ':' || status || ':' || coalesce(code::text, ''), '|' ORDER BY sequence)
+              FROM bks.idempotency_attempt WHERE tenant_id = 'acme'
+            """));
+    }
+
+    [Fact]
+    public async Task SpxIdempotency_AttemptOnly_OnAnAbsentKey_WritesNothing()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+
+        var rows = await AttemptOnlyAsync(connection, "k-none", """{"code": 50204}""");
+
+        Assert.Equal(0, rows);
+        Assert.Equal(0L, await ScalarAsync<long>(connection, "SELECT count(*) FROM bks.idempotency"));
+        Assert.Equal(0L, await ScalarAsync<long>(connection, "SELECT count(*) FROM bks.idempotency_attempt"));
+    }
+
+    private static async Task<int?> AttemptOnlyAsync(NpgsqlConnection connection, string key, string error)
+    {
+        await using var command = new NpgsqlCommand("""
+            CALL bks.spx_idempotency(
+                p_tenant_id => 'acme', p_channel => 'wallet', p_idempotency_key => @key,
+                p_transaction_code => 'note', p_action => 8::smallint, p_status => 1::smallint,
+                p_error => @error, p_rows => NULL, p_attempt_only => true)
+            """, connection);
+        command.Parameters.AddWithValue("key", key);
+        command.Parameters.AddWithValue("error", NpgsqlDbType.Jsonb, error);
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        return reader.GetInt32(reader.GetOrdinal("p_rows"));
+    }
+
     private static Task<string> OwnerAsync(NpgsqlConnection connection) => ScalarAsync<string>(connection,
         "SELECT coalesce(user_id, '-') || '|' || coalesce(device_id, '-') FROM bks.idempotency WHERE tenant_id = 'acme'");
 

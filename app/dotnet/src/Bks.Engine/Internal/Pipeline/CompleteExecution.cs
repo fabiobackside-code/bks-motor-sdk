@@ -106,7 +106,20 @@ internal sealed class CompleteExecution(
     /// <summary>Autoriza a máscara do modo e lê a linha ativa do catálogo, com as recusas do modo.</summary>
     internal async Task<BksResult<CatalogEntry>> AuthorizeAndReadCatalogAsync<TIn>(ExecutionRequest<TIn> request, CancellationToken ct)
     {
-        var authorized = await ports.Authorizer.AuthorizeAsync(request.Identity, request.Code, MaskOf(request.Mode), ct).ConfigureAwait(false);
+        var row = await AuthorizeAndReadAsync(request, MaskOf(request.Mode), ct).ConfigureAwait(false);
+        return row.IsSuccess ? Admitted(request, row.Value!) : row;
+    }
+
+    /// <summary>Autoriza a máscara da execução completa e lê o catálogo; o código sem <c>writes_log</c> recusa com <c>40011</c>.</summary>
+    internal async Task<BksResult<CatalogEntry>> AuthorizeAndReadLoggedCatalogAsync<TIn>(ExecutionRequest<TIn> request, CancellationToken ct)
+    {
+        var row = await AuthorizeAndReadAsync(request, CompleteMask, ct).ConfigureAwait(false);
+        return row.IsSuccess && !row.Value!.WritesLog ? BksResult<CatalogEntry>.Failure(TransactionErrors.OperationRequiresLog(request.Code)) : row;
+    }
+
+    private async Task<BksResult<CatalogEntry>> AuthorizeAndReadAsync<TIn>(ExecutionRequest<TIn> request, BksAction mask, CancellationToken ct)
+    {
+        var authorized = await ports.Authorizer.AuthorizeAsync(request.Identity, request.Code, mask, ct).ConfigureAwait(false);
         if (!authorized.IsSuccess || !authorized.Value)
         {
             TransactionTelemetry.TagRefusal(
@@ -115,13 +128,8 @@ internal sealed class CompleteExecution(
             return BksResult<CatalogEntry>.Failure(TransactionErrors.NotAuthorized());
         }
 
-        BksResult<CatalogEntry> row;
-        using (var step = PipelineStep.Open(BksDiagnostics.CatalogResolveSpanName, request.Code))
-        {
-            row = step.Close(await ports.Catalog.ReadAsync(request.Code, ct).ConfigureAwait(false));
-        }
-
-        return row.IsSuccess ? Admitted(request, row.Value!) : row;
+        using var step = PipelineStep.Open(BksDiagnostics.CatalogResolveSpanName, request.Code);
+        return step.Close(await ports.Catalog.ReadAsync(request.Code, ct).ConfigureAwait(false));
     }
 
     private static BksAction MaskOf(BksExecutionMode mode) => mode switch
@@ -135,7 +143,7 @@ internal sealed class CompleteExecution(
     {
         if (request.Mode != BksExecutionMode.Complete && !row.WritesLog)
         {
-            return BksResult<CatalogEntry>.Failure(TransactionErrors.PendingRequiresLog(request.Code));
+            return BksResult<CatalogEntry>.Failure(TransactionErrors.OperationRequiresLog(request.Code));
         }
 
         return request.Mode is BksExecutionMode.Complete or BksExecutionMode.Pending
@@ -148,7 +156,7 @@ internal sealed class CompleteExecution(
     {
         var (context, row) = (prepared.Context, prepared.Row);
         using var step = PipelineStep.Open(BksDiagnostics.Step40SpanName, context.TransactionCode);
-        var gateway = new ActionGateway(context, row, ports.Runner, contract);
+        var gateway = new ActionGateway(context, row, ports.Runner, contract, ports.Keys);
         var executor = ports.ExecutorOf(prepared.Admission.ExecutorType);
         var result = await prepared.Admission.Binding.RunAsync(executor, prepared.Envelope, prepared.Input, gateway, ct).ConfigureAwait(false);
         if (!result.IsSuccess && row.UsesIdempotency && gateway.ExecutedTransactionId is null && !IsTimeout(result))
