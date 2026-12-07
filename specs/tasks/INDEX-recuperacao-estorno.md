@@ -6,7 +6,7 @@ relacionada: [ADR-003, ADR-019, ADR-026, ADR-030, ADR-049, ADR-051, ADR-054, ADR
 **Feature:** `specs/features/FEAT-recuperacao-estorno.md`, regras 1 a 46
 **Test Spec:** `specs/tests/TEST-recuperacao-estorno.md`, cenários 1 a 25 e bordas `E1` a `E6`
 **TASKs:** 130 a 143
-**Status:** Aprovado em 2026-12-04
+**Status:** Concluído em 2026-12-07: TASKs 130 a 143 feitas, com build sem cache com `0 Aviso(s) · 0 Erro(s)` e `total: 897 · falhou: 0 · concluído com êxito: 897 · ignorados: 0`. Aprovado em 2026-12-04
 
 ---
 

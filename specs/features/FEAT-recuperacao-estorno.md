@@ -5,7 +5,7 @@ relacionada: [ADR-003, ADR-004, ADR-019, ADR-026, ADR-030, ADR-049, ADR-051, ADR
 
 - **Bounded Context:** Ciclo de vida da transação depois da execução: apurar o estado de qualquer
   transação, encerrar a chave presa de uma execução que nunca gravou e estornar a transação confirmada
-- **Status:** Aprovada em 2026-12-04
+- **Status:** Concluída em 2026-12-07, pelas TASKs 130 a 143, com build sem cache com `0 Aviso(s) · 0 Erro(s)` e `total: 897 · falhou: 0 · concluído com êxito: 897 · ignorados: 0`. Aprovada em 2026-12-04
 - **Projeto:** bks-motor-sdk
 - **Marco do PRD (documento de requisitos do produto):** `F3`, segunda metade. É a parte 4c-2 da
   especificação de feature (FEAT) de transação, depois da 4c-1, que entregou o modo pendente e as duas decisões.

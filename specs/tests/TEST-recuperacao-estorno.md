@@ -4,7 +4,7 @@
   parte 4c-2 da especificação de feature (FEAT) de transação do release 1.0.0
 - **Arquivo de feature:** `specs/features/FEAT-recuperacao-estorno.md` (aprovada em 2026-12-04)
 - **Projeto:** bks-motor-sdk
-- **Status:** Aprovado em 2026-12-04
+- **Status:** Concluído em 2026-12-07: os cenários 1 a 24 verdes na suíte ou conferidos por inspeção, o 25 pela validação da TASK-143, com build sem cache com `0 Aviso(s) · 0 Erro(s)` e `total: 897 · falhou: 0 · concluído com êxito: 897 · ignorados: 0`. Aprovado em 2026-12-04
 - **Criado:** 2026-12-04
 
 ---
