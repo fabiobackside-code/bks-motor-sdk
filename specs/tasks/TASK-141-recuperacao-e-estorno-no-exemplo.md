@@ -12,7 +12,7 @@ relacionada: [ADR-037, ADR-049]
 **Método semântico alvo:** Apply — exemplo
 **Agente:** implementador
 **Dependências:** TASK-140
-**Status:** Pendente
+**Status:** Concluída em 2026-12-07, na primeira tentativa do LOOP-4
 
 ---
 
@@ -47,10 +47,36 @@ A API de exemplo sobe; o teste do cenário 24 passa; a suíte inteira fica verde
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 24
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 24
+- [x] Os testes que já existiam seguem verdes
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
+
+## Resultado
+
+O estorno do pagamento entrou na carteira: o `WALLET.PAYMENT.REVERSAL`, registrado depois do `WALLET.PAYMENT` com
+`.Reverses`, a `spt` `wallet.spt_payment_reversal` e a linha do catálogo. A `spt` lê o NSU da original em
+`p_context ->> 'reversal_of'`, marca a original pela `bks.spx_reverse_transaction`, devolve o valor ao saldo e
+devolve o valor devolvido em `p_payload_out`; o `Cancel` desfaz a marca e o crédito. Os endpoints de
+recuperação pelo NSU e pela chave, de encerramento e de estorno seguem o padrão do `TransactionEndpoints`. O
+teste do cenário 24, o `.http` e o README cobrem o mesmo fluxo.
+
+Desvios da instrução:
+
+- **Recusa `62105`:** nova, na faixa da carteira, para a original que não é um pagamento debitado.
+- **`60708` nas `spt` existentes:** a `130-spt_payment.sql`, a `210-spt_student_create.sql` e a
+  `310-spt_doctor_create.sql` ganharam a recusa da etapa 1 do `Execute` do template, e o `COMMENT` de cada uma a cita.
+  As quatro consultas não gravam log e ficaram como estavam.
+- **Saída da recuperação:** a rota devolve uma visão enxuta, a `TransactionStateView`, sem o cabeçalho nem o que o
+  log gravou, em vez do `BksTransactionState` inteiro.
+- **Entrada do estorno:** o `PaymentReversalInput` não tem campo, e o corpo é `{}`; a original vem da rota.
+- **Fora da lista:** o `SampleApiSqlTests` passou de sete a oito linhas do catálogo, e o `SampleApiShapeTests` ganhou a
+  rota do estorno no mapa do `.http`.
+- **Conferência da API:** `dotnet run --no-build` sobe e escuta em `http://localhost:5080`; a composição confere a
+  ligação do estorno ao subir. O fluxo contra o banco roda no teste do cenário 24.
+
+- build: `0 Aviso(s) · 0 Erro(s)`
+- testes: `total: 897 · falhou: 0 · concluído com êxito: 897 · ignorados: 0`

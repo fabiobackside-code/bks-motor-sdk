@@ -200,3 +200,74 @@ X-User-Id: u-1
 X-Device-Id: dev-1
 
 { "account_id": "acc-001" }
+
+### Estorno: um pagamento de 100,00 fica pendente
+# @name pagamentoEstornado
+POST {{api}}/wallet/payments
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: pag-003
+
+{ "account_id": "acc-001", "amount": 100.00 }
+
+### Recuperação pelo NSU: a pendente aparece Executed, com as actions Confirm e Cancel
+GET {{api}}/wallet/payments/{{pagamentoEstornado.response.body.$.transaction_id}}
+X-User-Id: u-1
+X-Device-Id: dev-1
+
+### Recuperação pela chave: o mesmo estado, achado pela Idempotency-Key
+GET {{api}}/wallet/payments/by-key
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: pag-003
+
+### Recuperação de NSU que não existe — 422 com 60706
+GET {{api}}/wallet/payments/999999999
+X-User-Id: u-1
+X-Device-Id: dev-1
+
+### Estorno da pendente — 422 com 60602, a original ainda não foi confirmada
+POST {{api}}/wallet/payments/{{pagamentoEstornado.response.body.$.transaction_id}}/reverse
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: est-001
+
+{}
+
+### Estorno: confirmar o pagamento de 100,00
+POST {{api}}/wallet/payments/{{pagamentoEstornado.response.body.$.transaction_id}}/confirm
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: pag-003
+
+### Estorno do pagamento confirmado — 200, devolve 100,00 ao saldo
+# @name estorno
+POST {{api}}/wallet/payments/{{pagamentoEstornado.response.body.$.transaction_id}}/reverse
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: est-002
+
+{}
+
+### Segundo estorno do mesmo pagamento — 422 com 60603
+POST {{api}}/wallet/payments/{{pagamentoEstornado.response.body.$.transaction_id}}/reverse
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: est-003
+
+{}
+
+### Recuperação da original estornada — 200 com Reversed e o NSU do estorno em reversal_transaction_id
+GET {{api}}/wallet/payments/{{pagamentoEstornado.response.body.$.transaction_id}}
+X-User-Id: u-1
+X-Device-Id: dev-1
+
+### Encerramento da chave concluída — 422 com 60707, só a execução de desfecho desconhecido se encerra
+POST {{api}}/wallet/payments/close
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: pag-003

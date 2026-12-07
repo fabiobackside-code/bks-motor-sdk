@@ -1,4 +1,4 @@
--- As sete linhas do catálogo da API de exemplo, com log, chave e regra como cada transação declara.
+-- As oito linhas do catálogo da API de exemplo, com log, chave e regra como cada transação declara.
 INSERT INTO bks.transaction_catalog
     (transaction_code, version, spt_name, input_schema, output_schema, active, timeout_seconds,
      writes_log, uses_idempotency, rule_in_spt)
@@ -13,6 +13,10 @@ VALUES
      true, 30, false, false, false),
     ('WALLET.PAYMENT', 1, 'wallet.spt_payment',
      '{"$schema": "http://json-schema.org/draft-07/schema#", "type": "object", "properties": {"account_id": {"type": "string", "minLength": 1}, "amount": {"type": "number", "exclusiveMinimum": 0}}, "required": ["account_id", "amount"], "additionalProperties": false}'::jsonb,
+     '{"$schema": "http://json-schema.org/draft-07/schema#", "type": "object", "properties": {"transaction_id": {"type": "integer"}, "account_id": {"type": "string"}, "amount": {"type": "number"}}, "required": ["transaction_id", "account_id", "amount"], "additionalProperties": false}'::jsonb,
+     true, 30, true, true, false),
+    ('WALLET.PAYMENT.REVERSAL', 1, 'wallet.spt_payment_reversal',
+     '{"$schema": "http://json-schema.org/draft-07/schema#", "type": "object", "properties": {}, "additionalProperties": false}'::jsonb,
      '{"$schema": "http://json-schema.org/draft-07/schema#", "type": "object", "properties": {"transaction_id": {"type": "integer"}, "account_id": {"type": "string"}, "amount": {"type": "number"}}, "required": ["transaction_id", "account_id", "amount"], "additionalProperties": false}'::jsonb,
      true, 30, true, true, false),
     ('GYM.STUDENT.CREATE', 1, 'gym.spt_student_create',

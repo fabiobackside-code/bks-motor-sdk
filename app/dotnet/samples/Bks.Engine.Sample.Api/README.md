@@ -4,7 +4,7 @@ API de exemplo do motor `Bks.Engine`, só para teste manual da superfície públ
 e não vai para produção.
 
 Ela mostra o motor em três domínios, cada um num grupo de rotas com o seu canal, e duas transações por
-domínio. Cada transação é um `POST` com a entrada no corpo:
+domínio, mais o pagamento e o estorno da carteira. Cada transação é um `POST` com a entrada no corpo:
 
 | Rota | Código | O que faz |
 |---|---|---|
@@ -13,6 +13,10 @@ domínio. Cada transação é um `POST` com a entrada no corpo:
 | `POST /wallet/payments` | `WALLET.PAYMENT` | executa o pagamento pendente: reserva o valor e devolve o `transaction_id` |
 | `POST /wallet/payments/{id}/confirm` | `WALLET.PAYMENT` | confirma a pendente `{id}`: debita a reserva |
 | `POST /wallet/payments/{id}/cancel` | `WALLET.PAYMENT` | cancela a pendente `{id}`: libera a reserva |
+| `POST /wallet/payments/{id}/reverse` | `WALLET.PAYMENT.REVERSAL` | estorna o pagamento confirmado `{id}`: devolve o valor ao saldo |
+| `GET /wallet/payments/{id}` | `WALLET.PAYMENT` | recupera o estado da transação `{id}`, sem gravar nada |
+| `GET /wallet/payments/by-key` | `WALLET.PAYMENT` | recupera o estado pela `Idempotency-Key` |
+| `POST /wallet/payments/close` | `WALLET.PAYMENT` | encerra a execução de desfecho desconhecido da `Idempotency-Key` |
 | `POST /gym/students` | `GYM.STUDENT.CREATE` | cadastra o aluno, com a regra da idade no `ApplyRuleAsync` |
 | `POST /gym/workout` | `GYM.WORKOUT.GET` | devolve o treino do dia da semana |
 | `POST /clinic/doctors` | `CLINIC.DOCTOR.CREATE` | cadastra o médico, com a regra do registro repetido na `spt` |
@@ -53,6 +57,7 @@ Cada linha do catálogo declara três colunas, e o motor age por elas:
 | `WALLET.PASSWORD.VALIDATE` | `false` | `false` | `false` |
 | `WALLET.BALANCE.GET` | `false` | `false` | `false` |
 | `WALLET.PAYMENT` | `true` | `true` | `false` |
+| `WALLET.PAYMENT.REVERSAL` | `true` | `true` | `false` |
 | `GYM.STUDENT.CREATE` | `true` | `true` | `false` |
 | `GYM.WORKOUT.GET` | `false` | `false` | `false` |
 | `CLINIC.DOCTOR.CREATE` | `true` | `true` | `true` |
@@ -86,10 +91,10 @@ scripts de `sql/` desta pasta, na ordem do prefixo numérico:
 | Script | O que cria |
 |---|---|
 | `000-extensions.sql` | o `pgcrypto`, para o hash da senha |
-| `100` a `130` | o schema `wallet`, as contas com a reserva, os pagamentos e as três `spt` da carteira |
+| `100` a `140` | o schema `wallet`, as contas com a reserva, os pagamentos e as quatro `spt` da carteira |
 | `200` a `220` | o schema `gym`, os alunos, os treinos e as duas `spt` da academia |
 | `300` a `320` | o schema `clinic`, os médicos, as consultas e as duas `spt` da clínica |
-| `800-catalog.sql` | as sete linhas do catálogo |
+| `800-catalog.sql` | as oito linhas do catálogo |
 | `900-seed.sql` | a carga das consultas, no tenant `demo` |
 
 Com o `psql`, a partir de `app/dotnet/samples/Bks.Engine.Sample.Api/`:
@@ -208,3 +213,29 @@ que o motor a devolveu. Quem recebe escolhe o que mostrar.
 O primeiro erro é o técnico, com o código da capacidade; o último é o reportável, com o código e a
 mensagem padrão das options. A recusa de negócio da `spt` ou do `ApplyRuleAsync` já é `Business` e sai
 sozinha. A fonte de cada erro vai só ao log da API, nunca à resposta.
+
+## A recuperação e o estorno
+
+O estorno desfaz um pagamento confirmado. O `WALLET.PAYMENT.REVERSAL` é registrado depois do `WALLET.PAYMENT`,
+com `.Reverses(WalletModule.Payment)`, e o motor confere a ligação na composição. A `spt`
+`wallet.spt_payment_reversal` lê o NSU do pagamento em `p_context ->> 'reversal_of'`: o `Execute` marca a
+original pela `bks.spx_reverse_transaction` e devolve o valor ao saldo, e o `Cancel` desfaz as duas coisas.
+A original que não é um pagamento debitado recusa com `62105`. O estorno exige `Idempotency-Key`, como o
+pagamento.
+
+As rotas de recuperação não gravam nada. `GET /wallet/payments/{id}` e `GET /wallet/payments/by-key` devolvem
+o estado: o `status`, as `allowed_actions` e, na original estornada, o NSU do estorno em
+`reversal_transaction_id`. O NSU ou a chave que não existe recusa com `60706`. `POST /wallet/payments/close`
+encerra a chave de quem abriu a execução e ficou sem desfecho; qualquer outro estado recusa com `60707`.
+
+O fluxo do `.http`:
+
+1. um pagamento de 100,00 fica pendente e é recuperado: `Executed`, com as actions `Confirm` e `Cancel`;
+2. o estorno da pendente recusa com `60602`: a original precisa estar confirmada;
+3. o pagamento é confirmado e estornado, e o saldo da `acc-001` volta ao valor anterior;
+4. o segundo estorno do mesmo pagamento recusa com `60603`;
+5. a recuperação da original traz `Reversed`, com o NSU do estorno.
+
+Toda `spt` da carteira, da academia e da clínica que grava segue o template do motor, inclusive a recusa
+`60708` na etapa 1 do `Execute` que não insere: com a chave já concluída, por encerramento, uma `spt` atrasada
+não commita nada.

@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bks.Engine.Sessions;
 using Bks.Engine.Sessions.Results;
+using Bks.Engine.Sessions.Transactions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -51,6 +52,40 @@ public static class TransactionEndpoints
         group.MapPost(route, (long id, HttpRequest request, IBksSessionFactory sessions, ILoggerFactory loggers, CancellationToken ct) =>
             RunAsync(request, channel, sessions, loggers, ct, session =>
                 Decide<TOut>(session, decision, new BksTransactionKey(id, code), RequestHeaders.Optional(request, KeyHeader), ct)));
+
+    /// <summary>Mapeia <c>GET {route}</c> com <c>{id}</c>, o NSU, que apura o estado da transação sem gravar nada.</summary>
+    public static RouteHandlerBuilder MapRecovery(this RouteGroupBuilder group, string route, string channel, string code) =>
+        group.MapGet(route, (long id, HttpRequest request, IBksSessionFactory sessions, ILoggerFactory loggers, CancellationToken ct) =>
+            RunAsync(request, channel, sessions, loggers, ct, session => ViewAsync(
+                session.RecoverAsync(new BksTransactionKey(id, code), ct))));
+
+    /// <summary>Mapeia <c>GET {route}</c> que apura o estado pela chave do cabeçalho <c>Idempotency-Key</c>.</summary>
+    public static RouteHandlerBuilder MapRecoveryByKey(this RouteGroupBuilder group, string route, string channel, string code) =>
+        group.MapGet(route, (HttpRequest request, IBksSessionFactory sessions, ILoggerFactory loggers, CancellationToken ct) =>
+            RunAsync(request, channel, sessions, loggers, ct, session => ViewAsync(
+                session.RecoverByKeyAsync(code, RequestHeaders.Optional(request, KeyHeader) ?? string.Empty, ct))));
+
+    /// <summary>Mapeia <c>POST {route}</c> que encerra a execução de desfecho desconhecido da chave do cabeçalho.</summary>
+    public static RouteHandlerBuilder MapCloseUnknown(this RouteGroupBuilder group, string route, string channel, string code) =>
+        group.MapPost(route, (HttpRequest request, IBksSessionFactory sessions, ILoggerFactory loggers, CancellationToken ct) =>
+            RunAsync(request, channel, sessions, loggers, ct, session => ViewAsync(
+                session.CloseUnknownAsync(code, RequestHeaders.Optional(request, KeyHeader) ?? string.Empty, ct))));
+
+    /// <summary>Mapeia <c>POST {route}</c> com <c>{id}</c>, o NSU da original confirmada, que a estorna pelo código de estorno.</summary>
+    public static RouteHandlerBuilder MapReversal<TIn, TOut>(
+        this RouteGroupBuilder group, string route, string channel, string code, string originalCode) =>
+        group.MapPost(route, (long id, TIn input, HttpRequest request, IBksSessionFactory sessions, ILoggerFactory loggers, CancellationToken ct) =>
+            RunAsync(request, channel, sessions, loggers, ct, session =>
+                session.ReverseAsync<TIn, TOut>(code, new BksTransactionKey(id, originalCode), input,
+                    RequestHeaders.Optional(request, KeyHeader), ct)));
+
+    private static async Task<BksResult<TransactionStateView>> ViewAsync(Task<BksResult<BksTransactionState>> state)
+    {
+        var result = await state;
+        return result.IsSuccess
+            ? BksResult<TransactionStateView>.Success(TransactionStateView.From(result.Value!))
+            : BksResult<TransactionStateView>.Failure(result.Errors);
+    }
 
     private static Task<BksResult<TOut>> Decide<TOut>(
         IBksSession session, Decision decision, BksTransactionKey pending, string? key, CancellationToken ct) =>

@@ -81,6 +81,17 @@ BEGIN
                 p_reference_date => p_reference_date, p_context => p_context, p_input => p_payload,
                 p_reversal_of => NULL, p_transaction_id => p_transaction_id, p_rows => v_rows);
             IF v_rows = 0 THEN
+                -- Confirm ou Cancel sem linha a decidir: outra decisão chegou antes ou a transação não está pendente.
+                -- Execute com a chave já concluída: a execução foi encerrada e a spt chegou atrasada.
+                IF v_transition IN (c_confirm, c_cancel) THEN
+                    p_status := 60701;
+                    p_error := jsonb_build_object('type', 'Business', 'code', 60701,
+                        'message', format('não há transação %s pendente a decidir', p_transaction_id), 'source', c_source);
+                ELSE
+                    p_status := 60708;
+                    p_error := jsonb_build_object('type', 'Business', 'code', 60708,
+                        'message', 'A execução já foi encerrada', 'source', c_source);
+                END IF;
                 RETURN;
             END IF;
         END IF;
@@ -145,4 +156,4 @@ END;
 $$;
 
 COMMENT ON PROCEDURE clinic.spt_doctor_create(text, text, text, text, text, text, text, smallint, text, text, date, bigint, uuid, text, text, jsonb, jsonb, jsonb, jsonb, integer) IS
-    'Cadastra o médico, com a regra na spt: o Validate e o Execute recusam o registro repetido no tenant com 62301; o do Execute traduz a violação do uq_doctor_registry.';
+    'Cadastra o médico, com a regra na spt: o Validate e o Execute recusam o registro repetido no tenant com 62301; o do Execute traduz a violação do uq_doctor_registry; a etapa 1 do Execute que não insere, por chave já concluída, recusa com 60708.';
