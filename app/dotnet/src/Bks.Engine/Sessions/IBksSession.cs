@@ -35,4 +35,7 @@ public interface IBksSession : IAsyncDisposable
 
     /// <summary>Apura o estado da transação pela chave de idempotência e pelo código, sem gravar nada; recusa com <c>60706</c> a que não existe.</summary>
     Task<BksResult<BksTransactionState>> RecoverByKeyAsync(string code, string idempotencyKey, CancellationToken ct);
+
+    /// <summary>Encerra a execução de desfecho desconhecido de quem abriu a chave e devolve o estado depois de encerrar; recusa com <c>60707</c> o estado que não é esse.</summary>
+    Task<BksResult<BksTransactionState>> CloseUnknownAsync(string code, string idempotencyKey, CancellationToken ct);
 }

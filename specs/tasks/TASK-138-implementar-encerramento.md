@@ -12,7 +12,7 @@ relacionada: [ADR-019, ADR-049, ADR-053]
 **Método semântico alvo:** Apply — encerramento
 **Agente:** implementador
 **Dependências:** TASK-137
-**Status:** Pendente
+**Status:** Concluída em 2026-12-07, na primeira tentativa do LOOP-4
 
 ---
 
@@ -47,10 +47,35 @@ Os testes da TASK-137 passam; a suíte inteira fica verde.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 10 a 13
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 10 a 13
+- [x] Os testes que já existiam seguem verdes
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
+
+## Resultado
+
+`CloseUnknownAsync` na sessão e no núcleo `RecoveryExecution`, que passou a ter um só invólucro, o
+`RunGuardedAsync`, para a recuperação e o encerramento. A ordem é a da regra 19: registro, uso concorrente,
+autorização, catálogo, chave em branco, leitura pela chave, cabeçalho, estado e conclusão. A conclusão usa a
+`IdempotencyStep.FailAsync` com a causa `60708`, e o resultado é o estado lido de novo. A pureza da recusa
+ficou em `RecoveryRules.CloseRefusal`.
+
+Desvios da instrução:
+
+- **`IIdempotencyStore`:** não mudou. A `FailAsync` serve, e o passo do encerramento fica com a action
+  `Execute`, a que ficou sem desfecho. Não existe action de encerramento na máscara da trilha.
+- **Canal:** não é conferido à parte. A leitura pela chave já usa o canal da sessão, e a chave de outro canal
+  não é achada, com `60706`. Uma conferência dentro do cabeçalho seria código sem caminho.
+- **Corrida:** a segunda conclusão recebe `22023` da `bks.spx_idempotency`, pela guarda da chave concluída. O
+  motor lê o estado de novo e devolve `60707` com ele. A procedure não mudou.
+- **`ExecutionPathTests.cs` e `RecoveryTestKit.cs`:** a rota entrou no teste de saltos, até a porta da chave, e
+  o kit passou da reflexão à chamada direta. Ambos fora da lista.
+- **`README.md`:** ganhou a seção do encerramento, exigida pela guarda de documentação.
+- **`RunGuardedAsync`:** o antigo `RecoverAsync` genérico mudou de nome, e a tabela de saltos da recuperação
+  ganhou uma linha.
+
+- build: `0 Aviso(s) · 0 Erro(s)`
+- testes: `total: 867 · falhou: 0 · concluído com êxito: 867 · ignorados: 0`

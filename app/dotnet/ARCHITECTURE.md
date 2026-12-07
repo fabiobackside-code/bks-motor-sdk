@@ -826,13 +826,45 @@ Das duas rotas ao leitor da porta são, no máximo, sete métodos do motor:
 | Salto | Método |
 |---|---|
 | 1 | `RecoveryExecution.RecoverAsync` |
-| 2 | `RecoveryExecution.RunAsync` |
-| 3 | `RecoveryExecution.ReadAsync` |
-| 4 | `RecoveryExecution.ReadByIdAsync` ou `ReadByKeyAsync` |
+| 2 | `RecoveryExecution.RunGuardedAsync` |
+| 3 | `RecoveryExecution.RunAsync` |
+| 4 | `RecoveryExecution.ReadAsync` |
+| 5 | `RecoveryExecution.ReadByIdAsync` ou `ReadByKeyAsync` |
 
 O teste `ExecutionPathTests` mede as duas rotas até o leitor, com teto de sete. A recuperação do código
 sem chave segue a regra 13 da FEAT: sem trilha, o `Cancel` que falhou deixa o log pendente e o estado
 devolvido é `Executed`.
+
+### O encerramento mora no núcleo da recuperação
+
+`CloseUnknownAsync` entra pelo mesmo `RecoveryExecution`, com o mesmo registro, a mesma marca de uso
+concorrente, a mesma autorização e o mesmo catálogo. Depois do catálogo, a chave nula ou vazia recusa com
+`40007`, e a leitura pela chave segue a da recuperação. A sessão é conferida contra o usuário e o
+dispositivo gravados na chave, nessa ordem, e a primeira diferença recusa com `60700`, nomeando o campo e
+sem os valores. O canal não é conferido à parte: a leitura já o usa, e a chave de outro canal não é achada.
+
+Só a `ExecutionUnknown` passa. Qualquer outro estado recusa com `60707`, nomeando o estado apurado, e nada
+muda. O encerramento conclui a chave em erro, com a causa `60708`, pela mesma `IdempotencyStep.FailAsync`
+da falha antes do `Execute`; o passo da trilha fica com a action `Execute`, porque é ela que ficou sem
+desfecho. O motor não chama a `spt` nem grava log. O resultado é o estado lido de novo depois da
+conclusão, `Cancelled`.
+
+Na corrida, a segunda conclusão encontra a chave já concluída, e a `bks.spx_idempotency` lança `22023`. O
+motor lê o estado de novo e, se ele já não é `ExecutionUnknown`, devolve `60707` com esse estado, sem
+deixar a exceção do banco escapar.
+
+Da rota à porta da chave são seis métodos do motor:
+
+| Salto | Método |
+|---|---|
+| 1 | `RecoveryExecution.CloseUnknownAsync` |
+| 2 | `RecoveryExecution.RunGuardedAsync` |
+| 3 | `RecoveryExecution.RunAsync` |
+| 4 | `RecoveryExecution.CloseAsync` |
+| 5 | `RecoveryExecution.ConcludeAsync` |
+| 6 | `IdempotencyStep.FailAsync` |
+
+O teste `ExecutionPathTests` mede a rota até a porta da chave, com teto de sete.
 
 ### A máscara e o `p_context` pelo catálogo
 

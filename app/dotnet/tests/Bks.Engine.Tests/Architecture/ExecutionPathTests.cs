@@ -70,6 +70,27 @@ public sealed partial class ExecutionPathTests
     }
 
     [Fact]
+    public async Task FromTheClosingRouteToTheKeyStore_AtMostSevenEngineMethods()
+    {
+        var store = new StackKeyStore();
+        using var provider = Build(new PortLog(), NoteRow(usesIdempotency: true), configure: services =>
+        {
+            services.AddSingleton<ITransactionLogReader>(new AgedKeyReader());
+            services.AddSingleton<IIdempotencyStore>(store);
+        });
+        var opened = await Sessions.SessionTestKit.OpenAsync(provider);
+        Assert.True(opened.IsSuccess);
+        await using var session = opened.Value!;
+
+        var result = await session.CloseUnknownAsync(Note, "k-1", TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess, string.Join("; ", result.Errors.Select(error => $"{error.Code} {error.Message}")));
+        Assert.NotNull(store.Fail);
+        var between = Between(store.Fail!, "BksSession.CloseUnknownAsync");
+        Assert.True(between.Count <= MaxBetweenOfTheNewRoutes, string.Join(" → ", between));
+    }
+
+    [Fact]
     public void Decision_IsAnInternalTypeOfItsOwnInThePipeline()
     {
         var decision = typeof(BksSession).Assembly.GetTypes().Where(type =>
@@ -226,6 +247,41 @@ public sealed partial class ExecutionPathTests
 
         public Task<BksResult<IReadOnlyList<KeyStep>>> ReadTrailAsync(string tenantId, string? channel, string idempotencyKey, CancellationToken ct) =>
             _inner.ReadTrailAsync(tenantId, channel, idempotencyKey, ct);
+    }
+
+    private sealed class AgedKeyReader : ITransactionLogReader
+    {
+        public Task<BksResult<RecordedTransaction?>> ReadAsync(string tenantId, long transactionSeqLogId, CancellationToken ct) =>
+            Task.FromResult(BksResult<RecordedTransaction?>.Success(null));
+
+        public Task<BksResult<KeyedRead>> ReadByKeyAsync(string tenantId, string? channel, string idempotencyKey, CancellationToken ct) =>
+            Task.FromResult(BksResult<KeyedRead>.Success(new KeyedRead(null, new KeyState(1, Note, "u-1", "dev-1", 3600))));
+
+        public Task<BksResult<IReadOnlyList<KeyStep>>> ReadTrailAsync(string tenantId, string? channel, string idempotencyKey, CancellationToken ct) =>
+            Task.FromResult(BksResult<IReadOnlyList<KeyStep>>.Success([]));
+    }
+
+    private sealed class StackKeyStore : IIdempotencyStore
+    {
+        private readonly FakeKeyStore _inner = new(new PortLog());
+
+        public StackTrace? Fail { get; private set; }
+
+        public Task<BksResult<KeyOutcome>> ReadAsync(BksTransactionContext context, CancellationToken ct) => _inner.ReadAsync(context, ct);
+
+        public Task<BksResult<int>> RequestAsync(BksTransactionContext context, CancellationToken ct) => _inner.RequestAsync(context, ct);
+
+        public Task<BksResult<int>> AwaitDecisionAsync(BksTransactionContext context, long transactionId, string? rawData, CancellationToken ct) =>
+            _inner.AwaitDecisionAsync(context, transactionId, rawData, ct);
+
+        public Task<BksResult<int>> FailAsync(BksTransactionContext context, BksError error, CancellationToken ct)
+        {
+            Fail = new StackTrace(false);
+            return _inner.FailAsync(context, error, ct);
+        }
+
+        public Task<BksResult<int>> RecordAttemptAsync(BksTransactionContext context, BksAction action, BksError error, CancellationToken ct) =>
+            _inner.RecordAttemptAsync(context, action, error, ct);
     }
 
     private sealed class StackRunner(BksAction captured = BksAction.Execute) : ISptRunner

@@ -119,6 +119,7 @@ M:Bks.Engine.Sessions.BksIdentity.#ctor
 M:Bks.Engine.Sessions.BksTransactionKey.#ctor(System.Int64,System.String)
 M:Bks.Engine.Sessions.BksRequestHeader.#ctor(System.String,System.String,System.String,System.String,System.String,System.Collections.Generic.IReadOnlyDictionary{System.String,System.String})
 M:Bks.Engine.Sessions.IBksSession.CancelPendingAsync``1(Bks.Engine.Sessions.BksTransactionKey,System.String,System.Threading.CancellationToken)
+M:Bks.Engine.Sessions.IBksSession.CloseUnknownAsync(System.String,System.String,System.Threading.CancellationToken)
 M:Bks.Engine.Sessions.IBksSession.ConfirmPendingAsync``1(Bks.Engine.Sessions.BksTransactionKey,System.String,System.Threading.CancellationToken)
 M:Bks.Engine.Sessions.IBksSession.ExecuteAsync``2(System.String,``0,System.String,System.Threading.CancellationToken)
 M:Bks.Engine.Sessions.IBksSession.ExecutePendingAsync``2(System.String,``0,System.String,System.Threading.CancellationToken)

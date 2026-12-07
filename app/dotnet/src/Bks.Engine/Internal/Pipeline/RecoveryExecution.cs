@@ -11,18 +11,22 @@ using Bks.Engine.Sessions.Transactions;
 
 namespace Bks.Engine.Internal.Pipeline;
 
-/// <summary>A recuperação: registro, uso concorrente, autorização, catálogo, leitura do log, da chave e da trilha, e a apuração, sem gravar nada.</summary>
+/// <summary>A recuperação, que só lê, e o encerramento da execução desconhecida: registro, uso concorrente, autorização, catálogo e leitura.</summary>
 internal sealed class RecoveryExecution(CompleteExecution core, ITransactionLogReader log)
 {
     /// <summary>Recupera a transação pelo NSU e pelo código.</summary>
     public Task<BksResult<BksTransactionState>> RecoverAsync(ExecutionRequest<BksTransactionKey> request, CancellationToken ct) =>
-        RecoverAsync(request, new Lookup(request.Input.TransactionSeqLogId, null), ct);
+        RunGuardedAsync(request, new Lookup(request.Input.TransactionSeqLogId, null), ct);
 
     /// <summary>Recupera a transação pela chave de idempotência e pelo código.</summary>
     public Task<BksResult<BksTransactionState>> RecoverByKeyAsync(ExecutionRequest<string> request, CancellationToken ct) =>
-        RecoverAsync(request, new Lookup(null, request.Input), ct);
+        RunGuardedAsync(request, new Lookup(null, request.Input), ct);
 
-    private async Task<BksResult<BksTransactionState>> RecoverAsync<TIn>(ExecutionRequest<TIn> request, Lookup lookup, CancellationToken ct)
+    /// <summary>Encerra a execução desconhecida da chave e devolve o estado relido depois da conclusão.</summary>
+    public Task<BksResult<BksTransactionState>> CloseUnknownAsync(ExecutionRequest<string> request, CancellationToken ct) =>
+        RunGuardedAsync(request, new Lookup(null, request.Input, true), ct);
+
+    private async Task<BksResult<BksTransactionState>> RunGuardedAsync<TIn>(ExecutionRequest<TIn> request, Lookup lookup, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         using var activity = TransactionTelemetry.StartExecute(request.Code, request.Identity.Channel);
@@ -66,10 +70,58 @@ internal sealed class RecoveryExecution(CompleteExecution core, ITransactionLogR
         }
 
         var tenant = core.ContextOf(request, row.Value!).TenantId!;
-        var read = await ReadAsync(new ReadOf(tenant, request.Code, request.Identity.Channel), lookup, ct).ConfigureAwait(false);
+        var target = new ReadOf(tenant, request.Code, request.Identity.Channel);
+        if (lookup.Close)
+        {
+            return await CloseAsync(request, new Closing(row.Value!, target), ct).ConfigureAwait(false);
+        }
+
+        var read = await ReadAsync(target, lookup, ct).ConfigureAwait(false);
         return read.IsSuccess
             ? BksResult<BksTransactionState>.Success(RecoveryRules.StateOf(read.Value!, row.Value!.TimeoutSeconds, request.Identity.Channel))
             : BksResult<BksTransactionState>.Failure(read.Errors);
+    }
+
+    private async Task<BksResult<BksTransactionState>> CloseAsync<TIn>(ExecutionRequest<TIn> request, Closing closing, CancellationToken ct)
+    {
+        var idempotencyKey = request.IdempotencyKey;
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return BksResult<BksTransactionState>.Failure(TransactionErrors.KeyRequired(request.Code));
+        }
+
+        var found = await ReadByKeyAsync(closing.Target, idempotencyKey, ct).ConfigureAwait(false);
+        if (!found.IsSuccess)
+        {
+            return BksResult<BksTransactionState>.Failure(found.Errors);
+        }
+
+        var state = RecoveryRules.StateOf(found.Value!, closing.Row.TimeoutSeconds, closing.Target.Channel);
+        var refusal = RecoveryRules.CloseRefusal(request.Identity.Subject, request.Header.DeviceId, found.Value!, state.Status);
+        var context = core.ContextOf(request, closing.Row) with { IdempotencyKey = idempotencyKey };
+        return refusal is null
+            ? await ConcludeAsync(context, closing, ct).ConfigureAwait(false)
+            : BksResult<BksTransactionState>.Failure(refusal);
+    }
+
+    private async Task<BksResult<BksTransactionState>> ConcludeAsync(BksTransactionContext context, Closing closing, CancellationToken ct)
+    {
+        var concluded = await core.Ports.Keys.FailAsync(context, TransactionErrors.ExecutionClosed(), ct).ConfigureAwait(false);
+        var after = await ReadByKeyAsync(closing.Target, context.IdempotencyKey!, ct).ConfigureAwait(false);
+        if (!after.IsSuccess)
+        {
+            return BksResult<BksTransactionState>.Failure(after.Errors);
+        }
+
+        var state = RecoveryRules.StateOf(after.Value!, closing.Row.TimeoutSeconds, closing.Target.Channel);
+        if (concluded.IsSuccess)
+        {
+            return BksResult<BksTransactionState>.Success(state);
+        }
+
+        return state.Status == BksStatus.ExecutionUnknown
+            ? BksResult<BksTransactionState>.Failure(concluded.Errors)
+            : BksResult<BksTransactionState>.Failure(TransactionErrors.CloseRequiresUnknownExecution(state.Status));
     }
 
     private Task<BksResult<Reading>> ReadAsync(ReadOf read, Lookup lookup, CancellationToken ct) =>
@@ -114,7 +166,9 @@ internal sealed class RecoveryExecution(CompleteExecution core, ITransactionLogR
         return trail.IsSuccess ? BksResult<Reading>.Success(reading with { Trail = trail.Value! }) : BksResult<Reading>.Failure(trail.Errors);
     }
 
-    private sealed record Lookup(long? TransactionSeqLogId, string? Key);
+    private sealed record Lookup(long? TransactionSeqLogId, string? Key, bool Close = false);
+
+    private sealed record Closing(CatalogEntry Row, ReadOf Target);
 
     private sealed record ReadOf(string Tenant, string Code, string? Channel);
 }
@@ -164,6 +218,23 @@ internal static class RecoveryRules
         }
 
         return timeoutSeconds > 0 && key.AgeSeconds > timeoutSeconds ? BksStatus.ExecutionUnknown : BksStatus.Executing;
+    }
+
+    /// <summary>A recusa do encerramento: o usuário ou o dispositivo da sessão diferente do da chave, nessa ordem, ou o estado que não é o desconhecido.</summary>
+    public static BksError? CloseRefusal(string user, string device, Reading reading, BksStatus status)
+    {
+        var (openedBy, openedOn) = reading.Key is { } opened ? (opened.UserId, opened.DeviceId) : (reading.Log?.UserId, reading.Log?.DeviceId);
+        if (user != openedBy)
+        {
+            return TransactionErrors.CloseHeaderMismatch("UserId");
+        }
+
+        if (device != openedOn)
+        {
+            return TransactionErrors.CloseHeaderMismatch("DeviceId");
+        }
+
+        return status == BksStatus.ExecutionUnknown ? null : TransactionErrors.CloseRequiresUnknownExecution(status);
     }
 
     /// <summary>As actions que o estado permite, só pelo estado.</summary>

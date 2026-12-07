@@ -21,6 +21,15 @@ internal static class TransactionErrors
     public static BksError OperationRequiresLog(string code) =>
         new(BksErrorType.Contract, BksErrorOrigin.Engine, BksErrorCodes.OperationRequiresLog, $"A operação exige log, e a transação {code} não grava log.");
 
+    public static BksError ExecutionClosed() =>
+        new(BksErrorType.Business, BksErrorOrigin.Engine, BksErrorCodes.ExecutionClosed, "execução encerrada sem gravação");
+
+    public static BksError CloseHeaderMismatch(string field) =>
+        new(BksErrorType.Business, BksErrorOrigin.Engine, BksErrorCodes.DecisionHeaderMismatch, $"O cabeçalho do encerramento difere do da chave: {field}.");
+
+    public static BksError CloseRequiresUnknownExecution(BksStatus status) =>
+        new(BksErrorType.Business, BksErrorOrigin.Engine, BksErrorCodes.CloseRequiresUnknownExecution, $"Só a execução desconhecida se encerra, e o estado é {status}.");
+
     public static BksError TransactionNotFound(string identifier) =>
         new(BksErrorType.Business, BksErrorOrigin.Engine, BksErrorCodes.TransactionNotFound, $"não há transação {identifier} com esse código");
 

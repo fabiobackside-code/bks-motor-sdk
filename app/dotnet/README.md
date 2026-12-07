@@ -294,6 +294,21 @@ A transação inexistente, a de outro código e a de outro tenant recusam com `B
 qual dos três casos houve. O código sem `writes_log` recusa com `Contract` `40011`. Num código sem chave,
 o `Cancel` que falhou na compensação não deixa rastro: o estado devolvido é `Executed`.
 
+### Encerrar a execução desconhecida
+
+`CloseUnknownAsync` encerra a chave presa de uma execução cujo desfecho se perdeu, e só a sessão do mesmo
+usuário e dispositivo que a abriu consegue. A resposta é o `BksTransactionState` depois de encerrar, com o
+status `Cancelled`.
+
+```csharp
+var closed = await session.CloseUnknownAsync("SAMPLE.NOTE", idempotencyKey, ct);
+```
+
+Só passa a execução desconhecida: o estado em andamento dentro do tempo limite, qualquer transação com linha
+no log e a chave já encerrada recusam com `Business` `60707`, que nomeia o estado. O usuário ou o
+dispositivo diferente recusa com `60700`, e a chave nula ou vazia, com `40007`. Depois de encerrar, o reenvio
+da chave por `ExecuteAsync` devolve `60708`, e a `spt` atrasada não grava mais nada.
+
 ### Chamar a transação
 
 A sessão executa a transação pelo código, com a entrada, a chave de idempotência e o token:

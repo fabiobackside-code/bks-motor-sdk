@@ -42,14 +42,12 @@ internal static class RecoveryTestKit
         return await session.RecoverByKeyAsync(code, key, TestContext.Current.CancellationToken);
     }
 
-    /// <summary>Encerra a execução desconhecida do código e da chave, numa sessão com o cabeçalho dado ou o da convenção.</summary>
+    /// <summary>Encerra a execução desconhecida do código e da chave, numa sessão com o cabeçalho dado ou o da convenção; a chave nula segue até o motor.</summary>
     public static async Task<BksResult<BksTransactionState>> CloseUnknownAsync(
         ServiceProvider engine, string code, string? key, BksRequestHeader? header = null)
     {
         await using var session = await OpenAsync(engine, header);
-        var method = typeof(IBksSession).GetMethod("CloseUnknownAsync");
-        Assert.True(method is not null, "IBksSession não tem CloseUnknownAsync");
-        return await (Task<BksResult<BksTransactionState>>)method!.Invoke(session, [code, key, TestContext.Current.CancellationToken])!;
+        return await session.CloseUnknownAsync(code, key!, TestContext.Current.CancellationToken);
     }
 
     /// <summary>O estado de um sucesso; a falha derruba o teste com os erros.</summary>
