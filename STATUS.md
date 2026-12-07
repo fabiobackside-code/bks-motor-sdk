@@ -3,66 +3,49 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-04, 4c-2 em andamento: TASKs 130 a 135 feitas, pausada antes da TASK-136
-> a pedido do autor
+> Última atualização: 2026-12-07, 4c-2 concluída: TASKs 130 a 143 feitas e validadas
 
 ---
 
 ## Em uma frase
 
-**O motor conduz a transação inteira no PostgreSQL, com compensação, reenvio e a execução pendente com
-decisão posterior; a 4c-2, que traz a recuperação, o encerramento da chave presa e o estorno como
-operação do motor, está na metade.** O SQL da 4c-2 já está pronto, e os testes da recuperação estão
-escritos e em vermelho. Faltam as rotas `RecoverAsync`, `RecoverByKeyAsync`, `CloseUnknownAsync` e
-`ReverseAsync`, o exemplo, a documentação, e depois a 4d, a telemetria e a publicação.
+**O motor conduz a transação inteira no PostgreSQL, com compensação, reenvio, a execução pendente com
+decisão posterior, a recuperação, o encerramento da chave presa e o estorno como operação do motor.** A 4c-2
+fechou com os 26 critérios conferidos. Faltam a 4d, a telemetria, a revisão e a publicação.
 
 ---
 
 ## Fase atual
 
-**4c-2 especificada e aprovada em 2026-12-04 (FEAT, TEST e TASKs 130 a 143). Feitas as TASKs 130 a 135. A
-suíte está em `total: 846 · falhou: 22 · concluído com êxito: 824 · ignorados: 0`, e os 22 são o vermelho
-previsto da TASK-135, que a TASK-136 resolve. Próxima: a TASK-136.**
+**4c-2 concluída em 2026-12-07.** Build sem cache com `0 Aviso(s) · 0 Erro(s)`; suíte em
+`total: 897 · falhou: 0 · concluído com êxito: 897 · ignorados: 0`. A FEAT (especificação de feature), o TEST
+e o índice estão marcados como concluídos, e os critérios CA-01 a CA-26 estão todos implementados.
 
 | TASK | Entrega | Testes ao fim |
 |---|---|---|
-| 130 | `BksPendingKey` vira `BksTransactionKey`, e `PendingModeRequiresLog`, `OperationRequiresLog` | 786 · 0 |
-| 131 | os testes da superfície nova: tipos, modo `Reverse`, `ReversalOf`, `.Reverses` e cinco códigos | 802 · 19 previstas |
-| 132 | os tipos, o modo, a ligação e as constantes `40012`, `40013` e `60706` a `60708` | 802 · 0 |
-| 133 | os testes do SQL: dono da chave, recuperação pela chave, guarda da etapa 1, NSU no contexto | 823 · 22 previstas |
-| 134 | o SQL: `user_id` e `device_id` na chave, `p_key_*` na recuperação, guarda e recusa `60708` | 823 · 0 |
-| 135 | 23 testes da recuperação, cenários 1 a 9 e bordas `E1` e `E2` | 846 · 22 previstas |
+| 130 a 135 | renomes, superfície, SQL da chave e da recuperação, testes da recuperação | 846 · 22 previstas |
+| 136 | `RecoverAsync` e `RecoverByKeyAsync`; o `Cancel` que falhou gravado na trilha com `50204` | 850 · 0 |
+| 137 e 138 | `CloseUnknownAsync`, o encerramento da execução desconhecida | 867 · 0 |
+| 139 e 140 | `ReverseAsync`, com a original conferida antes da `spt` e a ligação conferida na composição | 889 · 0 |
+| correção | o encerramento concluído só sem linha no log, sob o lock da chave (`p_close_unlogged`) | 896 · 0 |
+| 141 | `WALLET.PAYMENT.REVERSAL` e as rotas na API de exemplo; recusa `60708` nas `spt` que gravam | 897 · 0 |
+| 142 | README e ARCHITECTURE do motor, README do SQL e do exemplo; guarda de escrita com 0 achado | 897 · 0 |
+| 143 | validação de ponta a ponta, CA-01 a CA-26 | 897 · 0 |
 
-Commits `bbf22db` (as especificações) e de `70d05d6` a `8fee294`. Todas as TASKs passaram na primeira
-tentativa, e não há `sessions/2026-12-04-loop.md`.
+Commits de `3038429` a `d7f3a4c`. A TASK-136 levou duas tentativas, registradas em
+`sessions/2026-12-07-loop.md`; as demais passaram na primeira.
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | **v26**, rascunho, de 2026-12-03; defasado pela 4c-1 concluída e pela 4c-2 |
+| CONTEXT | **v26**, rascunho, de 2026-12-03; defasado pela 4c-1 e pela 4c-2 concluídas |
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; a tabela ainda marca T-08 a T-13 como pendentes |
 | PRD (documento de requisitos do produto) | **v14**, rascunho, de 2026-12-01, sobre o CONTEXT v22 |
-| FEATs das guardas, composição, esquema SQL, 4a, reenvio e cache, e 4c-1 | **concluídas**: TASKs 001 a 129 |
-| FEAT 4c-2, `FEAT-recuperacao-estorno` | **aprovada em 2026-12-04**; TASKs 130 a 135 feitas, 136 a 143 pendentes |
+| FEATs das guardas, composição, esquema SQL, 4a, reenvio e cache, 4c-1 e 4c-2 | **concluídas**: TASKs 001 a 143 |
 | FEATs 4d, telemetria, publicação e documentação | a especificar |
 
 ---
 
 ## O que trava
-
-### Decisão pendente: quem grava o `Cancel` que falhou na trilha
-
-A regra 11 da 4c-2 apura `CompensationFailed` quando o último passo da trilha é um `Cancel` que falhou.
-A TASK-135 rodou o caso real e mostrou que nada grava esse passo hoje: a trilha fica só com o passo do pedido
-da chave, e a transação fica igual à órfã em `P`, que deve sair como `Executed`. O teste do cenário 3 põe o
-passo à mão (ação `Cancel`, estado 1, código `50204`). A apuração da TASK-136 vai ler esse formato. Gravar o
-passo de verdade exige mudar o `ActionGateway` ou o template da `spt`, e a regra 44 da FEAT diz que o
-`ExecuteAsync` não muda. A escolha é do autor, antes ou durante a TASK-136.
-
-### Pendência para a TASK-141
-
-As `spt` da API de exemplo não ganharam a recusa `60708` na TASK-134. Sem ela, uma `spt` atrasada da
-carteira commitaria a reserva sem linha no log depois do encerramento da chave. A `930-spt_sample_note_read`
-não grava log e não precisa.
 
 ### Canônico defasado
 
@@ -74,12 +57,19 @@ O autor pediu para concluir o motor antes de qualquer acerto de consistência de
 desalinhamentos conhecidos ficam registrados aqui, sem trabalho: o `CLAUDE.md` aponta para
 `outputs/ARCH-bks-motor-sdk.md`, que não existe, e a tabela do plano está atrasada.
 
+### Desvios da 4c-2 que o canônico precisa levar
+
+- Estornar o próprio estorno recusa com `40012`, e não com `40013`.
+- O passo do encerramento na trilha fica com a action `Execute`; não há action de encerramento na máscara.
+- O reenvio de um estorno concluído passa pela leitura da chave no `ReversalCheck`, antes da conferência.
+- O exemplo criou a recusa `62105`, para a original que não é um pagamento debitado.
+- O encerramento é condicional no SQL: só conclui com a chave em andamento e sem linha no log.
+
 ### Parecer de manutenibilidade: as três aplicações em Atenção
 
 O `/bks:maintainability` de 2026-12-01, sobre o `23d1ffc`, deu `bks-engine` 58,5,
 `bks-engine-sample-api` 65,0 e `bks-sql` 64,5, os três na faixa Atenção. O backlog aprovado,
-`outputs/maintainability/backlog-1.0.0.md`, põe cada ação numa classe. A coluna "antes da 4b" entrou na
-emenda da 4a, e as ações `C11` e `C13`, na FEAT de reenvio e cache. Quem confirma as projeções é a
+`outputs/maintainability/backlog-1.0.0.md`, põe cada ação numa classe. Quem confirma as projeções é a
 avaliação final, a T-21.
 
 ### Fora do repositório, com o autor
@@ -97,8 +87,8 @@ avaliação final, a T-21.
 ### Docker para a suíte SQL
 
 Os testes de `Sql/`, do adaptador e de ponta a ponta sobem `postgres:18-alpine` pelo Testcontainers. Sem o
-Docker Desktop no ar, eles caem com `DockerUnavailableException`, e o G2 do LOOP-4 não tem como ser
-verificado. O Docker Desktop não sobe sozinho com o Windows.
+Docker Desktop no ar, eles caem com `DockerUnavailableException`. O Docker Desktop não sobe sozinho com o
+Windows.
 
 ### Hooks do kit
 
@@ -106,9 +96,10 @@ verificado. O Docker Desktop não sobe sozinho com o Windows.
   fora do git aparece como uma linha só. A correção no kit é `git status --porcelain -uall`.
 - O guarda de escrita recusa tipo público novo enquanto o README e o ARCHITECTURE não forem tocados na
   mesma entrega; documente antes de criar o arquivo.
-- O guarda de segredo recusa comando de shell que contém um ponto seguido de `Key` ou `key`, como o nome
-  do atributo de span da chave, porque lê isso como arquivo de chave. Passe código assim por script num
-  arquivo.
+- O guarda de segredo recusa comando de shell que contém um ponto seguido de `Key` ou `key`; passe código
+  assim por script num arquivo.
+- O guarda de escrita PT-BR não tem script no repositório; a TASK-142 usou o `writing_guard.py` do plugin
+  `bks`, sem `.bks/siglas-conhecidas.txt`.
 
 ### Harvest pendente
 
@@ -116,20 +107,17 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 ## Próximo passo
 
-1. **TASK-136 a TASK-143 pelo `/bks:loop`**, com o Docker Desktop aberto, decidindo antes da 136 quem grava o
-   `Cancel` que falhou na trilha.
-2. **`/bks:canonize`** para levar a 4c-1 e a 4c-2 ao CONTEXT.
-3. **T-14 e T-15:** 4d e telemetria; depois revisão, refatoração e publicação (T-16 a T-18).
+1. **`/bks:canonize`** para levar a 4c-1 e a 4c-2 ao CONTEXT, com os desvios listados acima.
+2. **T-14 e T-15:** especificar a 4d e a telemetria pelo `/bks:spec`.
+3. **T-16 a T-18:** revisão, refatoração e publicação.
 
 ## Decisões desta sessão
 
 | Decisão | Onde ficou |
 |---|---|
-| Recuperação pelo NSU ou pela chave, com a autorização do código; data contábil, agência e posto fora da identidade | `ADR-062`, item 1; FEAT 4c-2, regras 1 a 17 |
-| A chave grava quem a abriu; o encerramento da execução desconhecida exige o mesmo usuário, dispositivo e canal; a `spt` atrasada não grava | `ADR-062`, item 2; FEAT 4c-2, regras 18 a 24 |
-| O estorno é `ReverseAsync`, só no modo completo, ligado por `.Reverses(code)`, com o NSU da original no `p_context` e sem o cabeçalho da original | `ADR-062`, item 3; FEAT 4c-2, regras 25 a 35 |
-| `BksTransactionKey` e `OperationRequiresLog` no lugar dos nomes da 4c-1 | `ADR-062`, item 4; TASK-130 |
-| A etapa 1 do `Execute` só recusa a chave que existe e não está em andamento; a chave ausente insere como antes | TASK-134, desvios |
+| O motor grava na trilha o `Cancel` da compensação que falhou, com `50204`, sem mudar a chave | `ADR-062`, item 5; FEAT 4c-2, regra 46 e CA-03 |
+| O encerramento só conclui sob o lock da chave, com ela em andamento e sem linha no log; senão `60707` | commit `5515fb5`; TASK-138, correção posterior |
+| As `spt` do exemplo que gravam log seguem o template, com a recusa `60708` | TASK-141 |
 
 ## O que o motor é, em resumo
 
@@ -233,11 +221,11 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md` |
 | PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v14, rascunho**, sobre o CONTEXT v22 |
 | Versões anteriores | `docs/history/` — CONTEXT v1 a v21, PRD v1 e v3 a v12, FEATs de guardas v1 |
-| Specs | `specs/features/FEAT-guardas-de-arquitetura.md` e `specs/features/FEAT-composicao-e-sessao.md` — **concluídas**; os dois `TEST` aprovados. `specs/features/FEAT-esquema-sql.md` — **concluída**; o `TEST` aprovado, com 21 cenários e 14 bordas. `specs/features/FEAT-idempotencia-replay-cache.md` e o `TEST` dela — **concluídos** em 2026-12-03 |
+| Specs | `specs/features/FEAT-guardas-de-arquitetura.md` e `specs/features/FEAT-composicao-e-sessao.md` — **concluídas**; os dois `TEST` aprovados. `specs/features/FEAT-esquema-sql.md` — **concluída**; o `TEST` aprovado, com 21 cenários e 14 bordas. `specs/features/FEAT-idempotencia-replay-cache.md` e o `TEST` dela — **concluídos** em 2026-12-03. `specs/features/FEAT-pendente-decisao.md` e `specs/features/FEAT-recuperacao-estorno.md`, com os `TEST` delas — **concluídos** |
 | Documentos normativos | `docs/canonical/PACOTES.md` (sem o cache distribuído; DI, `Npgsql` e `Testcontainers.PostgreSql` com versão) e `docs/canonical/VOCABULARIO.md` (34 tipos, 28 `entregue`) |
 | Código | `app/dotnet/` — solution, API de exemplo em `samples/Bks.Engine.Sample.Api/`, `Bks.Engine` com a composição em `Hosting/` e `Diagnostics/`, o resultado em `Sessions/Results/`, a sessão em `Sessions/`, as portas em `Extensibility/`, a abertura em `Internal/Session/`, as portas internas em `Internal/Ports/` e a política do PostgreSQL em `Internal/Database/PostgreSql/`, e `Internal/` no layout do 3.0.0; `Bks.Engine.Tests` com o leitor de documentos, as guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, baseline de pacotes, orçamento de comentário e vocabulário |
 | Scripts SQL | `app/sql/postgresql/` — `tables/`, `functions/`, `procedures/`, `version/`, `verify/`, `templates/`, `samples/` e `migrations/` vazia; o roteiro em `app/sql/README.md` |
-| Tasks | `specs/tasks/TASK-001` a `TASK-143`; 001 a 135 concluídas; índices da 4a em `INDEX-transacao-executor.md` e `INDEX-correcoes-4a.md`, do reenvio e cache em `INDEX-idempotencia-replay-cache.md`, da 4c-1 em `INDEX-pendente-decisao.md` e da 4c-2 em `INDEX-recuperacao-estorno.md` |
+| Tasks | `specs/tasks/TASK-001` a `TASK-143`; todas concluídas; índices da 4a em `INDEX-transacao-executor.md` e `INDEX-correcoes-4a.md`, do reenvio e cache em `INDEX-idempotencia-replay-cache.md`, da 4c-1 em `INDEX-pendente-decisao.md` e da 4c-2 em `INDEX-recuperacao-estorno.md` |
 | Decisões | `decisions/ADR-001.md` a `ADR-062.md` |
 | Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
 | Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-12-02.md` |

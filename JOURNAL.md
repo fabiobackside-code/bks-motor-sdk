@@ -7,6 +7,34 @@
 
 ---
 
+## 2026-12-07 · A 4c-2 entregue: recuperar, encerrar e estornar
+
+As TASKs 136 a 143 fecharam a 4c-2. O motor ganhou `RecoverAsync`, `RecoverByKeyAsync`, `CloseUnknownAsync` e
+`ReverseAsync`, e passou a gravar na trilha o `Cancel` da compensação que falhou (`ADR-062`, item 5). Um achado de
+corrida no encerramento virou correção própria: a chave só é concluída sob o lock, em andamento e sem linha no log.
+A API de exemplo ganhou o estorno do pagamento. Build sem cache com `0 Aviso(s) · 0 Erro(s)`; suíte em
+`total: 897 · falhou: 0 · concluído com êxito: 897 · ignorados: 0`; CA-01 a CA-26 implementados. Commits
+`3038429` a `d7f3a4c`. Libera o `/bks:canonize` e a especificação da 4d.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 232 | 134.372 | 706.097 | 21.314.031 | 22.154.732 | US$ 21,0784 |
+| **TOTAL** | **232** | **134.372** | **706.097** | **21.314.031** | **22.154.732** | **US$ 21,0784** |
+
+A sessão é a mesma da entrada de 2026-12-04; a tabela é o acumulado dela. Acumulado do processo:
+**1.233.833.231 tokens — US$ 918,3083**.
+
+### Modelos usados
+
+| Agente | Modelo | Invocações | Tokens |
+|---|---|---:|---:|
+| `bks:builder` | ? | 1 | 245.189 |
+
+Agentes construtores fizeram as TASKs 136 a 143 e a correção do encerramento; o script só registrou uma
+notificação.
+
 ## 2026-12-04 · A 4c-2 especificada e na metade: recuperar, encerrar e estornar
 
 A entrevista fechou a 4c-2 no `ADR-062`. A recuperação acha a transação pelo NSU (número sequencial único) ou
