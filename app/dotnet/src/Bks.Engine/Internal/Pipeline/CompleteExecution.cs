@@ -25,6 +25,8 @@ internal sealed class CompleteExecution(
 {
     private const BksAction CompleteMask = BksAction.Validate | BksAction.Execute | BksAction.Confirm;
 
+    private readonly ReversalCheck _reversal = new(ports.Log);
+
     internal TransactionRegistry Registry => registry;
 
     internal MessageContract Contract => contract;
@@ -76,8 +78,13 @@ internal sealed class CompleteExecution(
             return BksResult<Admission<TIn, TOut>>.Failure(TransactionErrors.TypesMismatch(request.Code));
         }
 
+        if (ReversalCheck.RouteRefusal(request.Code, registration.ReversesCode, request.Mode) is { } misrouted)
+        {
+            return BksResult<Admission<TIn, TOut>>.Failure(misrouted);
+        }
+
         return mark.TryEnter()
-            ? BksResult<Admission<TIn, TOut>>.Success(new Admission<TIn, TOut>(registration.ExecutorType, binding))
+            ? BksResult<Admission<TIn, TOut>>.Success(new Admission<TIn, TOut>(registration.ExecutorType, binding, registration.ReversesCode))
             : BksResult<Admission<TIn, TOut>>.Failure(TransactionErrors.ConcurrentUse());
     }
 
@@ -88,6 +95,14 @@ internal sealed class CompleteExecution(
         if (!row.IsSuccess)
         {
             return BksResult<Prepared<TIn, TOut>>.Failure(row.Errors);
+        }
+
+        var checkedOriginal = request.Mode == BksExecutionMode.Reverse
+            ? await _reversal.CheckAsync(request, admission.Reverses, row.Value!, options.TenantId, ct).ConfigureAwait(false)
+            : BksResult<bool>.Success(true);
+        if (!checkedOriginal.IsSuccess)
+        {
+            return BksResult<Prepared<TIn, TOut>>.Failure(checkedOriginal.Errors);
         }
 
         var context = ContextOf(request, row.Value!);
@@ -191,6 +206,7 @@ internal sealed class CompleteExecution(
         SpanId = Activity.Current?.SpanId.ToHexString(),
         Mode = request.Mode,
         TransactionSeqLogId = request.TransactionSeqLogId,
+        ReversalOf = request.Original?.TransactionSeqLogId,
     };
 
     /// <summary>Devolve o sucesso como veio; na falha, acrescenta o par reportável e marca o span.</summary>
@@ -214,7 +230,7 @@ internal sealed class CompleteExecution(
     private BksError Reportable() =>
         new(BksErrorType.Business, BksErrorOrigin.Engine, options.DefaultFailureCode, options.DefaultFailureMessage);
 
-    private sealed record Admission<TIn, TOut>(Type ExecutorType, ITransactionBinding<TIn, TOut> Binding);
+    private sealed record Admission<TIn, TOut>(Type ExecutorType, ITransactionBinding<TIn, TOut> Binding, string? Reverses);
 
     private sealed record Prepared<TIn, TOut>(
         Admission<TIn, TOut> Admission,

@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Bks.Engine.Hosting;
 using Bks.Engine.Internal.Ports;
 using Bks.Engine.Internal.Session;
 using Bks.Engine.Sessions.Results;
@@ -87,6 +88,30 @@ public sealed partial class ExecutionPathTests
         Assert.True(result.IsSuccess, string.Join("; ", result.Errors.Select(error => $"{error.Code} {error.Message}")));
         Assert.NotNull(store.Fail);
         var between = Between(store.Fail!, "BksSession.CloseUnknownAsync");
+        Assert.True(between.Count <= MaxBetweenOfTheNewRoutes, string.Join(" → ", between));
+    }
+
+    [Fact]
+    public async Task FromTheReversalRouteToTheRunner_AtMostSevenEngineMethods()
+    {
+        var runner = new StackRunner();
+        using var provider = Build(new PortLog(), NoteRow(usesIdempotency: false), configure: services =>
+        {
+            services.AddSingleton<ISptRunner>(runner);
+            services.AddSingleton<ITransactionLogReader>(new ConfirmedReader());
+            services.AddBksTransaction<NoteInput, NoteEnvelope, NoteOutput>("SAMPLE.NOTE.REVERSAL", note => note
+                .Envelope((seed, input) => new NoteEnvelope(seed, input)).Executor<NoteExecutor>().Reverses(Note));
+        });
+        var opened = await Sessions.SessionTestKit.OpenAsync(provider);
+        Assert.True(opened.IsSuccess);
+        await using var session = opened.Value!;
+
+        var result = await session.ReverseAsync<NoteInput, NoteOutput>(
+            "SAMPLE.NOTE.REVERSAL", new Bks.Engine.Sessions.BksTransactionKey(1, Note), Hello, null, TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess, string.Join("; ", result.Errors.Select(error => $"{error.Code} {error.Message}")));
+        Assert.NotNull(runner.Execute);
+        var between = Between(runner.Execute!, "BksSession.ReverseAsync");
         Assert.True(between.Count <= MaxBetweenOfTheNewRoutes, string.Join(" → ", between));
     }
 
@@ -247,6 +272,20 @@ public sealed partial class ExecutionPathTests
 
         public Task<BksResult<IReadOnlyList<KeyStep>>> ReadTrailAsync(string tenantId, string? channel, string idempotencyKey, CancellationToken ct) =>
             _inner.ReadTrailAsync(tenantId, channel, idempotencyKey, ct);
+    }
+
+    private sealed class ConfirmedReader : ITransactionLogReader
+    {
+        public Task<BksResult<RecordedTransaction?>> ReadAsync(string tenantId, long transactionSeqLogId, CancellationToken ct) =>
+            Task.FromResult(BksResult<RecordedTransaction?>.Success(new RecordedTransaction(
+                transactionSeqLogId, Note, "u-1", "dev-1", "wallet", null, null, true, false, null, null, null, null,
+                DateTimeOffset.UnixEpoch, null, null, null)));
+
+        public Task<BksResult<KeyedRead>> ReadByKeyAsync(string tenantId, string? channel, string idempotencyKey, CancellationToken ct) =>
+            Task.FromResult(BksResult<KeyedRead>.Success(new KeyedRead(null, null)));
+
+        public Task<BksResult<IReadOnlyList<KeyStep>>> ReadTrailAsync(string tenantId, string? channel, string idempotencyKey, CancellationToken ct) =>
+            Task.FromResult(BksResult<IReadOnlyList<KeyStep>>.Success([]));
     }
 
     private sealed class AgedKeyReader : ITransactionLogReader

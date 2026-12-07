@@ -443,6 +443,8 @@ diz onde procurar a causa. A coluna do meio é o que provoca o erro, e a última
 | `40009` | `ConcurrentSessionUse` | `Contract` | a mesma sessão usada por duas chamadas ao mesmo tempo | o host, que compartilhou a sessão |
 | `40010` | `ExecutionInProgress` | `Contract` | a chave em andamento | a chamada original ainda rodando, ou a chave em 1 depois de um tempo esgotado |
 | `40011` | `OperationRequiresLog` | `Contract` | o modo pendente ou a decisão num código sem `writes_log` | a coluna `writes_log` do catálogo |
+| `40012` | `ReversalOfOtherCode` | `Contract` | o `BksTransactionKey` da original tem código diferente do que o estorno desfaz | o `.Reverses` do registro contra o código da chave |
+| `40013` | `ReversalRouteMismatch` | `Contract` | o código de estorno por `ExecuteAsync` ou `ExecutePendingAsync`, ou o `ReverseAsync` com código sem ligação | o `.Reverses` do registro |
 | `50002` | `UnexpectedExecutionFailure` | `Infrastructure` | exceção inesperada de porta, fábrica ou executor | o tipo da exceção no span `bks.transaction.execute` |
 | `50101` | `CatalogEntryNotFound` | `Infrastructure` | o código sem linha ativa no catálogo | `bks.transaction_catalog`, coluna `active` |
 | `50102` | `CatalogEntryUnreadable` | `Infrastructure` | schema ilegível ou `spt_name` fora do formato | os schemas e o `spt_name` da linha do catálogo |
@@ -462,6 +464,10 @@ diz onde procurar a causa. A coluna do meio é o que provoca o erro, e a última
 | `60703` | `CancelOfReversedTransaction` | `Business` | cancelar a transação já estornada; a mensagem traz o estorno | o `reversal_transaction_id` da linha do log |
 | `60704` | `RehydrationReturnedNull` | `Business` | o `rehydrate` do registro devolveu nulo | a fábrica de reidratação contra a entrada gravada no `info_execute` |
 | `60705` | `CancelledByDecision` | `Business` | a causa do cancelamento pedido; o reenvio da chave cancelada o devolve | o `info_cancel` do log e a chave em 3 |
+| `60600` | `ReversalOriginalNotFound` | `Business` | a original do estorno não existe, é de outro código ou de outro tenant | o NSU e o código no `business_log` do tenant |
+| `60601` | `ReversalOriginalIsReversal` | `Business` | a original é, ela mesma, um estorno | o `reversal_of` da linha do log |
+| `60602` | `ReversalOriginalNotConfirmed` | `Business` | a original não está confirmada | o `status` da linha do log |
+| `60603` | `ReversalOriginalAlreadyReversed` | `Business` | a original já foi estornada; vem do motor, ou da `spt` quando a original mudou depois da leitura | o `reversed_at` da linha do log |
 | `70002` | `NotAuthorized` | `Security` | a autorização negou o código | o `IBksAuthorizer` e o motivo no span |
 
 O consumidor trata um código pela constante, e não pelo número, como no `README.md`. O erro que a `spt`
@@ -866,6 +872,46 @@ Da rota à porta da chave são seis métodos do motor:
 
 O teste `ExecutionPathTests` mede a rota até a porta da chave, com teto de sete.
 
+### O estorno passa pelo núcleo da execução completa
+
+`ReverseAsync` usa o `CompleteExecution` com o modo `Reverse`, e o caminho até o runner é o do `ExecuteAsync`. O pedido
+leva a original, o `BksTransactionKey`, e o contexto leva o NSU dela em `ReversalOf`. A ordem é registro, uso
+concorrente, autorização do código de estorno, catálogo, ligação, leitura da original, chave, contexto, contrato,
+etapa da chave e executor. O `ReversalCheck` faz a ligação e a leitura da original, em sequência e fora do caminho
+do runner.
+
+O código de estorno por `ExecuteAsync` ou `ExecutePendingAsync` recusa com `40013` já na admissão, e o
+`ReverseAsync` de código sem ligação recusa com `40013` depois do catálogo. O código do `BksTransactionKey` diferente
+do ligado recusa com `40012`, antes de ler o log. A leitura usa a porta `ITransactionLogReader`, pelo NSU, e recusa
+com `60600` a `60603`, origem `Engine`. Isso vem antes da chave: a chave do estorno recusado não é gravada, e a `spt`
+não é chamada. Estornar o próprio estorno cai no `40012`, porque o código do estorno é diferente do que ele desfaz.
+
+O reenvio da chave de um estorno concluído devolve a primeira resposta. A original dele já está estornada, e a
+conferência recusaria com `60603`; por isso, só nesse caso, o `ReversalCheck` lê a chave e deixa passar quando a linha
+dela é um estorno desta original, e a etapa da chave responde.
+
+O `p_context` de toda chamada do estorno, inclusive o `Cancel` da compensação, é
+`{"bks": {"rule_in_spt": <valor>}, "reversal_of": <NSU da original>}`. A `spt` de estorno lê o NSU dali e marca a original
+no `Execute`; a compensação desfaz a marca no `Cancel`. A `spt` guarda sob lock e recusa com as mesmas razões, origem
+`Spt`, se a original mudou entre a leitura e a chamada.
+
+A composição recusa com `BksCompositionException`, nomeando o código de estorno, a ligação para código não registrado,
+para outro código de estorno e para si mesmo. A conferência acontece no `AddBksTransaction`, e por isso o original é
+registrado antes do estorno. Dois códigos de estorno ligados ao mesmo original compõem.
+
+Do `ReverseAsync` ao runner são, no máximo, sete métodos do motor entre os dois:
+
+| Salto | Método |
+|---|---|
+| 1 | `CompleteExecution.ExecuteAsync` |
+| 2 | `CompleteExecution.RunExecutorAsync` |
+| 3 | `TransactionRegistration.RunAsync` |
+| 4 | `BksTransactionalExecutor.RunAsync` |
+| 5 | `BksTransactionalExecutor.ExecuteAsync` |
+| 6 | `ActionGateway.Bind` |
+
+O teste `ExecutionPathTests` mede a rota, com teto de sete.
+
 ### A máscara e o `p_context` pelo catálogo
 
 A máscara, os estados e o `p_context` de cada chamada saem de um ponto só, `ActionMask.Compose`, em
@@ -880,7 +926,7 @@ A máscara, os estados e o `p_context` de cada chamada saem de um ponto só, `Ac
 | `Cancel` | `24` | `8` | `Executed` | `Cancelled` |
 
 Duas transicionadoras na mesma máscara recusam ali com `40006`, sem chamar a `spt`. O `p_context` é
-`{"bks": {"rule_in_spt": <valor da coluna>}}`, igual em toda chamada da transação. Com `rule_in_spt`, a
+`{"bks": {"rule_in_spt": <valor da coluna>}}`, igual em toda chamada da transação; no estorno, ganha `reversal_of`. Com `rule_in_spt`, a
 base não chama o `ApplyRuleAsync`, e a `spt` aplica a regra. O ponto é puro, sem porta nem driver, e por
 isso mora em `Internal/Domain/`.
 

@@ -47,6 +47,13 @@ internal sealed class BksSession(SessionOpening opening) : IBksSession
     public Task<BksResult<TOut>> ExecutePendingAsync<TIn, TOut>(string code, TIn input, string? idempotencyKey, CancellationToken ct) =>
         ExecutionOf().ExecuteAsync<TIn, TOut>(RequestOf(code, input, idempotencyKey, BksExecutionMode.Pending), ct);
 
+    public Task<BksResult<TOut>> ReverseAsync<TIn, TOut>(
+        string code, BksTransactionKey original, TIn input, string? idempotencyKey, CancellationToken ct)
+    {
+        var request = RequestOf(code, input, idempotencyKey, BksExecutionMode.Reverse) with { Original = original };
+        return ExecutionOf().ExecuteAsync<TIn, TOut>(request, ct);
+    }
+
     public Task<BksResult<TOut>> ConfirmPendingAsync<TOut>(BksTransactionKey pending, string? idempotencyKey, CancellationToken ct) =>
         DecisionOf().DecideAsync<TOut>(DecisionRequestOf(pending, idempotencyKey, BksExecutionMode.ConfirmPending), ct);
 
@@ -89,7 +96,8 @@ internal sealed class BksSession(SessionOpening opening) : IBksSession
                 services.GetRequiredService<ICatalogReader>(),
                 new IdempotencyStep(services.GetRequiredService<IIdempotencyStore>(), CacheProbeOf(services)),
                 services.GetRequiredService<ISptRunner>(),
-                services.GetRequiredService),
+                services.GetRequiredService,
+                services.GetRequiredService<ITransactionLogReader>()),
             this);
     }
 

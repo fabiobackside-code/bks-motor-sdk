@@ -27,17 +27,16 @@ public sealed class ReversalTests(PostgreSqlFixture fixture)
     private const string ReversalSpt = "bks_sample.spt_sample_note_reversal";
 
     private readonly EndToEndTestKit _kit = new(fixture);
+    private readonly ReversalSwitch _gate = new();
 
     [Fact]
     public async Task ConfirmedNote_IsReversed_TheOriginalIsMarked_AndTheContextCarriesTheOriginal()
     {
         await using var database = await _kit.CreateDatabaseAsync();
         await WriteReversalCatalogAsync(database);
-        using var engine = _kit.Engine(database, configure: RegisterProbed);
+        using var engine = _kit.Engine(database, configure: Register);
         var id = await ConfirmedNoteAsync(engine, "n-14");
         _kit.Calls.Clear();
-        _kit.Decision.Reset();
-
         var result = await ReverseAsync(engine, Reversal, new BksTransactionKey(id, Note), "r-14");
 
         Assert.True(result.IsSuccess, Errors(result));
@@ -50,7 +49,7 @@ public sealed class ReversalTests(PostgreSqlFixture fixture)
         var execute = Assert.Single(_kit.Calls.Spt, call => (call.Action & (int)BksAction.Execute) != 0);
         Assert.Equal(id, ReversalOfIn(execute));
         Assert.All(_kit.Calls.Spt, call => Assert.Equal(id, ReversalOfIn(call)));
-        var seed = _kit.Decision.CreateSeed!.Value;
+        var seed = _gate.Seed!.Value;
         Assert.Equal(id, seed.Context.ReversalOf);
         Assert.Equal(BksExecutionMode.Reverse, seed.Context.Mode);
     }
@@ -66,7 +65,7 @@ public sealed class ReversalTests(PostgreSqlFixture fixture)
     {
         await using var database = await _kit.CreateDatabaseAsync();
         await WriteReversalCatalogAsync(database);
-        using var engine = _kit.Engine(database, configure: RegisterProbed);
+        using var engine = _kit.Engine(database, configure: Register);
         var original = await PrepareOriginalAsync(database, engine, kind);
         var before = await SnapshotAsync(database);
         _kit.Calls.Clear();
@@ -93,7 +92,7 @@ public sealed class ReversalTests(PostgreSqlFixture fixture)
     {
         await using var database = await _kit.CreateDatabaseAsync();
         await WriteReversalCatalogAsync(database);
-        using var engine = _kit.Engine(database, configure: RegisterProbed);
+        using var engine = _kit.Engine(database, configure: Register);
         var id = await ConfirmedNoteAsync(engine, "n-16");
         _kit.Calls.Clear();
         var before = await SnapshotAsync(database);
@@ -117,12 +116,8 @@ public sealed class ReversalTests(PostgreSqlFixture fixture)
     {
         await using var database = await _kit.CreateDatabaseAsync();
         await WriteReversalCatalogAsync(database);
-        var gate = new ReversalSwitch { Fails = true };
-        using var engine = _kit.Engine(database, configure: services =>
-        {
-            services.AddSingleton(gate);
-            RegisterReversalWith<FlakyReversal>(services);
-        });
+        _gate.Fails = true;
+        using var engine = _kit.Engine(database, configure: Register);
         var id = await ConfirmedNoteAsync(engine, "n-18");
         var original = new BksTransactionKey(id, Note);
 
@@ -135,7 +130,7 @@ public sealed class ReversalTests(PostgreSqlFixture fixture)
         Assert.Equal(string.Empty, await SqlTestKit.ScalarAsync<string>(database,
             $"SELECT coalesce(reversal_transaction_id::text, '') FROM bks.business_log WHERE transaction_id = {id}"));
 
-        gate.Fails = false;
+        _gate.Fails = false;
         var reversed = await ReverseAsync(engine, Reversal, original, "r-18b");
 
         Assert.True(reversed.IsSuccess, Errors(reversed));
@@ -150,8 +145,7 @@ public sealed class ReversalTests(PostgreSqlFixture fixture)
     {
         await using var database = await _kit.CreateDatabaseAsync();
         await WriteCatalogAsync(database, NoKeyReversal, ReversalSpt, usesIdempotency: false);
-        using var engine = _kit.Engine(database, configure: services => services.AddBksTransaction<NoteText, NoteEnvelope, Created>(
-            NoKeyReversal, note => note.Envelope((seed, input) => new NoteEnvelope(seed, input)).Executor<ApprovingNote>().Reverses(NoKey)));
+        using var engine = _kit.Engine(database, configure: services => Register(services, NoKeyReversal, NoKey));
         var created = await NoteAsync(engine, "olá", null, NoKey);
         Assert.True(created.IsSuccess, Errors(created));
         var id = created.Value!.TransactionSeqLogId;
@@ -169,7 +163,7 @@ public sealed class ReversalTests(PostgreSqlFixture fixture)
     {
         await using var database = await _kit.CreateDatabaseAsync();
         await WriteReversalCatalogAsync(database);
-        using var engine = _kit.Engine(database, configure: RegisterProbed);
+        using var engine = _kit.Engine(database, configure: Register);
         var id = await ConfirmedNoteAsync(engine, "n-20");
         _kit.Calls.Clear();
         _kit.Calls.BeforeSpt = async call =>
@@ -194,7 +188,7 @@ public sealed class ReversalTests(PostgreSqlFixture fixture)
     {
         await using var database = await _kit.CreateDatabaseAsync();
         await WriteReversalCatalogAsync(database);
-        using var engine = _kit.Engine(database, configure: RegisterProbed);
+        using var engine = _kit.Engine(database, configure: Register);
         var id = await ConfirmedNoteAsync(engine, "n-e5");
         var original = new BksTransactionKey(id, Note);
         var first = await ReverseAsync(engine, Reversal, original, "r-e5");
@@ -215,7 +209,8 @@ public sealed class ReversalTests(PostgreSqlFixture fixture)
     {
         await using var database = await _kit.CreateDatabaseAsync();
         await WriteReversalCatalogAsync(database);
-        using var engine = _kit.Engine(database, configure: RegisterReversalWith<ThrowingAfterExecute>);
+        _gate.Throws = true;
+        using var engine = _kit.Engine(database, configure: Register);
         var id = await ConfirmedNoteAsync(engine, "n-e6");
         _kit.Calls.Clear();
 
@@ -232,7 +227,7 @@ public sealed class ReversalTests(PostgreSqlFixture fixture)
     {
         await using var database = await _kit.CreateDatabaseAsync();
         await WriteReversalCatalogAsync(database);
-        using var engine = _kit.Engine(database, configure: RegisterProbed);
+        using var engine = _kit.Engine(database, configure: Register);
         var id = await ConfirmedNoteAsync(engine, "n-e2");
         var reversed = await ReverseAsync(engine, Reversal, new BksTransactionKey(id, Note), "r-e2");
         Assert.True(reversed.IsSuccess, Errors(reversed));
@@ -286,13 +281,18 @@ public sealed class ReversalTests(PostgreSqlFixture fixture)
 
     private static long? ReversalOfIn(SptCall call) => (long?)JsonNode.Parse(call.ContextJson)?["reversal_of"];
 
-    private void RegisterProbed(IServiceCollection services) => services.AddBksTransaction<NoteText, NoteEnvelope, Created>(
-        Reversal, note => note.Envelope(_kit.Decision.Create).Executor<ApprovingNote>().Reverses(Note));
+    private void Register(IServiceCollection services) => Register(services, Reversal, Note);
 
-    private static void RegisterReversalWith<TExecutor>(IServiceCollection services)
-        where TExecutor : BksExecutor<NoteEnvelope, Created> =>
-        services.AddBksTransaction<NoteText, NoteEnvelope, Created>(
-            Reversal, note => note.Envelope((seed, input) => new NoteEnvelope(seed, input)).Executor<TExecutor>().Reverses(Note));
+    private void Register(IServiceCollection services, string code, string linked) =>
+        services.AddBksTransaction<NoteText, ReversalEnvelope, Created>(code, note => note
+            .Envelope((seed, input) =>
+            {
+                _gate.Seed = seed;
+                return new ReversalEnvelope(seed, input);
+            })
+            .Executor<ProgrammableReversal>()
+            .Reverses(linked))
+            .AddSingleton(_gate);
 
     private static async Task<BksResult<Created>> ReverseAsync(
         Microsoft.Extensions.DependencyInjection.ServiceProvider engine, string code, BksTransactionKey original, string? key)
@@ -300,26 +300,39 @@ public sealed class ReversalTests(PostgreSqlFixture fixture)
         var opened = await SessionTestKit.OpenAsync(engine);
         Assert.True(opened.IsSuccess, string.Join("; ", opened.Errors.Select(error => $"{error.Code} {error.Message}")));
         await using var session = opened.Value!;
-        var method = typeof(IBksSession).GetMethod("ReverseAsync");
-        Assert.True(method is not null, "IBksSession não tem ReverseAsync");
-        var call = method!.MakeGenericMethod(typeof(NoteText), typeof(Created))
-            .Invoke(session, [code, original, new NoteText("estorno"), key, TestContext.Current.CancellationToken]);
-        return await (Task<BksResult<Created>>)call!;
+        return await session.ReverseAsync<NoteText, Created>(
+            code, original, new NoteText("estorno"), key, TestContext.Current.CancellationToken);
     }
 
     private sealed class ReversalSwitch
     {
         public bool Fails { get; set; }
+
+        public bool Throws { get; set; }
+
+        public BksEnvelopeSeed? Seed { get; set; }
     }
 
-    private sealed class FlakyReversal(ReversalSwitch gate) : BksTransactionalExecutor<NoteEnvelope, Created, Created>
+    private sealed class ReversalEnvelope(BksEnvelopeSeed seed, NoteText input) : BksTransactionEnvelope<Created>(seed)
     {
-        protected override Task<BksResult<Created>> ApplyRuleAsync(NoteEnvelope envelope, Created validation, CancellationToken ct) =>
+        public override BksActionMessage ToInputMessage() => BksActionMessage.From(new { text = input.Text });
+
+        public override BksActionMessage ToConfirmMessage(Created output) => BksActionMessage.From(new { });
+    }
+
+    private sealed class ProgrammableReversal(ReversalSwitch gate) : BksTransactionalExecutor<ReversalEnvelope, Created, Created>
+    {
+        protected override Task<BksResult<Created>> ApplyRuleAsync(ReversalEnvelope envelope, Created validation, CancellationToken ct) =>
             Task.FromResult(BksResult<Created>.Success(validation));
 
-        protected override async Task<BksResult<Created>> ExecuteAsync(NoteEnvelope envelope, BksSptCall<Created> persist, CancellationToken ct)
+        protected override async Task<BksResult<Created>> ExecuteAsync(ReversalEnvelope envelope, BksSptCall<Created> persist, CancellationToken ct)
         {
             var persisted = await persist(ct);
+            if (gate.Throws)
+            {
+                throw new InvalidOperationException("falha do executor depois da spt do Execute");
+            }
+
             return gate.Fails && persisted.IsSuccess
                 ? BksResult<Created>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Application, 62903, "recusa depois da spt"))
                 : persisted;

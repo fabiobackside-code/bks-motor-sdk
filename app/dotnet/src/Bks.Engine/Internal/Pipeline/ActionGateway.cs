@@ -91,7 +91,7 @@ internal sealed class ActionGateway(
                 return BksResult<T>.Failure(TransactionErrors.SecondCall(action));
             }
 
-            var shape = ActionMask.Compose(action, row);
+            var shape = ActionMask.Compose(action, row, context.ReversalOf);
             if (!shape.IsSuccess)
             {
                 return BksResult<T>.Failure(shape.Errors);

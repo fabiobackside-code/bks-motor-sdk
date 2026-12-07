@@ -81,6 +81,21 @@ internal static class TransactionErrors
     public static BksError NotExecuted() =>
         new(BksErrorType.Business, BksErrorOrigin.Engine, BksErrorCodes.TransactionNotCompleted, "A transação não foi executada.");
 
+    public static BksError ReversalRouteMismatch(string code) =>
+        new(BksErrorType.Contract, BksErrorOrigin.Engine, BksErrorCodes.ReversalRouteMismatch, $"O código {code} só roda pelo ReverseAsync, e o ReverseAsync só roda código de estorno.");
+
+    public static BksError ReversalOfOtherCode(string code, string linked) =>
+        new(BksErrorType.Contract, BksErrorOrigin.Engine, BksErrorCodes.ReversalOfOtherCode, $"O estorno {code} desfaz {linked}, e a original informada é de outro código.");
+
+    public static BksError ReversalOriginal(int code, long transactionSeqLogId) =>
+        new(BksErrorType.Business, BksErrorOrigin.Engine, code, code switch
+        {
+            BksErrorCodes.ReversalOriginalNotFound => $"não há transação {transactionSeqLogId} com esse código a estornar",
+            BksErrorCodes.ReversalOriginalIsReversal => $"A transação {transactionSeqLogId} é um estorno e não se estorna.",
+            BksErrorCodes.ReversalOriginalNotConfirmed => $"A transação {transactionSeqLogId} não está confirmada.",
+            _ => $"A transação {transactionSeqLogId} já foi estornada.",
+        });
+
     public static BksError NotAuthorized() =>
         new(BksErrorType.Security, BksErrorOrigin.Engine, BksErrorCodes.NotAuthorized, "Autorização negada.");
 }

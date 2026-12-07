@@ -51,7 +51,7 @@ public static class BksEngineServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>Registra a transação do código, sem I/O; recusa o registro sem envelope, sem executor ou com código repetido.</summary>
+    /// <summary>Registra a transação do código, sem I/O; recusa o registro sem envelope, sem executor, com código repetido ou com ligação de estorno inválida.</summary>
     public static IServiceCollection AddBksTransaction<TIn, TEnvelope, TOut>(
         this IServiceCollection services,
         string code,
@@ -67,7 +67,13 @@ public static class BksEngineServiceCollectionExtensions
         var create = builder.Create ?? throw new BksCompositionException($"A transação {code} não declara o envelope.");
         var executor = builder.ExecutorType ?? throw new BksCompositionException($"A transação {code} não declara o executor.");
 
-        if (!RegistryOf(services).TryAdd(new TransactionRegistration<TIn, TEnvelope, TOut>(code, create, executor, builder.Rehydrate, builder.ReversesCode)))
+        var registry = RegistryOf(services);
+        if (registry.LinkRefusal(code, builder.ReversesCode) is { } refusal)
+        {
+            throw new BksCompositionException($"A transação de estorno {code} {refusal}.");
+        }
+
+        if (!registry.TryAdd(new TransactionRegistration<TIn, TEnvelope, TOut>(code, create, executor, builder.Rehydrate, builder.ReversesCode)))
         {
             throw new BksCompositionException($"A transação {code} já foi registrada.");
         }

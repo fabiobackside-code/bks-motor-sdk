@@ -14,4 +14,5 @@ internal sealed record ExecutionRequest<TIn>(
     TIn Input,
     string? IdempotencyKey,
     BksExecutionMode Mode,
-    long? TransactionSeqLogId = null);
+    long? TransactionSeqLogId = null,
+    BksTransactionKey? Original = null);

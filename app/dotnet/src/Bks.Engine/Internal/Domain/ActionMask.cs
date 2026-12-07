@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using Bks.Engine.Sessions.Results;
 using Bks.Engine.Sessions.Transactions;
@@ -12,7 +13,7 @@ internal static class ActionMask
     private const BksAction Transitioners = BksAction.Execute | BksAction.Confirm | BksAction.Cancel;
 
     /// <summary>A forma da chamada da action; duas transicionadoras na mesma máscara recusam com <c>40006</c>.</summary>
-    public static BksResult<ActionShape> Compose(BksAction action, CatalogEntry row)
+    public static BksResult<ActionShape> Compose(BksAction action, CatalogEntry row, long? reversalOf = null)
     {
         if (BitOperations.PopCount((uint)(action & Transitioners)) > 1)
         {
@@ -23,7 +24,7 @@ internal static class ActionMask
         var transitions = (action & Transitioners) != 0;
         var mask = (int)action | (row.WritesLog && transitions ? Register : 0);
         var (expected, target) = StatesOf(action & Transitioners);
-        return BksResult<ActionShape>.Success(new ActionShape(mask, expected, target, ContextOf(row.RuleInSpt)));
+        return BksResult<ActionShape>.Success(new ActionShape(mask, expected, target, ContextOf(row.RuleInSpt, reversalOf)));
     }
 
     private static (string? Expected, string? Target) StatesOf(BksAction transition) => transition switch
@@ -34,8 +35,12 @@ internal static class ActionMask
         _ => (null, null),
     };
 
-    private static string ContextOf(bool ruleInSpt) =>
-        ruleInSpt ? """{"bks":{"rule_in_spt":true}}""" : """{"bks":{"rule_in_spt":false}}""";
+    private static string ContextOf(bool ruleInSpt, long? reversalOf)
+    {
+        var rule = ruleInSpt ? "true" : "false";
+        var original = reversalOf is { } id ? ",\"reversal_of\":" + id.ToString(CultureInfo.InvariantCulture) : string.Empty;
+        return "{\"bks\":{\"rule_in_spt\":" + rule + "}" + original + "}";
+    }
 }
 
 /// <summary>A máscara com o bit de log, os estados esperado e alvo e o <c>p_context</c> da chamada.</summary>

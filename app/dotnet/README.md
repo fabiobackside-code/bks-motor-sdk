@@ -309,6 +309,30 @@ no log e a chave já encerrada recusam com `Business` `60707`, que nomeia o esta
 dispositivo diferente recusa com `60700`, e a chave nula ou vazia, com `40007`. Depois de encerrar, o reenvio
 da chave por `ExecuteAsync` devolve `60708`, e a `spt` atrasada não grava mais nada.
 
+### Estornar uma transação confirmada
+
+`ReverseAsync` estorna a original confirmada por um código de estorno, que o registro liga ao código que ele desfaz.
+O estorno executa e confirma numa requisição, e a original pode ser estornada uma vez só.
+
+```csharp
+services.AddBksTransaction<PaymentIn, PaymentEnvelope, PaymentOut>("WALLET.PAYMENT", ...);
+services.AddBksTransaction<PaymentIn, ReversalEnvelope, PaymentOut>("WALLET.PAYMENT.REVERSAL", reversal => reversal
+    .Envelope(...).Executor<ReversalExecutor>().Reverses("WALLET.PAYMENT"));
+
+var reversed = await session.ReverseAsync<PaymentIn, PaymentOut>(
+    "WALLET.PAYMENT.REVERSAL", new BksTransactionKey(nsu, "WALLET.PAYMENT"), input, idempotencyKey, ct);
+```
+
+O motor confere a original antes de chamar a `spt`. As recusas têm origem `Engine`: `60600` para a que não existe, é de
+outro código ou de outro tenant, `60601` para a que é um estorno, `60602` para a não confirmada e `60603` para a já
+estornada. O código de estorno por `ExecuteAsync` ou `ExecutePendingAsync`, e o `ReverseAsync` de código sem ligação, recusam com
+`40013`; o código do `BksTransactionKey` diferente do ligado recusa com `40012`. A `spt` recebe o NSU da original em
+`reversal_of` no `p_context`, e a falha depois do `Execute` compensa com o `Cancel`, que desfaz a marca. O reenvio da
+chave de um estorno concluído devolve a primeira resposta.
+
+A ligação é conferida em `AddBksTransaction`: o original é registrado antes do estorno, e o código ligado a si mesmo,
+a outro código de estorno ou a código não registrado recusa com `BksCompositionException`.
+
 ### Chamar a transação
 
 A sessão executa a transação pelo código, com a entrada, a chave de idempotência e o token:

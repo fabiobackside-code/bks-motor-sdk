@@ -10,4 +10,5 @@ internal sealed record ExecutionPorts(
     ICatalogReader Catalog,
     IdempotencyStep Keys,
     ISptRunner Runner,
-    Func<Type, object> ExecutorOf);
+    Func<Type, object> ExecutorOf,
+    ITransactionLogReader Log);
