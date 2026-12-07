@@ -60,8 +60,58 @@ public sealed class AddBksTransactionTests
         Assert.Contains(Note, exception.Message, StringComparison.Ordinal);
     }
 
+    private const string Reversal = "SAMPLE.NOTE.REVERSAL";
+
+    private static readonly Dictionary<string, Action<IServiceCollection>> WrongLinks = new()
+    {
+        ["código não registrado"] = services => services
+            .AddBksTransaction<NoteInput, NoteEnvelope, NoteOutput>(Reversal, Linked("SAMPLE.MISSING")),
+        ["outro código de estorno"] = services => services
+            .AddBksTransaction<NoteInput, NoteEnvelope, NoteOutput>(Note, Complete)
+            .AddBksTransaction<NoteInput, NoteEnvelope, NoteOutput>("SAMPLE.NOTE.FIRST", Linked(Note))
+            .AddBksTransaction<NoteInput, NoteEnvelope, NoteOutput>(Reversal, Linked("SAMPLE.NOTE.FIRST")),
+        ["si mesmo"] = services => services
+            .AddBksTransaction<NoteInput, NoteEnvelope, NoteOutput>(Note, Complete)
+            .AddBksTransaction<NoteInput, NoteEnvelope, NoteOutput>(Reversal, Linked(Reversal)),
+    };
+
+    [Theory]
+    [InlineData("código não registrado")]
+    [InlineData("outro código de estorno")]
+    [InlineData("si mesmo")]
+    public void WrongReversalLink_ThrowsCompositionException_NamingTheReversalCode(string link)
+    {
+        var services = new ServiceCollection();
+        services.AddBksEngine(Options);
+
+        var exception = Assert.Throws<BksCompositionException>(() => WrongLinks[link](services));
+
+        Assert.Contains(Reversal, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TwoReversalCodes_LinkedToTheSameOriginal_Compose()
+    {
+        var services = new ServiceCollection();
+        services.AddBksEngine(Options);
+
+        services
+            .AddBksTransaction<NoteInput, NoteEnvelope, NoteOutput>(Note, Complete)
+            .AddBksTransaction<NoteInput, NoteEnvelope, NoteOutput>(Reversal, Linked(Note))
+            .AddBksTransaction<NoteInput, NoteEnvelope, NoteOutput>("SAMPLE.NOTE.REVERSAL.TWO", Linked(Note));
+
+        using var provider = services.BuildServiceProvider();
+        Assert.NotNull(provider.GetRequiredService<IBksSessionFactory>());
+    }
+
     private static void Complete(BksTransactionBuilder<NoteInput, NoteEnvelope, NoteOutput> note) =>
         note.Envelope(Create).Executor<NoteExecutor>();
+
+    private static Action<BksTransactionBuilder<NoteInput, NoteEnvelope, NoteOutput>> Linked(string code) => note =>
+    {
+        Complete(note);
+        note.Reverses(code);
+    };
 
     private static NoteEnvelope Create(BksEnvelopeSeed seed, NoteInput input) => new(seed, input);
 
