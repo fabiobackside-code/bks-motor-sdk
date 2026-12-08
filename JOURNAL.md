@@ -7,6 +7,22 @@
 
 ---
 
+## 2026-12-08 · O CONTEXT v27, com a 4c-1 e a 4c-2
+
+O `/bks:canonize` levou ao canônico a 4c-1 e a 4c-2 concluídas: as quatro rotas, os oito estados, os renomes, os
+códigos novos, a chave com quem a abriu e o encerramento condicional. O autor decidiu tirar a option
+`ExecutionTimeout` antes do 1.0.0 e deixou para a entrevista da 4d como o estorno automático marca a transação
+confirmada. Commit `b79c6a4`. Libera o `/bks:spec` da 4d.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| **TOTAL** | **294** | **154.245** | **975.701** | **25.268.334** | **26.398.574** | **US$ 26,2488** |
+
+A sessão é a mesma das entradas de 2026-12-04 e 2026-12-07; a tabela é o acumulado dela. Acumulado do
+processo: **1.260.231.805 tokens — US$ 944,5571**.
+
 ## 2026-12-07 · A 4c-2 entregue: recuperar, encerrar e estornar
 
 As TASKs 136 a 143 fecharam a 4c-2. O motor ganhou `RecoverAsync`, `RecoverByKeyAsync`, `CloseUnknownAsync` e

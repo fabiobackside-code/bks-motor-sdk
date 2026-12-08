@@ -3,7 +3,7 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-07, 4c-2 concluída: TASKs 130 a 143 feitas e validadas
+> Última atualização: 2026-12-08, CONTEXT v27 consolidado com a 4c-1 e a 4c-2; próxima, a 4d
 
 ---
 
@@ -37,7 +37,7 @@ Commits de `3038429` a `d7f3a4c`. A TASK-136 levou duas tentativas, registradas 
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | **v26**, rascunho, de 2026-12-03; defasado pela 4c-1 e pela 4c-2 concluídas |
+| CONTEXT | **v27**, rascunho, de 2026-12-08; leva a 4c-1 e a 4c-2; uma pergunta em aberto, para a 4d |
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; a tabela ainda marca T-08 a T-13 como pendentes |
 | PRD (documento de requisitos do produto) | **v14**, rascunho, de 2026-12-01, sobre o CONTEXT v22 |
 | FEATs das guardas, composição, esquema SQL, 4a, reenvio e cache, 4c-1 e 4c-2 | **concluídas**: TASKs 001 a 143 |
@@ -47,23 +47,21 @@ Commits de `3038429` a `d7f3a4c`. A TASK-136 levou duas tentativas, registradas 
 
 ## O que trava
 
-### Canônico defasado
+### Pergunta aberta para a 4d
 
-O `docs/canonical/CONTEXT.md` v26 é anterior ao fechamento da 4c-1 e a toda a 4c-2: a
-`FEAT-pendente-decisao`, a `FEAT-recuperacao-estorno`, os dois TEST (especificações de teste), os dois
-índices, as TASKs 125 a 143 e o `ADR-062` são mais novos que ele. Quem destrava é o `/bks:canonize`.
+O estorno automático da `[50]` crítica que falha (ADR-030) precisa marcar a transação já confirmada, mas o
+`Cancel` do SQL só aceita a pendente e recusa a confirmada com `60701`. O autor deixou a resposta para a
+entrevista da 4d; ela está como `[!uncertain]` no CONTEXT v27.
 
-O autor pediu para concluir o motor antes de qualquer acerto de consistência de documentação. Os
-desalinhamentos conhecidos ficam registrados aqui, sem trabalho: o `CLAUDE.md` aponta para
-`outputs/ARCH-bks-motor-sdk.md`, que não existe, e a tabela do plano está atrasada.
+### Pendente do release decidido em 2026-12-08
 
-### Desvios da 4c-2 que o canônico precisa levar
+A option `BksEngineOptions.ExecutionTimeout` sai antes do 1.0.0: está sem efeito desde a 4c-2, porque o
+tempo limite é o `timeout_seconds` do catálogo. Sai da composição, da validação e do README.
 
-- Estornar o próprio estorno recusa com `40012`, e não com `40013`.
-- O passo do encerramento na trilha fica com a action `Execute`; não há action de encerramento na máscara.
-- O reenvio de um estorno concluído passa pela leitura da chave no `ReversalCheck`, antes da conferência.
-- O exemplo criou a recusa `62105`, para a original que não é um pagamento debitado.
-- O encerramento é condicional no SQL: só conclui com a chave em andamento e sem linha no log.
+### Desalinhamentos conhecidos
+
+O `CLAUDE.md` aponta para `outputs/ARCH-bks-motor-sdk.md`, que não existe (T-20), e a tabela do plano ainda
+marca as T-08 a T-13 como pendentes. O PRD está na v14, sobre o CONTEXT v22.
 
 ### Parecer de manutenibilidade: as três aplicações em Atenção
 
@@ -107,18 +105,17 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 ## Próximo passo
 
-1. **`/bks:canonize`** para levar a 4c-1 e a 4c-2 ao CONTEXT, com os desvios listados acima.
-2. **T-14 e T-15:** especificar a 4d e a telemetria pelo `/bks:spec`.
-3. **T-16 a T-18:** revisão, refatoração e publicação.
+1. **T-14: `/bks:spec` da 4d** — `[10]`, `[50]` crítica e não crítica, avaliação e efeito depois da `spt`; a
+   entrevista começa pela pergunta aberta do estorno automático.
+2. **T-15:** telemetria; depois T-16 a T-22 (revisão, refatoração, publicação, documentação e tag 1.0.0).
 
 ## Decisões desta sessão
 
 | Decisão | Onde ficou |
 |---|---|
-| O motor grava na trilha o `Cancel` da compensação que falhou, com `50204`, sem mudar a chave | `ADR-062`, item 5; FEAT 4c-2, regra 46 e CA-03 |
-| O encerramento só conclui sob o lock da chave, com ela em andamento e sem linha no log; senão `60707` | commit `5515fb5`; TASK-138, correção posterior |
-| As `spt` do exemplo que gravam log seguem o template, com a recusa `60708` | TASK-141 |
-| O estorno não confere quem fez a original: o back-office identifica a original pelo NSU e pelo código, com a permissão do código de estorno; reconfirmado depois do achado de IDOR (acesso a objeto de outro usuário) da revisão automática | `ADR-062`, item 3 |
+| A option `ExecutionTimeout` sai antes do 1.0.0 | CONTEXT v27, § Catálogo de transações e artefatos pendentes |
+| O estorno automático da `[50]` crítica fica para a entrevista da 4d | CONTEXT v27, `[!uncertain]` |
+| O estorno não confere quem fez a original; o back-office identifica a original pelo NSU e pelo código, com a permissão do código de estorno; reconfirmado depois do achado de IDOR (acesso a objeto de outro usuário) da revisão automática | `ADR-062`, item 3 |
 
 ## O que o motor é, em resumo
 
@@ -218,7 +215,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 
 | O que | Onde |
 |---|---|
-| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v26, rascunho**; critério em `docs/prompts/prompt-canonize-2026-12-03b.md` |
+| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v27, rascunho**; critério em `docs/prompts/prompt-canonize-2026-12-08.md` |
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md` |
 | PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v14, rascunho**, sobre o CONTEXT v22 |
 | Versões anteriores | `docs/history/` — CONTEXT v1 a v21, PRD v1 e v3 a v12, FEATs de guardas v1 |
