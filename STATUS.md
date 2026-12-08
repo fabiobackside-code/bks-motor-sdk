@@ -118,6 +118,7 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 | O motor grava na trilha o `Cancel` da compensação que falhou, com `50204`, sem mudar a chave | `ADR-062`, item 5; FEAT 4c-2, regra 46 e CA-03 |
 | O encerramento só conclui sob o lock da chave, com ela em andamento e sem linha no log; senão `60707` | commit `5515fb5`; TASK-138, correção posterior |
 | As `spt` do exemplo que gravam log seguem o template, com a recusa `60708` | TASK-141 |
+| O estorno não confere quem fez a original: o back-office identifica a original pelo NSU e pelo código, com a permissão do código de estorno; reconfirmado depois do achado de IDOR (acesso a objeto de outro usuário) da revisão automática | `ADR-062`, item 3 |
 
 ## O que o motor é, em resumo
 
