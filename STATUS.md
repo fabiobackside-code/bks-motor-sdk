@@ -3,60 +3,55 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-08, CONTEXT v27 consolidado com a 4c-1 e a 4c-2; próxima, a 4d
+> Última atualização: 2026-12-10, a 4d em execução: TASK-144 concluída; próxima, a TASK-145
 
 ---
 
 ## Em uma frase
 
 **O motor conduz a transação inteira no PostgreSQL, com compensação, reenvio, a execução pendente com
-decisão posterior, a recuperação, o encerramento da chave presa e o estorno como operação do motor.** A 4c-2
-fechou com os 26 critérios conferidos. Faltam a 4d, a telemetria, a revisão e a publicação.
+decisão posterior, a recuperação, o encerramento da chave presa e o estorno como operação do motor.** A 4d
+está especificada e pronta para implementar: validação da entrada, pós-processamento crítico e não crítico
+com o estorno automático, avaliação e a correção da falha depois da confirmação.
 
 ---
 
 ## Fase atual
 
-**4c-2 concluída em 2026-12-07.** Build sem cache com `0 Aviso(s) · 0 Erro(s)`; suíte em
-`total: 897 · falhou: 0 · concluído com êxito: 897 · ignorados: 0`. A FEAT (especificação de feature), o TEST
-e o índice estão marcados como concluídos, e os critérios CA-01 a CA-26 estão todos implementados.
+**4d em execução desde 2026-12-10.** A entrevista fechou a pergunta do estorno automático (`ADR-063`) e a
+forma das etapas e da avaliação (`ADR-064`). A TASK-144 tirou a option `ExecutionTimeout`, na primeira
+tentativa: build sem cache com `0 Aviso(s) · 0 Erro(s)`; suíte em
+`total: 895 · falhou: 0 · concluído com êxito: 895 · ignorados: 0`. O total caiu de 897 pelos dois casos
+removidos do teorema de options inválidas.
 
-| TASK | Entrega | Testes ao fim |
-|---|---|---|
-| 130 a 135 | renomes, superfície, SQL da chave e da recuperação, testes da recuperação | 846 · 22 previstas |
-| 136 | `RecoverAsync` e `RecoverByKeyAsync`; o `Cancel` que falhou gravado na trilha com `50204` | 850 · 0 |
-| 137 e 138 | `CloseUnknownAsync`, o encerramento da execução desconhecida | 867 · 0 |
-| 139 e 140 | `ReverseAsync`, com a original conferida antes da `spt` e a ligação conferida na composição | 889 · 0 |
-| correção | o encerramento concluído só sem linha no log, sob o lock da chave (`p_close_unlogged`) | 896 · 0 |
-| 141 | `WALLET.PAYMENT.REVERSAL` e as rotas na API de exemplo; recusa `60708` nas `spt` que gravam | 897 · 0 |
-| 142 | README e ARCHITECTURE do motor, README do SQL e do exemplo; guarda de escrita com 0 achado | 897 · 0 |
-| 143 | validação de ponta a ponta, CA-01 a CA-26 | 897 · 0 |
+| Peça da 4d | Estado |
+|---|---|
+| `specs/features/FEAT-validacao-posprocessamento-avaliacao.md` | aprovada, 53 regras e 31 critérios |
+| `specs/tests/TEST-validacao-posprocessamento-avaliacao.md` | aprovado, 31 cenários e as bordas `B1` a `B7` |
+| `specs/tasks/INDEX-validacao-posprocessamento-avaliacao.md` | em execução: TASK-144 concluída, 145 a 159 pendentes |
 
-Commits de `3038429` a `d7f3a4c`. A TASK-136 levou duas tentativas, registradas em
-`sessions/2026-12-07-loop.md`; as demais passaram na primeira.
+Dois achados da leitura do código entraram na FEAT: a falha devolvida pelo `ConfirmAsync` depois de a `spt`
+confirmar hoje leva a um `Cancel` sobre a confirmada, e a exceção nesse ponto escapa (regras 39 a 41); e a
+`bks.spx_idempotency` recusa gravar na chave concluída, o que derrubaria o estorno automático (regra 25).
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | **v27**, rascunho, de 2026-12-08; leva a 4c-1 e a 4c-2; uma pergunta em aberto, para a 4d |
-| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; a tabela ainda marca T-08 a T-13 como pendentes |
+| CONTEXT | **v27**, rascunho, de 2026-12-08; defasado pela 4d (ver o que trava) |
+| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; a tabela ainda marca T-08 a T-14 como pendentes |
 | PRD (documento de requisitos do produto) | **v14**, rascunho, de 2026-12-01, sobre o CONTEXT v22 |
 | FEATs das guardas, composição, esquema SQL, 4a, reenvio e cache, 4c-1 e 4c-2 | **concluídas**: TASKs 001 a 143 |
-| FEATs 4d, telemetria, publicação e documentação | a especificar |
+| FEAT da 4d | **aprovada**: TASK-144 concluída, 145 a 159 pendentes |
+| FEATs da telemetria, publicação e documentação | a especificar |
 
 ---
 
 ## O que trava
 
-### Pergunta aberta para a 4d
+### Canônico defasado pela 4d
 
-O estorno automático da `[50]` crítica que falha (ADR-030) precisa marcar a transação já confirmada, mas o
-`Cancel` do SQL só aceita a pendente e recusa a confirmada com `60701`. O autor deixou a resposta para a
-entrevista da 4d; ela está como `[!uncertain]` no CONTEXT v27.
-
-### Pendente do release decidido em 2026-12-08
-
-A option `BksEngineOptions.ExecutionTimeout` sai antes do 1.0.0: está sem efeito desde a 4c-2, porque o
-tempo limite é o `timeout_seconds` do catálogo. Sai da composição, da validação e do README.
+O `docs/canonical/CONTEXT.md` (v27) é anterior à FEAT, ao TEST, às TASKs 144 a 159 e aos `ADR-063` e
+`ADR-064`. Ele ainda traz o estorno automático como `[!uncertain]` e a tabela de modos sem validação e sem
+pós-processamento no estorno. Destrava com o `/bks:canonize`, que não bloqueia a implementação da 4d.
 
 ### Desalinhamentos conhecidos
 
@@ -86,7 +81,8 @@ avaliação final, a T-21.
 
 Os testes de `Sql/`, do adaptador e de ponta a ponta sobem `postgres:18-alpine` pelo Testcontainers. Sem o
 Docker Desktop no ar, eles caem com `DockerUnavailableException`. O Docker Desktop não sobe sozinho com o
-Windows.
+Windows. Em 2026-12-10, com o Docker no ar, o pipe padrão `docker_engine` respondeu com erro 500; a suíte
+rodou com `DOCKER_HOST=npipe://./pipe/dockerDesktopLinuxEngine`, o pipe do contexto `desktop-linux`.
 
 ### Hooks do kit
 
@@ -105,17 +101,19 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 ## Próximo passo
 
-1. **T-14: `/bks:spec` da 4d** — `[10]`, `[50]` crítica e não crítica, avaliação e efeito depois da `spt`; a
-   entrevista começa pela pergunta aberta do estorno automático.
-2. **T-15:** telemetria; depois T-16 a T-22 (revisão, refatoração, publicação, documentação e tag 1.0.0).
+1. **`/bks:loop` da TASK-145** — testar a superfície das etapas, da avaliação e os códigos novos; depois as
+   TASKs 146 a 159, em ordem, pelo `INDEX-validacao-posprocessamento-avaliacao.md`.
+2. **`/bks:canonize`** quando houver sessão para responder às perguntas dele; não bloqueia a 4d.
+3. **T-15:** telemetria; depois T-16 a T-22 (revisão, refatoração, publicação, documentação e tag 1.0.0).
 
 ## Decisões desta sessão
 
 | Decisão | Onde ficou |
 |---|---|
-| A option `ExecutionTimeout` sai antes do 1.0.0 | CONTEXT v27, § Catálogo de transações e artefatos pendentes |
-| O estorno automático da `[50]` crítica fica para a entrevista da 4d | CONTEXT v27, `[!uncertain]` |
-| O estorno não confere quem fez a original; o back-office identifica a original pelo NSU e pelo código, com a permissão do código de estorno; reconfirmado depois do achado de IDOR (acesso a objeto de outro usuário) da revisão automática | `ADR-062`, item 3 |
+| O estorno automático passa pelo `Cancel` da própria `spt`, que aceita a confirmada com o estado esperado `Confirmed`; o modelo de `spt` ganha os dois ramos | `ADR-063`, itens 1 e 2 |
+| A chave concluída com sucesso passa a erro só nesse caminho, a pedido explícito, e o registro nomeia a origem com `50205`; quem revisa a criticidade é o consumidor | `ADR-063`, itens 3 a 5 |
+| O pós-processamento crítico decide a pendente; o não crítico roda em escopo próprio; o crítico que falha no pendente cancela; o estorno roda as duas etapas; a avaliação devolve só o veredito | `ADR-064` |
+| A option `ExecutionTimeout` sai dentro da 4d; saiu do código, dos testes, da lista aprovada e do README | TASK-144, concluída |
 
 ## O que o motor é, em resumo
 
@@ -208,6 +206,8 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | `ADR-060` | a chave e a trilha não têm chave estrangeira; quem limpa remove as duas juntas |
 | `ADR-061` | o NSU do log se chama `TransactionSeqLogId` e viaja no contexto na decisão; completa o ADR-053 — o `BksPendingKey` renomeado pelo `ADR-062` |
 | **`ADR-062`** | **recuperação, encerramento da chave presa e estorno como operações do motor** |
+| **`ADR-063`** | **o estorno automático pelo `Cancel` com o estado esperado, e a chave que passa a falha** |
+| **`ADR-064`** | **a forma do pós-processamento, da validação e da avaliação na 4d** |
 
 ---
 
@@ -219,12 +219,12 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md` |
 | PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v14, rascunho**, sobre o CONTEXT v22 |
 | Versões anteriores | `docs/history/` — CONTEXT v1 a v21, PRD v1 e v3 a v12, FEATs de guardas v1 |
-| Specs | `specs/features/FEAT-guardas-de-arquitetura.md` e `specs/features/FEAT-composicao-e-sessao.md` — **concluídas**; os dois `TEST` aprovados. `specs/features/FEAT-esquema-sql.md` — **concluída**; o `TEST` aprovado, com 21 cenários e 14 bordas. `specs/features/FEAT-idempotencia-replay-cache.md` e o `TEST` dela — **concluídos** em 2026-12-03. `specs/features/FEAT-pendente-decisao.md` e `specs/features/FEAT-recuperacao-estorno.md`, com os `TEST` delas — **concluídos** |
+| Specs | `specs/features/FEAT-guardas-de-arquitetura.md` e `specs/features/FEAT-composicao-e-sessao.md` — **concluídas**; os dois `TEST` aprovados. `specs/features/FEAT-esquema-sql.md` — **concluída**; o `TEST` aprovado, com 21 cenários e 14 bordas. `specs/features/FEAT-idempotencia-replay-cache.md` e o `TEST` dela — **concluídos** em 2026-12-03. `specs/features/FEAT-pendente-decisao.md` e `specs/features/FEAT-recuperacao-estorno.md`, com os `TEST` delas — **concluídos**. `specs/features/FEAT-validacao-posprocessamento-avaliacao.md` e o `TEST` dela — **aprovados** em 2026-12-10 |
 | Documentos normativos | `docs/canonical/PACOTES.md` (sem o cache distribuído; DI, `Npgsql` e `Testcontainers.PostgreSql` com versão) e `docs/canonical/VOCABULARIO.md` (34 tipos, 28 `entregue`) |
 | Código | `app/dotnet/` — solution, API de exemplo em `samples/Bks.Engine.Sample.Api/`, `Bks.Engine` com a composição em `Hosting/` e `Diagnostics/`, o resultado em `Sessions/Results/`, a sessão em `Sessions/`, as portas em `Extensibility/`, a abertura em `Internal/Session/`, as portas internas em `Internal/Ports/` e a política do PostgreSQL em `Internal/Database/PostgreSql/`, e `Internal/` no layout do 3.0.0; `Bks.Engine.Tests` com o leitor de documentos, as guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, baseline de pacotes, orçamento de comentário e vocabulário |
 | Scripts SQL | `app/sql/postgresql/` — `tables/`, `functions/`, `procedures/`, `version/`, `verify/`, `templates/`, `samples/` e `migrations/` vazia; o roteiro em `app/sql/README.md` |
-| Tasks | `specs/tasks/TASK-001` a `TASK-143`; todas concluídas; índices da 4a em `INDEX-transacao-executor.md` e `INDEX-correcoes-4a.md`, do reenvio e cache em `INDEX-idempotencia-replay-cache.md`, da 4c-1 em `INDEX-pendente-decisao.md` e da 4c-2 em `INDEX-recuperacao-estorno.md` |
-| Decisões | `decisions/ADR-001.md` a `ADR-062.md` |
+| Tasks | `specs/tasks/TASK-001` a `TASK-159`; concluídas até a 144, pendentes da 145 à 159, no `INDEX-validacao-posprocessamento-avaliacao.md`; índices da 4a em `INDEX-transacao-executor.md` e `INDEX-correcoes-4a.md`, do reenvio e cache em `INDEX-idempotencia-replay-cache.md`, da 4c-1 em `INDEX-pendente-decisao.md` e da 4c-2 em `INDEX-recuperacao-estorno.md` |
+| Decisões | `decisions/ADR-001.md` a `ADR-064.md` |
 | Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
 | Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-12-02.md` |
 | Pareceres de manutenibilidade | `outputs/maintainability/`, de 2026-11-24 e de 2026-12-01, e o `backlog-1.0.0.md`; critério em `docs/prompts/prompt-maintainability-2026-12-01.md`, e os scripts de medição em `docs/prompts/maintainability-tools/` |

@@ -66,7 +66,6 @@ builder.Services.AddBksEngine(options);
 | Option | Padrão |
 |---|---|
 | `Database` | `PostgreSql` |
-| `ExecutionTimeout` | 5 minutos |
 | `ConnectionSecretName` | `"ConnectionString"` |
 | `Secrets` | vazio |
 | `DefaultFailureMessage` | `"Transação não concluída"` |

@@ -164,7 +164,6 @@ public static class BksEngineServiceCollectionExtensions
     {
         Require(!string.IsNullOrWhiteSpace(options.TenantId), nameof(BksEngineOptions.TenantId), "não pode ser vazio");
         Require(Enum.IsDefined(options.Database), nameof(BksEngineOptions.Database), "não é um banco conhecido");
-        Require(options.ExecutionTimeout > TimeSpan.Zero, nameof(BksEngineOptions.ExecutionTimeout), "tem de ser maior que zero");
         Require(!string.IsNullOrWhiteSpace(options.ConnectionSecretName), nameof(BksEngineOptions.ConnectionSecretName), "não pode ser vazio");
         Require(!string.IsNullOrWhiteSpace(options.DefaultFailureMessage), nameof(BksEngineOptions.DefaultFailureMessage), "não pode ser vazio");
         Require(

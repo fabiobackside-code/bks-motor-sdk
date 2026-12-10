@@ -7,6 +7,34 @@
 
 ---
 
+## 2026-12-10 · A TASK-144: a option `ExecutionTimeout` sai
+
+Primeira TASK da 4d, na primeira tentativa. A option saiu de `BksEngineOptions`, da validação da composição,
+dos testes, da lista aprovada em `PublicApi/` e do README do motor. Build sem cache com `0 Aviso(s) · 0 Erro(s)`;
+suíte em `total: 895 · falhou: 0 · concluído com êxito: 895 · ignorados: 0`, dois casos a menos pelo teorema
+das options. O pipe padrão do Docker respondeu com erro 500, e a suíte rodou pelo pipe do Docker Desktop.
+Libera a TASK-145.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 184 | 91.518 | 253.482 | 16.752.396 | 17.097.580 | US$ 13,1999 |
+| **TOTAL** | **184** | **91.518** | **253.482** | **16.752.396** | **17.097.580** | **US$ 13,1999** |
+
+A sessão é a mesma da entrada da especificação da 4d; a tabela é o acumulado dela. Acumulado do processo:
+**1.277.329.385 tokens — US$ 957,7570**.
+
+## 2026-12-10 · A 4d especificada: etapas, estorno automático e avaliação
+
+O `/bks:spec` da 4d fechou a pergunta do estorno automático: o `Cancel` da própria `spt` aceita a confirmada
+com o estado esperado `Confirmed`, o modelo de `spt` ganha os dois ramos, e a chave passa de sucesso a falha
+só nesse caminho, com o `50205` nomeando a origem (`ADR-063`). A forma das etapas e da avaliação ficou no
+`ADR-064`. A FEAT, o TEST e as TASKs 144 a 159 foram aprovados; nenhum código mudou. Libera o `/bks:loop` da
+TASK-144; o CONTEXT v27 ficou defasado, para o `/bks:canonize`.
+
+A tabela de consumo desta sessão está na entrada seguinte, da TASK-144.
+
 ## 2026-12-08 · O CONTEXT v27, com a 4c-1 e a 4c-2
 
 O `/bks:canonize` levou ao canônico a 4c-1 e a 4c-2 concluídas: as quatro rotas, os oito estados, os renomes, os

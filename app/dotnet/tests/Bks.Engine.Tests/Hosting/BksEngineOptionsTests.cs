@@ -12,7 +12,6 @@ public sealed class BksEngineOptionsTests
         var options = new BksEngineOptions { TenantId = "acme" };
 
         Assert.Equal(BksDatabase.PostgreSql, options.Database);
-        Assert.Equal(TimeSpan.FromMinutes(5), options.ExecutionTimeout);
         Assert.Equal("ConnectionString", options.ConnectionSecretName);
         Assert.Empty(options.Secrets);
         Assert.Equal(60999, options.DefaultFailureCode);

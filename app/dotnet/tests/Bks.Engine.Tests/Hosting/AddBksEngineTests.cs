@@ -15,8 +15,6 @@ public sealed class AddBksEngineTests
     {
         { Valid with { TenantId = "" }, nameof(BksEngineOptions.TenantId) },
         { Valid with { TenantId = "   " }, nameof(BksEngineOptions.TenantId) },
-        { Valid with { ExecutionTimeout = TimeSpan.Zero }, nameof(BksEngineOptions.ExecutionTimeout) },
-        { Valid with { ExecutionTimeout = TimeSpan.FromSeconds(-1) }, nameof(BksEngineOptions.ExecutionTimeout) },
         { Valid with { DefaultFailureCode = 59999 }, nameof(BksEngineOptions.DefaultFailureCode) },
         { Valid with { DefaultFailureCode = 70000 }, nameof(BksEngineOptions.DefaultFailureCode) },
         { Valid with { Database = (BksDatabase)99 }, nameof(BksEngineOptions.Database) },

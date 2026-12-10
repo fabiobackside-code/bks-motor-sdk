@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using Bks.Engine.Sessions.Results;
@@ -18,9 +17,6 @@ public sealed record BksEngineOptions
 
     /// <summary>Banco do motor.</summary>
     public BksDatabase Database { get; init; } = BksDatabase.PostgreSql;
-
-    /// <summary>Tempo máximo de uma execução.</summary>
-    public TimeSpan ExecutionTimeout { get; init; } = TimeSpan.FromMinutes(5);
 
     /// <summary>Nome do segredo que guarda a string de conexão.</summary>
     public string ConnectionSecretName { get; init; } = "ConnectionString";

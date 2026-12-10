@@ -158,7 +158,6 @@ P:Bks.Engine.Hosting.BksEngineOptions.ConnectionSecretName
 P:Bks.Engine.Hosting.BksEngineOptions.Database
 P:Bks.Engine.Hosting.BksEngineOptions.DefaultFailureCode
 P:Bks.Engine.Hosting.BksEngineOptions.DefaultFailureMessage
-P:Bks.Engine.Hosting.BksEngineOptions.ExecutionTimeout
 P:Bks.Engine.Hosting.BksEngineOptions.Secrets
 P:Bks.Engine.Hosting.BksEngineOptions.TenantId
 P:Bks.Engine.Sessions.BksIdentity.ApproverId
