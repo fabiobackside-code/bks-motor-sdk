@@ -42,6 +42,9 @@ public static class BksErrorCodes
     /// <summary>Estorno por um código que não está ligado ao código da original.</summary>
     public const int ReversalRouteMismatch = 40013;
 
+    /// <summary>Decisão da pendente pelo pós-processamento fora do crítico pendente com sucesso, ou repetida.</summary>
+    public const int PendingDecisionNotAllowed = 40014;
+
     /// <summary>Falha inesperada na abertura da sessão.</summary>
     public const int UnexpectedSessionFailure = 50001;
 
@@ -80,6 +83,9 @@ public static class BksErrorCodes
 
     /// <summary>Compensação que falhou.</summary>
     public const int CompensationFailed = 50204;
+
+    /// <summary>Pós-processamento crítico que falhou; a transação foi desfeita.</summary>
+    public const int CriticalPostProcessingFailed = 50205;
 
     /// <summary>Cache de idempotência declarado crítico que não respondeu.</summary>
     public const int CriticalIdempotencyCacheFailed = 50301;

@@ -5,7 +5,7 @@
   feature (FEAT) de transação do release 1.0.0
 - **Arquivo de feature:** `specs/features/FEAT-validacao-posprocessamento-avaliacao.md` (aprovada em 2026-12-10)
 - **Projeto:** bks-motor-sdk
-- **Status:** Aprovado em 2026-12-10
+- **Status:** Concluído em 2026-12-11: os cenários 1 a 28 e 30 verdes na suíte, o 29 rodado contra o banco do exemplo na TASK-159 e o 31 pela inspeção da TASK-158. Aprovado em 2026-12-10
 - **Criado:** 2026-12-10
 
 ---

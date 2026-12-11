@@ -54,6 +54,15 @@ internal sealed class BksSession(SessionOpening opening) : IBksSession
         return ExecutionOf().ExecuteAsync<TIn, TOut>(request, ct);
     }
 
+    public Task<BksResult<bool>> EvaluateAsync<TIn>(string code, TIn input, CancellationToken ct)
+    {
+        var request = RequestOf(code, input, null, BksExecutionMode.Evaluate);
+        var execution = ExecutionOf();
+        return execution.Registry.Find(code) is { } registration
+            ? registration.EvaluateAsync(execution, request, ct)
+            : execution.ExecuteAsync<TIn, bool>(request, ct);
+    }
+
     public Task<BksResult<TOut>> ConfirmPendingAsync<TOut>(BksTransactionKey pending, string? idempotencyKey, CancellationToken ct) =>
         DecisionOf().DecideAsync<TOut>(DecisionRequestOf(pending, idempotencyKey, BksExecutionMode.ConfirmPending), ct);
 
@@ -97,9 +106,16 @@ internal sealed class BksSession(SessionOpening opening) : IBksSession
                 new IdempotencyStep(services.GetRequiredService<IIdempotencyStore>(), CacheProbeOf(services)),
                 services.GetRequiredService<ISptRunner>(),
                 services.GetRequiredService,
-                services.GetRequiredService<ITransactionLogReader>()),
+                services.GetRequiredService<ITransactionLogReader>(),
+                DetachedScopesOf(services.GetRequiredService<IServiceScopeFactory>())),
             this);
     }
+
+    private static Func<DetachedScope> DetachedScopesOf(IServiceScopeFactory scopes) => () =>
+    {
+        var scope = scopes.CreateAsyncScope();
+        return new DetachedScope(scope.ServiceProvider.GetRequiredService, scope);
+    };
 
     private static IdempotencyCacheProbe? CacheProbeOf(IServiceProvider services) =>
         services.GetService<IBksIdempotencyCache>() is { } cache

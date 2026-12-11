@@ -132,19 +132,67 @@ public sealed class LogRoutineTests(PostgreSqlFixture fixture)
         Assert.Equal(attempts, await ScalarAsync<long>(connection, "SELECT count(*) FROM bks.idempotency_attempt WHERE idempotency_key = 'k-1'"));
     }
 
-    [Fact]
-    public async Task Cancel_OfAConfirmedRow_FindsNoRow_AndChangesNothing()
+    public static TheoryData<string, string?, int> CancelGuard => new()
+    {
+        { "P", "Executed", 1 },
+        { "P", null, 1 },
+        { "P", "Confirmed", 0 },
+        { "C", "Confirmed", 1 },
+        { "C", "Executed", 0 },
+        { "C", null, 0 },
+        { "C marcada", "Confirmed", 0 },
+    };
+
+    [Theory]
+    [MemberData(nameof(CancelGuard))]
+    public async Task Cancel_StageOne_MarksOnlyTheRowInTheExpectedStatus(string row, string? expected, int rows)
     {
         await using var connection = await _kit.CreateInstalledDatabaseAsync();
-        var id = await PendingWithKeyAsync(connection, "k-1");
-        await LogAsync(connection, new LogCall(1, ConfirmRegister, "k-1", TransactionSeqLogId: id, Input: "{}"));
+        var id = await RowInAsync(connection, row);
+        var before = await RowStateAsync(connection, id);
 
-        var cancel = await LogAsync(connection, new LogCall(1, CancelRegister, "k-1", TransactionSeqLogId: id, Input: "{}"));
+        var cancel = await LogAsync(connection, new LogCall(1, CancelRegister, "k-1", TransactionSeqLogId: id, Input: "{}", ExpectedStatus: expected));
 
-        Assert.Equal(0, cancel["p_rows"]);
-        Assert.Equal("C", await StatusAsync(connection, id));
+        Assert.Equal(rows, cancel["p_rows"]);
+        var status = row == "P" ? "P" : "C";
+        Assert.Equal(rows == 1 ? $"{status}|t|t" : before, await RowStateAsync(connection, id));
+    }
+
+    [Fact]
+    public async Task Cancel_StageOne_WithAnInvalidExpectedStatus_Throws22023_AndChangesNothing()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        var id = await RowInAsync(connection, "C");
+        var before = await RowStateAsync(connection, id);
+
+        var exception = await Assert.ThrowsAsync<PostgresException>(() =>
+            LogAsync(connection, new LogCall(1, CancelRegister, "k-1", TransactionSeqLogId: id, Input: "{}", ExpectedStatus: "Reversed")));
+
+        Assert.Equal(PostgresErrorCodes.InvalidParameterValue, exception.SqlState);
+        Assert.Equal(before, await RowStateAsync(connection, id));
+    }
+
+    [Fact]
+    public async Task Cancel_OfTheConfirmed_WritesInfoCancel_KeepsCompletedAt_AndFailsTheKeyWithBothErrors()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        var id = await RowInAsync(connection, "C");
+        var completedAt = await ScalarAsync<string>(connection, $"SELECT completed_at::text FROM bks.business_log WHERE transaction_id = {id}");
+
+        await LogAsync(connection, new LogCall(1, CancelRegister, "k-1", TransactionSeqLogId: id, Input: "{}", ExpectedStatus: "Confirmed"));
+        await LogAsync(connection, new LogCall(2, CancelRegister, "k-1", TransactionSeqLogId: id, Output: "{}", Error: BothErrors));
+
+        Assert.Equal(completedAt, await ScalarAsync<string>(connection, $"SELECT completed_at::text FROM bks.business_log WHERE transaction_id = {id}"));
         Assert.True(await ScalarAsync<bool>(connection,
-            $"SELECT reversed_at IS NULL AND info_cancel IS NULL FROM bks.business_log WHERE transaction_id = {id}"));
+            $"SELECT info_cancel -> 'error' = '{BothErrors}'::jsonb FROM bks.business_log WHERE transaction_id = {id}"));
+        Assert.True(await ScalarAsync<bool>(connection, $"""
+            SELECT outcome = 2 AND error = '{BothErrors}'::jsonb
+            FROM bks.fcn_idempotency(p_tenant_id => 'acme', p_channel => 'wallet', p_idempotency_key => 'k-1')
+            """));
+        Assert.Equal($"{CancelRegister}|3|50205", await ScalarAsync<string>(connection, """
+            SELECT action || '|' || status || '|' || code FROM bks.idempotency_attempt
+            WHERE idempotency_key = 'k-1' ORDER BY sequence DESC LIMIT 1
+            """));
     }
 
     [Fact]
@@ -311,6 +359,34 @@ public sealed class LogRoutineTests(PostgreSqlFixture fixture)
         await WriteKeyAsync(connection, key, 1, transactionId: id);
         return id;
     }
+
+    private const string BothErrors = """
+        [{"type": "Business", "code": 62902, "message": "o pós falhou", "source": "Application"},
+         {"type": "Infrastructure", "code": 50205, "message": "o pós-processamento crítico falhou e a transação foi desfeita", "source": "Engine"}]
+        """;
+
+    private static async Task<long> RowInAsync(NpgsqlConnection connection, string row)
+    {
+        var id = await PendingWithKeyAsync(connection, "k-1");
+        if (row == "P")
+        {
+            return id;
+        }
+
+        await LogAsync(connection, new LogCall(1, ConfirmRegister, "k-1", TransactionSeqLogId: id, Input: "{}"));
+        await LogAsync(connection, new LogCall(2, ConfirmRegister, "k-1", TransactionSeqLogId: id, Output: Output));
+        if (row == "C marcada")
+        {
+            await SqlTestKit.ExecuteAsync(connection, $"UPDATE bks.business_log SET reversed_at = now() WHERE transaction_id = {id}");
+        }
+
+        return id;
+    }
+
+    private static Task<string> RowStateAsync(NpgsqlConnection connection, long id) => ScalarAsync<string>(connection, $"""
+        SELECT status || '|' || (reversed_at IS NOT NULL)::text::char || '|' || (info_cancel IS NOT NULL)::text::char
+        FROM bks.business_log WHERE transaction_id = {id}
+        """);
 
     private static Task<string> StatusAsync(NpgsqlConnection connection, long id) =>
         ScalarAsync<string>(connection, $"SELECT status FROM bks.business_log WHERE transaction_id = {id}");

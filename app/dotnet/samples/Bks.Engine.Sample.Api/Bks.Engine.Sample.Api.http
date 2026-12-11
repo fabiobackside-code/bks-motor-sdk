@@ -271,3 +271,61 @@ POST {{api}}/wallet/payments/close
 X-User-Id: u-1
 X-Device-Id: dev-1
 Idempotency-Key: pag-003
+
+### Avaliação recusada: valor zero — 422 com 62106, da validação, sem gravar nada
+POST {{api}}/wallet/payments/evaluate
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+
+{ "account_id": "acc-001", "amount": 0 }
+
+### Avaliação aceita: 100,00 — 200 com true, sem chave e sem gravar nada
+POST {{api}}/wallet/payments/evaluate
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+
+{ "account_id": "acc-001", "amount": 100.00 }
+
+### Pagamento com valor negativo — 422 com 62106, a validação recusa antes da chave e do banco
+POST {{api}}/wallet/payments
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: pag-neg-001
+
+{ "account_id": "acc-001", "amount": -5.00 }
+
+### Pagamento com recibo que falha — 422 com 62107 e 50205, o motor desfaz o pagamento
+POST {{api}}/wallet/receipt-payments
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: rec-001
+
+{ "account_id": "acc-001", "amount": 40.00, "fail_receipt": true }
+
+### Recuperação da desfeita pela chave — 200 com Reversed, sem reversal_of nem reversal_transaction_id
+GET {{api}}/wallet/receipt-payments/by-key
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: rec-001
+
+### Reenvio da mesma chave — 422 com os mesmos dois erros, 62107 e 50205, sem pagar de novo
+POST {{api}}/wallet/receipt-payments
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: rec-001
+
+{ "account_id": "acc-001", "amount": 40.00, "fail_receipt": true }
+
+### Pagamento com recibo que sai — 200, debita 40,00 de uma vez
+POST {{api}}/wallet/receipt-payments
+Content-Type: application/json
+X-User-Id: u-1
+X-Device-Id: dev-1
+Idempotency-Key: {{$guid}}
+
+{ "account_id": "acc-001", "amount": 40.00 }

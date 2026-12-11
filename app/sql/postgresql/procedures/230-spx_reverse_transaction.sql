@@ -26,7 +26,10 @@ BEGIN
         FROM bks.business_log AS l
         WHERE l.tenant_id = p_tenant_id AND l.transaction_id = p_reversal_transaction_id;
 
-        IF v_reversal_status = 'C' THEN
+        -- O estorno confirmado só desfaz a marca quando a etapa 1 do Cancel já o marcou como desfeito.
+        IF v_reversal_status = 'C' AND NOT EXISTS (
+            SELECT 1 FROM bks.business_log AS l
+            WHERE l.tenant_id = p_tenant_id AND l.transaction_id = p_reversal_transaction_id AND l.reversed_at IS NOT NULL) THEN
             p_error := jsonb_build_object('type', 'Business', 'code', 60604,
                 'message', 'O estorno já foi confirmado e não desfaz a marca', 'source', c_source);
             RETURN;
@@ -68,4 +71,4 @@ END;
 $$;
 
 COMMENT ON PROCEDURE bks.spx_reverse_transaction(text, bigint, bigint, boolean, integer, jsonb) IS
-    'Marca a transação original com o estorno, ou desfaz a marca com p_undo. Recusa em p_error, sem mudar nada: 60600 original ausente, 60601 original que é estorno, 60602 original não confirmada, 60603 original já estornada, 60604 estorno já confirmado no desfazer.';
+    'Marca a transação original com o estorno, ou desfaz a marca com p_undo. Recusa em p_error, sem mudar nada: 60600 original ausente, 60601 original que é estorno, 60602 original não confirmada, 60603 original já estornada, 60604 estorno já confirmado no desfazer, salvo o confirmado que a etapa 1 do Cancel já marcou como desfeito.';

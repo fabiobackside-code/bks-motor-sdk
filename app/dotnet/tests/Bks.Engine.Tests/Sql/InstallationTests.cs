@@ -65,6 +65,21 @@ public sealed class InstallationTests(PostgreSqlFixture fixture)
             """));
     }
 
+    [Theory]
+    [InlineData("spx_log_transaction", "p_expected_status", "text")]
+    [InlineData("spx_idempotency", "p_fail_completed", "boolean")]
+    public async Task Install_GivesTheRoutineTheParameter_WithADefault(string routine, string parameter, string type)
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+
+        Assert.Equal($"1|{type}", await SqlTestKit.ScalarAsync<string>(connection, $"""
+            SELECT count(*) || '|' || coalesce(string_agg(format_type(t, NULL), ','), '')
+            FROM pg_proc AS p, unnest(p.proargnames, p.proallargtypes) AS a(name, t)
+            WHERE p.pronamespace = 'bks'::regnamespace AND p.proname = '{routine}' AND a.name = '{parameter}'
+              AND p.pronargdefaults > 0
+            """));
+    }
+
     [Fact]
     public async Task Install_WritesVersion100()
     {

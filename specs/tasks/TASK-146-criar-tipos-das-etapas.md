@@ -12,7 +12,7 @@ relacionada: [ADR-044, ADR-053]
 **Método semântico alvo:** Apply — superfície pública
 **Agente:** implementador
 **Dependências:** TASK-145
-**Status:** Pendente
+**Status:** Concluída em 2026-12-11
 
 ---
 
@@ -47,10 +47,26 @@ Os testes da TASK-145 passam; a suíte inteira fica verde.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 3 e 26
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 3 e 26
+- [x] Os testes que já existiam seguem verdes
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
+
+## Resultado
+
+Concluída na terceira tentativa. Build sem cache com `0 Aviso(s) · 0 Erro(s)`; suíte com `DOCKER_HOST` no pipe do
+Docker Desktop em `total: 909 · falhou: 0 · concluído com êxito: 909 · ignorados: 0`. Os 15 vermelhos da TASK-145
+passaram, e os testes que já existiam seguem verdes.
+
+- As duas bases têm construtor `protected` e um método interno que chama o gancho, por onde o pipeline as conduz. O
+  span `step.10` e o `step.50` entram com o comportamento, nas TASKs 152 e 154, junto com as constantes de nome de
+  span, para não mexer na superfície de diagnóstico antes da hora.
+- O registro guarda a validação, o pós-processamento e a criticidade num registro interno de etapas, e põe as duas
+  etapas no escopo da sessão, como o executor.
+- As fábricas dos dois erros novos entraram no teste de códigos, com a mensagem do `50205` igual à do TEST.
+- O `VOCABULARIO.md` ganhou a decisão da pendente, as duas bases como entregues e a avaliação no modo de execução. A
+  tabela de códigos do `ARCHITECTURE.md` e o `README.md` ficam com a TASK-158, como o índice prevê.
+- As tentativas estão em `sessions/2026-12-11-loop.md`.

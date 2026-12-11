@@ -17,4 +17,7 @@ public enum BksExecutionMode
 
     /// <summary>Estorna uma transação confirmada: executa e confirma numa requisição.</summary>
     Reverse = 4,
+
+    /// <summary>Avalia a transação até a regra, sem gravar nada.</summary>
+    Evaluate = 5,
 }

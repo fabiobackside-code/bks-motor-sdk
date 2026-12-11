@@ -70,7 +70,7 @@ BEGIN
                 p_idempotency_key => p_idempotency_key, p_user_id => p_user_id, p_device_id => p_device_id,
                 p_transaction_code => p_transaction_code, p_approver_id => p_approver_id,
                 p_reference_date => p_reference_date, p_context => p_context, p_input => p_payload,
-                p_reversal_of => v_original, p_transaction_id => p_transaction_id, p_rows => v_rows);
+                p_reversal_of => v_original, p_expected_status => p_expected_status, p_transaction_id => p_transaction_id, p_rows => v_rows);
             IF v_rows = 0 THEN
                 -- Confirm ou Cancel sem linha a decidir: outra decisão chegou antes ou a transação não está pendente.
                 -- Execute com a chave já concluída: a execução foi encerrada e a spt chegou atrasada.
@@ -119,6 +119,15 @@ BEGIN
 
         -- [bloco] Cancel
         IF v_transition = c_cancel THEN
+            IF p_expected_status = 'Confirmed' THEN
+                -- Ramo Confirmed: desfaz o que o Confirm efetivou.
+    -- O Confirm do estorno não grava nada.
+    NULL;
+            ELSE
+                -- Ramo Executed: a pendente não tem confirmação a desfazer.
+                NULL;
+            END IF;
+            -- Desfaz o que o Execute gravou.
             CALL bks.spx_reverse_transaction(
                 p_tenant_id => p_tenant_id, p_original_transaction_id => v_original,
                 p_reversal_transaction_id => p_transaction_id, p_undo => true,

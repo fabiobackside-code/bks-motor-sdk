@@ -19,7 +19,8 @@ internal sealed record LogCall(
     string? Output = null,
     string? Error = null,
     DateOnly? ReferenceDate = null,
-    long? ReversalOf = null);
+    long? ReversalOf = null,
+    string? ExpectedStatus = null);
 
 /// <summary>Chama as rotinas do motor por parâmetro nomeado e lê a linha de saída delas.</summary>
 internal static class SqlRoutines
@@ -43,14 +44,20 @@ internal static class SqlRoutines
     /// <summary>Uma chamada a <c>bks.spx_log_transaction</c>; devolve a linha de saída pelo nome do parâmetro.</summary>
     public static async Task<IReadOnlyDictionary<string, object?>> LogAsync(NpgsqlConnection connection, LogCall call)
     {
-        await using var command = new NpgsqlCommand("""
+        var expected = call.ExpectedStatus is null ? string.Empty : ", p_expected_status => @expected_status";
+        await using var command = new NpgsqlCommand($"""
             CALL bks.spx_log_transaction(
                 p_stage => @stage, p_action => @action, p_tenant_id => @tenant, p_channel => @channel,
                 p_idempotency_key => @key, p_user_id => 'u-1', p_device_id => 'dev-1',
                 p_transaction_code => @code, p_approver_id => NULL, p_reference_date => @reference_date,
                 p_context => NULL, p_input => @input, p_output => @output, p_error => @error,
-                p_reversal_of => @reversal_of, p_transaction_id => @transaction_id, p_rows => NULL)
+                p_reversal_of => @reversal_of, p_transaction_id => @transaction_id, p_rows => NULL{expected})
             """, connection);
+        if (call.ExpectedStatus is not null)
+        {
+            command.Parameters.AddWithValue("expected_status", NpgsqlDbType.Text, call.ExpectedStatus);
+        }
+
         command.Parameters.AddWithValue("stage", NpgsqlDbType.Smallint, call.Stage);
         command.Parameters.AddWithValue("action", NpgsqlDbType.Smallint, call.Action);
         command.Parameters.AddWithValue("tenant", NpgsqlDbType.Text, call.Tenant);
@@ -91,28 +98,30 @@ internal static class SqlRoutines
 
     /// <summary>Uma chamada a uma <c>spt</c> com a assinatura do template; devolve a linha de saída dela.</summary>
     public static async Task<IReadOnlyDictionary<string, object?>> SptAsync(
-        NpgsqlConnection connection, string procedure, short action, string key, string payload, long? transactionId = null,
-        string? context = null)
+        NpgsqlConnection connection, string procedure, short action, string? key, string payload, long? transactionId = null,
+        string? context = null, string? expectedStatus = null, string? targetStatus = null, string tenant = Tenant)
     {
         await using var command = new NpgsqlCommand($"""
             CALL {procedure}(
                 p_tenant_id => @tenant, p_user_id => 'u-1', p_approver_id => NULL, p_channel => @channel,
                 p_device_id => 'dev-1', p_transaction_code => @code, p_idempotency_key => @key,
-                p_action => @action, p_expected_status => NULL, p_target_status => NULL,
+                p_action => @action, p_expected_status => @expected_status, p_target_status => @target_status,
                 p_reference_date => @reference_date, p_transaction_id => @transaction_id,
                 p_correlation_id => NULL, p_trace_id => NULL, p_span_id => NULL,
                 p_context => @context, p_payload => @payload,
                 p_payload_out => NULL, p_error => NULL, p_status => NULL)
             """, connection);
-        command.Parameters.AddWithValue("tenant", NpgsqlDbType.Text, Tenant);
+        command.Parameters.AddWithValue("tenant", NpgsqlDbType.Text, tenant);
         command.Parameters.AddWithValue("channel", NpgsqlDbType.Text, Channel);
         command.Parameters.AddWithValue("code", NpgsqlDbType.Text, TransactionCode);
-        command.Parameters.AddWithValue("key", NpgsqlDbType.Text, key);
+        command.Parameters.AddWithValue("key", NpgsqlDbType.Text, (object?)key ?? DBNull.Value);
         command.Parameters.AddWithValue("action", NpgsqlDbType.Smallint, action);
         command.Parameters.AddWithValue("reference_date", NpgsqlDbType.Date, ReferenceDate);
         command.Parameters.AddWithValue("transaction_id", NpgsqlDbType.Bigint, (object?)transactionId ?? DBNull.Value);
         command.Parameters.AddWithValue("payload", NpgsqlDbType.Jsonb, payload);
         command.Parameters.AddWithValue("context", NpgsqlDbType.Jsonb, (object?)context ?? DBNull.Value);
+        command.Parameters.AddWithValue("expected_status", NpgsqlDbType.Text, (object?)expectedStatus ?? DBNull.Value);
+        command.Parameters.AddWithValue("target_status", NpgsqlDbType.Text, (object?)targetStatus ?? DBNull.Value);
         return await ReadRowAsync(command);
     }
 
@@ -153,17 +162,19 @@ internal static class SqlRoutines
         return await ReadRowAsync(command);
     }
 
-    /// <summary>Uma chamada a <c>bks.spx_idempotency</c> com a chave do cenário; usuário e dispositivo só vão quando pedidos.</summary>
+    /// <summary>Uma chamada a <c>bks.spx_idempotency</c> com a chave do cenário; usuário, dispositivo e o pedido explícito só vão quando pedidos.</summary>
     public static async Task WriteKeyAsync(
         NpgsqlConnection connection, string key, short status, short action = Execute, long? transactionId = null,
-        string? rawData = null, string? error = null, string? channel = Channel, string? userId = null, string? deviceId = null)
+        string? rawData = null, string? error = null, string? channel = Channel, string? userId = null, string? deviceId = null,
+        bool failCompleted = false)
     {
         var owner = userId is null && deviceId is null ? string.Empty : ", p_user_id => @user_id, p_device_id => @device_id";
+        var explicitFailure = failCompleted ? ", p_fail_completed => true" : string.Empty;
         await using var command = new NpgsqlCommand($"""
             CALL bks.spx_idempotency(
                 p_tenant_id => @tenant, p_channel => @channel, p_idempotency_key => @key,
                 p_transaction_code => @code, p_action => @action, p_status => @status,
-                p_transaction_id => @transaction_id, p_raw_data => @raw_data, p_error => @error{owner})
+                p_transaction_id => @transaction_id, p_raw_data => @raw_data, p_error => @error{owner}{explicitFailure})
             """, connection);
         if (owner.Length > 0)
         {

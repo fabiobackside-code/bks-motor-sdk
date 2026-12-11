@@ -264,6 +264,57 @@ public sealed class IdempotencyRoutineTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
+    public async Task SpxIdempotency_FailCompleted_MovesTheSucceededKeyToFailed_WithBothErrors_AndACancelStep()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        await WriteKeyAsync(connection, Tenant, 1);
+        await WriteKeyAsync(connection, Tenant, 2, rawData: """{"note": 1}""", transactionId: 7);
+
+        await FailCompletedAsync(connection);
+
+        Assert.True(await ScalarAsync<bool>(connection, $"""
+            SELECT outcome = 2 AND transaction_id = 7 AND error = '{BothErrors}'::jsonb
+               AND error -> 0 ->> 'code' = '62902' AND error -> 1 ->> 'code' = '50205'
+            FROM bks.fcn_idempotency(p_tenant_id => 'acme', p_channel => 'wallet', p_idempotency_key => 'k-1')
+            """));
+        Assert.Equal("24|3|50205|3", await ScalarAsync<string>(connection, """
+            SELECT a.action || '|' || a.status || '|' || a.code || '|' || (SELECT count(*) FROM bks.idempotency_attempt)
+            FROM bks.idempotency_attempt AS a WHERE a.tenant_id = 'acme' ORDER BY a.sequence DESC LIMIT 1
+            """));
+    }
+
+    [Fact]
+    public async Task SpxIdempotency_FailCompleted_OnAFailedKey_Throws22023_AndChangesNothing()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync();
+        await WriteKeyAsync(connection, Tenant, 1);
+        await WriteKeyAsync(connection, Tenant, 3, error: """{"code": 60150}""");
+        var before = await ScalarAsync<string>(connection, SnapshotSql);
+
+        var exception = await Assert.ThrowsAsync<PostgresException>(() => FailCompletedAsync(connection));
+
+        Assert.Equal(PostgresErrorCodes.InvalidParameterValue, exception.SqlState);
+        Assert.Equal(before, await ScalarAsync<string>(connection, SnapshotSql));
+    }
+
+    private const string BothErrors = """
+        [{"type": "Business", "code": 62902, "message": "o pós falhou", "source": "Application"},
+         {"type": "Infrastructure", "code": 50205, "message": "o pós-processamento crítico falhou e a transação foi desfeita", "source": "Engine"}]
+        """;
+
+    private static async Task FailCompletedAsync(NpgsqlConnection connection)
+    {
+        await using var command = new NpgsqlCommand("""
+            CALL bks.spx_idempotency(
+                p_tenant_id => 'acme', p_channel => 'wallet', p_idempotency_key => 'k-1',
+                p_transaction_code => 'note', p_action => 24::smallint, p_status => 3::smallint,
+                p_error => @error, p_rows => NULL, p_fail_completed => true)
+            """, connection);
+        command.Parameters.AddWithValue("error", NpgsqlDbType.Jsonb, BothErrors);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    [Fact]
     public async Task SpxIdempotency_ThrowsOnConclusionOfAbsentKey_AndWritesNothing()
     {
         await using var connection = await _kit.CreateInstalledDatabaseAsync();

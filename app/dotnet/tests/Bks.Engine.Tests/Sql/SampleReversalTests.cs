@@ -34,6 +34,25 @@ public sealed class SampleReversalTests(PostgreSqlFixture fixture)
         Assert.Equal($"P|t|{original}", await RowAsync(connection, reversal, "reversal_of"));
     }
 
+    [Fact]
+    public async Task CancelOfTheConfirmedReversal_UndoesTheMarkOnTheOriginal()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync(withSamples: true);
+        var original = await SampleNoteTests.ConfirmedNoteAsync(connection, "k-1");
+        await WriteKeyAsync(connection, "k-2", 1);
+        var context = ContextOf(original);
+        var executed = await SptAsync(connection, Reversal, ExecuteRegister, "k-2", "{}", context: context);
+        var reversal = (long)executed["p_transaction_id"]!;
+        Assert.Equal(0, (await SptAsync(connection, Reversal, ConfirmRegister, "k-2", "{}", reversal, context))["p_status"]);
+
+        var cancelled = await SptAsync(connection, Reversal, CancelRegister, "k-2", SptConfirmedCancelTests.Errors, reversal, context,
+            expectedStatus: "Confirmed", targetStatus: "Reversed");
+
+        Assert.Equal(0, cancelled["p_status"]);
+        Assert.Equal("C|f|", await RowAsync(connection, original, "reversal_transaction_id"));
+        Assert.Equal($"C|t|{original}", await RowAsync(connection, reversal, "reversal_of"));
+    }
+
     [Theory]
     [InlineData(""", "error": {"type": "Business", "code": 62905, "message": "m", "source": "s"}""", 62905)]
     [InlineData("", 60999)]

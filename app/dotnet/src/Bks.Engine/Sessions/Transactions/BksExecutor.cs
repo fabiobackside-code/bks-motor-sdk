@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Bks.Engine.Internal.Pipeline;
@@ -17,5 +18,8 @@ public abstract class BksExecutor<TEnvelope, TOut>
 
     internal abstract Task<BksResult<TOut>> RunAsync(TEnvelope envelope, BksActionMessage input, ActionGateway gateway, CancellationToken ct);
 
-    internal abstract Task<BksResult<TOut>> DecideAsync(TEnvelope envelope, TOut executed, ActionGateway gateway, CancellationToken ct);
+    internal abstract Task<BksResult<TOut>> DecideAsync(
+        TEnvelope envelope, TOut executed, BksAction decision, BksError cause, ActionGateway gateway, CancellationToken ct);
+
+    internal abstract Task<BksResult<TOut>> UndoAsync(TEnvelope envelope, IReadOnlyList<BksError> errors, ActionGateway gateway, CancellationToken ct);
 }

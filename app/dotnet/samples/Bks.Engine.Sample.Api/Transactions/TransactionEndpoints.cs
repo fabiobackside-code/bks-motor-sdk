@@ -46,6 +46,11 @@ public static class TransactionEndpoints
             RunAsync(request, channel, sessions, loggers, ct, session =>
                 session.ExecutePendingAsync<TIn, TOut>(code, input, RequestHeaders.Optional(request, KeyHeader), ct)));
 
+    /// <summary>Mapeia <c>POST {route}</c> que avalia a transação até a regra, sem gravar: <c>200</c> com verdadeiro ou a recusa.</summary>
+    public static RouteHandlerBuilder MapEvaluation<TIn>(this RouteGroupBuilder group, string route, string channel, string code) =>
+        group.MapPost(route, (TIn input, HttpRequest request, IBksSessionFactory sessions, ILoggerFactory loggers, CancellationToken ct) =>
+            RunAsync(request, channel, sessions, loggers, ct, session => session.EvaluateAsync(code, input, ct)));
+
     /// <summary>Mapeia <c>POST {route}</c> com <c>{id}</c>, o NSU da pendente, que a confirma ou cancela.</summary>
     public static RouteHandlerBuilder MapDecision<TOut>(
         this RouteGroupBuilder group, string route, string channel, string code, Decision decision) =>

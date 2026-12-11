@@ -117,6 +117,7 @@ public sealed class SampleApiRefusalTests(PostgreSqlFixture fixture)
     private ServiceProvider Engine(NpgsqlConnection database)
     {
         var services = new ServiceCollection();
+        services.AddLogging();
         services.AddBksEngine(new BksEngineOptions
         {
             TenantId = SampleApiSqlTests.SampleTenant,

@@ -207,7 +207,7 @@ internal static class RecoveryRules
     public static BksStatus StatusOf(RecordedTransaction line, IReadOnlyList<KeyStep> trail) => (line.Confirmed, line.Reversed) switch
     {
         (false, false) => trail.Count > 0 && FailedCancel(trail[^1]) ? BksStatus.CompensationFailed : BksStatus.Executed,
-        (true, false) => BksStatus.Confirmed,
+        (true, false) => trail.Count > 0 && FailedCancel(trail[^1]) ? BksStatus.CompensationFailed : BksStatus.Confirmed,
         (false, true) => BksStatus.Cancelled,
         _ => BksStatus.Reversed,
     };

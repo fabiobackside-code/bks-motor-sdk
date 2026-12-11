@@ -40,6 +40,19 @@ BEGIN
         RAISE EXCEPTION 'bks verify: falta user_id ou device_id em bks.idempotency';
     END IF;
 
+    FOR v_name, v_kind IN
+        SELECT * FROM (VALUES
+            ('spx_log_transaction', 'p_expected_status'),
+            ('spx_idempotency', 'p_fail_completed')
+        ) AS expected (routine, parameter)
+    LOOP
+        IF NOT EXISTS (
+            SELECT 1 FROM pg_proc AS p
+            WHERE p.pronamespace = 'bks'::regnamespace AND p.proname = v_name AND v_kind = ANY (p.proargnames)) THEN
+            RAISE EXCEPTION 'bks verify: falta o parâmetro % em bks.%', v_kind, v_name;
+        END IF;
+    END LOOP;
+
     IF NOT EXISTS (SELECT 1 FROM bks.schema_version WHERE version = '1.0.0') THEN
         RAISE EXCEPTION 'bks verify: falta a versão 1.0.0 em bks.schema_version';
     END IF;

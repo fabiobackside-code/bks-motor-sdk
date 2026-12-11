@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using Bks.Engine.Extensibility;
 using Bks.Engine.Internal.Contract;
@@ -10,10 +12,10 @@ namespace Bks.Engine.Internal.Pipeline;
 /// <summary>A resposta da chamada anterior, montada do que a chave guardou.</summary>
 internal static class KeyReplay
 {
-    /// <summary>O sucesso desserializado no <c>TOut</c>, ou o erro gravado, com o <c>TransactionSeqLogId</c> da chave.</summary>
+    /// <summary>O sucesso desserializado no <c>TOut</c>, ou os erros gravados, com o <c>TransactionSeqLogId</c> da chave.</summary>
     public static BksResult<TOut> Of<TOut>(KeyOutcome found)
     {
-        var result = found.Error is null ? ValueOf<TOut>(found.RawData) : BksResult<TOut>.Failure(ErrorOf(found.Error));
+        var result = found.Error is null ? ValueOf<TOut>(found.RawData) : BksResult<TOut>.Failure(ErrorsOf(found.Error));
         return result with { TransactionSeqLogId = found.TransactionSeqLogId };
     }
 
@@ -34,6 +36,22 @@ internal static class KeyReplay
         catch (JsonException)
         {
             return BksResult<TOut>.Failure(TransactionErrors.ReplyOutOfContract("dados brutos da chave fora do tipo da saída"));
+        }
+    }
+
+    /// <summary>Os erros gravados, na ordem: a lista inteira, ou o erro único que a chave guardou.</summary>
+    public static IReadOnlyList<BksError> ErrorsOf(string error)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(error);
+            return document.RootElement.ValueKind == JsonValueKind.Array
+                ? [.. document.RootElement.EnumerateArray().Select(item => ErrorOf(item.GetRawText()))]
+                : [ErrorOf(error)];
+        }
+        catch (JsonException)
+        {
+            return [TransactionErrors.ReplyOutOfContract("erro da chave ilegível")];
         }
     }
 

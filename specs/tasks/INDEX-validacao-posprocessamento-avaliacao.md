@@ -6,7 +6,7 @@ relacionada: [ADR-004, ADR-024, ADR-026, ADR-029, ADR-030, ADR-039, ADR-042, ADR
 **Feature:** `specs/features/FEAT-validacao-posprocessamento-avaliacao.md`, regras 1 a 53
 **Test Spec:** `specs/tests/TEST-validacao-posprocessamento-avaliacao.md`, cenários 1 a 31 e bordas `B1` a `B7`
 **TASKs:** 144 a 159
-**Status:** Em execução: TASK-144 concluída em 2026-12-10, com `total: 895 · falhou: 0`. Aprovado em 2026-12-10
+**Status:** Concluído em 2026-12-11: TASK-144 concluída em 2026-12-10, com `total: 895 · falhou: 0`; TASK-145 concluída em 2026-12-11, com os 15 vermelhos previstos; TASK-146 concluída em 2026-12-11, com `total: 909 · falhou: 0`; TASK-147 concluída em 2026-12-11, com os 20 vermelhos previstos; TASK-148 concluída em 2026-12-11, com `total: 933 · falhou: 0`; TASK-149 concluída em 2026-12-11, com os 5 vermelhos previstos; TASK-150 concluída em 2026-12-11, com `total: 938 · falhou: 0`; TASK-151 concluída em 2026-12-11, com os 14 vermelhos previstos; TASK-152 concluída em 2026-12-11, com `total: 953 · falhou: 0`; TASK-153 concluída em 2026-12-11, com os 10 vermelhos previstos; TASK-154 concluída em 2026-12-11, com `total: 964 · falhou: 0`; TASK-155 concluída em 2026-12-11, com os 15 vermelhos previstos; TASK-156 concluída em 2026-12-11, com `total: 981 · falhou: 0`; TASK-157 concluída em 2026-12-11, com `total: 986 · falhou: 0`; TASK-158 concluída em 2026-12-11, com `total: 986 · falhou: 0` e a guarda de escrita sem achado; TASK-159 concluída em 2026-12-11, com os 31 critérios implementados. Aprovado em 2026-12-10
 
 ---
 

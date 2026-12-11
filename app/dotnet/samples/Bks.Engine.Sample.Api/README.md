@@ -4,19 +4,22 @@ API de exemplo do motor `Bks.Engine`, só para teste manual da superfície públ
 e não vai para produção.
 
 Ela mostra o motor em três domínios, cada um num grupo de rotas com o seu canal, e duas transações por
-domínio, mais o pagamento e o estorno da carteira. Cada transação é um `POST` com a entrada no corpo:
+domínio, mais o pagamento, o pagamento com recibo e o estorno da carteira. Cada transação é um `POST` com a entrada no corpo:
 
 | Rota | Código | O que faz |
 |---|---|---|
 | `POST /wallet/password/validate` | `WALLET.PASSWORD.VALIDATE` | compara a senha com o hash da conta e devolve `valid` |
 | `POST /wallet/balance` | `WALLET.BALANCE.GET` | devolve o saldo da conta |
 | `POST /wallet/payments` | `WALLET.PAYMENT` | executa o pagamento pendente: reserva o valor e devolve o `transaction_id` |
+| `POST /wallet/payments/evaluate` | `WALLET.PAYMENT` | avalia o pagamento até a regra, sem chave e sem gravar: `true` ou a recusa |
 | `POST /wallet/payments/{id}/confirm` | `WALLET.PAYMENT` | confirma a pendente `{id}`: debita a reserva |
 | `POST /wallet/payments/{id}/cancel` | `WALLET.PAYMENT` | cancela a pendente `{id}`: libera a reserva |
 | `POST /wallet/payments/{id}/reverse` | `WALLET.PAYMENT.REVERSAL` | estorna o pagamento confirmado `{id}`: devolve o valor ao saldo |
 | `GET /wallet/payments/{id}` | `WALLET.PAYMENT` | recupera o estado da transação `{id}`, sem gravar nada |
 | `GET /wallet/payments/by-key` | `WALLET.PAYMENT` | recupera o estado pela `Idempotency-Key` |
 | `POST /wallet/payments/close` | `WALLET.PAYMENT` | encerra a execução de desfecho desconhecido da `Idempotency-Key` |
+| `POST /wallet/receipt-payments` | `WALLET.PAYMENT.RECEIPT` | paga de uma vez e emite o recibo; a falha do recibo desfaz o pagamento |
+| `GET /wallet/receipt-payments/by-key` | `WALLET.PAYMENT.RECEIPT` | recupera o estado do pagamento com recibo pela `Idempotency-Key` |
 | `POST /gym/students` | `GYM.STUDENT.CREATE` | cadastra o aluno, com a regra da idade no `ApplyRuleAsync` |
 | `POST /gym/workout` | `GYM.WORKOUT.GET` | devolve o treino do dia da semana |
 | `POST /clinic/doctors` | `CLINIC.DOCTOR.CREATE` | cadastra o médico, com a regra do registro repetido na `spt` |
@@ -57,6 +60,7 @@ Cada linha do catálogo declara três colunas, e o motor age por elas:
 | `WALLET.PASSWORD.VALIDATE` | `false` | `false` | `false` |
 | `WALLET.BALANCE.GET` | `false` | `false` | `false` |
 | `WALLET.PAYMENT` | `true` | `true` | `false` |
+| `WALLET.PAYMENT.RECEIPT` | `true` | `true` | `false` |
 | `WALLET.PAYMENT.REVERSAL` | `true` | `true` | `false` |
 | `GYM.STUDENT.CREATE` | `true` | `true` | `false` |
 | `GYM.WORKOUT.GET` | `false` | `false` | `false` |
@@ -94,7 +98,7 @@ scripts de `sql/` desta pasta, na ordem do prefixo numérico:
 | `100` a `140` | o schema `wallet`, as contas com a reserva, os pagamentos e as quatro `spt` da carteira |
 | `200` a `220` | o schema `gym`, os alunos, os treinos e as duas `spt` da academia |
 | `300` a `320` | o schema `clinic`, os médicos, as consultas e as duas `spt` da clínica |
-| `800-catalog.sql` | as oito linhas do catálogo |
+| `800-catalog.sql` | as nove linhas do catálogo |
 | `900-seed.sql` | a carga das consultas, no tenant `demo` |
 
 Com o `psql`, a partir de `app/dotnet/samples/Bks.Engine.Sample.Api/`:
@@ -160,7 +164,8 @@ primeira resposta.
 
 O pagamento é a transação em duas fases do exemplo. A `spt` `wallet.spt_payment` reserva o valor no
 `Execute`, sem mexer no saldo; o `Confirm` debita a reserva; o `Cancel` a libera. A conta sem saldo livre
-recusa com `62104`, e o valor que não é positivo, com `62103`.
+recusa com `62104`. O valor que não é positivo nem chega à `spt`: a validação do pagamento o recusa antes
+com `62106`, e o `62103` da `spt` fica como a segunda barreira.
 
 O fluxo do `.http`:
 
@@ -239,3 +244,41 @@ O fluxo do `.http`:
 Toda `spt` da carteira, da academia e da clínica que grava segue o template do motor. Isso inclui a recusa
 `60708` quando a etapa 1 do `Execute` não insere. Com a chave já encerrada, uma `spt` atrasada não commita
 nada.
+
+## A validação, o pós-processamento e a avaliação
+
+O `WALLET.PAYMENT` declara as duas etapas opcionais no registro, além do executor:
+
+- **a validação**, `PaymentValidation`, com `.Validation<PaymentValidation>()`. Ela olha só a entrada e
+  recusa o valor que não é positivo com `62106`, antes da chave de idempotência e da `spt`. A recusa não
+  grava log nem chave, e a mesma chave pode ser reenviada com o valor certo;
+- **o pós-processamento não crítico**, `PaymentNotification`, com `.PostProcessing<PaymentNotification>(critical: false)`.
+  Ele roda depois do executor, fora da resposta, num escopo próprio de injeção de dependência, e registra
+  a notificação no log da API com o NSU e o desfecho. A conta e o valor não vão ao log. A falha dele não
+  muda a resposta.
+
+`POST /wallet/payments/evaluate` chama a avaliação, `EvaluateAsync`: o motor percorre a validação, o
+`Validate` da `spt` e a regra, e para aí. Não exige `Idempotency-Key`, não grava log e devolve `true` ou a
+coleção de erros.
+
+O `WALLET.PAYMENT.RECEIPT` é o código de demonstração do pós-processamento crítico. Ele usa a mesma
+`wallet.spt_payment`, mas executa de uma vez, reservando no `Execute` e debitando no `Confirm`, e declara
+`.PostProcessing<PaymentReceipt>(critical: true)`, além de uma validação igual à do pagamento,
+`ReceiptPaymentValidation`, que recusa o valor não positivo com `62106` antes do banco. O crítico segura a resposta: o `PaymentReceipt` emite o
+recibo e, quando a entrada traz `"fail_receipt": true`, recusa com `62107`. Aí o motor desfaz o pagamento
+sozinho, chamando o `Cancel` da `spt` sobre a confirmada, e responde com o erro do recibo seguido do
+`50205`, o do pós-processamento crítico que falhou. O saldo volta ao que era. O `fail_receipt` vai à `spt`
+com o resto da entrada, que só lê a conta e o valor.
+
+O fluxo do `.http`:
+
+1. a avaliação de valor zero recusa com `62106`; a de 100,00 devolve `true`; nenhuma das duas grava;
+2. o pagamento de valor negativo recusa com `62106`, da validação, sem chegar ao banco;
+3. o pagamento com recibo e `fail_receipt` recusa com `62107` e `50205`, e o pagamento é desfeito;
+4. a recuperação pela chave `rec-001` traz `Reversed`, sem `reversal_of` nem `reversal_transaction_id`: a
+   desfeita não é um estorno, é o mesmo NSU voltado atrás;
+5. o reenvio da mesma chave devolve os mesmos dois erros, sem pagar de novo;
+6. o pagamento com recibo que sai debita 40,00 de uma vez.
+
+Os erros da carteira dados pela aplicação seguem a faixa do domínio: `62106` da validação e `62107` do
+recibo.

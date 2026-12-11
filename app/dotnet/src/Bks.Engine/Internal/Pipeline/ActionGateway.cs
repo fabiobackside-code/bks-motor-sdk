@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Bks.Engine.Internal.Contract;
@@ -15,6 +18,7 @@ internal sealed class ActionGateway(
     BksTransactionContext context, CatalogEntry row, ISptRunner runner, MessageContract contract, IdempotencyStep? keys = null)
 {
     private bool _confirmed;
+    private bool _cancelled;
 
     /// <summary>Verdadeiro quando a regra mora na <c>spt</c> e a base não chama o <c>ApplyRuleAsync</c>.</summary>
     public bool RuleInSpt => row.RuleInSpt;
@@ -28,6 +32,9 @@ internal sealed class ActionGateway(
     /// <summary>Verdadeiro no modo pendente: o executor para depois do <c>Execute</c>.</summary>
     public bool StopsAfterExecute => context.Mode == BksExecutionMode.Pending;
 
+    /// <summary>Verdadeiro no modo de avaliação: o executor para depois da regra.</summary>
+    public bool StopsAfterRule => context.Mode == BksExecutionMode.Evaluate;
+
     /// <summary>A action da decisão: <c>Confirm</c> no modo de confirmar, <c>Cancel</c> nos demais.</summary>
     public BksAction Decision => context.Mode == BksExecutionMode.ConfirmPending ? BksAction.Confirm : BksAction.Cancel;
 
@@ -37,11 +44,12 @@ internal sealed class ActionGateway(
     /// <summary>A causa do <c>Cancel</c> quando a chamada é cancelada entre o <c>Execute</c> e o <c>Confirm</c>.</summary>
     public BksError CancellationCause { get; } = TransactionErrors.CallCancelled();
 
-    /// <summary>Verdadeiro quando a falha pede o <c>Cancel</c>: depois do <c>Execute</c> commitado, sem tempo esgotado.</summary>
+    /// <summary>Verdadeiro quando há o que desfazer: o <c>Execute</c> commitou e nenhum <c>Cancel</c> respondeu com sucesso.</summary>
+    public bool CanUndo => ExecutedTransactionId is not null && !_cancelled;
+
+    /// <summary>Verdadeiro quando a falha pede o <c>Cancel</c>: depois do <c>Execute</c> commitado, antes de a <c>spt</c> confirmar, sem tempo esgotado.</summary>
     public bool ShouldCompensate(BksError? cause) =>
-        ExecutedTransactionId is not null
-        && cause?.Code != BksErrorCodes.SptTimeout
-        && !(_confirmed && (cause is null || cause.Code == BksErrorCodes.OutputViolatesOutputSchema));
+        ExecutedTransactionId is not null && cause?.Code != BksErrorCodes.SptTimeout && !_confirmed;
 
     /// <summary>Chama o <c>Cancel</c> do executor quando a falha pede, com token vivo, e devolve a falha, mais o <c>50204</c> se ele falhar.</summary>
     public async Task<BksResult<TOut>> CompensateAsync<TEnvelope, TValidation, TOut>(
@@ -54,26 +62,60 @@ internal sealed class ActionGateway(
             return failure;
         }
 
+        return await CancelledAsync(executor, envelope, cause, envelope.ToCancelMessage(cause), ct).ConfigureAwait(false)
+            ? failure
+            : BksResult<TOut>.Failure([.. failure.Errors, TransactionErrors.CompensationFailed()]);
+    }
+
+    /// <summary>Desfaz pelo <c>Cancel</c> do executor, com a última da coleção como causa e a coleção inteira na mensagem; devolve a coleção, mais o <c>50204</c> se o desfazer falhar.</summary>
+    public async Task<BksResult<TOut>> UndoAsync<TEnvelope, TValidation, TOut>(
+        BksTransactionalExecutor<TEnvelope, TValidation, TOut> executor, TEnvelope envelope, IReadOnlyList<BksError> errors, CancellationToken ct)
+        where TEnvelope : BksTransactionEnvelope<TOut>
+    {
+        var cause = errors[^1];
+        var message = UndoMessage(envelope.ToCancelMessage(cause), errors);
+        return await CancelledAsync(executor, envelope, cause, message, ct).ConfigureAwait(false)
+            ? BksResult<TOut>.Failure(errors)
+            : BksResult<TOut>.Failure([.. errors, TransactionErrors.CompensationFailed()]);
+    }
+
+    private async Task<bool> CancelledAsync<TEnvelope, TValidation, TOut>(
+        BksTransactionalExecutor<TEnvelope, TValidation, TOut> executor, TEnvelope envelope, BksError cause, BksActionMessage message, CancellationToken ct)
+        where TEnvelope : BksTransactionEnvelope<TOut>
+    {
         var live = ct.IsCancellationRequested ? CancellationToken.None : ct;
         BksResult<TOut> cancelled;
         try
         {
-            var call = Bind<TOut>(BksAction.Cancel, envelope.ToCancelMessage(cause));
-            cancelled = call.Checked(await executor.CancelThroughAsync(envelope, cause, call.Call, live).ConfigureAwait(false));
+            var call = Bind<TOut>(BksAction.Cancel, message);
+            cancelled = await call.SettleAsync(executor.CancelThroughAsync(envelope, cause, call.Call, live)).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             cancelled = BksResult<TOut>.Failure(TransactionErrors.CompensationFailed());
         }
 
-        if (cancelled.IsSuccess)
+        if (!cancelled.IsSuccess)
         {
-            return failure;
+            await RecordFailedCancelAsync(live).ConfigureAwait(false);
         }
 
-        await RecordFailedCancelAsync(live).ConfigureAwait(false);
-        return BksResult<TOut>.Failure([.. failure.Errors, TransactionErrors.CompensationFailed()]);
+        return cancelled.IsSuccess;
     }
+
+    private static BksActionMessage UndoMessage(BksActionMessage cancel, IReadOnlyList<BksError> errors)
+    {
+        if (JsonNode.Parse(cancel.ToJson()) is not JsonObject body || !body.ContainsKey("error"))
+        {
+            return cancel;
+        }
+
+        body["error"] = new JsonArray([.. errors.Select(ErrorNode)]);
+        return BksActionMessage.Of(body);
+    }
+
+    private static JsonNode? ErrorNode(BksError error) => JsonSerializer.SerializeToNode(
+        new { Type = error.Type.ToString(), error.Code, error.Message, error.Source, Origin = error.Origin.ToString() }, EngineJson.Web);
 
     private Task RecordFailedCancelAsync(CancellationToken ct) =>
         keys is null || !row.UsesIdempotency || string.IsNullOrWhiteSpace(context.IdempotencyKey)
@@ -84,6 +126,7 @@ internal sealed class ActionGateway(
     public ActionCall<T> Bind<T>(BksAction action, BksActionMessage message)
     {
         var guard = new CallGuard();
+        var reply = new CallReply<T>();
         return new ActionCall<T>(action, guard, async ct =>
         {
             if (!guard.TryEnter())
@@ -91,7 +134,7 @@ internal sealed class ActionGateway(
                 return BksResult<T>.Failure(TransactionErrors.SecondCall(action));
             }
 
-            var shape = ActionMask.Compose(action, row, context.ReversalOf);
+            var shape = ActionMask.Compose(action, row, context.ReversalOf, _confirmed ? BksAction.Confirm : default);
             if (!shape.IsSuccess)
             {
                 return BksResult<T>.Failure(shape.Errors);
@@ -105,8 +148,9 @@ internal sealed class ActionGateway(
                 TransactionTelemetry.MarkFailure(activity);
             }
 
+            reply.Value = replied;
             return replied;
-        });
+        }, reply);
     }
 
     private async Task<BksResult<T>> TranslateReplyAsync<T>(BksAction action, SptOutcome outcome, CancellationToken ct)
@@ -141,6 +185,7 @@ internal sealed class ActionGateway(
         }
 
         _confirmed |= action == BksAction.Confirm;
+        _cancelled |= action == BksAction.Cancel;
     }
 
     private Task<IReadOnlyList<BksError>> OutputViolationsAsync(BksAction action, SptOutcome outcome, CancellationToken ct) =>

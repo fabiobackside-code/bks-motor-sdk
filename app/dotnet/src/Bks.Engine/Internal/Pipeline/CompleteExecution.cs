@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
@@ -15,7 +16,7 @@ using Bks.Engine.Sessions.Transactions;
 
 namespace Bks.Engine.Internal.Pipeline;
 
-/// <summary>O núcleo dos modos completo e pendente: registro, uso concorrente, autorização, catálogo, chave, contexto, contrato, <c>[20]</c> e <c>[40]</c>.</summary>
+/// <summary>O núcleo dos modos completo, pendente, de estorno e de avaliação: registro, uso concorrente, autorização, catálogo, contexto, contrato, <c>[10]</c>, <c>[20]</c> e <c>[40]</c>.</summary>
 internal sealed class CompleteExecution(
     BksEngineOptions options,
     TransactionRegistry registry,
@@ -84,7 +85,7 @@ internal sealed class CompleteExecution(
         }
 
         return mark.TryEnter()
-            ? BksResult<Admission<TIn, TOut>>.Success(new Admission<TIn, TOut>(registration.ExecutorType, binding, registration.ReversesCode))
+            ? BksResult<Admission<TIn, TOut>>.Success(new Admission<TIn, TOut>(registration.ExecutorType, binding, registration.ReversesCode, registration.Steps))
             : BksResult<Admission<TIn, TOut>>.Failure(TransactionErrors.ConcurrentUse());
     }
 
@@ -108,14 +109,24 @@ internal sealed class CompleteExecution(
         var context = ContextOf(request, row.Value!);
         var envelope = admission.Binding.CreateEnvelope(new BksEnvelopeSeed(context, request.Code), request.Input);
         var input = envelope.ToInputMessage();
-        var violations = await contract.CheckAsync(row.Value!, input, ct).ConfigureAwait(false);
+        var violations = await CheckInputAsync(request, admission.Steps, row.Value!, input, ct).ConfigureAwait(false);
         if (violations.Count > 0)
         {
             return BksResult<Prepared<TIn, TOut>>.Failure(violations);
         }
 
-        var answer = row.Value!.UsesIdempotency ? await ports.Keys.ClaimAsync<TOut>(context, ct).ConfigureAwait(false) : null;
+        var claims = row.Value!.UsesIdempotency && request.Mode != BksExecutionMode.Evaluate;
+        var answer = claims ? await ports.Keys.ClaimAsync<TOut>(context, ct).ConfigureAwait(false) : null;
         return BksResult<Prepared<TIn, TOut>>.Success(new Prepared<TIn, TOut>(admission, context, row.Value, envelope, input, answer));
+    }
+
+    private async Task<IReadOnlyList<BksError>> CheckInputAsync<TIn>(
+        ExecutionRequest<TIn> request, TransactionSteps steps, CatalogEntry row, BksActionMessage input, CancellationToken ct)
+    {
+        var violations = await contract.CheckAsync(row, input, ct).ConfigureAwait(false);
+        return violations.Count > 0
+            ? violations
+            : await InputValidation.RunAsync(ports, steps.ValidationType, request, ct).ConfigureAwait(false);
     }
 
     /// <summary>Autoriza a máscara do modo e lê a linha ativa do catálogo, com as recusas do modo.</summary>
@@ -151,12 +162,13 @@ internal sealed class CompleteExecution(
     {
         BksExecutionMode.ConfirmPending => BksAction.Confirm,
         BksExecutionMode.CancelPending => BksAction.Cancel,
+        BksExecutionMode.Evaluate => BksAction.Validate,
         _ => CompleteMask,
     };
 
     private static BksResult<CatalogEntry> Admitted<TIn>(ExecutionRequest<TIn> request, CatalogEntry row)
     {
-        if (request.Mode != BksExecutionMode.Complete && !row.WritesLog)
+        if (request.Mode is not (BksExecutionMode.Complete or BksExecutionMode.Evaluate) && !row.WritesLog)
         {
             return BksResult<CatalogEntry>.Failure(TransactionErrors.OperationRequiresLog(request.Code));
         }
@@ -174,7 +186,8 @@ internal sealed class CompleteExecution(
         var gateway = new ActionGateway(context, row, ports.Runner, contract, ports.Keys);
         var executor = ports.ExecutorOf(prepared.Admission.ExecutorType);
         var result = await prepared.Admission.Binding.RunAsync(executor, prepared.Envelope, prepared.Input, gateway, ct).ConfigureAwait(false);
-        if (!result.IsSuccess && row.UsesIdempotency && gateway.ExecutedTransactionId is null && !IsTimeout(result))
+        var keyed = row.UsesIdempotency && context.Mode != BksExecutionMode.Evaluate;
+        if (!result.IsSuccess && keyed && gateway.ExecutedTransactionId is null && !IsTimeout(result))
         {
             await ports.Keys.FailAsync(context, result.Errors[0], ct).ConfigureAwait(false);
         }
@@ -184,7 +197,13 @@ internal sealed class CompleteExecution(
             await ports.Keys.AwaitDecisionAsync(context, pending, gateway.ExecutedOutput, ct).ConfigureAwait(false);
         }
 
-        return step.Close(row.WritesLog && gateway.ExecutedTransactionId is { } id ? result with { TransactionSeqLogId = id } : result);
+        var outcome = step.Close(row.WritesLog && gateway.ExecutedTransactionId is { } id ? result with { TransactionSeqLogId = id } : result);
+        step.Dispose();
+        return context.Mode == BksExecutionMode.Evaluate
+            ? outcome
+            : await PostProcessing.RunAsync(
+                ports, prepared.Admission.Steps, new PostTarget<TOut>(prepared.Admission.Binding, executor, prepared.Envelope, gateway), outcome, ct)
+                .ConfigureAwait(false);
     }
 
     // Tempo esgotado deixa o desfecho em aberto: a chave fica em 1 para a apuração.
@@ -230,7 +249,7 @@ internal sealed class CompleteExecution(
     private BksError Reportable() =>
         new(BksErrorType.Business, BksErrorOrigin.Engine, options.DefaultFailureCode, options.DefaultFailureMessage);
 
-    private sealed record Admission<TIn, TOut>(Type ExecutorType, ITransactionBinding<TIn, TOut> Binding, string? Reverses);
+    private sealed record Admission<TIn, TOut>(Type ExecutorType, ITransactionBinding<TIn, TOut> Binding, string? Reverses, TransactionSteps Steps);
 
     private sealed record Prepared<TIn, TOut>(
         Admission<TIn, TOut> Admission,

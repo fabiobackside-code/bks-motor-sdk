@@ -54,7 +54,7 @@ internal sealed class DecisionExecution(CompleteExecution core, ITransactionLogR
         }
 
         return core.Mark.TryEnter()
-            ? BksResult<Admission<TOut>>.Success(new Admission<TOut>(registration.ExecutorType, binding))
+            ? BksResult<Admission<TOut>>.Success(new Admission<TOut>(registration.ExecutorType, binding, registration.Steps))
             : BksResult<Admission<TOut>>.Failure(TransactionErrors.ConcurrentUse());
     }
 
@@ -105,11 +105,15 @@ internal sealed class DecisionExecution(CompleteExecution core, ITransactionLogR
         var gateway = new ActionGateway(context, row, core.Ports.Runner, core.Contract);
         gateway.Resume(pending.TransactionSeqLogId);
         var executor = core.Ports.ExecutorOf(admission.ExecutorType);
-        var result = await admission.Binding.DecideAsync(executor, envelope, executed.Value!, gateway, ct).ConfigureAwait(false);
-        return step.Close(result with { TransactionSeqLogId = pending.TransactionSeqLogId });
+        var result = await admission.Binding.DecideAsync(
+            executor, envelope, executed.Value!, gateway.Decision, TransactionErrors.CancelledByDecision(), gateway, ct).ConfigureAwait(false);
+        var outcome = step.Close(result with { TransactionSeqLogId = pending.TransactionSeqLogId });
+        step.Dispose();
+        var target = new PostTarget<TOut>(admission.Binding, executor, envelope, gateway);
+        return await PostProcessing.RunAsync(core.Ports, admission.Steps, target, outcome, ct).ConfigureAwait(false);
     }
 
-    private sealed record Admission<TOut>(Type ExecutorType, IDecisionBinding<TOut> Binding);
+    private sealed record Admission<TOut>(Type ExecutorType, IDecisionBinding<TOut> Binding, TransactionSteps Steps);
 
     private sealed record Decided(BksTransactionContext Context, CatalogEntry Row, RecordedTransaction Pending);
 }

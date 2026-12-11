@@ -131,6 +131,22 @@ public sealed class SampleNoteTests(PostgreSqlFixture fixture)
             "SELECT (error ->> 'code')::int FROM bks.idempotency WHERE idempotency_key = 'k-46'"));
     }
 
+    [Fact]
+    public async Task CancelOfTheConfirmed_RemovesTheNote_MarksTheConfirmedRow_AndFailsTheKey()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync(withSamples: true);
+        var id = await ConfirmedNoteAsync(connection, "c-10");
+
+        var cancelled = await SptAsync(connection, Note, CancelRegister, "c-10", SptConfirmedCancelTests.Errors, id,
+            expectedStatus: "Confirmed", targetStatus: "Reversed");
+
+        Assert.Equal(0, cancelled["p_status"]);
+        Assert.Equal(0L, await SqlTestKit.ScalarAsync<long>(connection, $"SELECT count(*) FROM bks_sample.note WHERE transaction_id = {id}"));
+        Assert.True(await SqlTestKit.ScalarAsync<bool>(connection,
+            $"SELECT status = 'C' AND reversed_at IS NOT NULL FROM bks.business_log WHERE transaction_id = {id}"));
+        Assert.Equal(3, await KeyStatusAsync(connection, "c-10"));
+    }
+
     /// <summary>Uma nota executada com a chave no estado 1, ainda não confirmada.</summary>
     public static async Task<long> ExecutedNoteAsync(NpgsqlConnection connection, string key)
     {

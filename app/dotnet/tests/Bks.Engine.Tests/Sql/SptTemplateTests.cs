@@ -123,6 +123,34 @@ public sealed class SptTemplateTests
         Assert.Equal(positions.OrderBy(position => position), positions);
     }
 
+    public static TheoryData<string> Decided => new()
+    {
+        "templates/spt_template.sql",
+        "samples/910-spt_sample_note.sql",
+        "samples/920-spt_sample_note_reversal.sql",
+    };
+
+    [Theory]
+    [MemberData(nameof(Decided))]
+    public void Spt_PassesTheExpectedStatus_ToStageOne_AndBranchesTheCancelOnIt(string script)
+    {
+        AssertExpectedStatusBranch(ReadScript(script));
+    }
+
+    [Fact]
+    public void SamplePayment_PassesTheExpectedStatus_ToStageOne_AndBranchesTheCancelOnIt()
+    {
+        AssertExpectedStatusBranch(SampleApiRefusalTests.SampleSource("sql/130-spt_payment.sql"));
+    }
+
+    private static void AssertExpectedStatusBranch(string source)
+    {
+        Assert.Matches(new Regex(@"p_expected_status\s*=>\s*p_expected_status"), Block(source, "-- [bloco] Registro, etapa 1", "-- [bloco] Execute"));
+        var cancel = Block(source, "-- [bloco] Cancel", "-- [bloco] Registro, etapa 2");
+        Assert.Matches(new Regex(@"IF\s+p_expected_status\s*=\s*'Confirmed'\s+THEN", RegexOptions.IgnoreCase), cancel);
+        Assert.Matches(new Regex(@"\bELSE\b", RegexOptions.IgnoreCase), cancel);
+    }
+
     [Theory]
     [MemberData(nameof(Conforming))]
     public void Spt_CancelPassesThePayloadError_ToTheRegisterStageTwo(string script)
@@ -317,5 +345,54 @@ public sealed class SptLateExecuteRefusalTests(PostgreSqlFixture fixture)
 
         var original = await SampleNoteTests.ConfirmedNoteAsync(connection, "k-0");
         return $$"""{"reversal_of": {{original}}}""";
+    }
+}
+
+[Collection(PostgreSqlCollection.Name)]
+public sealed class SptConfirmedCancelTests(PostgreSqlFixture fixture)
+{
+    internal const string Errors = """
+        {"error": [{"type": "Business", "code": 62902, "message": "o pós falhou", "source": "Application"},
+                   {"type": "Infrastructure", "code": 50205, "message": "o pós-processamento crítico falhou e a transação foi desfeita", "source": "Engine"}]}
+        """;
+
+    private readonly SqlTestKit _kit = new(fixture);
+
+    [Fact]
+    public async Task Template_CancelOfTheConfirmed_WithExpectedConfirmed_MarksTheRow_AndFailsTheKey()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync(withSamples: true);
+        await SqlRoutines.InstallTemplateAsync(connection);
+        await SqlRoutines.WriteKeyAsync(connection, "c-10", 1);
+        var executed = await SqlRoutines.SptAsync(connection, SqlRoutines.TemplateSpt, SqlRoutines.ExecuteRegister, "c-10", "{}");
+        var id = Assert.IsType<long>(executed["p_transaction_id"]);
+        Assert.Equal(0, (await SqlRoutines.SptAsync(connection, SqlRoutines.TemplateSpt, SqlRoutines.ConfirmRegister, "c-10", "{}", id))["p_status"]);
+
+        var cancelled = await SqlRoutines.SptAsync(
+            connection, SqlRoutines.TemplateSpt, SqlRoutines.CancelRegister, "c-10", Errors, id, expectedStatus: "Confirmed", targetStatus: "Reversed");
+
+        Assert.Equal(0, cancelled["p_status"]);
+        Assert.Equal("C|t|3", await SqlTestKit.ScalarAsync<string>(connection, $"""
+            SELECT l.status || '|' || (l.reversed_at IS NOT NULL)::text::char || '|' || i.status
+            FROM bks.business_log AS l JOIN bks.idempotency AS i ON i.idempotency_key = l.idempotency_key
+            WHERE l.transaction_id = {id}
+            """));
+    }
+
+    [Fact]
+    public async Task Template_CancelOfThePending_WithExpectedConfirmed_Refuses60701_AndChangesNothing()
+    {
+        await using var connection = await _kit.CreateInstalledDatabaseAsync(withSamples: true);
+        await SqlRoutines.InstallTemplateAsync(connection);
+        await SqlRoutines.WriteKeyAsync(connection, "c-10", 1);
+        var executed = await SqlRoutines.SptAsync(connection, SqlRoutines.TemplateSpt, SqlRoutines.ExecuteRegister, "c-10", "{}");
+        var id = Assert.IsType<long>(executed["p_transaction_id"]);
+        var before = await SqlRoutines.SnapshotAsync(connection);
+
+        var cancelled = await SqlRoutines.SptAsync(
+            connection, SqlRoutines.TemplateSpt, SqlRoutines.CancelRegister, "c-10", Errors, id, expectedStatus: "Confirmed", targetStatus: "Reversed");
+
+        SptStageOneRefusalTests.AssertRefusal(cancelled, 60701);
+        Assert.Equal(before, await SqlRoutines.SnapshotAsync(connection));
     }
 }

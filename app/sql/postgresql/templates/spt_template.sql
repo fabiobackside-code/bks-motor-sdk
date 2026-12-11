@@ -1,5 +1,6 @@
 -- Template normativo da spt: copie, renomeie para o schema do consumidor e preencha os pontos de negócio.
 -- Não faz parte da instalação e não é aplicado na base.
+-- O bloco Cancel tem dois ramos, pelo p_expected_status, e quem escreve a spt implementa os dois.
 CREATE OR REPLACE PROCEDURE spt_template(
     p_tenant_id          text,
     p_user_id            text,
@@ -74,7 +75,7 @@ BEGIN
                 p_idempotency_key => p_idempotency_key, p_user_id => p_user_id, p_device_id => p_device_id,
                 p_transaction_code => p_transaction_code, p_approver_id => p_approver_id,
                 p_reference_date => p_reference_date, p_context => p_context, p_input => p_payload,
-                p_transaction_id => p_transaction_id, p_rows => v_rows);
+                p_expected_status => p_expected_status, p_transaction_id => p_transaction_id, p_rows => v_rows);
             IF v_rows = 0 THEN
                 -- Confirm ou Cancel sem linha a decidir: outra decisão chegou antes ou a transação não está pendente.
                 -- Execute com a chave já concluída: a execução foi encerrada e a spt chegou atrasada.
@@ -109,6 +110,13 @@ BEGIN
 
         -- [bloco] Cancel
         IF v_transition = c_cancel THEN
+            IF p_expected_status = 'Confirmed' THEN
+                -- Negócio: desfaça o que o Confirm efetivou; vem do estorno automático da confirmada.
+                NULL;
+            ELSE
+                -- Ramo Executed: a pendente não tem confirmação a desfazer.
+                NULL;
+            END IF;
             -- Negócio: desfaça o que o Execute gravou.
             NULL;
         END IF;

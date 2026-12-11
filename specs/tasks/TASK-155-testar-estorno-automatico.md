@@ -12,7 +12,7 @@ relacionada: [ADR-026, ADR-030, ADR-042]
 **Método semântico alvo:** Verify — pipeline
 **Agente:** testador
 **Dependências:** TASK-154
-**Status:** Pendente
+**Status:** Concluída em 2026-12-11
 
 ---
 
@@ -42,10 +42,41 @@ Os testes novos falham por falta do comportamento; os demais seguem verdes.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 8 a 14 e 16 a 18, e as bordas `B4`, `B5` e `B6`
-- [ ] Os testes que já existiam seguem verdes, exceto o vermelho previsto e os reescritos
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 8 a 14 e 16 a 18, e as bordas `B4`, `B5` e `B6`
+- [x] Os testes que já existiam seguem verdes, exceto o vermelho previsto e os reescritos
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
+
+## Resultado
+
+Concluída na primeira tentativa. Build sem cache com `0 Aviso(s) · 0 Erro(s)`; suíte em
+`total: 981 · falhou: 15 · concluído com êxito: 966 · ignorados: 0`, os 15 vermelhos previstos, e os 964 que já
+existiam seguem verdes.
+
+- `AutomaticReversalTests`, 9 vermelhos: o crítico que falha, devolvendo erro ou lançando, deixa a linha em `C` sem
+  marca; o reenvio devolve sucesso; o `Cancel` com `Confirmed` e `Reversed` não chega à `spt`; o pendente não cancela;
+  o estorno não é desfeito; o desfazer que falha não acrescenta `50204`; o token cancelado não desfaz; o código sem
+  log não manda `Cancel`.
+- `PostProcessingDecisionTests`, 6 vermelhos: a confirmação posterior não desfaz; o cancelamento posterior devolve
+  `62902` com `50205` em vez de `60705` com `62902`; o `decision` recusa sempre com `40014`, e a confirmação, o
+  cancelamento, a segunda chamada e o decidir e falhar não acontecem.
+- Já passam, como guarda para a TASK-156, os dois casos da decisão fora do lugar que não dependem do `decision` decidir:
+  o modo completo e o executor em falha.
+- O roteiro do pós ganhou confirmar em silêncio, confirmar duas vezes, confirmar e recusar, cancelar com `62904` e
+  cancelar o token; o pós programável passou a valer para qualquer envelope com a saída da nota. O envelope e o
+  executor do estorno da nota saíram dos testes da validação para o kit.
+
+Desvios:
+
+- O pagamento do cenário 10 não tem caminho de ponta a ponta no motor; o saldo que volta já está coberto pelo teste do
+  SQL do pagamento da TASK-147. Aqui o cenário confere os estados que chegam à `spt` e a nota desfeita.
+- A borda do código sem log é teste de unidade com runner falso: toda `spt` do template recusa gravar sem log com
+  `50600`.
+- O desfazer que falha usa um executor cujo `Cancel` recusa sem chamar a `spt`, porque a `spt` de teste que recusa o
+  `Cancel` recusa também o `Confirm`.
+- O cancelamento posterior espera `60705` seguido do erro do pós, como o cenário 11. Hoje essa decisão responde com
+  sucesso, e a TASK-156 precisa montar a resposta a partir da causa do cancelamento.
+

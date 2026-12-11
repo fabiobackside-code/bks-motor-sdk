@@ -7,6 +7,191 @@
 
 ---
 
+## 2026-12-11 · A 4d concluída: a TASK-159 valida de ponta a ponta
+
+Última TASK da 4d, na primeira tentativa. Os 31 critérios de aceite estão implementados, cada um com o teste ou a
+inspeção que o prova, e a FEAT, o TEST e o índice foram marcados como concluídos. A API de exemplo subiu contra uma
+base nova, com a instalação do motor e o `sql/` do exemplo, e o `.http` rodou inteiro: a avaliação recusada e a
+aceita, o pagamento negativo recusado pela validação, o recibo que falha com o desfazer, a recuperação como
+`Reversed` sem referência e o reenvio com os dois erros. Build com `0 Aviso(s) · 0 Erro(s)`; suíte em
+`total: 986 · falhou: 0 · concluído com êxito: 986 · ignorados: 0`. Ficam com o autor o commit, o `/bks:canonize` e a
+decisão de medir o caminho do desfazer.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 968 | 439.825 | 1.541.357 | 98.972.554 | 100.954.704 | US$ 75,9003 |
+| **TOTAL** | **968** | **439.825** | **1.541.357** | **98.972.554** | **100.954.704** | **US$ 75,9003** |
+
+A sessão é a mesma das entradas de 2026-12-10 e das TASKs 145 a 158; a tabela é o acumulado dela e substitui as
+anteriores. Acumulado do processo: **1.361.186.509 tokens — US$ 1.020,4574**.
+
+## 2026-12-11 · A TASK-158: as etapas, o estorno automático e a avaliação documentados
+
+Décima quinta TASK da 4d, na primeira tentativa. O README do motor ganhou a falha depois da confirmação, as duas
+etapas com a tabela por rota, a criticidade sem padrão revista pelo consumidor, o não crítico sem garantia de término,
+o crítico e o estorno automático, a decisão da pendente pelo pós e a avaliação. O ARCHITECTURE ganhou os tipos, os
+códigos `40014` e `50205`, os spans `step.10` e `step.50`, a ordem por rota, o estorno pelo `Cancel` com o estado
+esperado e a reconclusão explícita da chave. O README do SQL ganhou os dois ramos do `Cancel` numa tabela. O caminho
+do desfazer ficou registrado com doze métodos, fora do teto, como a compensação. Build com `0 Aviso(s) · 0 Erro(s)`;
+suíte em `total: 986 · falhou: 0 · concluído com êxito: 986 · ignorados: 0`; guarda de escrita com
+`0 achado(s) em 4 arquivo(s)`. Libera a TASK-159.
+
+O consumo desta sessão está na entrada da TASK-159, que traz o acumulado dela.
+
+## 2026-12-11 · A TASK-157: a validação, o pós-processamento e a avaliação na API de exemplo
+
+Décima quarta TASK da 4d, na primeira tentativa. O `WALLET.PAYMENT` ganhou a validação, que recusa o valor não
+positivo com `62106` antes da chave e do banco, e o pós não crítico, que registra a notificação no log da API sem a
+conta nem o valor. O código de demonstração `WALLET.PAYMENT.RECEIPT` paga de uma vez pela mesma `spt` e declara o
+recibo como crítico, com a mesma validação do valor: com `fail_receipt`, recusa com `62107`, o motor desfaz o pagamento e a resposta leva também o
+`50205`. A rota de avaliação, o `.http` da 4d, a seção do README e um teste pelo motor contra o banco do exemplo
+fecham a peça. O `exclusiveMinimum` saiu do schema do pagamento, e o `fail_receipt` vai à `spt`, porque o contrato
+confere a mensagem que vai a ela. Build com `0 Aviso(s) · 0 Erro(s)`; suíte em
+`total: 986 · falhou: 0 · concluído com êxito: 986 · ignorados: 0`. Libera a TASK-158.
+
+O consumo desta sessão está na entrada da TASK-158, que traz o acumulado dela.
+
+## 2026-12-11 · A TASK-156: o estorno automático e a decisão pelo pós-processamento
+
+Décima terceira TASK da 4d, na segunda tentativa. O `Cancel` leva `Confirmed` e `Reversed` quando a `spt` já
+confirmou, e o gateway ganhou o desfazer, que divide com a compensação o mesmo trecho; a mensagem leva a coleção de
+erros, e a chave e o `info_cancel` guardam os dois. O pós crítico que falha desfaz a transação, cancela a pendente ou,
+no cancelamento posterior, só soma o erro ao `60705`. A decisão da pendente pelo pós chama a decisão posterior do
+executor, uma vez, só no crítico do pendente. A primeira tentativa esbarrou na guarda que recusa `bool` na máscara e na
+recuperação, que passou a ler `CompensationFailed` também na linha confirmada. Build com `0 Aviso(s) · 0 Erro(s)`; suíte
+em `total: 981 · falhou: 0 · concluído com êxito: 981 · ignorados: 0`, em duas rodadas. Libera a TASK-157.
+
+O consumo desta sessão está na entrada da TASK-157, que traz o acumulado dela.
+
+## 2026-12-11 · A TASK-155: os testes do estorno automático e da decisão pelo pós-processamento
+
+Décima segunda TASK da 4d, na primeira tentativa. Os testes cobrem o crítico que falha e desfaz a confirmada, o
+reenvio que devolve a mesma falha, os estados que chegam à `spt`, o pendente cancelado, o estorno desfeito que devolve
+a original a confirmada, o desfazer que falha, as decisões posteriores com pós crítico, a decisão da pendente pelo pós
+e as bordas do token cancelado e do código sem log. Esta última virou teste de unidade, porque toda `spt` do template
+recusa gravar sem log; o desfazer que falha usa um executor cujo `Cancel` recusa. Build com `0 Aviso(s) · 0 Erro(s)`;
+suíte em `total: 981 · falhou: 15 · concluído com êxito: 966 · ignorados: 0`, os 15 vermelhos previstos. Libera a
+TASK-156.
+
+O consumo desta sessão está na entrada da TASK-156, que traz o acumulado dela.
+
+## 2026-12-11 · A TASK-154: o pós-processamento crítico e não crítico
+
+Décima primeira TASK da 4d, na terceira tentativa. A etapa de pós-processamento roda no span `step.50`, ao fim do
+executor e ao fim da decisão da pendente, depois de fechar o span da etapa 40. O crítico roda na sessão: com o
+executor em falha, a resposta soma a coleção do pós; com o executor em sucesso, por ora, o pós seguido de `50205`, sem
+desfazer. O não crítico roda em segundo plano, num escopo próprio que a sessão monta e o pipeline recebe como escopo
+desacoplado; a falha fica só no span. A primeira tentativa esbarrou na guarda de pureza e na do `ConfigureAwait`; a
+segunda lia a fábrica de escopos depois do descarte da sessão. Build com `0 Aviso(s) · 0 Erro(s)`; suíte em
+`total: 964 · falhou: 0 · concluído com êxito: 964 · ignorados: 0`, em duas rodadas. Libera a TASK-155.
+
+O consumo desta sessão está na entrada da TASK-155, que traz o acumulado dela.
+
+## 2026-12-11 · A TASK-153: os testes do pós-processamento não crítico e do crítico sem desfazer
+
+Décima TASK da 4d, na primeira tentativa. O kit ganhou um pós-processamento programável, com espera de sinal,
+registro do `outcome` e do escopo, e chamada ao `decision`. Os testes cobrem o não crítico que não segura a resposta,
+o escopo próprio que sobrevive ao descarte da sessão, a falha do não crítico que fica só no span, o crítico que roda
+antes da resposta com o NSU, a falha do crítico depois do executor que falha, sem desfazer, e as bordas do pendente
+sem decisão, do reenvio e da chave em andamento. A lista de spans do kit passou a ser uma fila concorrente. Build com
+`0 Aviso(s) · 0 Erro(s)`; suíte em `total: 964 · falhou: 10 · concluído com êxito: 954 · ignorados: 0`, os 10
+vermelhos previstos. Libera a TASK-154.
+
+O consumo desta sessão está na entrada da TASK-154, que traz o acumulado dela.
+
+## 2026-12-11 · A TASK-152: a validação da entrada e a avaliação no núcleo
+
+Nona TASK da 4d, na terceira tentativa. A etapa de validação roda no span `step.10`, depois do contrato e antes da
+chave, nas rotas de execução, de pendente e de estorno. A avaliação passa pelo mesmo núcleo com o modo `Evaluate`:
+autoriza com a máscara do `Validate`, não toca a chave, manda à `spt` só o `Validate` e para depois da regra. A
+segunda tentativa deixou a suíte verde, mas o caso novo do teste do caminho mediu oito saltos na avaliação; a base
+passou a chamar o `ValidateAsync` direto, e a rota ficou em sete. Três asserções e o estorno da TASK-151 foram
+corrigidos no próprio teste. Build com `0 Aviso(s) · 0 Erro(s)`; suíte em
+`total: 953 · falhou: 0 · concluído com êxito: 953 · ignorados: 0`. Libera a TASK-153.
+
+O consumo desta sessão está na entrada da TASK-153, que traz o acumulado dela.
+
+## 2026-12-11 · A TASK-151: os testes da validação da entrada e da avaliação
+
+Oitava TASK da 4d, na primeira tentativa. A validação de teste recusa `"invalido"` com `62901` e lança com
+`"lanca"`. Os testes cobrem a recusa sem `spt` e sem gravar nas rotas de execução, de pendente e de estorno, a
+exceção que vira `50002` com o span da etapa 10 marcado, a avaliação aceita com só a máscara do `Validate`, a
+paridade de recusa entre avaliação e execução, a chave que executa depois da avaliação como primeira vez, a
+autorização com a máscara do `Validate`, o código de estorno com `40013` e o uso concorrente com `40009`. Build com
+`0 Aviso(s) · 0 Erro(s)`; suíte em `total: 952 · falhou: 14 · concluído com êxito: 938 · ignorados: 0`, os 14
+vermelhos previstos. Libera a TASK-152.
+
+O consumo desta sessão está na entrada da TASK-152, que traz o acumulado dela.
+
+## 2026-12-11 · A TASK-150: a falha depois da `spt` não muda o resultado
+
+Sétima TASK da 4d, na segunda tentativa. A chamada da action guarda a resposta da `spt`; quando a `spt` do
+`Confirm` ou do `Cancel` respondeu com sucesso, a falha, a exceção e o cancelamento do corpo só marcam o span da
+etapa 40, e o resultado é o da `spt`. A guarda de compensação olha só se a `spt` confirmou. A primeira tentativa
+passava o corpo como lambda e estourou a guarda do caminho até o runner nas rotas de decisão; a chamada passou a
+receber a tarefa já iniciada. Build com `0 Aviso(s) · 0 Erro(s)`; suíte em
+`total: 938 · falhou: 0 · concluído com êxito: 938 · ignorados: 0`. Libera a TASK-151.
+
+O consumo desta sessão está na entrada da TASK-151, que traz o acumulado dela.
+
+## 2026-12-11 · A TASK-149: os testes da falha depois da `spt`
+
+Sexta TASK da 4d, na primeira tentativa. Cinco casos contra o banco: depois da `spt` do `Confirm`, a falha
+devolvida, a exceção e o token cancelado precisam dar sucesso com a saída da `spt`, sem `Cancel` e com o span da
+etapa 40 marcado; depois da `spt` do `Cancel`, a falha e a exceção precisam deixar só a causa. Build com
+`0 Aviso(s) · 0 Erro(s)`; suíte em `total: 938 · falhou: 5 · concluído com êxito: 933 · ignorados: 0`, os 5
+vermelhos previstos. Nenhum teste de compensação esperava o `Cancel` depois do `Confirm`, então nada precisou ser
+reescrito. Libera a TASK-150.
+
+O consumo desta sessão está na entrada da TASK-150, que traz o acumulado dela.
+
+## 2026-12-11 · A TASK-148: o SQL do estorno automático
+
+Quinta TASK da 4d. A etapa 1 do `Cancel` passa a filtrar pelo estado esperado, a etapa 2 sobre a confirmada mantém
+a conclusão e pede a conclusão explícita da chave, e a rotina da chave aceita esse pedido e guarda a lista de
+erros. O template e as `spt` ganham os dois ramos no `Cancel`, num padrão sem corpo repetido: o ramo da confirmada
+desfaz o `Confirm`, e o desfazer do `Execute` vem depois dos dois. O desfazer da marca do estorno também mudou,
+fora da lista da TASK, para aceitar o estorno confirmado já marcado pela etapa 1. A leitura da chave devolve a
+lista de erros. Os 20 vermelhos passaram na primeira tentativa; as duas primeiras rodadas tiveram um vermelho
+intermitente cada, em testes de fora da TASK, e a terceira fechou em duas rodadas seguidas com
+`total: 933 · falhou: 0 · concluído com êxito: 933 · ignorados: 0`. Libera a TASK-149.
+
+O consumo desta sessão está na entrada da TASK-149, que traz o acumulado dela.
+
+## 2026-12-11 · A TASK-147: os testes do SQL do estorno automático
+
+Quarta TASK da 4d, na primeira tentativa. Os testes fixam o estado esperado na etapa 1 do `Cancel`, pela tabela do
+cenário 15, o `22023` do valor inválido, a etapa 2 sobre a confirmada que mantém o `completed_at`, a conclusão
+explícita da chave concluída com sucesso, com os dois erros na ordem e o passo `Cancel` com `50205` na trilha, e o
+ramo da confirmada no template, na nota, no estorno da nota e no pagamento do exemplo. Build com
+`0 Aviso(s) · 0 Erro(s)`; suíte em `total: 930 · falhou: 20 · concluído com êxito: 910 · ignorados: 0`, os 20
+vermelhos previstos, todos pelo SQL atual. Libera a TASK-148.
+
+O consumo desta sessão está na entrada da TASK-148, que traz o acumulado dela.
+
+## 2026-12-11 · A TASK-146: as bases das etapas, a decisão, o registro e a avaliação
+
+Terceira TASK da 4d, na terceira tentativa. Entraram as duas bases públicas de etapa, a decisão da pendente, que
+por ora recusa com `40014`, o registro da validação e do pós-processamento com a criticidade, a avaliação na
+sessão, que por ora recusa sem chamar a `spt`, o modo `Evaluate` e os códigos `40014` e `50205`. A primeira
+tentativa esbarrou no vocabulário, que ainda dava as bases como planejadas, e no teto de 30 linhas do registro; a
+segunda, no mesmo teto. Build com `0 Aviso(s) · 0 Erro(s)`; suíte em
+`total: 909 · falhou: 0 · concluído com êxito: 909 · ignorados: 0`. Libera a TASK-147.
+
+O consumo desta sessão está na entrada da TASK-147, que traz o acumulado dela.
+
+## 2026-12-11 · A TASK-145: os testes da superfície das etapas
+
+Segunda TASK da 4d, na primeira tentativa. Os testes conferem por reflexão as duas bases de etapa, a decisão
+da pendente, o registro com a criticidade sem padrão, a avaliação, o modo `Evaluate` e os códigos `40014` e
+`50205`; o registro duplicado é testado com tipos de etapa gerados em tempo de execução. Build com
+`0 Aviso(s) · 0 Erro(s)`; suíte em `total: 907 · falhou: 15 · concluído com êxito: 892 · ignorados: 0`, os 15
+vermelhos previstos. Libera a TASK-146.
+
+O consumo desta sessão está na entrada da TASK-146, que traz o acumulado dela.
+
 ## 2026-12-10 · A TASK-144: a option `ExecutionTimeout` sai
 
 Primeira TASK da 4d, na primeira tentativa. A option saiu de `BksEngineOptions`, da validação da composição,
@@ -15,15 +200,7 @@ suíte em `total: 895 · falhou: 0 · concluído com êxito: 895 · ignorados: 0
 das options. O pipe padrão do Docker respondeu com erro 500, e a suíte rodou pelo pipe do Docker Desktop.
 Libera a TASK-145.
 
-### Consumo da sessão
-
-| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
-|---|---:|---:|---:|---:|---:|---:|
-| claude-opus-5-5 | 184 | 91.518 | 253.482 | 16.752.396 | 17.097.580 | US$ 13,1999 |
-| **TOTAL** | **184** | **91.518** | **253.482** | **16.752.396** | **17.097.580** | **US$ 13,1999** |
-
-A sessão é a mesma da entrada da especificação da 4d; a tabela é o acumulado dela. Acumulado do processo:
-**1.277.329.385 tokens — US$ 957,7570**.
+O consumo desta sessão está na entrada de 2026-12-11, que traz o acumulado dela.
 
 ## 2026-12-10 · A 4d especificada: etapas, estorno automático e avaliação
 

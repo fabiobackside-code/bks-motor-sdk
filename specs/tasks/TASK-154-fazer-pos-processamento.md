@@ -12,7 +12,7 @@ relacionada: [ADR-004, ADR-024]
 **Método semântico alvo:** Apply — pipeline
 **Agente:** implementador
 **Dependências:** TASK-153
-**Status:** Pendente
+**Status:** Concluída em 2026-12-11
 
 ---
 
@@ -41,10 +41,32 @@ Os testes da TASK-153 passam; a suíte inteira fica verde.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 4 a 7
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 4 a 7
+- [x] Os testes que já existiam seguem verdes
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
+
+## Resultado
+
+Concluída na terceira tentativa. Build sem cache com `0 Aviso(s) · 0 Erro(s)`; suíte em
+`total: 964 · falhou: 0 · concluído com êxito: 964 · ignorados: 0`, em duas rodadas seguidas. Os 10 vermelhos da
+TASK-153 passaram.
+
+- A etapa `[50]` é o tipo interno `PostProcessing`, com o span `step.50`. O núcleo a chama ao fim do executor, depois
+  de fechar o span da etapa 40, em toda rota que chegou ao executor, menos a avaliação; a decisão da pendente a chama
+  ao fim da decisão. Como roda depois de o executor responder, ela não entra no caminho até o runner.
+- O registro do código ganhou a visão só pela saída, que converte o envelope ao tipo do pós, como já fazia com o
+  executor.
+- O crítico roda na sessão. Com o executor em falha, a resposta é a coleção do executor seguida da do pós; com o
+  executor em sucesso, por ora, a coleção do pós seguida de `50205`, sem desfazer.
+- O não crítico roda em segundo plano, num escopo aberto pela fábrica de escopos e descartado no fim. A sessão monta a
+  abertura e entrega ao pipeline o escopo desacoplado, porque `Internal/Pipeline/` não referencia a injeção de
+  dependência. A falha, a exceção e a falha de abertura do escopo ficam só no span. O `decision` recusa com `40014`.
+- A exceção do pós vira `50002` e marca o span.
+- O descarte da etapa passou a valer uma vez, para o núcleo poder fechar o span da etapa 40 antes do pós.
+
+A descrição do pós no `ARCHITECTURE.md` e no README fica para a TASK-158.
+

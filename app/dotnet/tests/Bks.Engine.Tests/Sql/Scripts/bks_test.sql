@@ -76,7 +76,7 @@ BEGIN
                 p_idempotency_key => p_idempotency_key, p_user_id => p_user_id, p_device_id => p_device_id,
                 p_transaction_code => p_transaction_code, p_approver_id => p_approver_id,
                 p_reference_date => p_reference_date, p_context => p_context, p_input => p_payload,
-                p_transaction_id => p_transaction_id, p_rows => v_rows);
+                p_expected_status => p_expected_status, p_transaction_id => p_transaction_id, p_rows => v_rows);
             IF v_rows = 0 THEN
                 RETURN;
             END IF;
@@ -100,6 +100,15 @@ BEGIN
 
         -- [bloco] Cancel
         IF v_transition = c_cancel THEN
+            IF p_expected_status = 'Confirmed' THEN
+                -- Ramo Confirmed: desfaz o que o Confirm efetivou.
+                UPDATE bks_sample.note SET confirmed = false
+                 WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
+            ELSE
+                -- Ramo Executed: a pendente não tem confirmação a desfazer.
+                NULL;
+            END IF;
+            -- Desfaz o que o Execute gravou.
             DELETE FROM bks_sample.note
             WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
         END IF;
@@ -203,7 +212,7 @@ BEGIN
                 p_idempotency_key => p_idempotency_key, p_user_id => p_user_id, p_device_id => p_device_id,
                 p_transaction_code => p_transaction_code, p_approver_id => p_approver_id,
                 p_reference_date => p_reference_date, p_context => p_context, p_input => p_payload,
-                p_transaction_id => p_transaction_id, p_rows => v_rows);
+                p_expected_status => p_expected_status, p_transaction_id => p_transaction_id, p_rows => v_rows);
             IF v_rows = 0 THEN
                 RETURN;
             END IF;
@@ -225,6 +234,15 @@ BEGIN
 
         -- [bloco] Cancel
         IF v_transition = c_cancel THEN
+            IF p_expected_status = 'Confirmed' THEN
+                -- Ramo Confirmed: desfaz o que o Confirm efetivou.
+                UPDATE bks_sample.note SET confirmed = false
+                 WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
+            ELSE
+                -- Ramo Executed: a pendente não tem confirmação a desfazer.
+                NULL;
+            END IF;
+            -- Desfaz o que o Execute gravou.
             DELETE FROM bks_sample.note
             WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
         END IF;
@@ -328,7 +346,7 @@ BEGIN
                 p_idempotency_key => p_idempotency_key, p_user_id => p_user_id, p_device_id => p_device_id,
                 p_transaction_code => p_transaction_code, p_approver_id => p_approver_id,
                 p_reference_date => p_reference_date, p_context => p_context, p_input => p_payload,
-                p_transaction_id => p_transaction_id, p_rows => v_rows);
+                p_expected_status => p_expected_status, p_transaction_id => p_transaction_id, p_rows => v_rows);
             IF v_rows = 0 THEN
                 RETURN;
             END IF;
@@ -351,6 +369,15 @@ BEGIN
 
         -- [bloco] Cancel
         IF v_transition = c_cancel THEN
+            IF p_expected_status = 'Confirmed' THEN
+                -- Ramo Confirmed: desfaz o que o Confirm efetivou.
+                UPDATE bks_sample.note SET confirmed = false
+                 WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
+            ELSE
+                -- Ramo Executed: a pendente não tem confirmação a desfazer.
+                NULL;
+            END IF;
+            -- Desfaz o que o Execute gravou.
             DELETE FROM bks_sample.note
             WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
         END IF;
@@ -454,7 +481,7 @@ BEGIN
                 p_idempotency_key => p_idempotency_key, p_user_id => p_user_id, p_device_id => p_device_id,
                 p_transaction_code => p_transaction_code, p_approver_id => p_approver_id,
                 p_reference_date => p_reference_date, p_context => p_context, p_input => p_payload,
-                p_transaction_id => p_transaction_id, p_rows => v_rows);
+                p_expected_status => p_expected_status, p_transaction_id => p_transaction_id, p_rows => v_rows);
             IF v_rows = 0 THEN
                 RETURN;
             END IF;
@@ -477,6 +504,14 @@ BEGIN
 
         -- [bloco] Cancel
         IF v_transition = c_cancel THEN
+            IF p_expected_status = 'Confirmed' THEN
+                -- Ramo Confirmed: desfaz o que o Confirm efetivou.
+    NULL;
+            ELSE
+                -- Ramo Executed: a pendente não tem confirmação a desfazer.
+                NULL;
+            END IF;
+            -- Desfaz o que o Execute gravou.
             RAISE EXCEPTION 'o Cancel falhou';
         END IF;
 
@@ -579,7 +614,7 @@ BEGIN
                 p_idempotency_key => p_idempotency_key, p_user_id => p_user_id, p_device_id => p_device_id,
                 p_transaction_code => p_transaction_code, p_approver_id => p_approver_id,
                 p_reference_date => p_reference_date, p_context => p_context, p_input => p_payload,
-                p_transaction_id => p_transaction_id, p_rows => v_rows);
+                p_expected_status => p_expected_status, p_transaction_id => p_transaction_id, p_rows => v_rows);
             IF v_rows = 0 THEN
                 RETURN;
             END IF;
@@ -601,6 +636,15 @@ BEGIN
 
         -- [bloco] Cancel
         IF v_transition = c_cancel THEN
+            IF p_expected_status = 'Confirmed' THEN
+                -- Ramo Confirmed: desfaz o que o Confirm efetivou.
+                UPDATE bks_sample.note SET confirmed = false
+                 WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
+            ELSE
+                -- Ramo Executed: a pendente não tem confirmação a desfazer.
+                NULL;
+            END IF;
+            -- Desfaz o que o Execute gravou.
             DELETE FROM bks_sample.note
             WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
         END IF;
@@ -704,7 +748,7 @@ BEGIN
                 p_idempotency_key => p_idempotency_key, p_user_id => p_user_id, p_device_id => p_device_id,
                 p_transaction_code => p_transaction_code, p_approver_id => p_approver_id,
                 p_reference_date => p_reference_date, p_context => p_context, p_input => p_payload,
-                p_transaction_id => p_transaction_id, p_rows => v_rows);
+                p_expected_status => p_expected_status, p_transaction_id => p_transaction_id, p_rows => v_rows);
             IF v_rows = 0 THEN
                 RETURN;
             END IF;
@@ -724,6 +768,15 @@ BEGIN
 
         -- [bloco] Cancel
         IF v_transition = c_cancel THEN
+            IF p_expected_status = 'Confirmed' THEN
+                -- Ramo Confirmed: desfaz o que o Confirm efetivou.
+                UPDATE bks_sample.note SET confirmed = false
+                 WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
+            ELSE
+                -- Ramo Executed: a pendente não tem confirmação a desfazer.
+                NULL;
+            END IF;
+            -- Desfaz o que o Execute gravou.
             DELETE FROM bks_sample.note
             WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
         END IF;
@@ -827,7 +880,7 @@ BEGIN
                 p_idempotency_key => p_idempotency_key, p_user_id => p_user_id, p_device_id => p_device_id,
                 p_transaction_code => p_transaction_code, p_approver_id => p_approver_id,
                 p_reference_date => p_reference_date, p_context => p_context, p_input => p_payload,
-                p_transaction_id => p_transaction_id, p_rows => v_rows);
+                p_expected_status => p_expected_status, p_transaction_id => p_transaction_id, p_rows => v_rows);
             IF v_rows = 0 THEN
                 RETURN;
             END IF;
@@ -849,6 +902,15 @@ BEGIN
 
         -- [bloco] Cancel
         IF v_transition = c_cancel THEN
+            IF p_expected_status = 'Confirmed' THEN
+                -- Ramo Confirmed: desfaz o que o Confirm efetivou.
+                UPDATE bks_sample.note SET confirmed = false
+                 WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
+            ELSE
+                -- Ramo Executed: a pendente não tem confirmação a desfazer.
+                NULL;
+            END IF;
+            -- Desfaz o que o Execute gravou.
             DELETE FROM bks_sample.note
             WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
         END IF;
@@ -952,7 +1014,7 @@ BEGIN
                 p_idempotency_key => p_idempotency_key, p_user_id => p_user_id, p_device_id => p_device_id,
                 p_transaction_code => p_transaction_code, p_approver_id => p_approver_id,
                 p_reference_date => p_reference_date, p_context => p_context, p_input => p_payload,
-                p_transaction_id => p_transaction_id, p_rows => v_rows);
+                p_expected_status => p_expected_status, p_transaction_id => p_transaction_id, p_rows => v_rows);
             IF v_rows = 0 THEN
                 RETURN;
             END IF;
@@ -974,6 +1036,15 @@ BEGIN
 
         -- [bloco] Cancel
         IF v_transition = c_cancel THEN
+            IF p_expected_status = 'Confirmed' THEN
+                -- Ramo Confirmed: desfaz o que o Confirm efetivou.
+                UPDATE bks_sample.note SET confirmed = false
+                 WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
+            ELSE
+                -- Ramo Executed: a pendente não tem confirmação a desfazer.
+                NULL;
+            END IF;
+            -- Desfaz o que o Execute gravou.
             DELETE FROM bks_sample.note
             WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
         END IF;
@@ -1077,7 +1148,7 @@ BEGIN
                 p_idempotency_key => p_idempotency_key, p_user_id => p_user_id, p_device_id => p_device_id,
                 p_transaction_code => p_transaction_code, p_approver_id => p_approver_id,
                 p_reference_date => p_reference_date, p_context => p_context, p_input => p_payload,
-                p_transaction_id => p_transaction_id, p_rows => v_rows);
+                p_expected_status => p_expected_status, p_transaction_id => p_transaction_id, p_rows => v_rows);
             IF v_rows = 0 THEN
                 RETURN;
             END IF;
@@ -1099,6 +1170,15 @@ BEGIN
 
         -- [bloco] Cancel
         IF v_transition = c_cancel THEN
+            IF p_expected_status = 'Confirmed' THEN
+                -- Ramo Confirmed: desfaz o que o Confirm efetivou.
+                UPDATE bks_sample.note SET confirmed = false
+                 WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
+            ELSE
+                -- Ramo Executed: a pendente não tem confirmação a desfazer.
+                NULL;
+            END IF;
+            -- Desfaz o que o Execute gravou.
             DELETE FROM bks_sample.note
             WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
         END IF;
@@ -1202,7 +1282,7 @@ BEGIN
                 p_idempotency_key => p_idempotency_key, p_user_id => p_user_id, p_device_id => p_device_id,
                 p_transaction_code => p_transaction_code, p_approver_id => p_approver_id,
                 p_reference_date => p_reference_date, p_context => p_context, p_input => p_payload,
-                p_transaction_id => p_transaction_id, p_rows => v_rows);
+                p_expected_status => p_expected_status, p_transaction_id => p_transaction_id, p_rows => v_rows);
             IF v_rows = 0 THEN
                 RETURN;
             END IF;
@@ -1221,6 +1301,15 @@ BEGIN
 
         -- [bloco] Cancel
         IF v_transition = c_cancel THEN
+            IF p_expected_status = 'Confirmed' THEN
+                -- Ramo Confirmed: desfaz o que o Confirm efetivou.
+                UPDATE bks_sample.note SET confirmed = false
+                 WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
+            ELSE
+                -- Ramo Executed: a pendente não tem confirmação a desfazer.
+                NULL;
+            END IF;
+            -- Desfaz o que o Execute gravou.
             DELETE FROM bks_sample.note
             WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
         END IF;
@@ -1332,7 +1421,7 @@ BEGIN
                 p_idempotency_key => p_idempotency_key, p_user_id => p_user_id, p_device_id => p_device_id,
                 p_transaction_code => p_transaction_code, p_approver_id => p_approver_id,
                 p_reference_date => p_reference_date, p_context => p_context, p_input => p_payload,
-                p_transaction_id => p_transaction_id, p_rows => v_rows);
+                p_expected_status => p_expected_status, p_transaction_id => p_transaction_id, p_rows => v_rows);
             IF v_rows = 0 THEN
                 RETURN;
             END IF;
@@ -1360,6 +1449,15 @@ BEGIN
 
         -- [bloco] Cancel
         IF v_transition = c_cancel THEN
+            IF p_expected_status = 'Confirmed' THEN
+                -- Ramo Confirmed: desfaz o que o Confirm efetivou.
+                UPDATE bks_sample.note SET confirmed = false
+                 WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
+            ELSE
+                -- Ramo Executed: a pendente não tem confirmação a desfazer.
+                NULL;
+            END IF;
+            -- Desfaz o que o Execute gravou.
             DELETE FROM bks_sample.note
             WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
         END IF;
@@ -1463,7 +1561,7 @@ BEGIN
                 p_idempotency_key => p_idempotency_key, p_user_id => p_user_id, p_device_id => p_device_id,
                 p_transaction_code => p_transaction_code, p_approver_id => p_approver_id,
                 p_reference_date => p_reference_date, p_context => p_context, p_input => p_payload,
-                p_transaction_id => p_transaction_id, p_rows => v_rows);
+                p_expected_status => p_expected_status, p_transaction_id => p_transaction_id, p_rows => v_rows);
             IF v_rows = 0 THEN
                 RETURN;
             END IF;
@@ -1486,6 +1584,15 @@ BEGIN
 
         -- [bloco] Cancel
         IF v_transition = c_cancel THEN
+            IF p_expected_status = 'Confirmed' THEN
+                -- Ramo Confirmed: desfaz o que o Confirm efetivou.
+                UPDATE bks_sample.note SET confirmed = false
+                 WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
+            ELSE
+                -- Ramo Executed: a pendente não tem confirmação a desfazer.
+                NULL;
+            END IF;
+            -- Desfaz o que o Execute gravou.
             DELETE FROM bks_sample.note
             WHERE tenant_id = p_tenant_id AND transaction_id = p_transaction_id;
         END IF;

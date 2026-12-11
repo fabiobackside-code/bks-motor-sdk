@@ -154,6 +154,9 @@ O esquema `1.0.0` é o que o executor do motor espera. Os pontos desta tabela me
 | a `bks.spx_idempotency` aceita `p_close_unlogged`, que só conclui a chave em 3 se ela está em 1 e não há linha em `bks.business_log` para o tenant, o canal e a chave, conferido sob o lock da chave; senão devolve `p_rows = 0` sem mudar nada | nada muda: a `spt` não chama a rotina da chave | o encerramento da execução desconhecida não alcança a chave de uma `spt` atrasada que acabou de gravar a linha |
 | a etapa 1 do `Execute` com chave só insere se a chave não existe ou está em andamento, e lê a chave sob lock compartilhado; com a chave concluída devolve `p_rows = 0` | o template, a nota e o estorno recusam com `60708`, `Business`, e desfazem; copie o bloco como está | a `spt` atrasada, de uma execução já encerrada, não grava nada |
 | a `spt` de estorno lê o NSU da original de `p_context ->> 'reversal_of'` | leia a original do contexto, não do payload | nenhum efeito |
+| a `bks.spx_log_transaction` recebe `p_expected_status`, com padrão nulo: na etapa 1 do `Cancel`, `Executed` ou nulo marcam só a linha `P` sem marca, `Confirmed` marca só a `C` sem marca, e outro valor lança `22023` | o template repassa `p_expected_status => p_expected_status` à etapa 1; copie a chamada como está | o estorno automático desfaz a confirmada pelo mesmo `Cancel`, sem transação de estorno |
+| a etapa 2 do `Cancel` sobre a confirmada grava a saída e os erros em `info_cancel`, mantém o `completed_at` da confirmação e conclui em erro a chave já concluída com sucesso | nada muda | o reenvio da chave devolve a falha que o cliente recebeu |
+| a `bks.spx_idempotency` aceita `p_fail_completed`, o pedido explícito que passa a erro a chave concluída com sucesso; a concluída com erro segue recusada com `22023`. O erro pode ser uma lista: a chave a guarda na ordem, e a trilha leva o código e a mensagem do último item | nada muda: a `spt` não chama a rotina da chave | a chave do estorno automático guarda o erro do pós-processamento e o `50205`, e a trilha ganha o passo `Cancel` com `50205` |
 | as etapas 2 do `Confirm` e do `Cancel` só tocam a chave quando há chave | a `spt` com log e sem idempotência funciona com a chave nula | o código com `writes_log` e sem `uses_idempotency` grava o log sem linha em `bks.idempotency` |
 
 A assinatura da `bks.spx_idempotency` tem `p_user_id`, `p_device_id` e o `p_rows` no fim, todos com padrão
@@ -169,7 +172,9 @@ mesma assinatura e conduz o resto: validação, idempotência, registro e decis�
    pelo nome qualificado no seu schema, como `wallet.spt_transfer`. O mesmo nome vai em `c_source`.
 2. Declare `c_persists`. A `spt` que grava fica com `true`; a de consulta fica com `false` e não registra.
 3. Preencha os pontos de negócio: a validação no bloco `Validate`, que só consulta; o que grava no
-   `Execute`; o que efetiva no `Confirm`; o que desfaz no `Cancel`.
+   `Execute`; o que efetiva no `Confirm`; o que desfaz no `Cancel`. O `Cancel` tem dois ramos, pelo
+   `p_expected_status`: o `Confirmed` desfaz primeiro o que o `Confirm` efetivou, e o `Executed` não tem
+   confirmação a desfazer; depois dos dois, a `spt` desfaz o que o `Execute` gravou. Implemente os dois.
 4. Não mexa no registro nem na guarda. As duas etapas do log, a recusa `50600` da chamada sem o bit de
    registro e o `COMMIT` são o contrato com o motor.
 5. Para recusar, preencha `p_status` e `p_error` com o código de negócio e lance uma exceção. O bloco com
@@ -184,9 +189,11 @@ A chamada sem transição, com a action `0` ou só com o bit de registro, não f
 registro que devolve `p_rows = 0` encerra a `spt` sem gravar. No `Execute`, é a chamada repetida, e ela
 devolve o desfecho, e não uma recusa. No `Confirm` e no `Cancel`, não há linha pendente a decidir: a
 transação já foi decidida, inclusive por outra decisão simultânea, e a `spt` recusa com `60701`, `Business`,
-"não há transação N pendente a decidir". A etapa 1 do `Cancel` na `bks.spx_log_transaction` só acha a linha
-em `P` sem marca, como a do `Confirm`: cancelar a confirmada não grava nada, e o estorno dela é pela
-`bks.spx_reverse_transaction`.
+"não há transação N pendente a decidir". A etapa 1 do `Cancel` na `bks.spx_log_transaction` acha a linha
+pelo estado esperado. Com `Executed`, ou nada, acha a `P` sem marca, como a do `Confirm`. Com `Confirmed`,
+acha a `C` sem marca: é o estorno automático da confirmada cujo pós-processamento crítico falhou. A linha desfeita fica com a marca e sem estorno ligado. O estorno pedido pelo consumidor segue pela
+`bks.spx_reverse_transaction`, e o desfazer da marca aceita o estorno confirmado só quando a etapa 1 do
+`Cancel` já o marcou.
 
 O bloco com `EXCEPTION` envolve do registro da etapa 1 ao da etapa 2, e o `COMMIT` fica fora dele: o
 PostgreSQL não aceita `COMMIT` dentro de bloco com `EXCEPTION`. Por isso a `spt` é chamada por `CALL`,
@@ -223,6 +230,25 @@ A `spt` não lê o catálogo. O motor lê `rule_in_spt` da linha do catálogo e 
 
 No `Cancel`, a etapa 2 do registro grava na chave o `error` do `p_payload`, quando o motor o manda. Sem
 ele, vale o `p_error` da `spt`, e sem os dois a chave recebe o `60999`, "A transação não foi executada".
+
+### Os dois ramos do `Cancel` e a reconclusão da chave
+
+O motor chama o `Cancel` em duas situações, e o `p_expected_status` diz qual:
+
+| `p_expected_status` | Quando | O que a `spt` desfaz | A linha do log |
+|---|---|---|---|
+| `Executed`, ou nulo | a compensação, o cancelamento da pendente e o crítico que falha no modo pendente | o que o `Execute` gravou | `P`, que fica com a marca |
+| `Confirmed` | o estorno automático, quando o pós-processamento crítico falha depois da confirmação | primeiro o que o `Confirm` efetivou, depois o que o `Execute` gravou | `C`, que fica com a marca e sem estorno ligado |
+
+O template repassa o valor à etapa 1 da `bks.spx_log_transaction`, que acha a linha pelo ramo. A `spt` que
+só implementa o `Executed` deixa a confirmada pela metade no estorno automático: implemente os dois ramos.
+
+A chave da transação confirmada já está concluída com sucesso, e a `bks.spx_idempotency` recusa gravar em
+chave concluída. O estorno automático é a exceção, e ela é explícita. A etapa 2 do `Cancel` sobre a
+confirmada pede `p_fail_completed`, que passa a chave a concluída com erro. A chave guarda a lista que o motor
+mandou no `error` do `p_payload`: o erro do pós-processamento e o `50205`. A chave concluída com erro
+segue recusada. A `spt` não chama a rotina da chave: a reconclusão é da etapa 2 do registro, e o bloco vai
+como o template o traz.
 
 ## A demonstração
 

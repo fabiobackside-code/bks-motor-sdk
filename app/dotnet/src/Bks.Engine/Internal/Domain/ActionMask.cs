@@ -12,8 +12,8 @@ internal static class ActionMask
 
     private const BksAction Transitioners = BksAction.Execute | BksAction.Confirm | BksAction.Cancel;
 
-    /// <summary>A forma da chamada da action; duas transicionadoras na mesma máscara recusam com <c>40006</c>.</summary>
-    public static BksResult<ActionShape> Compose(BksAction action, CatalogEntry row, long? reversalOf = null)
+    /// <summary>A forma da chamada da action; duas transicionadoras na mesma máscara recusam com <c>40006</c>; o <c>Cancel</c> depois do <c>Confirm</c> vai de <c>Confirmed</c> a <c>Reversed</c>.</summary>
+    public static BksResult<ActionShape> Compose(BksAction action, CatalogEntry row, long? reversalOf = null, BksAction settled = default)
     {
         if (BitOperations.PopCount((uint)(action & Transitioners)) > 1)
         {
@@ -23,7 +23,7 @@ internal static class ActionMask
 
         var transitions = (action & Transitioners) != 0;
         var mask = (int)action | (row.WritesLog && transitions ? Register : 0);
-        var (expected, target) = StatesOf(action & Transitioners);
+        var (expected, target) = settled.HasFlag(BksAction.Confirm) && (action & Transitioners) == BksAction.Cancel ? ("Confirmed", "Reversed") : StatesOf(action & Transitioners);
         return BksResult<ActionShape>.Success(new ActionShape(mask, expected, target, ContextOf(row.RuleInSpt, reversalOf)));
     }
 

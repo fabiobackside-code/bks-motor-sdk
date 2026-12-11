@@ -12,7 +12,7 @@ relacionada: [ADR-030, ADR-049, ADR-053]
 **Método semântico alvo:** Verify — esquema SQL
 **Agente:** testador
 **Dependências:** TASK-146
-**Status:** Pendente
+**Status:** Concluída em 2026-12-11
 
 ---
 
@@ -47,10 +47,37 @@ Os testes novos e os reescritos falham pelo SQL atual; os demais seguem verdes.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 15, 28 e 10, na parte do SQL
-- [ ] Os testes que já existiam seguem verdes, exceto o vermelho previsto e os reescritos
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 15, 28 e 10, na parte do SQL
+- [x] Os testes que já existiam seguem verdes, exceto o vermelho previsto e os reescritos
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
+
+## Resultado
+
+Concluída na primeira tentativa. Build sem cache com `0 Aviso(s) · 0 Erro(s)`; suíte em
+`total: 930 · falhou: 20 · concluído com êxito: 910 · ignorados: 0`. Os 20 vermelhos são os testes novos, e cada um
+falha pelo SQL atual, não pelo teste: parâmetro inexistente, `60701` no lugar do ramo da confirmada, a pendente
+marcada com o estado esperado `Confirmed`, e o texto das `spt` sem o repasse nem o ramo.
+
+O contrato que os testes fixam, para a TASK-148 implementar:
+
+- `bks.spx_log_transaction` ganha `p_expected_status text DEFAULT NULL`. Na etapa 1 do `Cancel`, `Executed` ou nulo
+  marcam só a linha `P` sem marca; `Confirmed` marca só a `C` sem marca; outro valor lança `22023`.
+- A etapa 2 do `Cancel` sobre a confirmada grava a saída e os erros em `info_cancel`, mantém o `completed_at` e
+  conclui a chave já concluída com sucesso como erro.
+- `bks.spx_idempotency` ganha `p_fail_completed boolean DEFAULT false`. Com ele, a chave concluída com sucesso passa
+  a erro; a concluída com erro lança `22023`. O erro pode ser uma lista: a chave a guarda inteira, na ordem, e a
+  trilha leva o código e a mensagem do último item, o `50205`.
+- O template e as `spt` de exemplo repassam `p_expected_status => p_expected_status` à etapa 1 e têm, no bloco
+  `Cancel`, `IF p_expected_status = 'Confirmed' THEN` com `ELSE`. A nota apaga a nota confirmada; o estorno da nota
+  tira a marca da original; o pagamento devolve o valor debitado.
+
+Desvios: o caso antigo do cancelamento da confirmada sem estado esperado entrou na tabela do cenário 15, como linha
+`C` com nulo; o teste da chave concluída sem o pedido explícito ficou como estava, porque já é o caso sem pedido. O
+pagamento é chamado direto na `spt`, sem chave, para isolar o SQL do motor. Os helpers `LogAsync`, `SptAsync` e
+`WriteKeyAsync` só mandam os parâmetros novos quando o teste os pede, para os testes antigos seguirem pela
+assinatura de hoje.
+

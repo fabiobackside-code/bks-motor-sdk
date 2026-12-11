@@ -22,6 +22,14 @@ public sealed class BksTransactionBuilder<TIn, TEnvelope, TOut>
 
     internal Type? ExecutorType { get; private set; }
 
+    internal Type? ValidationType { get; private set; }
+
+    internal Type? PostProcessingType { get; private set; }
+
+    internal bool PostProcessingCritical { get; private set; }
+
+    internal string? DuplicateStep { get; private set; }
+
     /// <summary>Declara a fábrica do envelope, pura: monta o envelope a partir da semente e da entrada.</summary>
     public BksTransactionBuilder<TIn, TEnvelope, TOut> Envelope(Func<BksEnvelopeSeed, TIn, TEnvelope> create)
     {
@@ -54,6 +62,25 @@ public sealed class BksTransactionBuilder<TIn, TEnvelope, TOut>
         where TExecutor : BksExecutor<TEnvelope, TOut>
     {
         ExecutorType = typeof(TExecutor);
+        return this;
+    }
+
+    /// <summary>Declara a validação pura da entrada, resolvida do escopo da sessão; uma por código.</summary>
+    public BksTransactionBuilder<TIn, TEnvelope, TOut> Validation<TStep>()
+        where TStep : BksValidationStep<TIn>
+    {
+        DuplicateStep ??= ValidationType is null ? null : "a validação";
+        ValidationType = typeof(TStep);
+        return this;
+    }
+
+    /// <summary>Declara o pós-processamento e a criticidade, sem padrão: o crítico segura a resposta; um por código.</summary>
+    public BksTransactionBuilder<TIn, TEnvelope, TOut> PostProcessing<TStep>(bool critical)
+        where TStep : BksPostProcessingStep<TEnvelope, TOut>
+    {
+        DuplicateStep ??= PostProcessingType is null ? null : "o pós-processamento";
+        PostProcessingType = typeof(TStep);
+        PostProcessingCritical = critical;
         return this;
     }
 }

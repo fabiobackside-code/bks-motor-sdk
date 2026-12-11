@@ -12,7 +12,7 @@ relacionada: [ADR-026, ADR-030, ADR-042]
 **Método semântico alvo:** Apply — pipeline
 **Agente:** implementador
 **Dependências:** TASK-155
-**Status:** Pendente
+**Status:** Concluída em 2026-12-11
 
 ---
 
@@ -43,10 +43,38 @@ Os testes da TASK-155 e o teste de saltos passam; a suíte inteira fica verde.
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 8 a 14, 16 a 18 e 27
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 8 a 14, 16 a 18 e 27
+- [x] Os testes que já existiam seguem verdes
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
+
+## Resultado
+
+Concluída na segunda tentativa. Build sem cache com `0 Aviso(s) · 0 Erro(s)`; suíte em
+`total: 981 · falhou: 0 · concluído com êxito: 981 · ignorados: 0`, em duas rodadas seguidas. Os 15 vermelhos da
+TASK-155 passaram.
+
+- A composição da máscara recebe as actions já assentadas: com o `Confirm`, o `Cancel` vai de `Confirmed` a
+  `Reversed`; sem ele, de `Executed` a `Cancelled`. O gateway passa o que a `spt` já confirmou.
+- O gateway ganhou o desfazer, que divide com a compensação o mesmo trecho: token vivo, exceção como falha, passo
+  `Cancel` com `50204` na trilha. A causa é a última da coleção, e a mensagem do `Cancel` leva a coleção inteira no
+  campo do erro, para a chave e o `info_cancel` guardarem os dois erros e a trilha levar o `50205`.
+- O executor ganhou a entrada interna do desfazer, e a decisão posterior passou a receber a action e a causa como dado;
+  a decisão da sessão segue com `60705`.
+- O pós crítico que falha com o executor em sucesso desfaz pela transação do pós: a resposta é a coleção do pós seguida
+  de `50205`, e de `50204` se o desfazer falha. No cancelamento posterior, a resposta é `60705` seguido do erro do pós,
+  sem desfazer. O token cancelado durante o crítico desfaz com token vivo e repassa a exceção.
+- `BksPendingDecision<TOut>` chama a decisão posterior do executor, uma vez, só no crítico do pendente com o executor em
+  sucesso; fora disso, `40014`. A resposta passa a ser a da decisão: a saída do `Confirm` ou a falha da causa.
+
+Desvios:
+
+- A recuperação, fora da lista da TASK, passou a ler `CompensationFailed` também na linha confirmada cujo último passo
+  da trilha é o `Cancel` com `50204`, como pede a regra 20.
+- As rotas medidas pelo teste de saltos não mudaram e seguem dentro do teto. O caminho do desfazer, da sessão até o
+  runner, não é medido, assim como a compensação nunca foi; ele passa de sete saltos, e a decisão de medi-lo fica para
+  a documentação da TASK-158.
+

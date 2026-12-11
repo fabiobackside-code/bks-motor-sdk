@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Bks.Engine.Internal.Pipeline;
@@ -42,16 +43,17 @@ public abstract class BksTransactionalExecutor<TEnvelope, TValidation, TOut> : B
         return persist(ct);
     }
 
-    /// <summary>Conduz validar, regra, executar e confirmar, ou para no <c>Execute</c> no modo pendente; a saída é a do <c>Confirm</c> e, vazia, a do <c>Execute</c>.</summary>
+    /// <summary>Conduz validar, regra, executar e confirmar; para na regra na avaliação e no <c>Execute</c> no modo pendente; a saída é a do <c>Confirm</c> e, vazia, a do <c>Execute</c>.</summary>
     internal sealed override async Task<BksResult<TOut>> RunAsync(
         TEnvelope envelope, BksActionMessage input, ActionGateway gateway, CancellationToken ct)
     {
         try
         {
-            var ruled = await ValidateAndRuleAsync(envelope, input, gateway, ct).ConfigureAwait(false);
-            if (!ruled.IsSuccess)
+            var validate = gateway.Bind<TValidation>(BksAction.Validate, input);
+            var ruled = await RuleAsync(envelope, validate.Checked(await ValidateAsync(envelope, validate.Call, ct).ConfigureAwait(false)), gateway, ct).ConfigureAwait(false);
+            if (!ruled.IsSuccess || gateway.StopsAfterRule)
             {
-                return BksResult<TOut>.Failure(ruled.Errors);
+                return ruled.IsSuccess ? BksResult<TOut>.Success(default!) : BksResult<TOut>.Failure(ruled.Errors);
             }
 
             var execute = gateway.Bind<TOut>(BksAction.Execute, input);
@@ -73,32 +75,28 @@ public abstract class BksTransactionalExecutor<TEnvelope, TValidation, TOut> : B
         }
     }
 
-    /// <summary>Confirma ou cancela a pendente, sem compensar; a saída é a da action e, vazia, a do <c>Execute</c>.</summary>
-    internal sealed override async Task<BksResult<TOut>> DecideAsync(TEnvelope envelope, TOut executed, ActionGateway gateway, CancellationToken ct)
+    /// <summary>Confirma ou cancela a pendente pela causa, sem compensar; a saída é a da action e, vazia, a do <c>Execute</c>.</summary>
+    internal sealed override async Task<BksResult<TOut>> DecideAsync(
+        TEnvelope envelope, TOut executed, BksAction decision, BksError cause, ActionGateway gateway, CancellationToken ct)
     {
         BksResult<TOut> decided;
-        if (gateway.Decision == BksAction.Confirm)
+        if (decision == BksAction.Confirm)
         {
             var confirm = gateway.Bind<TOut>(BksAction.Confirm, envelope.ToConfirmMessage(executed));
-            decided = confirm.Checked(await ConfirmAsync(envelope, executed, confirm.Call, ct).ConfigureAwait(false));
+            decided = await confirm.SettleAsync(ConfirmAsync(envelope, executed, confirm.Call, ct)).ConfigureAwait(false);
         }
         else
         {
-            var cause = TransactionErrors.CancelledByDecision();
             var cancel = gateway.Bind<TOut>(BksAction.Cancel, envelope.ToCancelMessage(cause));
-            decided = cancel.Checked(await CancelAsync(envelope, cause, cancel.Call, ct).ConfigureAwait(false));
+            decided = await cancel.SettleAsync(CancelAsync(envelope, cause, cancel.Call, ct)).ConfigureAwait(false);
         }
 
         return !decided.IsSuccess || decided.Value is not null ? decided : BksResult<TOut>.Success(executed);
     }
 
-    private async Task<BksResult<TValidation>> ValidateAndRuleAsync(
-        TEnvelope envelope, BksActionMessage input, ActionGateway gateway, CancellationToken ct)
-    {
-        var validate = gateway.Bind<TValidation>(BksAction.Validate, input);
-        var validated = validate.Checked(await ValidateAsync(envelope, validate.Call, ct).ConfigureAwait(false));
-        return !validated.IsSuccess || gateway.RuleInSpt ? validated : await ApplyRuleAsync(envelope, validated.Value!, ct).ConfigureAwait(false);
-    }
+    private async Task<BksResult<TValidation>> RuleAsync(
+        TEnvelope envelope, BksResult<TValidation> validated, ActionGateway gateway, CancellationToken ct) =>
+        !validated.IsSuccess || gateway.RuleInSpt ? validated : await ApplyRuleAsync(envelope, validated.Value!, ct).ConfigureAwait(false);
 
     private async Task<BksResult<TOut>> ConfirmOrKeepAsync(
         TEnvelope envelope, BksResult<TOut> executed, ActionGateway gateway, CancellationToken ct)
@@ -106,9 +104,13 @@ public abstract class BksTransactionalExecutor<TEnvelope, TValidation, TOut> : B
         ct.ThrowIfCancellationRequested();
         var output = executed.Value!;
         var confirm = gateway.Bind<TOut>(BksAction.Confirm, envelope.ToConfirmMessage(output));
-        var confirmed = confirm.Checked(await ConfirmAsync(envelope, output, confirm.Call, ct).ConfigureAwait(false));
+        var confirmed = await confirm.SettleAsync(ConfirmAsync(envelope, output, confirm.Call, ct)).ConfigureAwait(false);
         return !confirmed.IsSuccess || confirmed.Value is not null ? confirmed : executed;
     }
+
+    /// <summary>Desfaz a transação pelo <c>Cancel</c>, com a causa no fim da coleção; o gateway escolhe o estado esperado.</summary>
+    internal sealed override Task<BksResult<TOut>> UndoAsync(TEnvelope envelope, IReadOnlyList<BksError> errors, ActionGateway gateway, CancellationToken ct) =>
+        gateway.UndoAsync(this, envelope, errors, ct);
 
     private Task<BksResult<TOut>> CompensateAsync(TEnvelope envelope, ActionGateway gateway, BksResult<TOut> failure, CancellationToken ct) =>
         gateway.CompensateAsync(this, envelope, failure, ct);

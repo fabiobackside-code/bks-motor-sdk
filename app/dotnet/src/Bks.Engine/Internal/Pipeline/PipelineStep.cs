@@ -4,11 +4,12 @@ using Bks.Engine.Sessions.Results;
 
 namespace Bks.Engine.Internal.Pipeline;
 
-/// <summary>O span de uma etapa: aberto no <c>Open</c> e marcado em erro, no descarte, se a etapa não fechou com sucesso.</summary>
+/// <summary>O span de uma etapa: aberto no <c>Open</c> e marcado em erro, no primeiro descarte, se a etapa não fechou com sucesso.</summary>
 internal sealed class PipelineStep : IDisposable
 {
     private readonly Activity? _activity;
     private bool _succeeded;
+    private bool _disposed;
 
     private PipelineStep(Activity? activity) => _activity = activity;
 
@@ -24,6 +25,12 @@ internal sealed class PipelineStep : IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
         if (!_succeeded)
         {
             TransactionTelemetry.MarkFailure(_activity);

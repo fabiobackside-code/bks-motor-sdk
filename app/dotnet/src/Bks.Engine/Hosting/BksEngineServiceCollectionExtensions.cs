@@ -51,7 +51,7 @@ public static class BksEngineServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>Registra a transação do código, sem I/O; recusa o registro sem envelope, sem executor, com código repetido ou com ligação de estorno inválida.</summary>
+    /// <summary>Registra a transação do código, sem I/O; recusa o registro sem envelope, sem executor, com etapa repetida, com código repetido ou com ligação de estorno inválida.</summary>
     public static IServiceCollection AddBksTransaction<TIn, TEnvelope, TOut>(
         this IServiceCollection services,
         string code,
@@ -66,6 +66,7 @@ public static class BksEngineServiceCollectionExtensions
         configure(builder);
         var create = builder.Create ?? throw new BksCompositionException($"A transação {code} não declara o envelope.");
         var executor = builder.ExecutorType ?? throw new BksCompositionException($"A transação {code} não declara o executor.");
+        var steps = StepsOf(code, builder);
 
         var registry = RegistryOf(services);
         if (registry.LinkRefusal(code, builder.ReversesCode) is { } refusal)
@@ -73,13 +74,35 @@ public static class BksEngineServiceCollectionExtensions
             throw new BksCompositionException($"A transação de estorno {code} {refusal}.");
         }
 
-        if (!registry.TryAdd(new TransactionRegistration<TIn, TEnvelope, TOut>(code, create, executor, builder.Rehydrate, builder.ReversesCode)))
+        if (!registry.TryAdd(new TransactionRegistration<TIn, TEnvelope, TOut>(code, create, executor, builder.Rehydrate, builder.ReversesCode, steps)))
         {
             throw new BksCompositionException($"A transação {code} já foi registrada.");
         }
 
-        services.TryAddScoped(executor);
+        AddScoped(services, executor, steps.ValidationType, steps.PostProcessingType);
         return services;
+    }
+
+    private static TransactionSteps StepsOf<TIn, TEnvelope, TOut>(string code, BksTransactionBuilder<TIn, TEnvelope, TOut> builder)
+        where TEnvelope : BksTransactionEnvelope<TOut>
+    {
+        if (builder.DuplicateStep is { } duplicate)
+        {
+            throw new BksCompositionException($"A transação {code} declara {duplicate} mais de uma vez.");
+        }
+
+        return new TransactionSteps(builder.ValidationType, builder.PostProcessingType, builder.PostProcessingCritical);
+    }
+
+    private static void AddScoped(IServiceCollection services, params Type?[] types)
+    {
+        foreach (var type in types)
+        {
+            if (type is not null)
+            {
+                services.TryAddScoped(type);
+            }
+        }
     }
 
     /// <summary>Troca a porta de autorização pelo adaptador do consumidor, no tempo de vida que ele declarar.</summary>

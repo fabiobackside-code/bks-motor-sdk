@@ -67,6 +67,28 @@ public sealed class SamplePaymentTests(PostgreSqlFixture fixture)
         Assert.Equal(0L, await SqlTestKit.ScalarAsync<long>(database, "SELECT count(*) FROM wallet.payment"));
     }
 
+    [Fact]
+    public async Task CancelOfTheConfirmedPayment_ReturnsTheDebitedAmount_AndLeavesNoReservation()
+    {
+        await using var database = await _kit.CreateSampleApiDatabaseAsync();
+        const string payment = """{"account_id": "acc-001", "amount": 30}""";
+
+        var executed = await PaymentAsync(database, SqlRoutines.ExecuteRegister, payment, null, null);
+        var id = Assert.IsType<long>(executed["p_transaction_id"]);
+        Assert.Equal(0, (await PaymentAsync(database, SqlRoutines.ConfirmRegister, "{}", id, null))["p_status"]);
+        Assert.Equal("1470.00,0.00", await AccountAsync(database));
+
+        var cancelled = await PaymentAsync(database, SqlRoutines.CancelRegister, SptConfirmedCancelTests.Errors, id, "Confirmed");
+
+        Assert.Equal(0, cancelled["p_status"]);
+        Assert.Equal("1500.00,0.00", await AccountAsync(database));
+    }
+
+    private static Task<IReadOnlyDictionary<string, object?>> PaymentAsync(
+        NpgsqlConnection database, short action, string payload, long? id, string? expectedStatus) =>
+        SqlRoutines.SptAsync(database, "wallet.spt_payment", action, null, payload, id,
+            expectedStatus: expectedStatus, targetStatus: expectedStatus is null ? null : "Reversed", tenant: SampleApiSqlTests.SampleTenant);
+
     private static async Task<BksResult<PaymentReserved>> PendingAsync(ServiceProvider engine, PaymentInput input, string key)
     {
         await using var session = await OpenAsync(engine, Owner);
@@ -99,6 +121,7 @@ public sealed class SamplePaymentTests(PostgreSqlFixture fixture)
     private ServiceProvider Engine(NpgsqlConnection database)
     {
         var services = new ServiceCollection();
+        services.AddLogging();
         services.AddBksEngine(new BksEngineOptions
         {
             TenantId = SampleApiSqlTests.SampleTenant,

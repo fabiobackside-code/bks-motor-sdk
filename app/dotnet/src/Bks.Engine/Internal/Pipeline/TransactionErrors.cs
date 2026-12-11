@@ -48,6 +48,12 @@ internal static class TransactionErrors
     public static BksError SecondCall(BksAction action) =>
         new(BksErrorType.Infrastructure, BksErrorOrigin.Engine, BksErrorCodes.SecondSptCall, $"A ação {action} chamou a spt uma segunda vez.");
 
+    public static BksError PendingDecisionNotAllowed() =>
+        new(BksErrorType.Contract, BksErrorOrigin.Engine, BksErrorCodes.PendingDecisionNotAllowed, "A pendente só é decidida pelo pós-processamento crítico, com o executor em sucesso, e uma vez.");
+
+    public static BksError CriticalPostProcessingFailed() =>
+        new(BksErrorType.Infrastructure, BksErrorOrigin.Engine, BksErrorCodes.CriticalPostProcessingFailed, "o pós-processamento crítico falhou e a transação foi desfeita");
+
     public static BksError CompensationFailed() =>
         new(BksErrorType.Infrastructure, BksErrorOrigin.Engine, BksErrorCodes.CompensationFailed, "A compensação falhou.");
 

@@ -3,32 +3,63 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-10, a 4d em execução: TASK-144 concluída; próxima, a TASK-145
+> Última atualização: 2026-12-11, a 4d concluída pelas TASKs 144 a 159; próximo, o `/bks:canonize` e a T-15
 
 ---
 
 ## Em uma frase
 
 **O motor conduz a transação inteira no PostgreSQL, com compensação, reenvio, a execução pendente com
-decisão posterior, a recuperação, o encerramento da chave presa e o estorno como operação do motor.** A 4d
-está especificada e pronta para implementar: validação da entrada, pós-processamento crítico e não crítico
-com o estorno automático, avaliação e a correção da falha depois da confirmação.
+decisão posterior, a recuperação, o encerramento da chave presa e o estorno como operação do motor.** Com a 4d,
+concluída em 2026-12-11, ganhou a validação da entrada, o pós-processamento crítico e não crítico com o estorno
+automático, a avaliação sem gravar e a falha depois da confirmação que não muda mais o resultado.
 
 ---
 
 ## Fase atual
 
-**4d em execução desde 2026-12-10.** A entrevista fechou a pergunta do estorno automático (`ADR-063`) e a
+**4d concluída em 2026-12-11, aberta em 2026-12-10.** A entrevista fechou a pergunta do estorno automático (`ADR-063`) e a
 forma das etapas e da avaliação (`ADR-064`). A TASK-144 tirou a option `ExecutionTimeout`, na primeira
 tentativa: build sem cache com `0 Aviso(s) · 0 Erro(s)`; suíte em
 `total: 895 · falhou: 0 · concluído com êxito: 895 · ignorados: 0`. O total caiu de 897 pelos dois casos
-removidos do teorema de options inválidas.
+removidos do teorema de options inválidas. A TASK-145 escreveu os testes da superfície das etapas, da avaliação
+e dos códigos novos, em 2026-12-11, na primeira tentativa: `0 Aviso(s) · 0 Erro(s)`;
+`total: 907 · falhou: 15 · concluído com êxito: 892 · ignorados: 0`, os 15 vermelhos previstos. A TASK-146 criou as
+duas bases de etapa, a decisão da pendente, o registro, o modo de avaliação e os dois códigos, na terceira
+tentativa: `0 Aviso(s) · 0 Erro(s)`; `total: 909 · falhou: 0 · concluído com êxito: 909 · ignorados: 0`. A TASK-147
+escreveu os testes do SQL do estorno automático, na primeira tentativa: `0 Aviso(s) · 0 Erro(s)`;
+`total: 930 · falhou: 20 · concluído com êxito: 910 · ignorados: 0`, os 20 vermelhos previstos. A TASK-148 fez o
+SQL do estorno automático, na terceira tentativa sem mudança de código depois da primeira:
+`0 Aviso(s) · 0 Erro(s)`; `total: 933 · falhou: 0 · concluído com êxito: 933 · ignorados: 0`, em duas rodadas.
+As duas primeiras rodadas pegaram um vermelho intermitente cada, fora do que a TASK mudou: o teste de span do
+leitor de schema e a corrida de cem rodadas na mesma chave. A TASK-149 escreveu os testes da falha depois da `spt`, na primeira
+tentativa: `0 Aviso(s) · 0 Erro(s)`; `total: 938 · falhou: 5 · concluído com êxito: 933 · ignorados: 0`, os 5
+vermelhos previstos. A TASK-150 fez a falha depois da `spt` não mudar o resultado, na segunda tentativa:
+`0 Aviso(s) · 0 Erro(s)`; `total: 938 · falhou: 0 · concluído com êxito: 938 · ignorados: 0`. A TASK-151 escreveu os
+testes da validação da entrada e da avaliação, na primeira tentativa: `0 Aviso(s) · 0 Erro(s)`;
+`total: 952 · falhou: 14 · concluído com êxito: 938 · ignorados: 0`, os 14 vermelhos previstos. A TASK-152 fez a
+validação da entrada e a avaliação no núcleo de execução, na terceira tentativa: `0 Aviso(s) · 0 Erro(s)`;
+`total: 953 · falhou: 0 · concluído com êxito: 953 · ignorados: 0`. A TASK-153 escreveu os testes do
+pós-processamento não crítico e do crítico sem desfazer, na primeira tentativa: `0 Aviso(s) · 0 Erro(s)`;
+`total: 964 · falhou: 10 · concluído com êxito: 954 · ignorados: 0`, os 10 vermelhos previstos. A TASK-154 fez o
+pós-processamento crítico e não crítico, na terceira tentativa: `0 Aviso(s) · 0 Erro(s)`;
+`total: 964 · falhou: 0 · concluído com êxito: 964 · ignorados: 0`, em duas rodadas. A TASK-155 escreveu os testes do
+estorno automático e da decisão pelo pós-processamento, na primeira tentativa: `0 Aviso(s) · 0 Erro(s)`;
+`total: 981 · falhou: 15 · concluído com êxito: 966 · ignorados: 0`, os 15 vermelhos previstos. A TASK-156 fez o
+estorno automático e a decisão pelo pós-processamento, na segunda tentativa: `0 Aviso(s) · 0 Erro(s)`;
+`total: 981 · falhou: 0 · concluído com êxito: 981 · ignorados: 0`, em duas rodadas. A TASK-157 pôs a validação,
+o pós-processamento e a avaliação na API de exemplo, na primeira tentativa: `0 Aviso(s) · 0 Erro(s)`;
+`total: 986 · falhou: 0 · concluído com êxito: 986 · ignorados: 0`. A TASK-158 documentou as etapas, o estorno
+automático e a avaliação nos READMEs e no ARCHITECTURE, na primeira tentativa: `0 Aviso(s) · 0 Erro(s)`;
+`total: 986 · falhou: 0 · concluído com êxito: 986 · ignorados: 0`; guarda de escrita com `0 achado(s) em 4 arquivo(s)`. A TASK-159 validou a 4d de ponta a ponta, na primeira tentativa:
+`0 Aviso(s) · 0 Erro(s)`; `total: 986 · falhou: 0 · concluído com êxito: 986 · ignorados: 0`; os 31 critérios
+implementados; o `.http` inteiro rodado contra uma base nova do exemplo, com as respostas que o README descreve.
 
 | Peça da 4d | Estado |
 |---|---|
-| `specs/features/FEAT-validacao-posprocessamento-avaliacao.md` | aprovada, 53 regras e 31 critérios |
-| `specs/tests/TEST-validacao-posprocessamento-avaliacao.md` | aprovado, 31 cenários e as bordas `B1` a `B7` |
-| `specs/tasks/INDEX-validacao-posprocessamento-avaliacao.md` | em execução: TASK-144 concluída, 145 a 159 pendentes |
+| `specs/features/FEAT-validacao-posprocessamento-avaliacao.md` | **concluída** em 2026-12-11, 53 regras e 31 critérios implementados |
+| `specs/tests/TEST-validacao-posprocessamento-avaliacao.md` | **concluído** em 2026-12-11, 31 cenários e as bordas `B1` a `B7` |
+| `specs/tasks/INDEX-validacao-posprocessamento-avaliacao.md` | **concluído**: TASKs 144 a 159 |
 
 Dois achados da leitura do código entraram na FEAT: a falha devolvida pelo `ConfirmAsync` depois de a `spt`
 confirmar hoje leva a um `Cancel` sobre a confirmada, e a exceção nesse ponto escapa (regras 39 a 41); e a
@@ -39,8 +70,7 @@ confirmar hoje leva a um `Cancel` sobre a confirmada, e a exceção nesse ponto 
 | CONTEXT | **v27**, rascunho, de 2026-12-08; defasado pela 4d (ver o que trava) |
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; a tabela ainda marca T-08 a T-14 como pendentes |
 | PRD (documento de requisitos do produto) | **v14**, rascunho, de 2026-12-01, sobre o CONTEXT v22 |
-| FEATs das guardas, composição, esquema SQL, 4a, reenvio e cache, 4c-1 e 4c-2 | **concluídas**: TASKs 001 a 143 |
-| FEAT da 4d | **aprovada**: TASK-144 concluída, 145 a 159 pendentes |
+| FEATs das guardas, composição, esquema SQL, 4a, reenvio e cache, 4c-1, 4c-2 e 4d | **concluídas**: TASKs 001 a 159 |
 | FEATs da telemetria, publicação e documentação | a especificar |
 
 ---
@@ -51,7 +81,7 @@ confirmar hoje leva a um `Cancel` sobre a confirmada, e a exceção nesse ponto 
 
 O `docs/canonical/CONTEXT.md` (v27) é anterior à FEAT, ao TEST, às TASKs 144 a 159 e aos `ADR-063` e
 `ADR-064`. Ele ainda traz o estorno automático como `[!uncertain]` e a tabela de modos sem validação e sem
-pós-processamento no estorno. Destrava com o `/bks:canonize`, que não bloqueia a implementação da 4d.
+pós-processamento no estorno. Destrava com o `/bks:canonize`, que é o próximo passo agora que a 4d está concluída.
 
 ### Desalinhamentos conhecidos
 
@@ -101,10 +131,12 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 ## Próximo passo
 
-1. **`/bks:loop` da TASK-145** — testar a superfície das etapas, da avaliação e os códigos novos; depois as
-   TASKs 146 a 159, em ordem, pelo `INDEX-validacao-posprocessamento-avaliacao.md`.
-2. **`/bks:canonize`** quando houver sessão para responder às perguntas dele; não bloqueia a 4d.
-3. **T-15:** telemetria; depois T-16 a T-22 (revisão, refatoração, publicação, documentação e tag 1.0.0).
+1. **Commit da 4d**, quando o autor pedir: nada das TASKs 145 a 159 está commitado.
+2. **`/bks:canonize`** — o CONTEXT v27 é anterior à 4d; levar o estorno automático, as etapas, a avaliação e os
+   códigos `40014` e `50205` ao `VOCABULARIO.md`.
+3. **Decisão do autor:** medir ou não o caminho do desfazer, hoje com doze métodos e fora do teto de sete, como a
+   compensação.
+4. **T-15:** telemetria; depois T-16 a T-22 (revisão, refatoração, publicação, documentação e tag 1.0.0).
 
 ## Decisões desta sessão
 
@@ -223,7 +255,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | Documentos normativos | `docs/canonical/PACOTES.md` (sem o cache distribuído; DI, `Npgsql` e `Testcontainers.PostgreSql` com versão) e `docs/canonical/VOCABULARIO.md` (34 tipos, 28 `entregue`) |
 | Código | `app/dotnet/` — solution, API de exemplo em `samples/Bks.Engine.Sample.Api/`, `Bks.Engine` com a composição em `Hosting/` e `Diagnostics/`, o resultado em `Sessions/Results/`, a sessão em `Sessions/`, as portas em `Extensibility/`, a abertura em `Internal/Session/`, as portas internas em `Internal/Ports/` e a política do PostgreSQL em `Internal/Database/PostgreSql/`, e `Internal/` no layout do 3.0.0; `Bks.Engine.Tests` com o leitor de documentos, as guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, baseline de pacotes, orçamento de comentário e vocabulário |
 | Scripts SQL | `app/sql/postgresql/` — `tables/`, `functions/`, `procedures/`, `version/`, `verify/`, `templates/`, `samples/` e `migrations/` vazia; o roteiro em `app/sql/README.md` |
-| Tasks | `specs/tasks/TASK-001` a `TASK-159`; concluídas até a 144, pendentes da 145 à 159, no `INDEX-validacao-posprocessamento-avaliacao.md`; índices da 4a em `INDEX-transacao-executor.md` e `INDEX-correcoes-4a.md`, do reenvio e cache em `INDEX-idempotencia-replay-cache.md`, da 4c-1 em `INDEX-pendente-decisao.md` e da 4c-2 em `INDEX-recuperacao-estorno.md` |
+| Tasks | `specs/tasks/TASK-001` a `TASK-159`; concluídas até a 150, pendentes da 151 à 159, no `INDEX-validacao-posprocessamento-avaliacao.md`; índices da 4a em `INDEX-transacao-executor.md` e `INDEX-correcoes-4a.md`, do reenvio e cache em `INDEX-idempotencia-replay-cache.md`, da 4c-1 em `INDEX-pendente-decisao.md` e da 4c-2 em `INDEX-recuperacao-estorno.md` |
 | Decisões | `decisions/ADR-001.md` a `ADR-064.md` |
 | Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
 | Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-12-02.md` |

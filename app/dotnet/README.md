@@ -526,7 +526,7 @@ inclusive. Disparam a compensação:
 
 - a falha que o `ExecuteAsync` devolve depois de chamar a `spt`;
 - a saída do `Execute` fora do `output_schema`;
-- a recusa da `spt` no `Confirm`, ou a falha que o `ConfirmAsync` devolve.
+- a recusa da `spt` no `Confirm`, ou a falha que o `ConfirmAsync` devolve antes de chamar a `spt`.
 
 O `Cancel` leva a máscara `24` no código com `writes_log` e `8` no código sem, o `transaction_id` do
 `Execute` e a mensagem de `ToCancelMessage(cause)`, em que a causa é o primeiro erro da falha. A resposta
@@ -546,6 +546,94 @@ que não está cancelado e depois deixa a `OperationCanceledException` seguir. A
 options. A exceção do executor no mesmo intervalo também compensa, com a causa `50002`, que é também a
 resposta.
 
+### A falha depois da confirmação
+
+Depois de a `spt` do `Confirm` confirmar, nada no corpo da action muda o resultado. A falha que o
+`ConfirmAsync` sobrescrito devolve depois da chamada, a exceção que ele lança e o cancelamento do token vão
+só ao span, e a resposta é sucesso, com a saída da `spt`. A confirmada só se desfaz por estorno, pedido pelo
+consumidor ou automático. Do mesmo modo, depois de a `spt` do `Cancel` cancelar, a resposta é a falha que
+motivou a compensação, mesmo que o corpo do `CancelAsync` falhe ou lance depois. A saída do `Confirm` fora
+do `output_schema` segue com `50107`, sem compensar.
+
+### Validação da entrada e pós-processamento
+
+O registro do código aceita duas etapas opcionais, além do executor. O motor as roda numa ordem fixa:
+validação da entrada, guarda da chave, executor e pós-processamento. O consumidor só decide se registra cada
+uma, uma vez por código; registrar duas vezes recusa na subida com `BksCompositionException`.
+
+```csharp
+services.AddBksTransaction<PaymentInput, PaymentEnvelope, PaymentReserved>("WALLET.PAYMENT", transaction => transaction
+    .Envelope((seed, input) => new PaymentEnvelope(seed, input))
+    .Executor<PaymentExecutor>()
+    .Validation<PaymentValidation>()
+    .PostProcessing<PaymentNotification>(critical: false));
+```
+
+As duas etapas são resolvidas do escopo da sessão, e o construtor recebe as dependências delas.
+
+**A validação** deriva de `BksValidationStep<TIn>` e implementa `ValidateAsync(input, ct)`, que devolve
+`BksResult<bool>`. Ela roda depois do contrato e antes da chave, e é pura: não lê o banco nem chama sistema
+externo, porque roda também na avaliação. A recusa devolve a coleção que o consumidor declarou, com origem
+`Application`, e não grava chave, log nem trilha; a `spt` não é chamada. A exceção lançada nela vira `50002`.
+
+**O pós-processamento** deriva de `BksPostProcessingStep<TEnvelope, TOut>` e implementa
+`ProcessAsync(envelope, outcome, decision, ct)`. O `outcome` é o resultado do executor, sucesso ou falha, com
+o `TransactionSeqLogId`. O pós roda sempre que o executor foi chamado, e não roda quando o pipeline parou
+antes: recusa de contrato, de validação ou da chave, e reenvio respondido pela chave ou pelo cache. Ele não
+monta a resposta.
+
+| Rota | Validação | Pós-processamento |
+|---|---|---|
+| `ExecuteAsync`, `ExecutePendingAsync` e `ReverseAsync` | sim | sim |
+| `ConfirmPendingAsync` e `CancelPendingAsync` | não, não há entrada nova | sim |
+| `EvaluateAsync` | sim | não |
+
+**A criticidade não tem padrão.** O registro exige `critical: true` ou `critical: false`, e quem a revisa é o
+consumidor: o motor não sabe se a notificação, o recibo ou a integração do pós pode faltar.
+
+- **O não crítico** não segura a resposta. O motor o dispara em segundo plano, num escopo de injeção de
+  dependência próprio, aberto e descartado só para ele; por isso ele sobrevive ao descarte da sessão. Não usa
+  a conexão da sessão, não decide a pendente, e a falha dele fica só no span. **O motor não garante que o não
+  crítico termine** quando o processo para: o que não pode se perder vai num crítico ou numa fila do consumidor.
+- **O crítico** roda na sessão, antes da resposta. Com o executor em falha, não há o que desfazer: a resposta é
+  a coleção do executor seguida da do pós. Com o executor em sucesso, a falha do crítico desfaz a transação.
+
+| Rota, com o executor em sucesso | O crítico que falha |
+|---|---|
+| `ExecuteAsync`, `ReverseAsync` e `ConfirmPendingAsync` | desfaz a confirmada pelo estorno automático |
+| `ExecutePendingAsync` | cancela a pendente, que termina `Cancelled`; se o pós já a confirmou, estorno automático |
+| `CancelPendingAsync` | não desfaz nada: a resposta é `60705` seguida do erro do pós |
+
+O estorno automático chama o `CancelAsync` do executor sobre a mesma transação, com o estado esperado
+`Confirmed`, e ela termina `Reversed`, sem transação de estorno ligada. A resposta é o erro do pós seguido de
+`Infrastructure` `50205`, `BksErrorCodes.CriticalPostProcessingFailed`. Se o desfazer falha, entra também o
+`50204`, e a transação fica `CompensationFailed`. A chave, que estava concluída com sucesso, passa a
+concluída com erro, e o reenvio devolve os mesmos dois erros. A `spt` precisa dos dois ramos do `Cancel`,
+como descreve o README do SQL. O token cancelado durante o crítico também desfaz, com um token vivo, e a
+`OperationCanceledException` segue, como na compensação.
+
+**A decisão da pendente pelo pós.** No `ExecutePendingAsync`, o crítico com o executor em sucesso recebe um
+`BksPendingDecision<TOut>` que decide a pendente na mesma requisição, com `ConfirmAsync(ct)` ou
+`CancelAsync(cause, ct)`. Serve ao commit em duas fases: a perna externa concluiu, e a pendente é decidida. A
+resposta passa a ser a da decisão. Fora desse caso, ou numa segunda chamada, o `decision` recusa com
+`Contract` `40014`, `BksErrorCodes.PendingDecisionNotAllowed`, sem chamar a `spt`. Sem decisão e sem falha,
+a pendente segue aguardando.
+
+### Avaliar sem gravar
+
+`EvaluateAsync<TIn>(code, input, ct)` responde se a transação passaria, sem executá-la. Devolve
+`BksResult<bool>`: `true`, ou a mesma coleção de erros que a execução devolveria até a regra, na mesma ordem.
+
+```csharp
+var verdict = await session.EvaluateAsync("WALLET.PAYMENT", input, ct);
+```
+
+O motor percorre o registro, a autorização com a máscara de `Validate`, o catálogo, o contrato, a validação
+da entrada, o `Validate` da `spt` e a regra, e para aí. Nada é gravado: não há chave, log, trilha nem
+pós-processamento, e a `spt` recebe só o `Validate`, sem o bit de registro. A mesma chave pode executar de
+verdade depois. O contexto da avaliação tem o modo `Evaluate` e nenhuma chave. Um código de estorno recusa
+com `40013`, porque o estorno só roda pelo `ReverseAsync`.
+
 ## Telemetria
 
 A fonte e o medidor do motor se chamam `Bks.Engine`, os dois em `BksDiagnostics`. O motor não cria
@@ -563,8 +651,10 @@ desfecho que a consulta achou; no código sem idempotência, os dois não aparec
 `bks.idempotency.replay` quando a resposta é de uma chamada anterior, venha do cache ou do banco. Com
 cache registrado, ele marca também `bks.idempotency.cache.outcome`, com `hit`, `miss` ou `failed`. A
 falha do cache vira um evento `bks.error` com o código do erro ou o tipo da exceção, sem a mensagem, que
-pode trazer endereço e credencial do cliente de cache. O span que falha termina
-em erro. Payload, saída e senha não entram em span.
+pode trazer endereço e credencial do cliente de cache. O código com validação da
+entrada ganha `step.10`, antes da chave, e o código com pós-processamento ganha `step.50`, depois do
+`step.40`; o `step.50` do não crítico pode terminar depois da resposta, e a falha dele fica só ali. O span que
+falha termina em erro. Payload, saída e senha não entram em span.
 
 ## As guardas de arquitetura
 

@@ -6,7 +6,7 @@ relacionada: [ADR-004, ADR-024, ADR-026, ADR-029, ADR-030, ADR-039, ADR-042, ADR
 - **Bounded Context:** As etapas do consumidor em volta do executor: a validação pura da entrada, antes
   dele, e o pós-processamento, depois dele, com o estorno automático da transação quando o
   pós-processamento crítico falha. Inclui a avaliação, que responde sem gravar.
-- **Status:** Aprovada em 2026-12-10
+- **Status:** Concluída em 2026-12-11, pelas TASKs 144 a 159, com build sem cache com `0 Aviso(s) · 0 Erro(s)` e `total: 986 · falhou: 0 · concluído com êxito: 986 · ignorados: 0`. Aprovada em 2026-12-10
 - **Projeto:** bks-motor-sdk
 - **Marco do PRD (documento de requisitos do produto):** `F3`, fechamento. É a parte 4d da especificação
   de feature (FEAT) de transação, depois da 4c-2, que entregou a recuperação, o encerramento e o estorno.

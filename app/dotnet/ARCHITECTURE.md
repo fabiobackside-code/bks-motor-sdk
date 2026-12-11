@@ -267,7 +267,7 @@ O dicionário normativo é `docs/canonical/VOCABULARIO.md`. Os tipos entregues a
 | `IBksReferenceDateProvider` | `Extensibility` | porta de data de referência |
 | `IBksAuthorizer` | `Extensibility` | porta de autorização, antes do catálogo |
 | `BksAction` | `Sessions.Transactions` | actions por bitmask: `Validate`, `Execute`, `Confirm`, `Cancel` |
-| `BksExecutionMode` | `Sessions.Transactions` | modo da execução: `Complete`, `Pending`, `ConfirmPending` e `CancelPending`; `Evaluate` fica para a 4d |
+| `BksExecutionMode` | `Sessions.Transactions` | modo da execução: `Complete`, `Pending`, `ConfirmPending`, `CancelPending`, `Reverse` e `Evaluate` |
 | `BksTransactionContext` | `Sessions.Transactions` | contexto da transação, imutável |
 | `BksEnvelopeSeed` | `Sessions.Transactions` | o contexto e o código, entregues à fábrica do envelope |
 | `BksTransactionEnvelope<TOut>` | `Sessions.Transactions` | a mensagem de cada action |
@@ -275,6 +275,9 @@ O dicionário normativo é `docs/canonical/VOCABULARIO.md`. Os tipos entregues a
 | `BksSptCall<T>` | `Sessions.Transactions` | a chamada à `spt` amarrada à action |
 | `BksExecutor<TEnvelope, TOut>` | `Sessions.Transactions` | base comum, que o consumidor não deriva |
 | `BksTransactionalExecutor<TEnvelope, TValidation, TOut>` | `Sessions.Transactions` | a base de toda transação |
+| `BksValidationStep<TIn>` | `Sessions.Transactions` | a validação pura da entrada, antes da chave |
+| `BksPostProcessingStep<TEnvelope, TOut>` | `Sessions.Transactions` | o pós-processamento, depois do executor |
+| `BksPendingDecision<TOut>` | `Sessions.Transactions` | a decisão da pendente pelo pós crítico, uma vez |
 
 ### Uma base de executor só
 
@@ -445,6 +448,7 @@ e do estorno tem um código fixo, e o código diz onde procurar a causa. A colun
 | `40011` | `OperationRequiresLog` | `Contract` | o modo pendente, a decisão, a recuperação, o encerramento ou o estorno num código sem `writes_log` | a coluna `writes_log` do catálogo |
 | `40012` | `ReversalOfOtherCode` | `Contract` | o `BksTransactionKey` da original tem código diferente do que o estorno desfaz | o `.Reverses` do registro contra o código da chave |
 | `40013` | `ReversalRouteMismatch` | `Contract` | o código de estorno por `ExecuteAsync` ou `ExecutePendingAsync`, ou o `ReverseAsync` com código sem ligação | o `.Reverses` do registro |
+| `40014` | `PendingDecisionNotAllowed` | `Contract` | o pós decide a pendente fora do crítico do `ExecutePendingAsync` com o executor em sucesso, ou decide duas vezes | o registro do pós e a chamada ao `decision` |
 | `50002` | `UnexpectedExecutionFailure` | `Infrastructure` | exceção inesperada de porta, fábrica ou executor | o tipo da exceção no span `bks.transaction.execute` |
 | `50101` | `CatalogEntryNotFound` | `Infrastructure` | o código sem linha ativa no catálogo | `bks.transaction_catalog`, coluna `active` |
 | `50102` | `CatalogEntryUnreadable` | `Infrastructure` | schema ilegível ou `spt_name` fora do formato | os schemas e o `spt_name` da linha do catálogo |
@@ -457,6 +461,7 @@ e do estorno tem um código fixo, e o código diz onde procurar a causa. A colun
 | `50202` | `SecondSptCall` | `Infrastructure` | a action chamou a `spt` duas vezes | a action sobrescrita no executor |
 | `50203` | `CallCancelledBeforeConfirm` | `Infrastructure` | o token da chamada cancelado entre o `Execute` e o `Confirm`; é a causa do `Cancel` | quem cancelou o token; a chave em 3 e o `info_cancel` do log com o código |
 | `50204` | `CompensationFailed` | `Infrastructure` | o `Cancel` da compensação falhou | o span `bks.spt.exec` do `Cancel` e a linha do log |
+| `50205` | `CriticalPostProcessingFailed` | `Infrastructure` | o pós crítico falhou e a transação foi desfeita; é também a causa do estorno automático | o erro do pós antes dele na coleção, a chave em 3 e o `info_cancel` do log |
 | `50301` | `CriticalIdempotencyCacheFailed` | `Infrastructure` | o cache declarado crítico falhou ou lançou | o evento `bks.error` do span `bks.idempotency.check` e o próprio cache |
 | `60600` | `ReversalOriginalNotFound` | `Business` | a original do estorno não existe, é de outro código ou de outro tenant | o NSU e o código no `business_log` do tenant |
 | `60601` | `ReversalOriginalIsReversal` | `Business` | a original é, ela mesma, um estorno | o `reversal_of` da linha do log |
@@ -716,6 +721,7 @@ transação no banco, que o gateway conhece pelas respostas da `spt`:
 | falha depois do `Execute` commitado | sim | o efeito do `Execute` está no banco |
 | `50104`, no `Execute` ou no `Confirm` | não | o motor não sabe se a `spt` commitou; a 4c apura pelo log |
 | `50107` depois do `Confirm` commitado | não | não há o que desfazer |
+| falha, exceção ou cancelamento no corpo do `ConfirmAsync` depois de a `spt` confirmar | não | a confirmada só se desfaz por estorno; a falha vai ao span e a resposta é sucesso |
 
 O `Cancel` sai pela mesma amarração das outras actions: máscara de `ActionMask.Compose`, `Executed` como
 esperado, `Cancelled` como alvo e o `transaction_id` do `Execute`. A causa é o primeiro erro da falha, e
@@ -764,9 +770,9 @@ chamada:
 | 8 | `PostgreSqlSptRunner.RunAsync` | a conexão da sessão, o `CALL` e o driver |
 
 As etapas anteriores ao `Execute` rodam em sequência, e não aninhadas. Autorização, catálogo, chave,
-contexto e contrato ficam no `PrepareAsync`, que já retornou quando o executor começa. O `Validate` e a
-regra ficam no `ValidateAndRuleAsync`, e o `Confirm`, no `ConfirmOrKeepAsync`. Por isso nenhum deles aparece entre a
-sessão e o runner.
+contexto, contrato e validação da entrada ficam no `PrepareAsync`, que já retornou quando o executor começa. O
+`Validate` é chamado pela base e já respondeu quando o `Execute` começa; a regra fica no `RuleAsync`, e o `Confirm`, no
+`ConfirmOrKeepAsync`. Por isso nenhum deles aparece entre a sessão e o runner.
 
 O gateway não envolve a action. O `Bind` devolve a chamada amarrada, a base a entrega à action, e o
 `Checked` confere depois a resposta contra o uso: segunda chamada, `50202`; transição sem chamada,
@@ -953,6 +959,102 @@ Do `ReverseAsync` ao runner são, no máximo, sete métodos do motor entre os do
 
 O teste `ExecutionPathTests` mede a rota, com teto de sete.
 
+### A avaliação passa pelo mesmo núcleo
+
+O `EvaluateAsync` monta o pedido com o modo `Evaluate`, sem chave, e o registro do código o conduz pelo núcleo com a
+saída dele, que a sessão não conhece. A autorização recebe a máscara do `Validate`; não há guarda da chave; a `spt`
+recebe só o `Validate`, sem o bit `16`; e o executor para depois da regra. O resultado vira `true`, ou a mesma coleção
+de erros que a execução devolveria até ali. Código não registrado segue pelo núcleo e recusa como na execução.
+
+Do `EvaluateAsync` ao runner são sete métodos do motor entre os dois:
+
+| Salto | Método |
+|---|---|
+| 1 | `TransactionRegistration.EvaluateAsync` |
+| 2 | `CompleteExecution.ExecuteAsync` |
+| 3 | `CompleteExecution.RunExecutorAsync` |
+| 4 | `TransactionRegistration.RunAsync` |
+| 5 | `BksTransactionalExecutor.RunAsync` |
+| 6 | `BksTransactionalExecutor.ValidateAsync` |
+| 7 | `ActionGateway.Bind` |
+
+O teste `ExecutionPathTests` mede a rota, com teto de sete.
+
+### As etapas opcionais seguem a ordem fixa
+
+A validação da entrada e o pós-processamento são opcionais, e a ordem não: validação, guarda da chave,
+executor e pós, nos spans `step.10`, `step.20`, `step.40` e `step.50`. O registro guarda os dois tipos e a
+criticidade em `TransactionSteps`; os tipos entram no escopo da sessão como `Scoped`.
+
+| Rota | Validação | Pós-processamento |
+|---|---|---|
+| `ExecuteAsync` | depois do contrato | sim |
+| `ExecutePendingAsync` | depois do contrato | sim |
+| `ReverseAsync` | depois do contrato | sim |
+| `ConfirmPendingAsync` e `CancelPendingAsync` | não há entrada nova | sim |
+| `EvaluateAsync` | depois do contrato | não |
+
+A validação fica no `CompleteExecution.CheckInputAsync`, em sequência com o contrato, e por isso não aparece
+entre a sessão e o runner. Ela abre o `step.10` pelo `PipelineStep`, como as outras etapas.
+
+O pós roda em `PostProcessing`, ao fim do `RunExecutorAsync` e do `DecisionExecution.ActAsync`, depois de
+fechar o `step.40`. Ele recebe o resultado do executor e um `PostTarget`: o registro, o executor, o envelope e
+o gateway, que bastam para decidir a pendente e desfazer a transação.
+
+- O não crítico roda num `Task` à parte, sem token, num `DetachedScope` que a sessão monta da fábrica de
+  escopos. A fábrica é lida na abertura da sessão, e o escopo abre dentro da tarefa; assim o descarte da
+  sessão não o alcança. O `decision` dele recusa com `40014`.
+- O crítico roda na sessão. A falha dele com o executor em sucesso desfaz pelo gateway, a menos que a rota seja
+  o `CancelPendingAsync`, já cancelada, que responde `60705` seguido do erro do pós.
+
+### O estorno automático passa pelo caminho da compensação
+
+O estorno automático não abre transação de estorno nem chama a `spt` de estorno. O `ActionGateway.UndoAsync`
+chama o `CancelAsync` do executor sobre o mesmo NSU, pelo mesmo trecho da compensação, o `CancelledAsync`: token
+vivo, exceção como falha, `50204` na coleção e na trilha quando o `Cancel` falha. O que muda é o dado da
+chamada. O gateway sabe se a `spt` já confirmou, e o `ActionMask.Compose` recebe as actions assentadas: com o
+`Confirm`, o `Cancel` leva `p_expected_status` `Confirmed` e `p_target_status` `Reversed`; sem ele,
+`Executed` e `Cancelled`. A pendente cujo crítico falhou recebe o cancelamento comum.
+
+A causa é o último erro da coleção, o `50205`. A mensagem do `Cancel` leva a coleção inteira no campo
+`error`, para a etapa 2 do log gravar os dois erros em `info_cancel` e reconcluir a chave. A reconclusão é
+explícita: a `bks.spx_idempotency` recusa gravar em chave concluída, exceto com `p_fail_completed`, que passa a
+erro a chave concluída com sucesso. A trilha ganha o passo `Cancel` com `50205`, e o reenvio devolve o erro do
+pós seguido do `50205`, com o `TransactionSeqLogId`. A desfeita fica `C` com `reversed_at` e sem
+`reversal_transaction_id`, e a recuperação a apura como `Reversed` sem referência. Quando o desfazer falha, a
+recuperação lê o `Cancel` com `50204` também na linha confirmada e devolve `CompensationFailed`.
+
+O estorno automático de um estorno desfaz também a marca da original, no ramo `Confirmed` da `spt` de
+estorno, e a original volta a `Confirmed`. No código sem log, o `Cancel` vai sem o bit de registro e não há
+marca a gravar. O token cancelado durante o crítico desfaz com `CancellationToken.None`, com a causa
+`50203` e o `50205`, e relança a exceção.
+
+A decisão da pendente pelo pós usa a decisão posterior do executor: o `BksPendingDecision<TOut>` recebe um
+delegado só no crítico do `ExecutePendingAsync` com o executor em sucesso, e o `Interlocked` garante uma
+chamada. A resposta passa a ser a da decisão, com o NSU da execução.
+
+Os saltos da rota pública não mudam com as etapas: a validação e o pós rodam em sequência, fora da pilha que
+chega ao runner pela action principal. O caminho do desfazer, como o da compensação, não é rota pública e não
+é medido pelo `ExecutionPathTests`. Lido no código, do `ExecuteAsync` da sessão ao runner, ele passa por
+doze métodos do motor entre os dois:
+
+| Salto | Método |
+|---|---|
+| 1 | `CompleteExecution.ExecuteAsync` |
+| 2 | `CompleteExecution.RunExecutorAsync` |
+| 3 | `PostProcessing.RunAsync` |
+| 4 | `PostProcessing.FailedAsync` |
+| 5 | `PostTarget.UndoAsync` |
+| 6 | `TransactionRegistration.UndoAsync` |
+| 7 | `BksTransactionalExecutor.UndoAsync` |
+| 8 | `ActionGateway.UndoAsync` |
+| 9 | `ActionGateway.CancelledAsync` |
+| 10 | `BksTransactionalExecutor.CancelThroughAsync` |
+| 11 | `BksTransactionalExecutor.CancelAsync` |
+| 12 | a chamada amarrada pelo `ActionGateway.Bind` |
+
+O teto de sete vale para as rotas públicas, que o teste mede. O desfazer, como a compensação, fica fora dele.
+
 ### A máscara e o `p_context` pelo catálogo
 
 A máscara, os estados e o `p_context` de cada chamada saem de um ponto só, `ActionMask.Compose`, em
@@ -1037,7 +1139,9 @@ A execução abre um span por operação, todos na fonte `Bks.Engine` e com os n
 | `bks.catalog.resolve` | a leitura do catálogo | `bks.transaction.code` |
 | `step.20` | a `[20]`, só no código com idempotência | `bks.transaction.code` |
 | `bks.idempotency.check` | a consulta ao cache e à chave e o pedido, dentro do `step.20` | `bks.idempotency.key`, `bks.idempotency.outcome`, `bks.idempotency.replay`, `bks.idempotency.cache.outcome` |
+| `step.10` | a validação da entrada, só no código que a registra | `bks.transaction.code` |
 | `step.40` | o executor, com a compensação | `bks.transaction.code` |
+| `step.50` | o pós-processamento, crítico ou não, depois de fechar o `step.40` | `bks.transaction.code` |
 | `bks.spt.exec` | cada chamada de `spt`, no `ActionGateway` | `bks.procedure`, `bks.transaction.action` |
 
 As etapas e a leitura do catálogo abrem o span pelo `PipelineStep`, a base interna de etapa, em
@@ -1205,6 +1309,11 @@ O `Validate` e o `Execute` têm um ponto de regra, que só age quando o motor ma
 `{"bks": {"rule_in_spt": true}}` em `p_context`. O motor tira o valor do catálogo; a `spt` não lê o
 catálogo, e o valor ausente vale falso. No `Cancel`, a etapa 2 do registro conclui a chave com o `error`
 do `p_payload`, quando o motor o manda, e com o `p_error` da `spt` quando não manda.
+
+O `Cancel` tem dois ramos, pelo `p_expected_status`. `Executed` desfaz a execução da pendente ou da
+compensação; `Confirmed` desfaz primeiro o que o `Confirm` efetivou, no estorno automático. O template repassa
+o valor à etapa 1, que acha a linha `P` ou a `C` sem marca conforme o ramo. Quem escreve a `spt` implementa os
+dois.
 
 ### A demonstração
 

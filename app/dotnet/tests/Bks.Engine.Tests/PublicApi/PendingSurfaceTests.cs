@@ -43,7 +43,7 @@ public sealed class PendingSurfaceTests
     {
         var names = Enum.GetNames<BksExecutionMode>();
 
-        Assert.Equal(["CancelPending", "Complete", "ConfirmPending", "Pending", "Reverse"], names.Order());
+        Assert.Equal(["CancelPending", "Complete", "ConfirmPending", "Evaluate", "Pending", "Reverse"], names.Order());
         Assert.Equal(0, (int)BksExecutionMode.Complete);
     }
 

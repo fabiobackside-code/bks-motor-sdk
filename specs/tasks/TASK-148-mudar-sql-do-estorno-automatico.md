@@ -12,7 +12,7 @@ relacionada: [ADR-030, ADR-049, ADR-053]
 **Método semântico alvo:** Apply — esquema SQL
 **Agente:** implementador
 **Dependências:** TASK-147
-**Status:** Pendente
+**Status:** Concluída em 2026-12-11
 
 ---
 
@@ -48,10 +48,36 @@ Os testes da TASK-147 passam; a suíte inteira fica verde, e a instalação limp
 
 ## Definição de pronto
 
-- [ ] Código criado/modificado conforme instrução
-- [ ] Critério de aceite verificado
-- [ ] Cenários da especificação de teste correspondentes: 15, 28 e 10, na parte do SQL
-- [ ] Os testes que já existiam seguem verdes
-- [ ] Nenhum pacote NuGet novo
-- [ ] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
-- [ ] Task marcada como Concluída neste arquivo, com build e testes
+- [x] Código criado/modificado conforme instrução
+- [x] Critério de aceite verificado
+- [x] Cenários da especificação de teste correspondentes: 15, 28 e 10, na parte do SQL
+- [x] Os testes que já existiam seguem verdes
+- [x] Nenhum pacote NuGet novo
+- [x] Comentários seguem a convenção: contrato e guarda no código; decisão no `ARCHITECTURE.md`
+- [x] Task marcada como Concluída neste arquivo, com build e testes
+
+## Resultado
+
+Concluída na terceira tentativa, sem mudança de código depois da primeira. Build sem cache com
+`0 Aviso(s) · 0 Erro(s)`; duas rodadas seguidas da suíte com `DOCKER_HOST` no pipe do Docker Desktop em
+`total: 933 · falhou: 0 · concluído com êxito: 933 · ignorados: 0`. Os 20 vermelhos da TASK-147 passaram já na
+primeira tentativa; as duas primeiras rodadas tiveram um vermelho intermitente cada, em testes diferentes e fora
+do que a TASK mudou: o teste de span do leitor de schema e a corrida de cem rodadas na mesma chave. As rodadas
+estão em `sessions/2026-12-11-loop.md`.
+
+- A etapa 1 do `Cancel` filtra pela linha `P` ou `C` sem marca conforme o `p_expected_status`, e a etapa 2 sobre a
+  `C` guarda os erros em `info_cancel`, mantém o `completed_at` e pede à rotina da chave a conclusão explícita.
+- A `bks.spx_idempotency` ganha `p_fail_completed`; a trilha leva o código e a mensagem do último item quando o
+  erro é uma lista. Os dois scripts removem a assinatura anterior.
+- O template e as `spt` seguem um padrão só no bloco `Cancel`: o ramo `Confirmed` desfaz o que o `Confirm`
+  efetivou, o `Executed` não tem confirmação a desfazer, e depois dos dois a `spt` desfaz o que o `Execute` gravou.
+  Assim nenhum corpo se repete. A nota, o aluno e o médico desmarcam a confirmação; o pagamento devolve o débito à
+  reserva, que o desfazer da execução libera; os dois estornos não têm o que desfazer no `Confirm`.
+- Desvio: a `bks.spx_reverse_transaction` também mudou, fora da lista de arquivos. O desfazer da marca recusava o
+  estorno confirmado com `60604`, e o estorno automático de um estorno confirmado precisa desfazê-la. Agora ele
+  aceita o confirmado que a etapa 1 do `Cancel` já marcou como desfeito, e segue recusando o resto.
+- A leitura da chave devolve a lista de erros na ordem, e o erro único como antes; três testes de unidade novos em
+  `KeyReplayTests`. O `PostgreSqlIdempotencyStore` não precisou mudar, porque já devolve o texto da coluna.
+- O `verify.sql` confere os dois parâmetros novos, e o README do SQL descreve o parâmetro, a conclusão explícita e
+  os dois ramos.
+

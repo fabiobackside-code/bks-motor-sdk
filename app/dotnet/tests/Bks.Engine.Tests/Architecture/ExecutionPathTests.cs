@@ -40,6 +40,7 @@ public sealed partial class ExecutionPathTests
     [InlineData("ExecutePendingAsync")]
     [InlineData(DecisionTestKit.Confirm)]
     [InlineData(DecisionTestKit.Cancel)]
+    [InlineData("EvaluateAsync")]
     public async Task FromTheNewRoutesToTheRunner_AtMostSevenEngineMethods(string route)
     {
         var between = await PathOfTheRouteAsync(route);
@@ -172,8 +173,13 @@ public sealed partial class ExecutionPathTests
 
     private static async Task<IReadOnlyList<string>> PathOfTheRouteAsync(string route)
     {
-        var action = route == "ExecutePendingAsync" ? BksAction.Execute
-            : route == DecisionTestKit.Confirm ? BksAction.Confirm : BksAction.Cancel;
+        var action = route switch
+        {
+            "ExecutePendingAsync" => BksAction.Execute,
+            "EvaluateAsync" => BksAction.Validate,
+            DecisionTestKit.Confirm => BksAction.Confirm,
+            _ => BksAction.Cancel,
+        };
         var runner = new StackRunner(action);
         using var provider = Build(new PortLog(), NoteRow(usesIdempotency: false),
             configure: services => services.AddSingleton<ISptRunner>(runner));
@@ -182,11 +188,14 @@ public sealed partial class ExecutionPathTests
         await using var session = opened.Value!;
         var ct = TestContext.Current.CancellationToken;
 
-        var result = action == BksAction.Execute
-            ? await session.ExecutePendingAsync<NoteInput, NoteOutput>(Note, Hello, null, ct)
-            : await DecisionTestKit.DecideAsync<NoteOutput>(session, route, new Bks.Engine.Sessions.BksTransactionKey(1, Note), null, ct);
+        var errors = action switch
+        {
+            BksAction.Execute => (await session.ExecutePendingAsync<NoteInput, NoteOutput>(Note, Hello, null, ct)).Errors,
+            BksAction.Validate => (await session.EvaluateAsync(Note, Hello, ct)).Errors,
+            _ => (await DecisionTestKit.DecideAsync<NoteOutput>(session, route, new Bks.Engine.Sessions.BksTransactionKey(1, Note), null, ct)).Errors,
+        };
 
-        Assert.True(result.IsSuccess, string.Join("; ", result.Errors.Select(error => $"{error.Code} {error.Message}")));
+        Assert.True(errors.Count == 0, string.Join("; ", errors.Select(error => $"{error.Code} {error.Message}")));
         Assert.NotNull(runner.Execute);
         return Between(runner.Execute!, $"BksSession.{route}");
     }

@@ -1,4 +1,7 @@
 -- Escreve o log em duas etapas por action; a guarda que não acha a linha, ou acha a chave já concluída, devolve p_rows = 0 e não muda nada.
+-- A assinatura sem p_expected_status não pode ficar instalada ao lado da atual.
+DROP PROCEDURE IF EXISTS bks.spx_log_transaction(smallint, smallint, text, text, text, text, text, text, text, date, jsonb, jsonb, jsonb, jsonb, bigint, bigint, integer);
+
 CREATE OR REPLACE PROCEDURE bks.spx_log_transaction(
     p_stage            smallint,
     p_action           smallint,
@@ -16,7 +19,8 @@ CREATE OR REPLACE PROCEDURE bks.spx_log_transaction(
     p_error            jsonb   DEFAULT NULL,
     p_reversal_of      bigint  DEFAULT NULL,
     INOUT p_transaction_id bigint  DEFAULT NULL,
-    INOUT p_rows           integer DEFAULT NULL)
+    INOUT p_rows           integer DEFAULT NULL,
+    p_expected_status  text    DEFAULT NULL)
 LANGUAGE plpgsql
 AS $$
 DECLARE
@@ -31,6 +35,7 @@ DECLARE
     v_transition integer := p_action & c_transition;
     v_raw_data   jsonb;
     v_key_status smallint;
+    v_row_status char(1);
     v_not_executed constant jsonb := jsonb_build_object(
         'type', 'Business', 'code', 60999,
         'message', 'A transação não foi executada', 'source', 'bks.spx_log_transaction');
@@ -103,26 +108,36 @@ BEGIN
 
     -- [bloco] Cancel
     IF p_stage = 1 THEN
+        IF p_expected_status IS NOT NULL AND p_expected_status NOT IN ('Executed', 'Confirmed') THEN
+            RAISE EXCEPTION 'bks.spx_log_transaction: p_expected_status % fora de Executed e Confirmed', p_expected_status
+                USING ERRCODE = '22023';
+        END IF;
+
         UPDATE bks.business_log AS l
         SET reversed_at = now(), info_cancel = jsonb_build_object('input', p_input)
         WHERE l.tenant_id = p_tenant_id AND l.transaction_id = p_transaction_id
-          AND l.status = 'P' AND l.reversed_at IS NULL;
+          AND l.status = CASE WHEN p_expected_status = 'Confirmed' THEN 'C' ELSE 'P' END
+          AND l.reversed_at IS NULL;
         GET DIAGNOSTICS p_rows = ROW_COUNT;
         RETURN;
     END IF;
 
+    -- A confirmada desfeita guarda os erros e mantém a conclusão da confirmação.
     UPDATE bks.business_log AS l
-    SET info_cancel = coalesce(l.info_cancel, '{}'::jsonb) || jsonb_build_object('output', p_output),
-        completed_at = now()
-    WHERE l.tenant_id = p_tenant_id AND l.transaction_id = p_transaction_id;
+    SET info_cancel = coalesce(l.info_cancel, '{}'::jsonb) || jsonb_build_object('output', p_output)
+                      || CASE WHEN l.status = 'C' THEN jsonb_build_object('error', coalesce(p_error, v_not_executed)) ELSE '{}'::jsonb END,
+        completed_at = CASE WHEN l.status = 'C' THEN l.completed_at ELSE now() END
+    WHERE l.tenant_id = p_tenant_id AND l.transaction_id = p_transaction_id
+    RETURNING l.status INTO v_row_status;
     GET DIAGNOSTICS p_rows = ROW_COUNT;
     IF p_rows > 0 AND p_idempotency_key IS NOT NULL THEN
         -- A chave concluída devolve 1 em p_rows, o mesmo valor que a linha do log deixou.
         CALL bks.spx_idempotency(p_tenant_id, v_channel, p_idempotency_key, p_transaction_code,
-                                 p_action, c_failed, p_transaction_id, NULL, coalesce(p_error, v_not_executed), NULL, NULL, p_rows);
+                                 p_action, c_failed, p_transaction_id, NULL, coalesce(p_error, v_not_executed), NULL, NULL, p_rows,
+                                 p_fail_completed => v_row_status = 'C');
     END IF;
 END;
 $$;
 
-COMMENT ON PROCEDURE bks.spx_log_transaction(smallint, smallint, text, text, text, text, text, text, text, date, jsonb, jsonb, jsonb, jsonb, bigint, bigint, integer) IS
-    'Escreve o log de negócio da spt em duas etapas por action: a 1 antes do negócio, a 2 depois. A etapa 1 do Execute com chave não insere, e devolve p_rows = 0, quando a chave existe e não está em andamento; lê a chave sob lock compartilhado. A etapa 2 do Confirm e a do Cancel concluem a chave, quando há chave; a do Confirm grava a saída do Confirm ou, vazia, a do Execute. Lança 22023 para etapa fora de 1 e 2 e para action sem exatamente um bit de transição.';
+COMMENT ON PROCEDURE bks.spx_log_transaction(smallint, smallint, text, text, text, text, text, text, text, date, jsonb, jsonb, jsonb, jsonb, bigint, bigint, integer, text) IS
+    'Escreve o log de negócio da spt em duas etapas por action: a 1 antes do negócio, a 2 depois. A etapa 1 do Execute com chave não insere, e devolve p_rows = 0, quando a chave existe e não está em andamento; lê a chave sob lock compartilhado. A etapa 2 do Confirm e a do Cancel concluem a chave, quando há chave; a do Confirm grava a saída do Confirm ou, vazia, a do Execute. A etapa 1 do Cancel marca só a linha P sem marca com p_expected_status Executed ou nulo, e só a C sem marca com Confirmed; a etapa 2 sobre a C grava os erros em info_cancel, mantém o completed_at e conclui em erro a chave já concluída com sucesso. Lança 22023 para p_expected_status fora de Executed e Confirmed no Cancel, etapa fora de 1 e 2 e action sem exatamente um bit de transição.';
