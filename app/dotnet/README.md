@@ -580,7 +580,8 @@ externo, porque roda também na avaliação. A recusa devolve a coleção que o 
 `ProcessAsync(envelope, outcome, decision, ct)`. O `outcome` é o resultado do executor, sucesso ou falha, com
 o `TransactionSeqLogId`. O pós roda sempre que o executor foi chamado, e não roda quando o pipeline parou
 antes: recusa de contrato, de validação ou da chave, e reenvio respondido pela chave ou pelo cache. Ele não
-monta a resposta.
+monta a resposta. A exceção lançada no pós vira `50002`, e o cancelamento também, a menos que venha do token da
+chamada: o tempo limite de um cliente HTTP dentro do pós é falha da etapa, e o crítico desfaz a transação.
 
 | Rota | Validação | Pós-processamento |
 |---|---|---|

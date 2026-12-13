@@ -285,6 +285,7 @@ public enum PostBehavior
     ConfirmsThenRefuses,
     Cancels,
     CancelsToken,
+    TimesOut,
 }
 
 /// <summary>Um serviço <c>Scoped</c>, para o teste distinguir o escopo da sessão do escopo do pós-processamento.</summary>
@@ -362,6 +363,8 @@ internal sealed class ScriptedPostProcessing<TEnvelope>(PostProcessingScript scr
                 return (BksResult<bool>.Failure(Refusal), null);
             case PostBehavior.Throws:
                 throw new InvalidOperationException("falha do pós-processamento de teste");
+            case PostBehavior.TimesOut:
+                throw new TaskCanceledException("tempo limite de uma chamada do pós-processamento de teste");
             case PostBehavior.CancelsToken:
                 await script.Cancellation!.CancelAsync();
                 ct.ThrowIfCancellationRequested();

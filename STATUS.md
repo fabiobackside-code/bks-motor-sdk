@@ -3,7 +3,7 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-11, a 4d concluída pelas TASKs 144 a 159; próximo, o `/bks:canonize` e a T-15
+> Última atualização: 2026-12-13, no branch `dev-1.0.0`: corrigido o defeito do crítico que não desfazia; próximo, o `/bks:canonize`
 
 ---
 
@@ -18,42 +18,16 @@ automático, a avaliação sem gravar e a falha depois da confirmação que não
 
 ## Fase atual
 
-**4d concluída em 2026-12-11, aberta em 2026-12-10.** A entrevista fechou a pergunta do estorno automático (`ADR-063`) e a
-forma das etapas e da avaliação (`ADR-064`). A TASK-144 tirou a option `ExecutionTimeout`, na primeira
-tentativa: build sem cache com `0 Aviso(s) · 0 Erro(s)`; suíte em
-`total: 895 · falhou: 0 · concluído com êxito: 895 · ignorados: 0`. O total caiu de 897 pelos dois casos
-removidos do teorema de options inválidas. A TASK-145 escreveu os testes da superfície das etapas, da avaliação
-e dos códigos novos, em 2026-12-11, na primeira tentativa: `0 Aviso(s) · 0 Erro(s)`;
-`total: 907 · falhou: 15 · concluído com êxito: 892 · ignorados: 0`, os 15 vermelhos previstos. A TASK-146 criou as
-duas bases de etapa, a decisão da pendente, o registro, o modo de avaliação e os dois códigos, na terceira
-tentativa: `0 Aviso(s) · 0 Erro(s)`; `total: 909 · falhou: 0 · concluído com êxito: 909 · ignorados: 0`. A TASK-147
-escreveu os testes do SQL do estorno automático, na primeira tentativa: `0 Aviso(s) · 0 Erro(s)`;
-`total: 930 · falhou: 20 · concluído com êxito: 910 · ignorados: 0`, os 20 vermelhos previstos. A TASK-148 fez o
-SQL do estorno automático, na terceira tentativa sem mudança de código depois da primeira:
-`0 Aviso(s) · 0 Erro(s)`; `total: 933 · falhou: 0 · concluído com êxito: 933 · ignorados: 0`, em duas rodadas.
-As duas primeiras rodadas pegaram um vermelho intermitente cada, fora do que a TASK mudou: o teste de span do
-leitor de schema e a corrida de cem rodadas na mesma chave. A TASK-149 escreveu os testes da falha depois da `spt`, na primeira
-tentativa: `0 Aviso(s) · 0 Erro(s)`; `total: 938 · falhou: 5 · concluído com êxito: 933 · ignorados: 0`, os 5
-vermelhos previstos. A TASK-150 fez a falha depois da `spt` não mudar o resultado, na segunda tentativa:
-`0 Aviso(s) · 0 Erro(s)`; `total: 938 · falhou: 0 · concluído com êxito: 938 · ignorados: 0`. A TASK-151 escreveu os
-testes da validação da entrada e da avaliação, na primeira tentativa: `0 Aviso(s) · 0 Erro(s)`;
-`total: 952 · falhou: 14 · concluído com êxito: 938 · ignorados: 0`, os 14 vermelhos previstos. A TASK-152 fez a
-validação da entrada e a avaliação no núcleo de execução, na terceira tentativa: `0 Aviso(s) · 0 Erro(s)`;
-`total: 953 · falhou: 0 · concluído com êxito: 953 · ignorados: 0`. A TASK-153 escreveu os testes do
-pós-processamento não crítico e do crítico sem desfazer, na primeira tentativa: `0 Aviso(s) · 0 Erro(s)`;
-`total: 964 · falhou: 10 · concluído com êxito: 954 · ignorados: 0`, os 10 vermelhos previstos. A TASK-154 fez o
-pós-processamento crítico e não crítico, na terceira tentativa: `0 Aviso(s) · 0 Erro(s)`;
-`total: 964 · falhou: 0 · concluído com êxito: 964 · ignorados: 0`, em duas rodadas. A TASK-155 escreveu os testes do
-estorno automático e da decisão pelo pós-processamento, na primeira tentativa: `0 Aviso(s) · 0 Erro(s)`;
-`total: 981 · falhou: 15 · concluído com êxito: 966 · ignorados: 0`, os 15 vermelhos previstos. A TASK-156 fez o
-estorno automático e a decisão pelo pós-processamento, na segunda tentativa: `0 Aviso(s) · 0 Erro(s)`;
-`total: 981 · falhou: 0 · concluído com êxito: 981 · ignorados: 0`, em duas rodadas. A TASK-157 pôs a validação,
-o pós-processamento e a avaliação na API de exemplo, na primeira tentativa: `0 Aviso(s) · 0 Erro(s)`;
-`total: 986 · falhou: 0 · concluído com êxito: 986 · ignorados: 0`. A TASK-158 documentou as etapas, o estorno
-automático e a avaliação nos READMEs e no ARCHITECTURE, na primeira tentativa: `0 Aviso(s) · 0 Erro(s)`;
-`total: 986 · falhou: 0 · concluído com êxito: 986 · ignorados: 0`; guarda de escrita com `0 achado(s) em 4 arquivo(s)`. A TASK-159 validou a 4d de ponta a ponta, na primeira tentativa:
-`0 Aviso(s) · 0 Erro(s)`; `total: 986 · falhou: 0 · concluído com êxito: 986 · ignorados: 0`; os 31 critérios
-implementados; o `.http` inteiro rodado contra uma base nova do exemplo, com as respostas que o README descreve.
+**4d concluída em 2026-12-11, no commit `319b5ea`, enviado ao `origin/master`.** O trabalho segue no branch
+`dev-1.0.0`, aberto a partir desse commit e enviado ao `origin/dev-1.0.0`. A 4d trouxe a validação da entrada, o
+pós-processamento crítico e não crítico com o estorno automático, a decisão da pendente pelo pós, a avaliação sem
+gravar e a falha depois da confirmação que não muda mais o resultado (`ADR-063` e `ADR-064`). Em 2026-12-13, no `dev-1.0.0`, o cancelamento que o pós lança sem
+vir do token da chamada passou a ser falha da etapa, `50002`, e o crítico desfaz a transação: build com
+`0 Aviso(s) · 0 Erro(s)`; suíte em `total: 988 · falhou: 0 · concluído com êxito: 988 · ignorados: 0`. Validação
+final da 4d, na TASK-159: build sem cache com `0 Aviso(s) · 0 Erro(s)`; suíte em
+`total: 986 · falhou: 0 · concluído com êxito: 986 · ignorados: 0`; os 31 critérios implementados; o `.http`
+inteiro rodado contra uma base nova do exemplo. O histórico de cada TASK está no `JOURNAL.md` e no
+`sessions/2026-12-11-loop.md`.
 
 | Peça da 4d | Estado |
 |---|---|
@@ -62,8 +36,8 @@ implementados; o `.http` inteiro rodado contra uma base nova do exemplo, com as 
 | `specs/tasks/INDEX-validacao-posprocessamento-avaliacao.md` | **concluído**: TASKs 144 a 159 |
 
 Dois achados da leitura do código entraram na FEAT: a falha devolvida pelo `ConfirmAsync` depois de a `spt`
-confirmar hoje leva a um `Cancel` sobre a confirmada, e a exceção nesse ponto escapa (regras 39 a 41); e a
-`bks.spx_idempotency` recusa gravar na chave concluída, o que derrubaria o estorno automático (regra 25).
+confirmar levava a um `Cancel` sobre a confirmada, e a exceção nesse ponto escapava (regras 39 a 41); e a
+`bks.spx_idempotency` recusava gravar na chave concluída, o que derrubaria o estorno automático (regra 25). Os dois foram corrigidos na 4d.
 
 | Peça | Estado |
 |---|---|
@@ -111,7 +85,7 @@ avaliação final, a T-21.
 
 Os testes de `Sql/`, do adaptador e de ponta a ponta sobem `postgres:18-alpine` pelo Testcontainers. Sem o
 Docker Desktop no ar, eles caem com `DockerUnavailableException`. O Docker Desktop não sobe sozinho com o
-Windows. Em 2026-12-10, com o Docker no ar, o pipe padrão `docker_engine` respondeu com erro 500; a suíte
+Windows; o executável fica em `%LOCALAPPDATA%\Programs\DockerDesktop\Docker Desktop.exe`. Em 2026-12-10, com o Docker no ar, o pipe padrão `docker_engine` respondeu com erro 500; a suíte
 rodou com `DOCKER_HOST=npipe://./pipe/dockerDesktopLinuxEngine`, o pipe do contexto `desktop-linux`.
 
 ### Hooks do kit
@@ -131,7 +105,7 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 ## Próximo passo
 
-1. **Commit da 4d**, quando o autor pedir: nada das TASKs 145 a 159 está commitado.
+1. **Commit da correção do crítico** no `dev-1.0.0`, quando o autor pedir.
 2. **`/bks:canonize`** — o CONTEXT v27 é anterior à 4d; levar o estorno automático, as etapas, a avaliação e os
    códigos `40014` e `50205` ao `VOCABULARIO.md`.
 3. **Decisão do autor:** medir ou não o caminho do desfazer, hoje com doze métodos e fora do teto de sete, como a
@@ -146,6 +120,9 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 | A chave concluída com sucesso passa a erro só nesse caminho, a pedido explícito, e o registro nomeia a origem com `50205`; quem revisa a criticidade é o consumidor | `ADR-063`, itens 3 a 5 |
 | O pós-processamento crítico decide a pendente; o não crítico roda em escopo próprio; o crítico que falha no pendente cancela; o estorno roda as duas etapas; a avaliação devolve só o veredito | `ADR-064` |
 | A option `ExecutionTimeout` sai dentro da 4d; saiu do código, dos testes, da lista aprovada e do README | TASK-144, concluída |
+| O pagamento com recibo do exemplo ganha a mesma validação do valor do pagamento, a pedido da revisão de segurança automática | TASK-157 |
+| O trabalho a caminho da 1.0.0 segue no branch `dev-1.0.0` | git, `origin/dev-1.0.0` |
+| O cancelamento que nasce dentro do pós é falha da etapa; só o do token da chamada sobe como exceção | `ARCHITECTURE.md`, o estorno automático |
 
 ## O que o motor é, em resumo
 

@@ -1024,6 +1024,10 @@ pós seguido do `50205`, com o `TransactionSeqLogId`. A desfeita fica `C` com `r
 `reversal_transaction_id`, e a recuperação a apura como `Reversed` sem referência. Quando o desfazer falha, a
 recuperação lê o `Cancel` com `50204` também na linha confirmada e devolve `CompensationFailed`.
 
+O pós que lança vira `50002`. O cancelamento só sobe como exceção quando vem do token da chamada; o que nasce
+dentro do pós, como o tempo limite de um `HttpClient`, é falha da etapa e passa pelo desfazer. Sem essa guarda, a
+transação ficaria confirmada com o crítico em falha.
+
 O estorno automático de um estorno desfaz também a marca da original, no ramo `Confirmed` da `spt` de
 estorno, e a original volta a `Confirmed`. No código sem log, o `Cancel` vai sem o bit de registro e não há
 marca a gravar. O token cancelado durante o crítico desfaz com `CancellationToken.None`, com a causa

@@ -39,6 +39,7 @@ public sealed class PostProcessingTests(PostgreSqlFixture fixture)
         { PostBehavior.Refuses, "n-06a" },
         { PostBehavior.Throws, "n-06b" },
         { PostBehavior.Confirms, "n-06c" },
+        { PostBehavior.TimesOut, "n-06d" },
     };
 
     [Fact]

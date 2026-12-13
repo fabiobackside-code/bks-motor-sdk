@@ -32,6 +32,7 @@ public sealed class AutomaticReversalTests(PostgreSqlFixture fixture)
     {
         { PostBehavior.Refuses, PostProcessingScript.RefusalCode },
         { PostBehavior.Throws, BksErrorCodes.UnexpectedExecutionFailure },
+        { PostBehavior.TimesOut, BksErrorCodes.UnexpectedExecutionFailure },
     };
 
     [Theory]

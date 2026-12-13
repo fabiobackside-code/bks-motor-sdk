@@ -7,6 +7,34 @@
 
 ---
 
+## 2026-12-13 · O crítico que lança cancelamento próprio passa a desfazer
+
+No `dev-1.0.0`, a correção do defeito que a revisão de segurança achou no commit da 4d. O cancelamento que o
+pós-processamento lança sem vir do token da chamada, como o tempo limite de um `HttpClient`, escapava sem desfazer e
+deixava a transação confirmada com o crítico em falha. Agora é falha da etapa, `50002`, e o crítico desfaz; o
+cancelamento do token da chamada segue como antes. Testes novos no crítico e no não crítico; build com
+`0 Aviso(s) · 0 Erro(s)`; suíte em `total: 988 · falhou: 0 · concluído com êxito: 988 · ignorados: 0`. Sem commit.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 1.064 | 460.535 | 1.905.865 | 110.956.569 | 113.324.033 | US$ 86,0556 |
+| **TOTAL** | **1.064** | **460.535** | **1.905.865** | **110.956.569** | **113.324.033** | **US$ 86,0556** |
+
+A sessão é a mesma das entradas de 2026-12-10 e 2026-12-11; a tabela é o acumulado dela e substitui as anteriores.
+Acumulado do processo: **1.373.555.838 tokens — US$ 1.030,6127**.
+
+## 2026-12-11 · Save: a 4d enviada, o branch dev-1.0.0 e um defeito do crítico achado
+
+A 4d foi commitada em `319b5ea` e enviada ao `origin/master`. O branch `dev-1.0.0` foi aberto desse commit e enviado
+ao `origin/dev-1.0.0`; o trabalho até a 1.0.0 segue nele. A revisão de segurança automática do commit achou um
+defeito, confirmado no código: o cancelamento que o pós crítico lança sem vir do token da chamada escapa sem desfazer,
+e a transação fica confirmada. A correção está proposta no STATUS e espera o autor. Nenhum código mudou depois do
+commit; a suíte da TASK-159 segue como a última rodada, `total: 986 · falhou: 0`.
+
+O consumo desta sessão está na entrada de 2026-12-13, que traz o acumulado dela.
+
 ## 2026-12-11 · A 4d concluída: a TASK-159 valida de ponta a ponta
 
 Última TASK da 4d, na primeira tentativa. Os 31 critérios de aceite estão implementados, cada um com o teste ou a
@@ -17,15 +45,7 @@ aceita, o pagamento negativo recusado pela validação, o recibo que falha com o
 `total: 986 · falhou: 0 · concluído com êxito: 986 · ignorados: 0`. Ficam com o autor o commit, o `/bks:canonize` e a
 decisão de medir o caminho do desfazer.
 
-### Consumo da sessão
-
-| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
-|---|---:|---:|---:|---:|---:|---:|
-| claude-opus-5-5 | 968 | 439.825 | 1.541.357 | 98.972.554 | 100.954.704 | US$ 75,9003 |
-| **TOTAL** | **968** | **439.825** | **1.541.357** | **98.972.554** | **100.954.704** | **US$ 75,9003** |
-
-A sessão é a mesma das entradas de 2026-12-10 e das TASKs 145 a 158; a tabela é o acumulado dela e substitui as
-anteriores. Acumulado do processo: **1.361.186.509 tokens — US$ 1.020,4574**.
+O consumo desta sessão está na entrada do save de 2026-12-11, que traz o acumulado dela.
 
 ## 2026-12-11 · A TASK-158: as etapas, o estorno automático e a avaliação documentados
 
