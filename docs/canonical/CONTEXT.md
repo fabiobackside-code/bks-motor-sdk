@@ -1,8 +1,8 @@
 ---
 projeto: bks-motor-sdk
-version: 27
+version: 28
 status: rascunho
-atualizado: 2026-12-08
+atualizado: 2026-12-13
 fontes:
   - docs/input/notas/ADOCAO-NQUANTIC.md
   - docs/input/notas/ADOCAO-NQUANTIC-V3.md
@@ -81,6 +81,8 @@ fontes:
   - decisions/ADR-060.md
   - decisions/ADR-061.md
   - decisions/ADR-062.md
+  - decisions/ADR-063.md
+  - decisions/ADR-064.md
   - specs/features/FEAT-guardas-de-arquitetura.md
   - specs/features/FEAT-composicao-e-sessao.md
   - specs/tests/TEST-guardas-de-arquitetura.md
@@ -95,16 +97,21 @@ fontes:
   - specs/tests/TEST-pendente-decisao.md
   - specs/features/FEAT-recuperacao-estorno.md
   - specs/tests/TEST-recuperacao-estorno.md
-  - specs/tasks/TASK-001 a TASK-143
+  - specs/features/FEAT-validacao-posprocessamento-avaliacao.md
+  - specs/tests/TEST-validacao-posprocessamento-avaliacao.md
+  - specs/tasks/TASK-001 a TASK-159
   - specs/tasks/INDEX-esquema-sql.md
   - specs/tasks/INDEX-transacao-executor.md
   - specs/tasks/INDEX-correcoes-4a.md
   - specs/tasks/INDEX-idempotencia-replay-cache.md
   - specs/tasks/INDEX-pendente-decisao.md
   - specs/tasks/INDEX-recuperacao-estorno.md
+  - specs/tasks/INDEX-validacao-posprocessamento-avaliacao.md
   - STATUS.md                                       # desvios da 4c-2 e a decisão reconfirmada de 2026-12-07
   - commit 5515fb5                                  # o encerramento condicional, p_close_unlogged
+  - commit f01428e                                  # o cancelamento que não é da chamada, na [50] crítica, desfaz
   - app/dotnet/ARCHITECTURE.md                      # só a seção da recuperação, conferida na TASK-142
+  - docs/canonical/VOCABULARIO.md                   # conferido contra a regra 43 da 4d
   - outputs/maintainability/backlog-1.0.0.md
 ---
 
@@ -113,14 +120,16 @@ fontes:
 Contexto canônico consolidado. Fonte para o `/prd` e, depois, o `/spec`.
 
 Este documento não introduz decisão: consolida o que já está fechado nas notas de
-`docs/input/notas/`, nos ADRs 001 a 062, nas três FEATs concluídas — `FEAT-guardas-de-arquitetura`,
+`docs/input/notas/`, nos ADRs 001 a 064, nas três FEATs concluídas — `FEAT-guardas-de-arquitetura`,
 `FEAT-composicao-e-sessao` e `FEAT-esquema-sql` — e na `FEAT-transacao-executor`, a 4a, concluída em
 2026-11-24 e, com a emenda aprovada em 2026-12-01, em 2026-12-02. Consolida também a
 `FEAT-idempotencia-replay-cache`, a 4b, concluída em 2026-12-03, a `FEAT-pendente-decisao`, a 4c-1,
-concluída em 2026-12-03, e a `FEAT-recuperacao-estorno`, a 4c-2, concluída em 2026-12-07. Onde a fonte
+concluída em 2026-12-03, e a `FEAT-recuperacao-estorno`, a 4c-2, concluída em 2026-12-07. A
+`FEAT-validacao-posprocessamento-avaliacao`, a 4d, fechou em 2026-12-11. Onde a fonte
 é omissa, o ponto aparece em **Perguntas em aberto**, nunca preenchido por inferência.
 
-As mudanças de cada versão anterior estão no arquivo dela em `docs/history/`: a da v25 para a v26 — a
+As mudanças de cada versão anterior estão no arquivo dela em `docs/history/`: a da v26 para a v27 — o
+fechamento da 4c-1 e a 4c-2 entregue —, em `docs/history/CONTEXT-v27-2026-12-13.md`; a da v25 para a v26 — a
 4c-1 especificada —, em `docs/history/CONTEXT-v26-2026-12-03.md`; a da v24 para a v25 — a 4b
 entregue —, em `docs/history/CONTEXT-v25-2026-12-03.md`; a da v23 para a v24 — a
 emenda da 4a entregue —, em `docs/history/CONTEXT-v24-2026-12-02.md`; a da v19 para a v20 — a 4a
@@ -132,53 +141,47 @@ o esquema SQL concluído e o ADR-052 —, em `docs/history/CONTEXT-v18-2026-11-2
 esquema SQL e os ADR-049 a 051 —, em `docs/history/CONTEXT-v17-2026-11-17.md`; a da v15 para a v16, em
 `CONTEXT-v16-2026-11-16.md`; as anteriores, de `CONTEXT-v3` a `CONTEXT-v15`.
 
-## O que mudou desde v26
+## O que mudou desde v27
 
-A v27 registra o fechamento da 4c-1 e a 4c-2 inteira. A 4c-1 fechou em 2026-12-03 com as duas decisões
-entregues pela TASK-125, o pagamento pendente no exemplo e a documentação, com
-`total: 786 · falhou: 0` [FEAT-pendente-decisao, Status; TASK-128, Resultado]. A 4c-2, recuperar,
-encerrar e estornar, foi aprovada em 2026-12-04 e concluída em 2026-12-07 pelas TASKs 130 a 143. Ela
-fechou com build sem aviso, `total: 897 · falhou: 0` e os 26 critérios de aceite conferidos
-[FEAT-recuperacao-estorno, Status; TASK-143, Resultado]. ADR novo: o ADR-062, com a emenda de
-2026-12-07 no item 5.
+A v28 registra a 4d inteira: a validação da entrada, o pós-processamento com o estorno automático e a
+avaliação. Ela foi aprovada em 2026-12-10, com a entrevista que fechou a pergunta em aberto da v27. Fechou
+em 2026-12-11 pelas TASKs 144 a 159, com build sem aviso, `total: 986 · falhou: 0` e os 31 critérios de
+aceite conferidos [FEAT-validacao-posprocessamento-avaliacao, Status; TASK-159, Resultado].
+ADRs novos: o ADR-063, o estorno automático pelo `Cancel` ampliado, e o ADR-064, a decisão da pendente
+pela `[50]`, o escopo da não crítica e a avaliação. Depois do fechamento, em 2026-12-13, o commit `f01428e`
+corrigiu um defeito de segurança achado na revisão: na `[50]` crítica, o cancelamento que não vinha do
+token da chamada escapava sem desfazer a transação. A suíte foi a `total: 988 · falhou: 0`.
 
 Os desvios das TASKs são o comportamento real e entram como tal. Onde a FEAT (especificação de
 feature) ou o TEST (especificação de teste) previam outra coisa, a linha da tabela diz as duas.
 
-| O que mudou | v26 | v27 | Fonte |
+| O que mudou | v27 | v28 | Fonte |
 |---|---|---|---|
-| decisões da 4c-1 | especificadas, com os testes escritos | entregues: `ConfirmPendingAsync` e `CancelPendingAsync`, o núcleo `DecisionExecution` e a porta interna `ITransactionLogReader` sobre a `bks.spx_recover_transaction` | TASK-125, Resultado |
-| etapa 1 do `Cancel` no log | marca a linha não marcada | exige também `status = 'P'`: cancelar a confirmada não a marca, e a decisão concorrente grava uma só | FEAT-pendente-decisao regra 31; TASK-125, Resultado |
-| nomes públicos | `BksPendingKey`; `PendingModeRequiresLog` | `BksTransactionKey`; `OperationRequiresLog`, ainda `40011`. Sem major, porque nada foi publicado | FEAT-recuperacao-estorno regra 45; ADR-062 item 4; TASK-130, Status |
-| recuperação | descrita, sem rota | `RecoverAsync(BksTransactionKey)` e `RecoverByKeyAsync(code, idempotencyKey)`, que só leem e devolvem `BksTransactionState` | FEAT-recuperacao-estorno regras 1 a 17; TASK-136, Resultado |
-| `ExecutionUnknown` | apurado depois do `ExecutionTimeout` das options | apurado só sem linha no log, com a chave em andamento além do `timeout_seconds` do código no catálogo; a idade é medida no banco, e o tempo limite zero nunca vira desconhecido | FEAT-recuperacao-estorno regra 12; TASK-136, Instrução |
-| o que cada estado permite | `ExecutionUnknown` aceita `Cancel` ou `Confirm`; `Pending` aceita `Execute` e `Cancel` | as actions permitidas são `BksAllowedAction`: `Close` para `ExecutionUnknown`; `Pending` nunca sai da recuperação | FEAT-recuperacao-estorno regras 14 e 15 |
-| compensação que falhou | "a trilha guarda o `Cancel` que falhou", sem dizer quem grava | o motor grava o passo `Cancel` com `50204` na trilha, sem mudar a chave, pelo `p_attempt_only` da `bks.spx_idempotency` | FEAT-recuperacao-estorno regra 46; ADR-062 item 5; TASK-136, Resultado |
-| chave presa | o reenvio recebe `40010` para sempre | `CloseUnknownAsync(code, idempotencyKey)` encerra a `ExecutionUnknown` com a causa `60708` | FEAT-recuperacao-estorno regras 18 a 23; TASK-138, Resultado |
-| quem abriu a chave | a chave não guarda | `bks.idempotency` ganha `user_id` e `device_id`, gravados quando a chave nasce e nunca mudados | FEAT-recuperacao-estorno regras 18 e 38; TASK-134, Resultado |
-| etapa 1 do `Execute` | insere sempre | lê a chave com `FOR SHARE` e não insere quando ela existe e não está em andamento; o template recusa com `60708` | FEAT-recuperacao-estorno regra 24; TASK-134, Resultado |
-| conclusão do encerramento | pela `FailAsync`, que não conferia o log | condicional no SQL: o `p_close_unlogged` só conclui a chave em andamento e sem linha no log, sob o `FOR UPDATE`; senão `60707` | commit `5515fb5`; TASK-138, correção posterior |
-| canal no encerramento | — | a FEAT previa `60700` nomeando o canal; a leitura pela chave já usa o canal da sessão, e o outro canal recusa com `60706` | FEAT regra 20; TEST cenário 11; TASK-138, Resultado |
-| passo do encerramento na trilha | — | fica com a action `Execute`, a que ficou sem desfecho; a máscara não tem action de encerramento | TASK-138, Resultado |
-| estorno | código comum, com o NSU (número sequencial único) da original no payload | `ReverseAsync<TIn, TOut>`, só no modo completo, com o código ligado por `.Reverses(code)` e a original conferida antes da `spt` | FEAT-recuperacao-estorno regras 25 a 35; ADR-062 item 3; TASK-140, Resultado |
-| `p_context` | leva só o modo da regra | leva o modo da regra e, no estorno, `reversal_of`, o NSU da original, em toda chamada do estorno | FEAT-recuperacao-estorno regra 32; TASK-140, Resultado |
-| estornar o próprio estorno | — | o TEST previa `40013`; sai `40012`, porque a chave da original leva o código de estorno, diferente do ligado | TEST borda `E2`; TASK-140, Resultado |
-| reenvio de um estorno concluído | — | a conferência vem antes da etapa da chave; o `ReversalCheck` lê a chave e deixa passar quando a linha é estorno desta original, e a etapa da chave devolve a primeira resposta | TEST borda `E5`; TASK-140, Resultado |
-| origem da recusa da `spt` na corrida do estorno | — | a FEAT e o TEST dizem "origem `Spt`"; o valor real é `SqlBusiness`, porque o enum não tem `Spt` | FEAT regra 31; TASK-143, Resultado, `CA-20` |
-| linha de log sem chave | artefato pendente da 4c | decidido: recuperada pelo NSU com passos vazios, estornada como as outras; o `CompensationFailed` dela sai como `Executed` | FEAT-recuperacao-estorno regras 10, 13 e 35; ADR-062, Consequências |
-| constantes em `BksErrorCodes` | "42 com a 4c-1" | 49 com a 4c-2. A soma da v26 estava errada: 35 da emenda, 2 da 4b e 7 da 4c-1 dão 44 | FEAT-recuperacao-estorno tabela de erros; `BksErrorCodes.cs` |
-| API de exemplo | sem pendente | o pagamento pendente, `WALLET.PAYMENT`, e o estorno dele, `WALLET.PAYMENT.REVERSAL`, com a recusa nova `62105` | TASK-126 e TASK-141, Resultado |
-| quem estorna | — | o estorno não confere quem fez a original; a permissão é a do código de estorno. Reconfirmado pelo autor em 2026-12-07, depois do achado de acesso a objeto de outro usuário | ADR-062 item 3; `STATUS.md`, decisões de 2026-12-07 |
-
-A v26 se contradizia num ponto, e a v27 corrige: a tabela da chave ainda dizia que o reenvio da chave
-aguardando decisão recusa com `40010`. Desde a TASK-123 ele devolve a saída gravada.
+| etapas `[10]` e `[50]` | descritas, sem código; "entram na 4d" | entregues: `BksValidationStep<TIn>`, `BksPostProcessingStep<TEnvelope, TOut>`, `.Validation<T>()` e `.PostProcessing<T>(critical)`, com os spans `step.10` e `step.50` | FEAT-validacao-posprocessamento-avaliacao regras 1 a 10; TASKs 146, 152 e 154, Resultado |
+| criticidade da `[50]` | "o padrão é não crítica"; registrar a crítica como fire-and-forget é falha de composição | sem padrão: o consumidor escreve `critical: true` ou `false`, e o booleano torna impossível o caso de composição. A criticidade é do consumidor, e é ele quem a revisa | FEAT regra 9; ADR-063; decisão do autor de 2026-12-10 |
+| `[50]` não crítica | "fire-and-forget" | em segundo plano, num escopo de injeção de dependência próprio, sem a conexão da sessão e sem garantia de término quando o processo para | ADR-064 item 2; FEAT regras 11 a 14 |
+| `[50]` em cada rota | `Execute` e decisão da pendente | também no `ReverseAsync`, que roda a `[10]` e a `[50]`; na pendente, a crítica que falha cancela com `Executed`; no `CancelPendingAsync`, nada desfaz | ADR-064 itens 3 e 4; FEAT regras 2 e 16 a 19 |
+| decisão da pendente pela `[50]` | — | a crítica decide uma vez, pela `BksPendingDecision<TOut>`; fora do lugar ou na segunda vez, `40014` | ADR-064 item 1; FEAT regras 29 a 32 |
+| estorno automático | o `Cancel` com `Confirmed`, e a pergunta em aberto sobre a etapa 1 | a etapa 1 do `Cancel` recebe o estado esperado; o template tem dois ramos no `Cancel`; a chave passa de sucesso a erro só pelo `p_fail_completed`; a resposta e o reenvio trazem o erro da `[50]` e `50205` | ADR-063; FEAT regras 20 a 28; TASKs 148 e 156, Resultado |
+| código da `[50]` crítica que falhou | artefato pendente; a mensagem dizia "não foi reportada como concluída" | `50205`, `CriticalPostProcessingFailed`, "o pós-processamento crítico falhou e a transação foi desfeita" | FEAT, tabela de erros; TASK-146, Resultado |
+| estorno automático de um estorno | — | desfaz também a marca na original; a `bks.spx_reverse_transaction`, fora da lista da TASK, passou a aceitar o estorno confirmado já marcado como desfeito | FEAT regra 28; TASK-148, Resultado |
+| `CompensationFailed` | só na linha `P` | também na linha `C` cujo último passo é o `Cancel` com `50204`: o estorno automático que falhou. A recuperação mudou fora da lista da TASK | FEAT regra 20; TASK-156, Resultado |
+| falha depois do `Confirm` | a regra dizia "não compensa"; o código compensava ou deixava a exceção escapar | depois de a `spt` confirmar, nada no corpo da ação muda o resultado; depois de a `spt` cancelar, a resposta é a falha que motivou | FEAT regras 39 e 40; TASK-150, Resultado |
+| cancelamento na `[50]` crítica | — | só o cancelamento do token da chamada sobe; o resto, como o tempo limite de um cliente HTTP, é falha da etapa e leva ao estorno automático | commit `f01428e` |
+| avaliação | descrita, "é da 4d" | `EvaluateAsync<TIn>` devolve `BksResult<bool>`, pelo mesmo núcleo, com o modo `Evaluate`; nada gravado; o código de estorno recusa com `40013` | ADR-064 item 5; FEAT regras 33 a 38; TASK-152, Resultado |
+| asserções de erro único | — | a TASK-151 esperava erro único para `50002`, `40013` e `40009`; o motor acrescenta o `60999` quando não há erro de negócio, e os testes procuram o código na lista | TASK-152, Resultado |
+| `BksEngineOptions.ExecutionTimeout` | sai antes do 1.0.0 | saiu, sem major | FEAT regra 42; TASK-144, Resultado |
+| constantes em `BksErrorCodes` | 49 | 51, com `40014` e `50205` | FEAT, tabela de erros; `BksErrorCodes.cs` |
+| caminho do desfazer | — | doze métodos entre a sessão e o runner, fora do teto de sete saltos e não medido, como a compensação; medir ou não fica com o autor | TASK-156 e TASK-158, Resultado |
+| API de exemplo | sem as etapas | `PaymentValidation` (`62106`), `PaymentNotification` não crítica e o código `WALLET.PAYMENT.RECEIPT`, com a crítica `PaymentReceipt` (`62107`); a avaliação; os dois ramos do `Cancel` na `wallet.spt_payment`; o `exclusiveMinimum` saiu do `input_schema` | FEAT regras 48 a 51; TASK-157, Resultado |
+| nomes do envelope, da semente e do contexto | artefato pendente | já `entregue` no `VOCABULARIO.md`; saem da lista | `VOCABULARIO.md` |
 
 Nada contradiz o material de `docs/input/`.
 
-**Contagem:** uma pergunta em aberto, a do estorno automático sobre a etapa 1 do `Cancel`, que o autor
-deixou para a entrevista da 4d. A do `ExecutionTimeout` ele fechou em 2026-12-08: a option sai antes do
-1.0.0. Divergências com skills: 4, a exceção do `IOptions<T>` e três aprendizados da
-`bks-dotnet-solutions`, o do reenvio, o da 4c-1 e o da 4c-2.
+**Contagem:** uma pergunta em aberto, nova: se os códigos de erro entram no `VOCABULARIO.md`, como a regra
+43 da 4d pede, ou se a menção é engano da FEAT. A da v27 o ADR-063 fechou. Divergências com skills: 5, a
+exceção do `IOptions<T>` e quatro aprendizados da `bks-dotnet-solutions`, o do reenvio, o da 4c-1, o da
+4c-2 e o da 4d.
 
 ---
 
@@ -440,6 +443,7 @@ regra 42]
 | Cache da 4b | `InMemoryIdempotencyCache`, ligado por `Sample:IdempotencyCache:Enabled`, falso por padrão. O endpoint aquece o cache depois do `ExecuteAsync`, só com o sucesso: ele não distingue o erro que concluiu a chave do que a deixou em andamento, e gravar esse erro faria o cache divergir do banco. O `.http` traz o reenvio de aluno e de médico com chave fixa [FEAT-idempotencia-replay-cache regras 34 a 36; TASK-115, Status] |
 | Carga | no tenant `demo`, o do `appsettings.json`: as contas `acc-001` e `acc-002`, o treino de segunda a sexta, os médicos `CRM-SP-100001` e `CRM-SP-100002` e uma consulta de cada [TASK-084, Status; autor, 2026-11-24] |
 | Pendente da 4c-1 | `WALLET.PAYMENT`: a conta ganha a coluna `reserved`, e a `wallet.spt_payment` reserva no `Execute`, debita no `Confirm` e libera no `Cancel`; recusa o valor não positivo com `62103` e a conta sem saldo livre com `62104`. O registro usa `Envelope(create, rehydrate)`. As rotas são `POST /wallet/payments`, pendente e sem aquecer o cache, e `/wallet/payments/{id}/confirm` e `/cancel` [TASK-126, Resultado] |
+| Etapas e avaliação da 4d | `WALLET.PAYMENT` ganha a validação `PaymentValidation`, que recusa o valor não positivo com `62106` antes do banco, e a `[50]` não crítica `PaymentNotification`, que registra no log da aplicação só o NSU e o sucesso. O código de demonstração `WALLET.PAYMENT.RECEIPT`, sobre a mesma `wallet.spt_payment`, registra a `[50]` crítica `PaymentReceipt`, que recusa com `62107` quando a entrada traz `fail_receipt`, e mostra o estorno automático de ponta a ponta. A `wallet.spt_payment` ganhou os dois ramos do `Cancel`: a pendente libera a reserva; a confirmada devolve o valor. Rotas novas: `POST /wallet/payments/evaluate`, `/wallet/receipt-payments` e `/wallet/receipt-payments/by-key`. O catálogo tem nove linhas, e o `exclusiveMinimum` saiu do `input_schema` do pagamento: o batimento confere nome e tipo, não valor, e o valor positivo fica com a validação e, como segunda barreira, com a `spt` [FEAT-validacao-posprocessamento-avaliacao regras 48 a 51; TASK-157 e TASK-159, Resultado] |
 | Recuperação e estorno da 4c-2 | `WALLET.PAYMENT.REVERSAL`, registrado depois do `WALLET.PAYMENT` com `.Reverses`: a `wallet.spt_payment_reversal` lê a original do `p_context`, marca-a, devolve o valor ao saldo e recusa com `62105` a original que não é pagamento debitado. Rotas de recuperação pelo NSU e pela chave, de encerramento e de estorno; a recuperação devolve a visão enxuta `TransactionStateView`, sem o cabeçalho nem o gravado, e o corpo do estorno é `{}`. As `spt` do exemplo que gravam log ganharam a recusa `60708` [TASK-141, Resultado] |
 
 Não substitui o critério do release, em que a solução consumidora usa o **pacote publicado**.
@@ -594,10 +598,10 @@ ADR-043]
 
 | # | Etapa | Obrigatória | Papel |
 |---|---|---|---|
-| `[10]` | Validation | não | **validação pura da entrada**: regras mínimas de acionamento. Não lê o banco nem chama sistema externo, porque roda também na avaliação. A transformação do DTO de consumo para a entrada da transação é da fábrica do envelope [ADR-039] |
+| `[10]` | Validation | não | **validação pura da entrada**: regras mínimas de acionamento. Não lê o banco nem chama sistema externo, porque roda também na avaliação. Roda depois do contrato e antes da `[20]`; a recusa não grava chave, log nem trilha, e devolve a coleção do consumidor com origem `Application`. A transformação do DTO de consumo para a entrada da transação é da fábrica do envelope [ADR-039; FEAT-validacao-posprocessamento-avaliacao regras 3 a 7] |
 | `[20]` | Idempotency | **sim** no código com `uses_idempotency`; não existe sem ela [ADR-054] | guarda de replay: diminuir o custo de processar mensagem repetida. Achou a chave, encerra o pipeline. Grava a chave em 1 antes do `Execute`; a chave concluída devolve a resposta da primeira chamada, a em andamento recusa com `40010` [ADR-040, ADR-053, FEAT-idempotencia-replay-cache] |
 | `[40]` | Processing | **sim** | **dar sentido à transação na camada de negócio**: é o executor. Único ponto de escrita; a base conduz `Validate → regra → Execute → Confirm`, com o `Cancel` no desvio; a regra é o `ApplyRuleAsync` ou, com `rule_in_spt`, a `spt` [ADR-039, ADR-054] |
-| `[50]` | PostProcessing | não | (a) conclusão de alguma perna, quando se deseja two-phase commit em arquitetura baseada em eventos; (b) difundir algo que deva ser informado a partir do processamento. **Roda também em falha** |
+| `[50]` | PostProcessing | não | (a) conclusão de alguma perna, quando se deseja two-phase commit em arquitetura baseada em eventos; (b) difundir algo que deva ser informado a partir do processamento. **Roda sempre que o executor foi chamado, também em falha**; não roda quando o pipeline parou antes dele nem no reenvio respondido pela chave ou pelo cache [FEAT-validacao-posprocessamento-avaliacao regra 4] |
 
 `[AUTOR]` **A regra de negócio não mora num step só.** Pode ser feita em etapas sobrescritas de
 validação e pré-processamento, ou durante o próprio processamento. Os steps ordenam; não prescrevem
@@ -605,21 +609,50 @@ em qual deles a regra cabe. [STEPS-E-ACTIONS.md §2]
 
 `[50]` **não monta resposta** — a montagem acontece no adapter, fora do pipeline. [ADR-004]
 
-**A `[50]` é crítica ou não crítica.** `[AUTOR]` O consumidor declara no registro da transação; o
-padrão é não crítica. Vale no `Execute` e na decisão da pendente. Adotado como no NQuantic.
-[ADR-024]
+**A `[50]` é crítica ou não crítica.** `[AUTOR]` O consumidor declara no registro da transação, em
+`.PostProcessing<T>(critical)`, **sem padrão**: escreve `critical: true` ou `critical: false`. Vale no
+`Execute`, no `ReverseAsync` e nas duas decisões da pendente. A criticidade é do consumidor, e é ele quem
+a revisa: se estava errada, declara a `[50]` não crítica. Adotado como no NQuantic. A v27 dizia "o padrão
+é não crítica"; a 4d tirou o padrão. [ADR-024, ADR-063; FEAT-validacao-posprocessamento-avaliacao regra 9
+e decisão do autor de 2026-12-10]
 
 | `[50]` | Execução | Quando falha |
 |---|---|---|
-| não crítica | **assíncrona, fire-and-forget**: a resposta sai no fim do `[40]` | o cliente já recebeu o desfecho do `[40]`; a falha fica no span |
-| crítica | **síncrona**: a resposta só sai depois dela | depois de o `[40]` confirmar, o motor **estorna automaticamente** e devolve o erro da `[50]` mais um erro `Infrastructure` do motor: "o pós-processamento crítico falhou e a transação não foi reportada como concluída" |
+| não crítica | **em segundo plano**: a resposta sai no fim do `[40]`. O disparo abre um escopo de injeção de dependência próprio, resolve nele o tipo da `[50]` e o descarta no fim; não usa a conexão da sessão e não decide a pendente | o cliente já recebeu o desfecho do `[40]`; a falha, ou a exceção, fica só no span, e nada é gravado na chave nem no log. O motor não garante que ela termine quando o processo para [ADR-064 item 2] |
+| crítica | **síncrona**, na mesma sessão: a resposta só sai depois dela | depois de o `[40]` confirmar, o motor **estorna automaticamente** e devolve a coleção da `[50]` seguida de `50205`, `CriticalPostProcessingFailed`, `Infrastructure`, origem `Engine`: "o pós-processamento crítico falhou e a transação foi desfeita". Se o desfazer falha, entra `50204` no fim, e a transação fica `CompensationFailed` [ADR-063; FEAT regra 20] |
 
-- **O estorno automático não abre transação de estorno.** `[AUTOR]` O motor chama a ação `Cancel` da
-  própria `spt` com `@pExpectedStatus` igual a `Confirmed`, sobre a mesma transação, que termina em
-  `Reversed` sem referência (§ Recuperação e estorno). Se o estorno falha, vale a regra de toda
-  compensação: `CompensationFailed`. [ADR-030]
+**O crítico em cada caso.** [ADR-064 itens 3 e 4; FEAT-validacao-posprocessamento-avaliacao regras 16 a 19]
+
+| Executor | Falha do crítico |
+|---|---|
+| em falha | nada a desfazer: a resposta é a coleção do executor seguida da da `[50]` |
+| sucesso no modo completo — `ExecuteAsync`, `ReverseAsync`, `ConfirmPendingAsync` | estorno automático da confirmada |
+| sucesso no modo pendente | o cancelamento comum, com o estado esperado `Executed`, e a transação termina `Cancelled`; se a `[50]` já tinha confirmado pela decisão, vale o estorno automático |
+| `CancelPendingAsync` | nada a desfazer: a resposta é o resultado do cancelamento seguido da coleção da `[50]` |
+
+**A falha da `[50]`** é a coleção de erros que ela devolve, ou `50002` quando ela lança. Nos dois casos,
+o span `step.50` é marcado. Só o cancelamento do token da chamada sobe. A `OperationCanceledException` que
+não vem dele, como o tempo limite de um cliente HTTP dentro da `[50]`, é falha da etapa; na crítica, leva
+ao estorno automático. [FEAT regra 10; commit `f01428e`]
+
+- **O estorno automático não abre transação de estorno.** `[AUTOR]` O motor chama o `CancelAsync` do
+  executor com a causa `50205`, sobre a mesma transação, e passa à `spt` `p_expected_status` igual a
+  `Confirmed` e `p_target_status` igual a `Reversed`; ela termina `Reversed` sem referência (§ Recuperação
+  e estorno). Passa pelo mesmo caminho da compensação, no gateway das actions, com o estado esperado como
+  dado da chamada. Se o estorno falha, vale a regra de toda compensação: `CompensationFailed`. [ADR-030,
+  ADR-063; FEAT regras 21 e 46]
 - **Sucesso da `[50]` não apaga falha do `[40]`**, e falha do `[40]` não tem o que estornar.
-- Registrar a `[50]` crítica como fire-and-forget é falha de composição. [ADR-024, ADR-030]
+- O booleano obrigatório do registro torna impossível declarar a crítica como desacoplada; a v27 tratava o
+  caso como falha de composição. Registrar duas vezes a `[10]` ou a `[50]` recusa na subida, com
+  `BksCompositionException` nomeando o código. [FEAT regras 7 e 9]
+
+**A crítica decide a pendente na mesma requisição.** `[AUTOR]` `BksPendingDecision<TOut>` expõe
+`ConfirmAsync(ct)` e `CancelAsync(cause, ct)`, que chamam a ação do executor como a decisão posterior. É o
+commit em duas fases da arquitetura por eventos: a perna externa concluiu, e a pendente é decidida. Só
+decide a crítica, no `ExecutePendingAsync`, com o executor em sucesso, e uma vez; fora disso, ou numa
+segunda chamada, recusa com `40014`, `PendingDecisionNotAllowed`, sem chamar a `spt`. Quando ela decide, a
+resposta é a da decisão; sem decisão, a pendente segue aguardando. [ADR-064 item 1;
+FEAT-validacao-posprocessamento-avaliacao regras 29 a 32]
 
 `[AUTOR]` **A telemetria e as funções comuns são do próprio step, não do consumidor.** O step base
 abre o span, mede, captura erro e fecha — quem escreve um step de negócio não escreve instrumentação
@@ -631,7 +664,12 @@ permitidas são fixas nela, não declaradas. [ADR-044]
 | Base pública | Etapa | Registro | Actions |
 |---|---|---|---|
 | `BksValidationStep<TIn>` | `[10]` | `.Validation<T>()` | nenhuma — validação pura [ADR-039] |
-| `BksPostProcessingStep<TEnvelope, TOut>` | `[50]` | `.PostProcessing<T>(critical)` | `Confirm`, `Cancel` |
+| `BksPostProcessingStep<TEnvelope, TOut>` | `[50]` | `.PostProcessing<T>(critical)` | `Confirm`, `Cancel`, pela `BksPendingDecision<TOut>` |
+
+O consumidor implementa `ValidateAsync(TIn input, ct)` na `[10]` e `ProcessAsync(envelope, outcome,
+decision, ct)` na `[50]`; as duas devolvem `BksResult<bool>`. O `outcome` é o resultado do executor,
+sucesso ou falha, com o `TransactionSeqLogId`. Entregues na 4d. [FEAT-validacao-posprocessamento-avaliacao
+regras 5 e 8; TASK-146, Resultado]
 
 A `[20]` é do motor, sem base pública; consulta a chave por `bks.fcn_idempotency` e a registra em 1 por
 `bks.spx_idempotency` [ADR-053]. A `[40]` é o executor, a
@@ -856,9 +894,11 @@ em toda action da transação; o valor não aparece na superfície pública. [AD
 apurada como `ExecutionUnknown`, com a idade medida no banco; com zero, nunca. A v26 dava esse papel ao
 `ExecutionTimeout` das options (ADR-085 NQ). [FEAT-recuperacao-estorno regra 12; TASK-136, Instrução]
 
-**A option `BksEngineOptions.ExecutionTimeout` sai antes do 1.0.0.** `[AUTOR]` Ela seguia validada na
-composição e citada no README sem efeito na apuração. O tempo limite é só o do catálogo, por código.
-[decisão do autor em 2026-12-08]
+**A option `BksEngineOptions.ExecutionTimeout` saiu.** `[AUTOR]` Ela seguia validada na composição e
+citada no README sem efeito na apuração. Saiu das options, da validação da composição, dos testes e do
+README, sem subir a major, porque o pacote não foi publicado. O tempo limite é só o do catálogo, por
+código. [decisão do autor em 2026-12-08; FEAT-validacao-posprocessamento-avaliacao regra 42; TASK-144,
+Resultado]
 
 ### Contrato permanente
 
@@ -904,33 +944,38 @@ Supersede a porta de runner trocável do ADR-014 e do ADR-035. [ADR-039]
 
 ### Modos de execução
 
-`[AUTOR]` **Três modos, como no NQ 3.0.0.** [ADR-039, ADR-042]
+`[AUTOR]` **Três modos, como no NQ 3.0.0** — completo, pendente e avaliação —, mais as duas decisões e o
+estorno, cada um com o seu valor em `BksExecutionMode`. [ADR-039, ADR-042, ADR-062, ADR-064]
 
 | Rota em `IBksSession` | Modo | Etapas | Persiste |
 |---|---|---|---|
 | `ExecuteAsync` | `Complete` | contrato → `[10]` → `[20]` → executor (`Validate → regra → Execute → Confirm`) → `[50]` | sim |
 | `ExecutePendingAsync` | `Pending` | contrato → `[10]` → `[20]` → executor, que para depois do `Execute` → `[50]` | sim, e a chave aguarda a decisão |
-| `EvaluateAsync` | `Evaluate` | contrato → `[10]` → `Validate` e regra | **nada**, nem consome a chave; sem `[50]` |
+| `EvaluateAsync` | `Evaluate` | contrato → `[10]` → `Validate` da `spt` e regra | **nada**, nem consome a chave; sem `[20]` nem `[50]`. Devolve `BksResult<bool>` |
 | `ConfirmPendingAsync` | `ConfirmPending` | recuperação → cabeçalho → aceitação → `ConfirmAsync` → `[50]` | sim |
 | `CancelPendingAsync` | `CancelPending` | recuperação → cabeçalho → aceitação → `CancelAsync` → `[50]` | sim |
-| `ReverseAsync` | `Reverse` | ligação → conferência da original → contrato → `[20]` → executor (`Validate → regra → Execute → Confirm`) | sim; a original ganha a marca de estorno (§ Recuperação e estorno) |
+| `ReverseAsync` | `Reverse` | ligação → conferência da original → contrato → `[10]` → `[20]` → executor (`Validate → regra → Execute → Confirm`) → `[50]` | sim; a original ganha a marca de estorno (§ Recuperação e estorno) |
 
 - O modo viaja no TXC, em `BksExecutionMode`; `Complete` é o zero. O resultado não distingue
   "executou e aguarda" de "confirmou": quem distingue é a rota. [ADR-042]
 - Os modos devolvem a **coleção de erros inteira**, por um núcleo único de execução; `Error` é o
   primeiro da coleção. [ADR-039]
-- A avaliação responde o que a execução responderia até a regra. [ADR-039]
+- A avaliação responde o que a execução responderia até a regra: os mesmos códigos, na mesma ordem. A
+  `spt` recebe só `Validate`, sem o bit `Register`, e o contexto não tem chave de idempotência. Devolve
+  `BksResult<bool>`, sem expor o tipo do que a validação traz. O código de estorno recusa com `40013`.
+  [ADR-039, ADR-064 item 5; FEAT-validacao-posprocessamento-avaliacao regras 33 a 38]
 - O pendente exige `writes_log` no código; sem ele, recusa com `40011`, `OperationRequiresLog`, sem chamar
   a `spt`. O pendente não exige idempotência. [ADR-042, ADR-054 item 11; FEAT-pendente-decisao regras 4 e 5;
   FEAT-recuperacao-estorno regra 45]
-- **Estado da entrega:** os cinco modos estão entregues. `ExecutePendingAsync` pela TASK-123,
-  `ConfirmPendingAsync` e `CancelPendingAsync` pela TASK-125, com o núcleo `DecisionExecution`, e
-  `ReverseAsync` pela TASK-140. A avaliação, `EvaluateAsync`, é da 4d. [TASKs 123, 125 e 140, Resultado]
+- **Estado da entrega:** as seis rotas estão entregues. `ExecutePendingAsync` pela TASK-123;
+  `ConfirmPendingAsync` e `CancelPendingAsync` pela TASK-125, com o núcleo `DecisionExecution`;
+  `ReverseAsync` pela TASK-140. `EvaluateAsync` veio na TASK-152, pelo mesmo núcleo de execução, que para
+  depois da regra. [TASKs 123, 125, 140 e 152, Resultado]
 - O código de estorno só roda pelo `ReverseAsync`, e o `ReverseAsync` só roda código de estorno; fora
   disso, `40013`. [FEAT-recuperacao-estorno regra 29]
-- Na 4a, a ordem do `ExecuteAsync` é: registro → sessão → autorização → catálogo → chave, com
-  idempotência → contexto → fábrica → contrato → `[20]`, com idempotência → `[40]`. `[10]` e `[50]`
-  entram na 4d. [FEAT-transacao-executor]
+- A ordem do `ExecuteAsync` é: registro → sessão → autorização → catálogo → chave, com idempotência →
+  contexto → fábrica → contrato → `[10]` → `[20]`, com idempotência → `[40]` → `[50]`. A `[10]` e a
+  `[50]` entraram na 4d. [FEAT-transacao-executor; FEAT-validacao-posprocessamento-avaliacao regras 1 a 4]
 
 **A pendente é achada por `BksTransactionKey(TransactionSeqLogId, TransactionCode)`**, no tenant da sessão —
 não pela chave de idempotência: só há o que decidir depois de a execução gerar o NSU. A transação que não
@@ -1205,7 +1250,8 @@ recuperação as devolve em `BksAllowedAction`. [FEAT-recuperacao-estorno regras
 
 A transição é validada de forma **atômica no `UPDATE`** com guarda de status, nunca num `IF`
 anterior — o que resolve concorrência sem lock explícito: em dois `Confirm` simultâneos só um
-encontra o estado esperado. `@pExpectedStatus` permite forçar a guarda em retomada e estorno.
+encontra o estado esperado. `p_expected_status` permite forçar a guarda em retomada e estorno; desde a
+4d, a etapa 1 do `Cancel` o lê para escolher entre a linha `P` e a `C` (§ Recuperação e estorno). [ADR-063]
 [ADR-003]
 
 `Executing` não trava para sempre: passado o `timeout_seconds` do código, sem linha no log, o estado
@@ -1341,7 +1387,7 @@ chave nula, a rotina não conclui chave. [FEAT-esquema-sql regra 14, ADR-054]
 | `Confirmed` | (`C`, null) | |
 | `Cancelled` | (`P`, marcado) **ou** sem linha com a chave em 3 | com linha, cancelamento da própria transação, sem transação de estorno; sem linha, a falha antes do commit do `Execute` ou o encerramento |
 | `Reversed` | (`C`, marcado) | com a referência à transação de estorno; sem referência quando o motor estornou por falha da `[50]` crítica [ADR-030] |
-| `CompensationFailed` | (`P`, null) | o último passo da trilha é o `Cancel` com `50204`, gravado pelo motor; na linha sem chave não é apurável e sai `Executed`; intervenção humana [ADR-049; FEAT-recuperacao-estorno regras 11, 13 e 46] |
+| `CompensationFailed` | (`P`, null) ou (`C`, null) | o último passo da trilha é o `Cancel` com `50204`, gravado pelo motor; com `C`, é o estorno automático que falhou. Na linha sem chave não é apurável e sai `Executed`; intervenção humana [ADR-049; FEAT-recuperacao-estorno regras 11, 13 e 46; TASK-156, Resultado] |
 | modo Evaluate | sem linha | não persiste |
 
 **A marca de estorno vira duas colunas:** `reversed_at` (`timestamptz`, nula por padrão; preenchida,
@@ -1649,6 +1695,13 @@ e 16]:
 | `60707` | `Business` | `CloseRequiresUnknownExecution` | encerrar o que não é execução desconhecida |
 | `60708` | `Business` | `ExecutionClosed` | causa do encerramento; recusa da `spt` atrasada depois dele |
 
+**Códigos da 4d** [FEAT-validacao-posprocessamento-avaliacao, tabela de erros; TASK-146, Resultado]:
+
+| Código | `Type` | Constante | O quê |
+|---|---|---|---|
+| `40014` | `Contract` | `PendingDecisionNotAllowed` | a `[50]` decide a pendente fora da crítica com o executor em sucesso no modo pendente, ou decide duas vezes |
+| `50205` | `Infrastructure` | `CriticalPostProcessingFailed` | a `[50]` crítica falhou e a transação foi desfeita; é também a causa do estorno automático |
+
 Os `60600` a `60603` ganharam constantes com a emenda da 4a e, desde a 4c-2, o motor também os produz.
 
 **Os códigos que o motor produz são constantes públicas**, num tipo estático do motor, um nome por
@@ -1659,7 +1712,7 @@ constante depois do 1.0.0 sobe a major; acrescentar uma sobe a minor. [ADR-059]
 O tipo é **`BksErrorCodes`**, `public static class` em `Bks.Engine.Sessions.Results`, ao lado do
 `BksError`. O nome de cada constante diz o significado, em inglês e PascalCase, sem a natureza nem o
 número: `IdempotencyKeyAlreadyRegistered` para o `40008`, `CallCancelledBeforeConfirm` para o `50203`.
-Eram 35 constantes na emenda da 4a, 44 com a 4b e a 4c-1, e são 49 com a 4c-2. Entram as do C# e também as do SQL do motor, `50500`, `50600`, `60600` a `60604`, `60708` e `60999`,
+Eram 35 constantes na emenda da 4a, 44 com a 4b e a 4c-1, 49 com a 4c-2, e são 51 com a 4d. Entram as do C# e também as do SQL do motor, `50500`, `50600`, `60600` a `60604`, `60708` e `60999`,
 que o pacote entrega e o consumidor recebe. O padrão de `DefaultFailureCode` passa à constante do `60999`.
 Um teste de arquitetura recusa número de código solto no motor. A lista completa está na regra 90 da
 FEAT, e o tipo foi entregue na emenda da 4a. [FEAT-transacao-executor regras 90 e 91; TASK-090, Status]
@@ -1791,7 +1844,6 @@ detalhe de linguagem parece bater numa regra). `AddBksEngine` valida na hora e r
 |---|---|---|
 | `TenantId` | — | `required`, não vazio |
 | `Database` | `BksDatabase.PostgreSql` | valor do enum |
-| `ExecutionTimeout` | 5 minutos | maior que zero; sem efeito desde a 4c-2 e removida antes do 1.0.0 (§ Catálogo de transações) |
 | `ConnectionSecretName` | `"ConnectionString"` | não vazio |
 | `Secrets` | vazio | dicionário nome → valor, ligado do `IConfiguration` |
 | `DefaultFailureMessage` | `"Transação não concluída"` | não vazio |
@@ -2160,14 +2212,37 @@ recuperação e a recusa de "cancelar a estornada" leem essa marca. [ADR-026]
 
 **O estorno automático é a outra forma de chegar a `Reversed`.** `[AUTOR]` Quando a `[50]` crítica
 falha depois do `Confirm`, o motor desfaz a própria transação pela ação `Cancel` da `spt` com
-`@pExpectedStatus` igual a `Confirmed`, sem transação nova. A marca fica com `reversed_at` preenchido e
-`reversal_transaction_id` nulo: a referência nula distingue o estorno automático do estorno por
-transação, e o índice único parcial do estorno ativo não o enxerga. [ADR-030]
+`p_expected_status` igual a `Confirmed`, sem transação nova nem rotina nova. A marca fica com
+`reversed_at` preenchido e `reversal_transaction_id` nulo: a referência nula distingue o estorno
+automático do estorno por transação, e o índice único parcial do estorno ativo não o enxerga. A
+recuperação a apura como `Reversed` sem referência. [ADR-030, ADR-063; FEAT-validacao-posprocessamento-avaliacao
+regras 21 e 23]
 
-> [!uncertain] A etapa 1 do `Cancel` na `bks.spx_log_transaction` só marca a linha em `P`, e o template
-> recusa com `60701` quando ela não acha a linha [FEAT-pendente-decisao regra 31; TASK-125, Resultado].
-> Como o estorno automático da 4d marca a transação já confirmada: com outra guarda no `Cancel`, com
-> outra rotina ou por outro mecanismo? O autor deixou a resposta para a entrevista da 4d.
+**A etapa 1 do `Cancel` recebe o estado esperado.** `[AUTOR]` Com `Executed`, ou sem valor, faz o que
+fazia: só marca a linha em `P` sem marca. Com `Confirmed`, só marca a linha em `C` sem marca. Outro valor
+lança `22023`. Nos dois casos, a linha não achada devolve `p_rows = 0`, e o template recusa com `60701`. A
+etapa 2 sobre a confirmada grava a saída e os erros em `info_cancel` e mantém o `completed_at` da
+confirmação. A v27 deixava em aberto como o estorno automático marcaria a confirmada; o ADR-063 fechou:
+pelo mesmo `Cancel`, ampliado. [ADR-063; FEAT regras 22 e 24; TASK-148, Resultado]
+
+**O template da `spt` tem dois ramos no bloco `Cancel`**, pelo `p_expected_status`: `Executed` desfaz a
+execução; `Confirmed` desfaz a confirmação. Quem escreve a `spt` implementa os dois. O comentário de
+contrato do template e o README do SQL dizem isso. [ADR-063; FEAT regra 27]
+
+**A chave concluída com sucesso passa a erro só neste caminho.** `[AUTOR]` A `bks.spx_idempotency` segue
+recusando gravar em chave concluída, exceto pelo pedido explícito, o `p_fail_completed`, que a etapa 2 da
+`bks.spx_log_transaction` faz quando a linha está em `C`. A trilha ganha um passo com a action `Cancel`, o
+estado de erro e `50205`. O reenvio da chave devolve a mesma falha que o cliente recebeu: o erro da `[50]`
+e o `50205`, nessa ordem, com o `TransactionSeqLogId`; a chave e o `info_cancel` guardam os dois.
+[ADR-063; FEAT regras 25 e 26; TASK-148, Resultado]
+
+**O estorno automático de um estorno desfaz também a marca na original**, que volta a `Confirmed` sem
+marca e aceita novo estorno. Para isso, a `bks.spx_reverse_transaction` passou a aceitar o estorno
+confirmado que a etapa 1 do `Cancel` já marcou como desfeito, e segue recusando o resto com `60604`.
+[FEAT regra 28; TASK-148, Resultado]
+
+**A recuperação lê `CompensationFailed` também na linha confirmada** cujo último passo da trilha é o
+`Cancel` com `50204`: o estorno automático que falhou. [FEAT regra 20; TASK-156, Resultado]
 
 **Estorno cancelado não é apagado.** `[AUTOR]` Nenhuma linha de estorno sai do log. A
 unicidade "um estorno por original" vale só para o estorno **ativo**: índice único parcial no
@@ -2213,11 +2288,19 @@ supersede ADR-003; ADR-039 supersede parcial do ADR-005]
 | depois do `Execute` bem-sucedido | commitado | a base do executor chama o `CancelAsync` |
 | exceção do executor do consumidor depois do `Execute` commitado, antes do `Confirm` | commitado | a base do executor chama o `CancelAsync` [ADR-054 item 3] |
 | chamada cancelada entre o `Execute` e o `Confirm` | commitado | a base chama o `CancelAsync` com um token vivo e a causa `50203`, e relança o cancelamento [ADR-055 item 1, ADR-057] |
+| no corpo do `ConfirmAsync`, depois de a `spt` do `Confirm` confirmar | confirmado | ninguém: a falha, a exceção e o cancelamento da chamada vão ao span, e a resposta é sucesso com a saída da `spt`. Só um estorno desfaz a confirmada [FEAT-validacao-posprocessamento-avaliacao regra 39; TASK-150, Resultado] |
+| na `[50]` crítica, depois do `Confirm` | confirmado | o motor, pelo estorno automático, com a causa `50205` (§ Steps) [ADR-063] |
 
 A 4a entregou a exceção do terceiro caso sem compensar: ela virava `50002`, e o log ficava executado, sem
 `Confirm`. A emenda corrigiu, na TASK-092: a base chama o `CancelAsync` com a causa `50002`, a chave conclui em 3 com
 ela, e a resposta é o `50002` com o par reportável. Vale para a exceção da ação `ExecuteAsync` depois da
-`spt` e da `ConfirmAsync` antes da `spt` do `Confirm`; depois do commit do `Confirm`, não compensa. A causa
+`spt` e da `ConfirmAsync` antes da `spt` do `Confirm`; depois do commit do `Confirm`, não compensa. Até a
+4c-2, o código ainda compensava, ou deixava escapar a exceção, quando o corpo do `ConfirmAsync` falhava
+depois da `spt`; a 4d corrigiu. Depois de a `spt` do `Cancel` cancelar, a resposta é a falha que motivou a
+compensação, mesmo que o corpo do `CancelAsync` falhe depois. [FEAT-validacao-posprocessamento-avaliacao
+regras 39 e 40]
+
+A causa
 do quarto caso foi entregue como o `Business` padrão das options, e a emenda a trocou pelo `50203`: a chave do código
 com idempotência conclui em 3 com ele, qualquer que seja o `DefaultFailureCode`. O log guarda o código em
 `info_cancel -> 'input' -> 'error' ->> 'code'`, onde já guarda o erro da compensação, sem coluna nova.
@@ -2262,7 +2345,8 @@ cliente o mesmo erro caso a primeira resposta não tenha chegado. [ADR-005, ADR-
         (falha vai ao span)          (falha vai ao span)
               |                             |
         responde sucesso            responde o erro que motivou
-[50] PostProcessing  crítica ou não crítica (§ Steps)
+[50] PostProcessing  crítica ou não crítica (§ Steps); a crítica que falha
+                     depois do Confirm leva ao Cancel com Confirmed -> Reversed
 ```
 
 Nos dois desfechos o banco fica consistente e a idempotência tem o que devolver num replay —
@@ -2288,6 +2372,9 @@ Registrado como decisão, não como limitação a corrigir: [ADR-003]
   [fechado em 2026-09-08]
 - **Compensação não restaura o estado anterior** se outra transação leu e alterou o dado no
   intervalo. É por isso que `Confirm` e `Cancel` existem separados de `Execute`.
+- **A `[50]` não crítica pode não terminar.** O motor a dispara em segundo plano e não a reenvia; quando o
+  processo para, ela se perde. A fila ou o serviço do host que a garanta fica fora. O README do motor diz
+  isso. [ADR-064 item 2; FEAT-validacao-posprocessamento-avaliacao regra 14, Fora de escopo]
 
 ---
 
@@ -2359,7 +2446,11 @@ Adotado do NQuantic, sem o span de resolução de conta, que é bancário. [ADR-
 | `bks.execution.record` | a gravação no log |
 | `bks.pending.recover` | a recuperação de pendente |
 
-O `step.20` também só existe com a idempotência ligada. [ADR-054]
+O `step.20` também só existe com a idempotência ligada. [ADR-054] O `step.10` e o `step.50` existem só
+quando a transação registra a etapa. O nome do `step.10` é constante interna da etapa, fora de
+`BksDiagnostics`, para não mudar a superfície aprovada. O `step.50` da não crítica fecha em outra thread.
+Atributos e métricas das etapas novas ficam para a FEAT de telemetria. [FEAT-validacao-posprocessamento-avaliacao
+regras 1 e 44, Fora de escopo; TASK-152 e TASK-153, Resultado]
 
 Os erros da falha que sai do motor são registrados no span da operação pública, um evento `bks.error`
 por erro, com `error.type`, `bks.error.code` e `bks.error.source`; a mensagem não entra. Sem
@@ -2512,12 +2603,17 @@ cada namespace, o uso em Minimal API, Controllers e Worker, e fecha com os conce
 
 ## Perguntas em aberto
 
-Uma, surgida na consolidação da v27, que o autor deixou para a entrevista da 4d. A outra, sobre o
-`ExecutionTimeout`, ele fechou em 2026-12-08: a option sai antes do 1.0.0.
+Uma, surgida na consolidação da v28. A da v27 perguntava como o estorno automático marca a transação já
+confirmada. O autor a respondeu na entrevista da 4d, em 2026-12-10, pelo ADR-063: pelo mesmo `Cancel`, com
+o estado esperado `Confirmed` na etapa 1 e um ramo novo no template.
 
 | Pergunta | Onde aparece |
 |---|---|
-| A etapa 1 do `Cancel` na `bks.spx_log_transaction` só marca a linha em `P`, e o template recusa com `60701` quando ela não acha a linha. Como o estorno automático da 4d marca a transação já confirmada: com outra guarda no `Cancel`, com outra rotina ou por outro mecanismo? | § Recuperação e estorno |
+| A regra 43 da FEAT da 4d manda os códigos `40014` e `50205` para o `VOCABULARIO.md`, mas o dicionário só lista tipos públicos e diz que "membro de tipo não entra"; nenhum código anterior está lá, e a guarda de vocabulário lê a tabela de forma fixa. Os códigos de erro entram no `VOCABULARIO.md`, numa tabela própria que a guarda não lê, ou a menção da regra 43 fica como engano da FEAT, com os códigos só em `BksErrorCodes` e na tabela do `ARCHITECTURE.md`? | § Vocabulário normativo e guardas |
+
+Fica também uma decisão do autor que não é pergunta do canônico: medir ou não o caminho do desfazer. São
+doze métodos entre a sessão e o runner, fora do teto de sete saltos, e a compensação também nunca foi
+medida. [TASK-156 e TASK-158, Resultado]
 
 Das perguntas anteriores, a da v20, sobre a fonte do erro que a `spt` declara, o autor respondeu em 2026-12-01 pelo
 ADR-056. Na mesma rodada fixou o código da causa do cancelamento, pelo ADR-057, e os nomes públicos da
@@ -2550,27 +2646,33 @@ a suíte de conformidade, o cache em memória da API de exemplo e os atributos d
 Com a 4c-2, em 2026-12-07, saíram a recuperação e o estorno da linha de log sem chave. Ela é recuperada
 pelo NSU com passos vazios e estornada como as outras. O `CompensationFailed` dela não é apurável e sai
 `Executed`, limitação escrita no README do motor [FEAT-recuperacao-estorno regras 10, 13 e 35; TASK-142,
-Resultado].
+Resultado]. Com a 4d, em 2026-12-11, saíram o código da `[50]` crítica que falhou, `50205`,
+`CriticalPostProcessingFailed`, e a remoção da option `ExecutionTimeout` [TASK-144 e TASK-146, Resultado].
+Os nomes do envelope, da semente e do contexto também saíram: `BksTransactionEnvelope<TOut>`,
+`BksEnvelopeSeed` e `BksTransactionContext` estão `entregue` no `VOCABULARIO.md`.
 
 | Artefato | Governado por |
 |---|---|
-| nomes públicos do envelope, da semente do envelope e do contexto da transação, que ainda não estão no `VOCABULARIO.md` nem na FEAT | § Ações no envelope, § TXC e composição, ADR-058 item 1 |
-| código do erro de `[50]` crítica que falhou | § Steps, § Faixas de código |
-| a remoção da option `BksEngineOptions.ExecutionTimeout`, da composição, da validação e do README | § Catálogo de transações; decisão do autor em 2026-12-08 |
+| a FEAT de telemetria: atributos e métricas da sessão, das etapas novas e do estorno automático | § Telemetria; FEAT-validacao-posprocessamento-avaliacao, Fora de escopo |
+| o artefato de arquitetura que o `CLAUDE.md` aponta, `outputs/ARCH-bks-motor-sdk.md`, e não existe | FEAT-validacao-posprocessamento-avaliacao, Fora de escopo; tarefa do fechamento |
 
 ---
 
 ## Divergências com skills
 
-Confronto desta versão: a `bks-dotnet-solutions` 3.1, do kit `bks` 1.3.0, a versão mais alta instalada,
-contra a 4c-1 entregue e a 4c-2. A skill não mudou desde a v26, e os aprendizados da 4b e da 4c-1 seguem
-sem aplicar. A `nqsdk` 4.0.0 não foi reconfrontada: a 4c-2 não tocou o que ela descreve.
+Confronto desta versão: a `bks-dotnet-solutions` 3.1, no `prj-bks-kit`, sem mudança desde 2026-12-01,
+contra a 4d entregue. Os aprendizados da 4b, da 4c-1 e da 4c-2 seguem sem aplicar. A `nqsdk` 4.0.0 não
+foi reconfrontada: a `[50]` crítica e o estorno automático já vinham do NQuantic pelos ADR-024 e ADR-030, e
+a 4d não mudou o que ela descreve. O modo `base` da skill tem as próprias `BksValidationStep` e
+`BksPostProcessingStep`, com outra assinatura; não é divergência, porque descreve o pipeline local, não o
+motor.
 
 | Skill | O que diz | O que o projeto concretizou | Classe |
 |---|---|---|---|
 | `bks-dotnet-solutions` | modo `motor`, `SKILL.md`, regras da declaração com o motor: idempotência é coluna do catálogo e exige log; nada sobre o que o consumidor recebe no reenvio, nem sobre quem gera a chave ou o cache | o reenvio devolve a primeira resposta, sem marca; `40010` para a chave em andamento; `40008` só na corrida e no outro código; a chave é gerada pelo cliente, imprevisível e própria de quem a usa; o cache é opcional, só lido pelo motor e aquecido pelo consumidor, com suíte de conformidade [FEAT-idempotencia-replay-cache regras 6 a 12, 16 a 26 e 42] | **aprendizado** — a skill não previa o reenvio entregue na 4b. Muda no modo `motor`: uma regra que diga ao consumidor o que o reenvio devolve, o que significam o `40010` e o `40008`, que a chave é gerada por quem a encaminha e que o cache é dele, aquecido com o desfecho final e conferido pela suíte de conformidade |
 | `bks-dotnet-solutions` | modo `motor`, `SKILL.md`, regra 42: "o adapter só chama `IBksSession.ExecuteAsync(code, input, idempotencyKey, ct)`"; nada sobre o modo pendente nem sobre o nome do NSU | entregues `ExecutePendingAsync` e as decisões `ConfirmPendingAsync` e `CancelPendingAsync`, pelo `BksTransactionKey`, com a reidratação por `Envelope(create, rehydrate)`; o NSU como `TransactionSeqLogId` [FEAT-pendente-decisao regras 1 a 31; ADR-061; ADR-062 item 4; TASKs 123 e 125, Resultado] | **aprendizado** — a skill não previa a 4c-1. Muda no modo `motor`: a regra 42 deixa de restringir o adapter ao `ExecuteAsync`, e uma regra nova diz ao consumidor como usar a rota pendente, decidir pelo NSU e pelo código com o `BksTransactionKey`, escrever o `rehydrate` e ler o `TransactionSeqLogId`. A decisão já roda, e o aprendizado pode ser aplicado |
 | `bks-dotnet-solutions` | modo `motor`, `SKILL.md`, regras 42 e 46 e templates 3M a 6M: o adapter só executa; a `spt` nasce do template do motor; nada sobre recuperação, encerramento, estorno nem worker de órfãs | `RecoverAsync`, `RecoverByKeyAsync`, `CloseUnknownAsync` e `ReverseAsync`; o código de estorno registrado com `.Reverses(code)` depois do original, que só roda pelo `ReverseAsync`; a `spt` de estorno lê a original de `p_context ->> 'reversal_of'`, não do payload; toda `spt` que grava log recusa com `60708` a etapa 1 do `Execute` que não inseriu; a varredura das órfãs é do host, que decide a `Executed` e encerra a `ExecutionUnknown` [FEAT-recuperacao-estorno regras 1 a 35; ADR-062; TASKs 136, 138, 140 e 141, Resultado] | **aprendizado** — a skill não previa a 4c-2. Muda no modo `motor`: uma regra para o registro do código de estorno e a `spt` dele, um template de `spt` de estorno que leia o `reversal_of` do contexto, a recusa `60708` no template de `spt` que a skill gera, e, nos padrões de Worker, a varredura de órfãs pela recuperação e pelo encerramento, com a sessão aberta no cabeçalho gravado |
+| `bks-dotnet-solutions` | modo `motor`, `SKILL.md`, regra 45 e templates 4M e 6M: "a `[10]` valida só a entrada, sem I/O"; o registro do 6M só tem `.Envelope` e `.Executor`; nada sobre a `[50]`, a avaliação nem os dois ramos do `Cancel` | `.Validation<T>()` sobre `BksValidationStep<TIn>`, com `ValidateAsync(input, ct)` devolvendo `BksResult<bool>`; `.PostProcessing<T>(critical)` sem padrão, sobre `BksPostProcessingStep<TEnvelope, TOut>`, com `ProcessAsync(envelope, outcome, decision, ct)`; a crítica decide a pendente uma vez pela `BksPendingDecision<TOut>`; a não crítica roda em escopo próprio, sem garantia de término; `EvaluateAsync` devolve `BksResult<bool>`; a `spt` do template implementa o `Cancel` com os ramos `Executed` e `Confirmed` [FEAT-validacao-posprocessamento-avaliacao regras 5 a 38; ADR-063; ADR-064; TASKs 146, 152, 154, 156 e 157, Resultado] | **aprendizado** — a skill não previa a 4d. Muda no modo `motor`: o 6M mostra a `[10]` e a `[50]` no registro, com o `critical` escrito; uma regra diz quando a `[50]` é crítica, que a criticidade é do consumidor, que a não crítica não usa a conexão da sessão e pode não terminar, e como a crítica decide a pendente; o adapter ganha a rota de avaliação; a `spt` gerada traz os dois ramos do `Cancel` |
 | `bks-dotnet-solutions` | `references/worker-patterns.md`: configuração por `IOptions<T>`, com `AddOptions<T>()` e `ValidateOnStart()` | o motor recebe `BksEngineOptions` pronta, `record` imutável, validada na hora pelo `AddBksEngine`, sem `IOptions<T>` | **exceção** — vale para biblioteca que recebe options imutáveis; a skill segue valendo para API e Worker. Registrada no ADR-047 |
 
 **Os dois aprendizados da v21 foram aplicados** em 2026-12-01 [`outputs/run/divergencias-kit.md`]:
@@ -2613,7 +2715,9 @@ PostgreSQL não abre span, como pede a `references/stored-procedures.md`.
 | **Executor** | o handler de um tipo de transação: deriva de `BksTransactionalExecutor`, base única para gravação e consulta. A base conduz `Validate → regra → Execute → Confirm`, com `Cancel` no desvio; o consumidor escreve `ApplyRuleAsync`, que o motor não chama com `rule_in_spt` [ADR-054] |
 | **`BksSptCall<T>`** | a chamada à `spt` que cada ação do executor recebe, amarrada à action dela; uma chamada por ação |
 | **Fábrica do envelope** | `create(seed, input)` e, opcional, `rehydrate(seed, payload)`; funções puras que montam o envelope no registro |
-| **Evaluate** | modo que percorre contrato, `[10]`, `Validate` e regra sem persistir e sem consumir a chave de idempotência |
+| **Evaluate** | modo que percorre contrato, `[10]`, `Validate` da `spt` e regra sem persistir e sem consumir a chave de idempotência; `EvaluateAsync` devolve `BksResult<bool>` [ADR-064 item 5] |
+| **`BksPendingDecision<TOut>`** | o que a `[50]` crítica recebe para decidir a pendente na mesma requisição, uma vez; fora do lugar, `40014` [ADR-064 item 1] |
+| **Estado esperado** | `p_expected_status`, que o motor passa ao `Cancel`: `Executed` desfaz a execução e termina `Cancelled`; `Confirmed` desfaz a confirmação e termina `Reversed` sem referência [ADR-063] |
 | **Modo pendente** | executa e para depois do `Execute`; a chave aguarda decisão, e `ConfirmPendingAsync` ou `CancelPendingAsync` decidem depois, pelo `BksTransactionKey` [ADR-042] |
 | **`BksTransactionKey`** | o par NSU e código que identifica uma transação no tenant: a pendente a decidir, a transação a recuperar e a original do estorno. Chamava-se `BksPendingKey` até a 4c-2 [ADR-062 item 4] |
 | **Recuperação** | `RecoverAsync` ou `RecoverByKeyAsync`: devolve o `BksTransactionState` de uma transação, com o estado, o cabeçalho, o gravado, os passos e as actions permitidas; só lê e não decide [ADR-062 item 1] |
@@ -2639,9 +2743,9 @@ PostgreSQL não abre span, como pede a `references/stored-procedures.md`.
 | **Replay** | segunda chamada com a mesma chave de idempotência, respondida pela etapa `[20]` sem reprocessar, com o resultado original e sem marca no resultado; entregue na 4b. A chave em andamento recusa com `40010` |
 | **Cabeçalho da execução** | `UserId`, `DeviceId`, `ApproverId`, `Channel` e chave de idempotência do `Execute`, gravados no log; `Confirm` e `Cancel` precisam repeti-lo |
 | **Decisão repetida** | `Confirm` ou `Cancel` pedido de novo sobre transação já decidida; devolve o desfecho da primeira vez, sem chamar a `spt` |
-| **`[50]` crítica** | pós-processamento síncrono: a resposta só sai depois dele, e a falha dele depois do `Confirm` leva o motor a estornar automaticamente. A não crítica é fire-and-forget |
-| **Estorno automático** | o motor desfaz a transação confirmada pela ação `Cancel` da `spt`, sem transação de estorno, quando a `[50]` crítica falha; termina em `Reversed` sem referência |
-| **Efeito posterior** | o que a ação do executor faz depois de a `spt` do `Confirm` ou do `Cancel` responder; a falha dele vai ao span e não muda o resultado |
+| **`[50]` crítica** | pós-processamento síncrono: a resposta só sai depois dele, e a falha dele depois do `Confirm` leva o motor a estornar automaticamente, com `50205`. A não crítica roda em segundo plano, num escopo próprio, sem garantia de término. O registro declara uma das duas, sem padrão |
+| **Estorno automático** | o motor desfaz a transação confirmada pela ação `Cancel` da `spt`, com o estado esperado `Confirmed`, sem transação de estorno, quando a `[50]` crítica falha; termina em `Reversed` sem referência, e a chave passa de sucesso a erro com `50205` [ADR-063] |
+| **Efeito posterior** | o que a ação do executor faz depois de a `spt` do `Confirm` ou do `Cancel` responder; a falha, a exceção ou o cancelamento dele vão ao span e não mudam o resultado, entregue assim na 4d |
 | **Par técnico + reportável** | o erro técnico real mais o `Business` padrão "Transação não concluída", em toda falha que sai do motor sem erro de negócio |
 | **Telemetria composta** | `AddBksEngineTelemetry`: o motor liga o OpenTelemetry a pedido do cliente; sem a chamada, nada é coletado |
 | **Compensação** | desfazer por **ação inversa**, não por rollback. Commit é irreversível. Quem chama `Cancel` é a base do executor |
@@ -2667,7 +2771,7 @@ PostgreSQL não abre span, como pede a `references/stored-procedures.md`.
    ADR-054; o que a v20 fechou depois da 4a, pelo ADR-055; o que a v21 fechou antes da emenda da 4a, pelos
    ADR-056 a 058; o que a v22 fechou com o backlog de melhoria, pelos ADR-059 e 060; a v24 registra a emenda da 4a
 entregue, sem ADR novo; o que a v26 fechou na 4c-1, pelo ADR-061; o que a v27 fechou na 4c-2, pelo
-ADR-062. Nada vale
+ADR-062; o que a v28 fechou na 4d, pelos ADR-063 e 064. Nada vale
    por vir do NQuantic
 4. **pesquisa técnica** — insumo
 
