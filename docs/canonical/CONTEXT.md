@@ -1,8 +1,8 @@
 ---
 projeto: bks-motor-sdk
-version: 28
+version: 29
 status: rascunho
-atualizado: 2026-12-13
+atualizado: 2026-12-14
 fontes:
   - docs/input/notas/ADOCAO-NQUANTIC.md
   - docs/input/notas/ADOCAO-NQUANTIC-V3.md
@@ -99,7 +99,9 @@ fontes:
   - specs/tests/TEST-recuperacao-estorno.md
   - specs/features/FEAT-validacao-posprocessamento-avaliacao.md
   - specs/tests/TEST-validacao-posprocessamento-avaliacao.md
-  - specs/tasks/TASK-001 a TASK-159
+  - specs/features/FEAT-telemetria.md
+  - specs/tests/TEST-telemetria.md
+  - specs/tasks/TASK-001 a TASK-171
   - specs/tasks/INDEX-esquema-sql.md
   - specs/tasks/INDEX-transacao-executor.md
   - specs/tasks/INDEX-correcoes-4a.md
@@ -107,9 +109,12 @@ fontes:
   - specs/tasks/INDEX-pendente-decisao.md
   - specs/tasks/INDEX-recuperacao-estorno.md
   - specs/tasks/INDEX-validacao-posprocessamento-avaliacao.md
+  - specs/tasks/INDEX-telemetria.md
   - STATUS.md                                       # desvios da 4c-2 e a decisão reconfirmada de 2026-12-07
   - commit 5515fb5                                  # o encerramento condicional, p_close_unlogged
   - commit f01428e                                  # o cancelamento que não é da chamada, na [50] crítica, desfaz
+  - commit 3406b0b                                  # a telemetria entregue
+  - app/dotnet/ARCHITECTURE.md § 9                  # a lista de nomes da telemetria e o valor unregistered
   - app/dotnet/ARCHITECTURE.md                      # só a seção da recuperação, conferida na TASK-142
   - docs/canonical/VOCABULARIO.md                   # conferido contra a regra 43 da 4d
   - outputs/maintainability/backlog-1.0.0.md
@@ -125,10 +130,12 @@ Este documento não introduz decisão: consolida o que já está fechado nas not
 2026-11-24 e, com a emenda aprovada em 2026-12-01, em 2026-12-02. Consolida também a
 `FEAT-idempotencia-replay-cache`, a 4b, concluída em 2026-12-03, a `FEAT-pendente-decisao`, a 4c-1,
 concluída em 2026-12-03, e a `FEAT-recuperacao-estorno`, a 4c-2, concluída em 2026-12-07. A
-`FEAT-validacao-posprocessamento-avaliacao`, a 4d, fechou em 2026-12-11. Onde a fonte
+`FEAT-validacao-posprocessamento-avaliacao`, a 4d, fechou em 2026-12-11, e a `FEAT-telemetria`, em
+2026-12-14. Onde a fonte
 é omissa, o ponto aparece em **Perguntas em aberto**, nunca preenchido por inferência.
 
-As mudanças de cada versão anterior estão no arquivo dela em `docs/history/`: a da v26 para a v27 — o
+As mudanças de cada versão anterior estão no arquivo dela em `docs/history/`: a da v27 para a v28 — a
+4d entregue —, em `docs/history/CONTEXT-v28-2026-12-14.md`; a da v26 para a v27 — o
 fechamento da 4c-1 e a 4c-2 entregue —, em `docs/history/CONTEXT-v27-2026-12-13.md`; a da v25 para a v26 — a
 4c-1 especificada —, em `docs/history/CONTEXT-v26-2026-12-03.md`; a da v24 para a v25 — a 4b
 entregue —, em `docs/history/CONTEXT-v25-2026-12-03.md`; a da v23 para a v24 — a
@@ -141,47 +148,38 @@ o esquema SQL concluído e o ADR-052 —, em `docs/history/CONTEXT-v18-2026-11-2
 esquema SQL e os ADR-049 a 051 —, em `docs/history/CONTEXT-v17-2026-11-17.md`; a da v15 para a v16, em
 `CONTEXT-v16-2026-11-16.md`; as anteriores, de `CONTEXT-v3` a `CONTEXT-v15`.
 
-## O que mudou desde v27
+## O que mudou desde v28
 
-A v28 registra a 4d inteira: a validação da entrada, o pós-processamento com o estorno automático e a
-avaliação. Ela foi aprovada em 2026-12-10, com a entrevista que fechou a pergunta em aberto da v27. Fechou
-em 2026-12-11 pelas TASKs 144 a 159, com build sem aviso, `total: 986 · falhou: 0` e os 31 critérios de
-aceite conferidos [FEAT-validacao-posprocessamento-avaliacao, Status; TASK-159, Resultado].
-ADRs novos: o ADR-063, o estorno automático pelo `Cancel` ampliado, e o ADR-064, a decisão da pendente
-pela `[50]`, o escopo da não crítica e a avaliação. Depois do fechamento, em 2026-12-13, o commit `f01428e`
-corrigiu um defeito de segurança achado na revisão: na `[50]` crítica, o cancelamento que não vinha do
-token da chamada escapava sem desfazer a transação. A suíte foi a `total: 988 · falhou: 0`.
+A v29 registra a telemetria, a T-15 do plano de fechamento. A especificação foi aprovada em 2026-12-13,
+com a entrevista em que o autor fixou a convenção de banco, o span por operação e os contadores novos.
+Fechou em 2026-12-14 pelas TASKs 160 a 171, com build sem aviso, `total: 1062 · falhou: 0` e os 21
+critérios de aceite conferidos [FEAT-telemetria, Status; TASK-171, Resultado]. Nenhum ADR novo: as
+decisões estão na especificação de feature (FEAT), marcadas com o autor e a data.
 
-Os desvios das TASKs são o comportamento real e entram como tal. Onde a FEAT (especificação de
-feature) ou o TEST (especificação de teste) previam outra coisa, a linha da tabela diz as duas.
+Depois do fechamento, uma revisão de segurança apontou que o código da transação, vindo do chamador, fazia
+a métrica crescer sem limite. Na métrica, o código sem registro passou a `unregistered`; o span leva o
+código como veio. A suíte foi a `total: 1063 · falhou: 0`, ainda sem commit [ARCHITECTURE § 9].
 
-| O que mudou | v27 | v28 | Fonte |
+| O que mudou | v28 | v29 | Fonte |
 |---|---|---|---|
-| etapas `[10]` e `[50]` | descritas, sem código; "entram na 4d" | entregues: `BksValidationStep<TIn>`, `BksPostProcessingStep<TEnvelope, TOut>`, `.Validation<T>()` e `.PostProcessing<T>(critical)`, com os spans `step.10` e `step.50` | FEAT-validacao-posprocessamento-avaliacao regras 1 a 10; TASKs 146, 152 e 154, Resultado |
-| criticidade da `[50]` | "o padrão é não crítica"; registrar a crítica como fire-and-forget é falha de composição | sem padrão: o consumidor escreve `critical: true` ou `false`, e o booleano torna impossível o caso de composição. A criticidade é do consumidor, e é ele quem a revisa | FEAT regra 9; ADR-063; decisão do autor de 2026-12-10 |
-| `[50]` não crítica | "fire-and-forget" | em segundo plano, num escopo de injeção de dependência próprio, sem a conexão da sessão e sem garantia de término quando o processo para | ADR-064 item 2; FEAT regras 11 a 14 |
-| `[50]` em cada rota | `Execute` e decisão da pendente | também no `ReverseAsync`, que roda a `[10]` e a `[50]`; na pendente, a crítica que falha cancela com `Executed`; no `CancelPendingAsync`, nada desfaz | ADR-064 itens 3 e 4; FEAT regras 2 e 16 a 19 |
-| decisão da pendente pela `[50]` | — | a crítica decide uma vez, pela `BksPendingDecision<TOut>`; fora do lugar ou na segunda vez, `40014` | ADR-064 item 1; FEAT regras 29 a 32 |
-| estorno automático | o `Cancel` com `Confirmed`, e a pergunta em aberto sobre a etapa 1 | a etapa 1 do `Cancel` recebe o estado esperado; o template tem dois ramos no `Cancel`; a chave passa de sucesso a erro só pelo `p_fail_completed`; a resposta e o reenvio trazem o erro da `[50]` e `50205` | ADR-063; FEAT regras 20 a 28; TASKs 148 e 156, Resultado |
-| código da `[50]` crítica que falhou | artefato pendente; a mensagem dizia "não foi reportada como concluída" | `50205`, `CriticalPostProcessingFailed`, "o pós-processamento crítico falhou e a transação foi desfeita" | FEAT, tabela de erros; TASK-146, Resultado |
-| estorno automático de um estorno | — | desfaz também a marca na original; a `bks.spx_reverse_transaction`, fora da lista da TASK, passou a aceitar o estorno confirmado já marcado como desfeito | FEAT regra 28; TASK-148, Resultado |
-| `CompensationFailed` | só na linha `P` | também na linha `C` cujo último passo é o `Cancel` com `50204`: o estorno automático que falhou. A recuperação mudou fora da lista da TASK | FEAT regra 20; TASK-156, Resultado |
-| falha depois do `Confirm` | a regra dizia "não compensa"; o código compensava ou deixava a exceção escapar | depois de a `spt` confirmar, nada no corpo da ação muda o resultado; depois de a `spt` cancelar, a resposta é a falha que motivou | FEAT regras 39 e 40; TASK-150, Resultado |
-| cancelamento na `[50]` crítica | — | só o cancelamento do token da chamada sobe; o resto, como o tempo limite de um cliente HTTP, é falha da etapa e leva ao estorno automático | commit `f01428e` |
-| avaliação | descrita, "é da 4d" | `EvaluateAsync<TIn>` devolve `BksResult<bool>`, pelo mesmo núcleo, com o modo `Evaluate`; nada gravado; o código de estorno recusa com `40013` | ADR-064 item 5; FEAT regras 33 a 38; TASK-152, Resultado |
-| asserções de erro único | — | a TASK-151 esperava erro único para `50002`, `40013` e `40009`; o motor acrescenta o `60999` quando não há erro de negócio, e os testes procuram o código na lista | TASK-152, Resultado |
-| `BksEngineOptions.ExecutionTimeout` | sai antes do 1.0.0 | saiu, sem major | FEAT regra 42; TASK-144, Resultado |
-| constantes em `BksErrorCodes` | 49 | 51, com `40014` e `50205` | FEAT, tabela de erros; `BksErrorCodes.cs` |
-| caminho do desfazer | — | doze métodos entre a sessão e o runner, fora do teto de sete saltos e não medido, como a compensação; medir ou não fica com o autor | TASK-156 e TASK-158, Resultado |
-| API de exemplo | sem as etapas | `PaymentValidation` (`62106`), `PaymentNotification` não crítica e o código `WALLET.PAYMENT.RECEIPT`, com a crítica `PaymentReceipt` (`62107`); a avaliação; os dois ramos do `Cancel` na `wallet.spt_payment`; o `exclusiveMinimum` saiu do `input_schema` | FEAT regras 48 a 51; TASK-157, Resultado |
-| nomes do envelope, da semente e do contexto | artefato pendente | já `entregue` no `VOCABULARIO.md`; saem da lista | `VOCABULARIO.md` |
+| composição | descrita, sem código | entregue: `AddBksEngineTelemetry(Action<BksTelemetryOptions>)`, com `ServiceName` obrigatório, `Tracing` e `Metrics`; recusa na subida sem o `AddBksEngine`, na segunda chamada e com o nome vazio | FEAT-telemetria regras 1 a 7; TASK-161, Resultado |
+| span das operações | só o `bks.transaction.execute`, aberto por toda operação | um por operação pública, `bks.transaction.{operação}`, com `bks.transaction.code`, `bks.channel` e o número sequencial único (NSU) em `bks.transaction.id` quando a operação acha ou gera a transação | FEAT regras 8 e 9; TASK-163, Resultado |
+| span da `spt` | `bks.spt.exec`, com `bks.procedure` | `CALL {spt}`, de cliente, na convenção de banco do OpenTelemetry: `db.system.name`, `db.operation.name`, `db.stored_procedure.name` e a action em `bks.transaction.action`. O `bks.procedure` saiu | FEAT regra 10; TASK-165, Resultado |
+| spans de leitura e gravação do log | `bks.pending.recover` e `bks.execution.record` | `bks.transaction.read` na leitura pela recuperação; o de gravação saiu, porque a `spt` grava o log | FEAT regras 11 e 12 |
+| spans das etapas | `step.10` e `step.50` constantes internas | as quatro etapas são constantes públicas de `BksDiagnostics`; o `step.50` leva `bks.postprocessing.critical` | FEAT regras 14 e 15 |
+| estorno automático no trace | — | o evento `bks.reversal.automatic` no span da operação, com o desfecho do desfazer | FEAT regra 16 |
+| métricas | cinco, só a da sessão implementada | seis: o `bks.spt.duration` virou `db.client.operation.duration`, e entrou o `bks.postprocessing.reversals` | FEAT regras 17 a 21; TASK-167, Resultado |
+| atributo de modo da duração | o modo da execução | `bks.operation`, com as oito operações | FEAT regra 18 |
+| desfecho da chave | o número do estado | texto de conjunto fechado: `registered`, `replayed`, `in_progress`, `key_conflict` | FEAT regra 20; TASK-165, Resultado |
+| código na métrica | — | o código registrado ou `unregistered` | ARCHITECTURE § 9, depois da TASK-171 |
+| lista de nomes | artefato pendente da FEAT de telemetria | a seção 9 do `ARCHITECTURE.md`, conferida nos dois sentidos por uma guarda nova; as guardas passam a treze | FEAT regras 25 e 26; TASK-168 e TASK-169, Resultado |
+| chave no trace | crua, sem aviso | crua; o README do motor diz que o acesso ao backend de traces é controle de segurança | FEAT regra 24; TASK-170, Resultado |
+| o valor `postgresql` | — | interno ao motor, porque a guarda que recusa nome de banco na superfície pública o barrou como constante | TASK-165, Resultado |
 
 Nada contradiz o material de `docs/input/`.
 
-**Contagem:** nenhuma pergunta em aberto. A da v27 o ADR-063 fechou; a nova da v28, sobre os códigos de
-erro no `VOCABULARIO.md`, o autor fechou em 2026-12-13: a menção da regra 43 era engano da FEAT. Divergências com skills: 5, a
-exceção do `IOptions<T>` e quatro aprendizados da `bks-dotnet-solutions`, o do reenvio, o da 4c-1, o da
-4c-2 e o da 4d.
+**Contagem:** nenhuma pergunta em aberto. Divergências com skills: 6, a exceção do `IOptions<T>` e cinco
+aprendizados da `bks-dotnet-solutions`, o do reenvio, o da 4c-1, o da 4c-2, o da 4d e o da telemetria.
 
 ---
 
@@ -2382,13 +2380,13 @@ Registrado como decisão, não como limitação a corrigir: [ADR-003]
 
 `[AUTOR]` **O cliente compõe a telemetria pelo motor, e o motor mede.** Isso enriquece a capacidade do
 motor e é transparente para o cliente, mas é configurável: sem a chamada, nada é coletado. Revisa a
-"telemetria emitida, não exportada" (ADR-032 NQ) que o ADR-014 tinha adotado. (ADR-051 NQ)
+"telemetria emitida, não exportada" do motor NQuantic (NQ), ADR-032 NQ, que o ADR-014 tinha adotado. (ADR-051 NQ)
 [ADR-020, ADR-022]
 
 | Chamada | O que faz |
 |---|---|
 | `AddBksEngine` | declara a fonte de spans e o medidor do motor, **sem criar provider**. Sem telemetria composta, nada é coletado e nada custa |
-| `AddBksEngineTelemetry` | encadeada no `AddBksEngine`: liga o OpenTelemetry, a fonte e o medidor do motor, o que o cliente acrescenta em `Tracing`/`Metrics`, o log e a exportação OTLP |
+| `AddBksEngineTelemetry` | encadeada no `AddBksEngine`: liga o OpenTelemetry, a fonte e o medidor do motor, o que o cliente acrescenta em `Tracing`/`Metrics`, o log e a exportação pelo protocolo do OpenTelemetry (OTLP) |
 
 Forma em .NET:
 
@@ -2405,67 +2403,113 @@ builder.Services
 
 - **Um provider por processo:** os spans do cliente e os do motor saem no mesmo trace.
 - **É o cliente quem pede.** Sem a chamada, o motor não liga provider nem exportador.
-- Endereço do coletor, amostragem e fila vêm das variáveis padrão `OTEL_*`, definidas pelo deployment.
-- **Os nomes seguem as OpenTelemetry Semantic Conventions**, um nome por conceito: `bks.transaction.code`,
-  `bks.transaction.action`, `bks.procedure` (um só para `spt` e `spx`), `bks.idempotency.key`,
-  `bks.idempotency.outcome`, `bks.error.code` e `error.type`; os demais seguem a mesma regra. A lista
-  completa é artefato da FEAT de telemetria. [ADR-039]
-- **`bks.tenant.id` é atributo de recurso** dos providers de traces e de métricas, com o `TenantId` das
-  options, registrado pela composição: um processo serve um tenant. [ADR-039]
-
-### As métricas
-
-`System.Diagnostics.Metrics`. **Os atributos são de
-conjunto fechado:** identificador da transação, chave e usuário ficam no span, nunca na métrica.
-
-| Instrumento | Tipo | Atributos |
-|---|---|---|
-| `bks.transaction.duration` | histograma, segundos | código, canal, modo, desfecho, tipo do erro |
-| `bks.session.open.duration` | histograma, segundos | canal, desfecho, tipo do erro |
-| `bks.spt.duration` | histograma, segundos | procedure, action, status |
-| `bks.idempotency.outcomes` | contador | desfecho |
-| `bks.idempotency.cache.failures` | contador | — (o tenant vem do recurso) [ADR-040] |
-
-A métrica mede a operação pública da sessão, recusa incluída. Os atributos da sessão propostos pela
-FEAT de composição e sessão são `bks.channel`, `bks.outcome` e `error.type`; a FEAT de telemetria os
-consolida na lista completa. [FEAT-composicao-e-sessao]
+- **A composição recusa na subida**, com `BksCompositionException`: sem o `AddBksEngine` antes, na segunda
+  chamada e com o `ServiceName` vazio. [FEAT-telemetria regra 4]
+- Endereço do coletor, amostragem e fila vêm das variáveis padrão `OTEL_*`, definidas pelo deployment. O
+  motor não as duplica em option.
+- **O recurso dos providers** leva `service.name`, do `ServiceName`, e `bks.tenant.id`, do `TenantId` das
+  options do motor: um processo serve um tenant. [ADR-039; FEAT-telemetria regra 3]
+- **A chamada à `spt` segue as convenções de banco do OpenTelemetry**; os conceitos do motor seguem com o
+  prefixo `bks.`, um nome por conceito. [ADR-039; FEAT-telemetria, decisão do autor de 2026-12-13]
 
 ### Os spans
 
-`[AUTOR]` Além do `step.{Order}`, o motor abre span nas operações internas, cada um marcado em falha.
-Adotado do NQuantic, sem o span de resolução de conta, que é bancário. [ADR-025]
+`[AUTOR]` **Cada operação pública da sessão abre o seu span**, `bks.transaction.{operação}`, e só ele
+recebe os eventos `bks.error` da falha. Todo span de operação leva `bks.transaction.code` e `bks.channel`;
+quando a operação acha ou gera a transação, leva também o número sequencial único (NSU) em
+`bks.transaction.id`. [ADR-025; ADR-048; FEAT-telemetria regras 8 e 9]
+
+| Operação | Span |
+|---|---|
+| `ExecuteAsync` | `bks.transaction.execute` |
+| `ExecutePendingAsync` | `bks.transaction.execute_pending` |
+| `EvaluateAsync` | `bks.transaction.evaluate` |
+| `ConfirmPendingAsync` | `bks.transaction.confirm` |
+| `CancelPendingAsync` | `bks.transaction.cancel` |
+| `RecoverAsync` e `RecoverByKeyAsync` | `bks.transaction.recover` |
+| `CloseUnknownAsync` | `bks.transaction.close` |
+| `ReverseAsync` | `bks.transaction.reverse` |
+
+Os spans internos [FEAT-telemetria regras 10 a 15]:
 
 | Span | Onde |
 |---|---|
-| `bks.session.open` | a abertura da sessão inteira, com `bks.channel` como atributo [ADR-047] |
-| `bks.transaction.execute` | a operação pública `ExecuteAsync` inteira; recebe os eventos `bks.error` e leva `bks.authorization.refusal` na recusa de autorização [FEAT-transacao-executor regra 68] |
+| `bks.session.open` | a abertura da sessão inteira, com `bks.channel` [ADR-047] |
 | `bks.session.secret` | a ida à fonte do segredo de conexão |
 | `bks.catalog.resolve` | a leitura do catálogo de transação |
-| `bks.idempotency.check` | a consulta ao cache e à chave e o registro, só no código com `uses_idempotency`; leva `bks.idempotency.replay` quando a resposta é de uma chamada anterior e `bks.idempotency.cache.outcome`, `hit`, `miss` ou `failed`, quando há cache. A falha do cache vira evento `bks.error` com o código ou o tipo da exceção, sem a mensagem [ADR-040, ADR-054, FEAT-idempotencia-replay-cache regras 31 e 32] |
-| `bks.spt.exec` | cada chamada de `spt`, com procedure e action |
-| `bks.execution.record` | a gravação no log |
-| `bks.pending.recover` | a recuperação de pendente |
+| `step.10`, `step.20`, `step.40`, `step.50` | as etapas; o `step.10` e o `step.50` só quando a transação registra a etapa, e o `step.20` só com a idempotência ligada [ADR-054] |
+| `bks.idempotency.check` | a consulta ao cache e à chave e o registro, dentro do `step.20` |
+| `bks.transaction.read` | a leitura do log pela recuperação, nas decisões, na recuperação, no encerramento e na conferência do estorno |
+| `CALL {spt}` | cada chamada de `spt`, span de cliente aberto no `ActionGateway`, com `db.system.name` igual a `postgresql`, `db.operation.name` igual a `CALL`, `db.stored_procedure.name` e a action em `bks.transaction.action` |
 
-O `step.20` também só existe com a idempotência ligada. [ADR-054] O `step.10` e o `step.50` existem só
-quando a transação registra a etapa. O nome do `step.10` é constante interna da etapa, fora de
-`BksDiagnostics`, para não mudar a superfície aprovada. O `step.50` da não crítica fecha em outra thread.
-Atributos e métricas das etapas novas ficam para a FEAT de telemetria. [FEAT-validacao-posprocessamento-avaliacao
-regras 1 e 44, Fora de escopo; TASK-152 e TASK-153, Resultado]
+O `step.50` leva `bks.postprocessing.critical`. O da não crítica continua filho do span da operação, mesmo
+fechando depois dele. O motor não abre span de gravação do log: quem grava é a `spt`.
 
-Os erros da falha que sai do motor são registrados no span da operação pública, um evento `bks.error`
-por erro, com `error.type`, `bks.error.code` e `bks.error.source`; a mensagem não entra. Sem
-`AddBksEngineTelemetry`, nenhum provider escuta, e o span não é criado. [ADR-048]
+O `bks.idempotency.check` diz quem respondeu à chave. O `bks.idempotency.outcome` é texto de conjunto
+fechado: `registered`, `replayed`, `in_progress` ou `key_conflict`. O `bks.idempotency.replay` marca a
+resposta de uma chamada anterior. O `bks.idempotency.cache.outcome`, `hit`, `miss` ou `failed`, só aparece
+com cache. A falha do cache vira evento `bks.error`, sem a mensagem. [ADR-040; FEAT-idempotencia-replay-cache
+regras 31 e 32; FEAT-telemetria regra 20]
 
-**Os nomes são constantes públicas de `BksDiagnostics`**: spans, instrumentos e atributos, como o
-`NqActivitySource` e o `NqMetrics` do NQ. O desfecho das métricas é `Success` ou `Failure`. A recusa
-de identidade leva ao span o motivo, sem valor sensível; a falha inesperada, só o tipo da exceção.
-[ADR-048, FEAT-composicao-e-sessao]
+Quando a `[50]` crítica falha e o motor desfaz a transação, o span da operação ganha o evento
+`bks.reversal.automatic`, com `bks.outcome` igual a `Success` ou `Failure`. [FEAT-telemetria regra 16]
+
+Os erros da falha que sai do motor são eventos `bks.error`, um por erro, com `error.type`,
+`bks.error.code` e `bks.error.source`; a mensagem não entra. A recusa de identidade leva ao span o motivo,
+sem valor sensível; a falha inesperada, só o tipo da exceção. Sem `AddBksEngineTelemetry` e sem ouvinte, o
+span não é criado. [ADR-048, FEAT-composicao-e-sessao]
+
+### As métricas
+
+`System.Diagnostics.Metrics`, no medidor do motor. **Os atributos são de conjunto fechado:** NSU, chave,
+usuário e dispositivo ficam no span, nunca na métrica, e `error.type` é a natureza do erro, `BksErrorType`,
+nunca o código. [FEAT-telemetria regras 17 e 22]
+
+| Instrumento | Tipo | Atributos |
+|---|---|---|
+| `bks.transaction.duration` | histograma, segundos | `bks.operation`, `bks.transaction.code`, `bks.channel`, `bks.outcome`, `error.type` na falha |
+| `bks.session.open.duration` | histograma, segundos | `bks.channel`, `bks.outcome`, `error.type` na falha |
+| `db.client.operation.duration` | histograma, segundos | `db.system.name`, `db.operation.name`, `db.stored_procedure.name`, `bks.transaction.action`, `error.type` na falha |
+| `bks.idempotency.outcomes` | contador | `bks.idempotency.outcome` |
+| `bks.idempotency.cache.failures` | contador | nenhum; o tenant vem do recurso [ADR-040] |
+| `bks.postprocessing.reversals` | contador | `bks.transaction.code`, `bks.outcome` |
+
+- **`bks.transaction.duration` mede as oito operações públicas**, recusa incluída. O `bks.operation` vale
+  `execute`, `execute_pending`, `evaluate`, `confirm`, `cancel`, `recover`, `close` ou `reverse`. O token
+  cancelado sem resultado é medido como `Failure`, com o span em erro. [FEAT-telemetria regra 18; TASK-167,
+  Resultado]
+- **Na métrica, o código sem registro entra como `unregistered`.** O código vem do chamador, e um valor
+  arbitrário por chamada faria a métrica crescer sem limite. O span leva o código como veio.
+  [ARCHITECTURE § 9]
+- **`db.client.operation.duration` mede cada chamada à `spt`**, a do `Cancel` inclusive. A segunda chamada
+  recusada não chega ao runner e não é medida. [FEAT-telemetria regra 19]
+- O canal entra na métrica como vem do resolvedor de identidade, como já entrava na abertura da sessão.
+  [FEAT-telemetria regra 17]
+
+### O que fica fora
+
+Payload, saída, senha, mensagem de erro e mensagem de exceção não entram em span nem em métrica, e o motor
+não escreve log. **A chave de idempotência entra crua** no `bks.idempotency.check`: quem lê os traces pode
+reenviá-la e receber a primeira resposta. Por isso o acesso ao backend de traces é controle de segurança
+de quem opera o motor, e o README do motor diz isso. [FEAT-telemetria regras 23 e 24]
+
+### A lista de nomes
+
+**Os nomes são constantes públicas de `BksDiagnostics`**: spans, eventos, instrumentos e atributos. A lista
+completa, com o tipo, onde aparece e o conjunto de valores quando fechado, está na seção 9 do
+`app/dotnet/ARCHITECTURE.md`. Uma guarda de arquitetura confere a lista contra as constantes, nos dois
+sentidos, e recusa nome escrito como texto solto no motor. O prefixo `CALL ` do span da `spt` é a exceção
+nomeada. [FEAT-telemetria regras 25 e 26; TASK-168 e TASK-169, Resultado]
+
+O valor `postgresql` do `db.system.name` é interno ao motor. A guarda que recusa nome de banco na
+superfície pública fora de `Hosting` o barrou como constante pública. [TASK-165, Resultado]
 
 ### Pacotes
 
 `OpenTelemetry.Api.ProviderBuilderExtensions`, `OpenTelemetry.Extensions.Hosting` e
 `OpenTelemetry.Exporter.OpenTelemetryProtocol`, `1.19.1`, **no próprio pacote do motor** — não num
-pacote separado. As instrumentações de HTTP e SQL são pacotes do cliente.
+pacote separado. Os dois últimos o autor aprovou em 2026-12-13. As instrumentações de HTTP e SQL são
+pacotes do cliente. [FEAT-telemetria regra 7]
 
 As versões já fixadas fora do OpenTelemetry: `Microsoft.Extensions.DependencyInjection.Abstractions`
 10.0.14 e `Npgsql` 10.0.3 no motor; `Microsoft.Extensions.DependencyInjection` 10.0.14 nos testes,
@@ -2479,8 +2523,7 @@ baseline de pacotes: o transporte é do SDK de telemetria, e o motor nunca o cha
 **A fronteira API × SDK é por papel, não por pacote.** `[AUTOR]` O código que executa transação usa só
 a API do OpenTelemetry. O SDK e o exportador só são tocados pela composição da telemetria:
 `Bks.Engine.Hosting` (`AddBksEngineTelemetry`). A guarda de pureza confere isso por pasta e
-namespace. Ajusta o ADR-013, que traçava
-a fronteira pelo pacote. [ADR-022]
+namespace. Ajusta o ADR-013, que traçava a fronteira pelo pacote. [ADR-022]
 
 ### Consequências
 
@@ -2489,6 +2532,8 @@ a fronteira pelo pacote. [ADR-022]
   instrumentações do cliente precisam ser compatíveis.
 - **A telemetria se compõe num lugar só.** Compor também por fora, com `UseOtlpExporter`, conflita.
 - A Worker que não exporta carrega os pacotes sem usá-los.
+- A falha de um exportador não chega à transação, e a telemetria não muda resultado. [FEAT-telemetria
+  regra 28]
 
 ---
 
@@ -2649,11 +2694,12 @@ pelo NSU com passos vazios e estornada como as outras. O `CompensationFailed` de
 Resultado]. Com a 4d, em 2026-12-11, saíram o código da `[50]` crítica que falhou, `50205`,
 `CriticalPostProcessingFailed`, e a remoção da option `ExecutionTimeout` [TASK-144 e TASK-146, Resultado].
 Os nomes do envelope, da semente e do contexto também saíram: `BksTransactionEnvelope<TOut>`,
-`BksEnvelopeSeed` e `BksTransactionContext` estão `entregue` no `VOCABULARIO.md`.
+`BksEnvelopeSeed` e `BksTransactionContext` estão `entregue` no `VOCABULARIO.md`. Com a telemetria, em
+2026-12-14, saiu a FEAT de telemetria: os spans das operações, as seis métricas e a lista de nomes
+[TASK-171, Resultado].
 
 | Artefato | Governado por |
 |---|---|
-| a FEAT de telemetria: atributos e métricas da sessão, das etapas novas e do estorno automático | § Telemetria; FEAT-validacao-posprocessamento-avaliacao, Fora de escopo |
 | o artefato de arquitetura que o `CLAUDE.md` aponta, `outputs/ARCH-bks-motor-sdk.md`, e não existe | FEAT-validacao-posprocessamento-avaliacao, Fora de escopo; tarefa do fechamento |
 
 ---
@@ -2661,7 +2707,7 @@ Os nomes do envelope, da semente e do contexto também saíram: `BksTransactionE
 ## Divergências com skills
 
 Confronto desta versão: a `bks-dotnet-solutions` 3.1, no `prj-bks-kit`, sem mudança desde 2026-12-01,
-contra a 4d entregue. Os aprendizados da 4b, da 4c-1 e da 4c-2 seguem sem aplicar. A `nqsdk` 4.0.0 não
+contra a 4d e a telemetria entregues. Os aprendizados da 4b, da 4c-1, da 4c-2 e da 4d seguem sem aplicar. A `nqsdk` 4.0.0 não
 foi reconfrontada: a `[50]` crítica e o estorno automático já vinham do NQuantic pelos ADR-024 e ADR-030, e
 a 4d não mudou o que ela descreve. O modo `base` da skill tem as próprias `BksValidationStep` e
 `BksPostProcessingStep`, com outra assinatura; não é divergência, porque descreve o pipeline local, não o
@@ -2673,6 +2719,7 @@ motor.
 | `bks-dotnet-solutions` | modo `motor`, `SKILL.md`, regra 42: "o adapter só chama `IBksSession.ExecuteAsync(code, input, idempotencyKey, ct)`"; nada sobre o modo pendente nem sobre o nome do NSU | entregues `ExecutePendingAsync` e as decisões `ConfirmPendingAsync` e `CancelPendingAsync`, pelo `BksTransactionKey`, com a reidratação por `Envelope(create, rehydrate)`; o NSU como `TransactionSeqLogId` [FEAT-pendente-decisao regras 1 a 31; ADR-061; ADR-062 item 4; TASKs 123 e 125, Resultado] | **aprendizado** — a skill não previa a 4c-1. Muda no modo `motor`: a regra 42 deixa de restringir o adapter ao `ExecuteAsync`, e uma regra nova diz ao consumidor como usar a rota pendente, decidir pelo NSU e pelo código com o `BksTransactionKey`, escrever o `rehydrate` e ler o `TransactionSeqLogId`. A decisão já roda, e o aprendizado pode ser aplicado |
 | `bks-dotnet-solutions` | modo `motor`, `SKILL.md`, regras 42 e 46 e templates 3M a 6M: o adapter só executa; a `spt` nasce do template do motor; nada sobre recuperação, encerramento, estorno nem worker de órfãs | `RecoverAsync`, `RecoverByKeyAsync`, `CloseUnknownAsync` e `ReverseAsync`; o código de estorno registrado com `.Reverses(code)` depois do original, que só roda pelo `ReverseAsync`; a `spt` de estorno lê a original de `p_context ->> 'reversal_of'`, não do payload; toda `spt` que grava log recusa com `60708` a etapa 1 do `Execute` que não inseriu; a varredura das órfãs é do host, que decide a `Executed` e encerra a `ExecutionUnknown` [FEAT-recuperacao-estorno regras 1 a 35; ADR-062; TASKs 136, 138, 140 e 141, Resultado] | **aprendizado** — a skill não previa a 4c-2. Muda no modo `motor`: uma regra para o registro do código de estorno e a `spt` dele, um template de `spt` de estorno que leia o `reversal_of` do contexto, a recusa `60708` no template de `spt` que a skill gera, e, nos padrões de Worker, a varredura de órfãs pela recuperação e pelo encerramento, com a sessão aberta no cabeçalho gravado |
 | `bks-dotnet-solutions` | modo `motor`, `SKILL.md`, regra 45 e templates 4M e 6M: "a `[10]` valida só a entrada, sem I/O"; o registro do 6M só tem `.Envelope` e `.Executor`; nada sobre a `[50]`, a avaliação nem os dois ramos do `Cancel` | `.Validation<T>()` sobre `BksValidationStep<TIn>`, com `ValidateAsync(input, ct)` devolvendo `BksResult<bool>`; `.PostProcessing<T>(critical)` sem padrão, sobre `BksPostProcessingStep<TEnvelope, TOut>`, com `ProcessAsync(envelope, outcome, decision, ct)`; a crítica decide a pendente uma vez pela `BksPendingDecision<TOut>`; a não crítica roda em escopo próprio, sem garantia de término; `EvaluateAsync` devolve `BksResult<bool>`; a `spt` do template implementa o `Cancel` com os ramos `Executed` e `Confirmed` [FEAT-validacao-posprocessamento-avaliacao regras 5 a 38; ADR-063; ADR-064; TASKs 146, 152, 154, 156 e 157, Resultado] | **aprendizado** — a skill não previa a 4d. Muda no modo `motor`: o 6M mostra a `[10]` e a `[50]` no registro, com o `critical` escrito; uma regra diz quando a `[50]` é crítica, que a criticidade é do consumidor, que a não crítica não usa a conexão da sessão e pode não terminar, e como a crítica decide a pendente; o adapter ganha a rota de avaliação; a `spt` gerada traz os dois ramos do `Cancel` |
+| `bks-dotnet-solutions` | fase 8 e tabela de pastas: `Adapters/Outbound/ObservabilityAdapter/` "sempre", com `AddObservabilityAdapter` no `ServiceConfiguration` e os pacotes `OpenTelemetry.Extensions.Hosting` e `OpenTelemetry.Exporter.OpenTelemetryProtocol` no consumidor; nada sobre o modo `motor` | o motor compõe a telemetria pelo `AddBksEngineTelemetry`, com `ServiceName`, `Tracing` e `Metrics`; os dois pacotes estão no motor; compor também por fora, com `UseOtlpExporter`, conflita [FEAT-telemetria regras 1 a 7; TASK-161, Resultado] | **aprendizado** — a skill não previa a telemetria composta pelo motor. Muda no modo `motor`: sem `ObservabilityAdapter` nem pacote do OpenTelemetry no consumidor; o 6M encadeia o `AddBksEngineTelemetry` no `AddBksEngine`, e a instrumentação do cliente entra por `Tracing` e `Metrics` |
 | `bks-dotnet-solutions` | `references/worker-patterns.md`: configuração por `IOptions<T>`, com `AddOptions<T>()` e `ValidateOnStart()` | o motor recebe `BksEngineOptions` pronta, `record` imutável, validada na hora pelo `AddBksEngine`, sem `IOptions<T>` | **exceção** — vale para biblioteca que recebe options imutáveis; a skill segue valendo para API e Worker. Registrada no ADR-047 |
 
 **Os dois aprendizados da v21 foram aplicados** em 2026-12-01 [`outputs/run/divergencias-kit.md`]:
@@ -2692,7 +2739,7 @@ arquitetura [TASK-096, Status]. Eram defeitos do motor, não aprendizado nem exc
 divergência.
 
 No resto a `bks-dotnet-solutions` não diverge: pipeline explícito, sem MediatR, Result Pattern e TXC
-por parâmetro continuam como ela prescreve. O `bks.spt.exec` abre no `ActionGateway`, e o adaptador
+por parâmetro continuam como ela prescreve. O span `CALL {spt}` abre no `ActionGateway`, e o adaptador
 PostgreSQL não abre span, como pede a `references/stored-procedures.md`.
 
 ---
@@ -2771,7 +2818,7 @@ PostgreSQL não abre span, como pede a `references/stored-procedures.md`.
    ADR-054; o que a v20 fechou depois da 4a, pelo ADR-055; o que a v21 fechou antes da emenda da 4a, pelos
    ADR-056 a 058; o que a v22 fechou com o backlog de melhoria, pelos ADR-059 e 060; a v24 registra a emenda da 4a
 entregue, sem ADR novo; o que a v26 fechou na 4c-1, pelo ADR-061; o que a v27 fechou na 4c-2, pelo
-ADR-062; o que a v28 fechou na 4d, pelos ADR-063 e 064. Nada vale
+ADR-062; o que a v28 fechou na 4d, pelos ADR-063 e 064; a v29 registra a telemetria, sem ADR novo. Nada vale
    por vir do NQuantic
 4. **pesquisa técnica** — insumo
 
