@@ -73,7 +73,7 @@ T-22 ──► T-23 ──► T-24 ──┐
 | T-15 | `/bks:spec` + `/bks:loop` telemetria | IMPL | T-14 | ~100k+ | CONCLUÍDA |
 | T-16 | Revisão independente do código inteiro | ANALYSIS | T-15 | ~60k | CONCLUÍDA |
 | T-17 | Refatoração dos achados e do backlog F5 | REFACTOR | T-16 | ~120k+ | CONCLUÍDA |
-| T-18 | Publicação: guardas do release, pack, scripts, pipeline | INFRA | T-17 | ~80k | PENDENTE |
+| T-18 | Publicação: guardas do release, pack, scripts, pipeline | INFRA | T-17 | ~80k | CONCLUÍDA |
 | T-19 | Pacote documental e exportador de trace no sample | DOCS | T-17 | ~80k | PENDENTE |
 | T-20 | Diagrama archify e `outputs/ARCH-bks-motor-sdk.md` | DOCS | T-18, T-19 | ~40k | PENDENTE |
 | T-21 | Avaliação final `/bks:maintainability` + fundamentação v2 | ANALYSIS | T-20 | ~60k | PENDENTE |
@@ -275,7 +275,7 @@ LOOP sobre os achados aprovados de T-16 e a coluna F5 do backlog, com teste de r
 ### T-18 — Publicação
 
 Três guardas do release, `dotnet pack` do `Bks.Engine` 1.0.0, arquivo de scripts com `migrations/`, `.gitlab-ci.yml` (tag → pack → registry → anexo).
-**Checklist:** [ ] `pack` local gera o `.nupkg` · [ ] pipeline em lint ou dry-run · [ ] nada publicado sem aval
+**Checklist:** [x] `pack` local gera o `.nupkg` · [x] pipeline em lint ou dry-run · [x] nada publicado sem aval
 
 ### T-19 — Pacote documental
 
@@ -361,7 +361,7 @@ Texto final em `knowledge/raw/autorais/`, `artigo-txc.md` com status `publicado-
 | T-15 | CONCLUÍDA | 2026-12-14 | telemetria, commit 3406b0b; CONTEXT v29 |
 | T-16 | CONCLUÍDA | 2026-12-14 | outputs/run/revisao-1.0.0.md: 2 bloqueantes, 9 importantes, 16 sugestões |
 | T-17 | CONCLUÍDA | 2026-12-14 | 15 achados e o A13 corrigidos; suíte 1086 |
-| T-18 | PENDENTE | — | — |
+| T-18 | CONCLUÍDA | 2026-12-14 | pack 1.0.0 local, arquivo de scripts, .gitlab-ci.yml ensaiado sem publicar; pg_temp fixado; suíte 1090 |
 | T-19 | PENDENTE | — | — |
 | T-20 | PENDENTE | — | — |
 | T-21 | PENDENTE | — | — |

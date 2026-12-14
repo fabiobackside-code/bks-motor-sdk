@@ -28,6 +28,12 @@ driver, que antes seria garantido por pacote separado, é garantido por guarda.
 
 > *Decisão: o banco é escolhido por chave nas options, com o adaptador interno (ADR-035).*
 
+A versão mora num lugar só, a `Version` do `Bks.Engine.csproj`. Três testes de `ReleaseVersionTests`
+conferem que o assembly, a linha gravada em `bks.schema_version` e o `verify.sql` têm a mesma. Na pipeline, o
+job de pacote recusa a tag que difere dela. O pacote leva o `README.md` e os símbolos em `.snupkg`.
+
+> *Decisão: o pacote vai ao registro do GitLab e os scripts saem num arquivo anexado à mesma release (ADR-045).*
+
 `Directory.Build.props` liga `Nullable`, desliga `ImplicitUsings` e trata warning como erro: toda
 dependência fica visível no `using`, que é o que as guardas de pureza leem.
 

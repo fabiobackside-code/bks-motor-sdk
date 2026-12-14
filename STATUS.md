@@ -3,7 +3,7 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-14, no branch `dev-1.0.0`: revisão independente (T-16) e refatoração (T-17) concluídas, sem commit
+> Última atualização: 2026-12-14, no branch `dev-1.0.0`: T-16 a T-18 concluídas e commitadas; T-19 em andamento
 
 ---
 
@@ -19,7 +19,7 @@ arquitetura, a avaliação final e a tag.
 
 ## Fase atual
 
-**Fechamento do 1.0.0: as T-15, T-16 e T-17 estão concluídas.** O autor pediu, em 2026-12-13, para concluir o
+**Fechamento do 1.0.0: as T-15 a T-18 estão concluídas.** O autor pediu, em 2026-12-13, para concluir o
 motor até a tag `v1.0.0` preparada localmente (T-15 a T-22), parando em cada aprovação. O push da tag e a
 publicação no registry ficam para aval posterior.
 
@@ -45,7 +45,8 @@ O que mudou no comportamento:
 |---|---|
 | CONTEXT | **v29**, rascunho, de 2026-12-14; **defasado pela emenda da regra 16 da decisão** |
 | Revisão do 1.0.0 | `outputs/run/revisao-1.0.0.md`, com o resultado da T-17 |
-| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; T-00 a T-17 concluídas |
+| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; T-00 a T-18 concluídas |
+| Publicação (T-18) | `Version` 1.0.0 no `.csproj`; `.gitlab-ci.yml` na raiz; `pack` e arquivo de scripts ensaiados localmente, nada publicado; suíte `total: 1090` · `falhou: 0` |
 | PRD (documento de requisitos do produto) | **v14**, rascunho, de 2026-12-01, sobre o CONTEXT v22 |
 | FEATs das guardas, composição, esquema SQL, 4a, reenvio e cache, 4c-1, 4c-2, 4d e telemetria | **concluídas**: TASKs 001 a 171 |
 | FEATs da publicação e da documentação | a especificar |
@@ -54,15 +55,9 @@ O que mudou no comportamento:
 
 ## O que trava
 
-### Sem commit
+### Sem push
 
-Estão no disco, sem commit:
-- a correção do código `unregistered` na métrica;
-- o CONTEXT v29, com a v28 arquivada e o critério do canonize;
-- a revisão e as correções da T-17, com testes, README, ARCHITECTURE e README do SQL;
-- a emenda da regra 16 da decisão e o plano atualizado.
-
-O commit e o push esperam o pedido do autor.
+Tudo até a T-18 está commitado no `dev-1.0.0`. O push espera o pedido do autor.
 
 ### Canônico defasado pela emenda da decisão
 
@@ -131,11 +126,10 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 ## Próximo passo
 
-1. **Commit** da telemetria em diante, quando o autor pedir.
-2. **`/bks:canonize`**, para levar a emenda da decisão e a T-17 ao CONTEXT.
-3. **T-18:** publicação local, com as guardas do release, o `dotnet pack` do 1.0.0, o arquivo dos scripts
-   e a pipeline em dry-run, sem publicar.
-4. **T-19 a T-22:** pacote documental, arquitetura, avaliação final e tag `v1.0.0` preparada, sem push. A T-19
+1. **Destino da publicação:** o `origin` é o GitHub, e a pipeline da T-18 é do GitLab, como manda a decisão
+   de publicação. O autor decide se o repositório ganha um remoto GitLab ou se a decisão muda.
+2. **`/bks:canonize`**, para levar a emenda da decisão, a T-17 e a T-18 ao CONTEXT.
+3. **T-19 a T-22:** pacote documental, arquitetura, avaliação final e tag `v1.0.0` preparada, sem push. A T-19
    pede aprovação de pacote para o exportador de trace na API de exemplo.
 
 ## Decisões desta sessão

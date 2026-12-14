@@ -1,0 +1,79 @@
+# Release do Bks.Engine: a tag vX.Y.Z publica o pacote e anexa os scripts SQL na mesma versão.
+stages:
+  - test
+  - pack
+  - publish
+  - release
+
+variables:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  ENGINE_PROJECT: app/dotnet/src/Bks.Engine/Bks.Engine.csproj
+  SQL_PACKAGE: bks-engine-sql
+
+default:
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+
+test:
+  stage: test
+  services:
+    - name: docker:dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+    TESTCONTAINERS_HOST_OVERRIDE: docker
+  script:
+    - cd app/dotnet
+    - dotnet build --no-incremental -c Release
+    - dotnet test --no-build -c Release
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+pack:
+  stage: pack
+  script:
+    - VERSION="${CI_COMMIT_TAG#v}"
+    - DECLARED="$(dotnet msbuild "$ENGINE_PROJECT" -getProperty:Version)"
+    - test "$VERSION" = "$DECLARED" || { echo "tag $CI_COMMIT_TAG difere da Version $DECLARED"; exit 1; }
+    - dotnet pack "$ENGINE_PROJECT" -c Release -o out -p:ContinuousIntegrationBuild=true
+    - tar -czf "out/${SQL_PACKAGE}-${VERSION}.tar.gz" -C app/sql README.md postgresql
+    - echo "VERSION=$VERSION" > release.vars
+  artifacts:
+    paths:
+      - out/
+    reports:
+      dotenv: release.vars
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+
+publish:
+  stage: publish
+  script:
+    - dotnet nuget add source "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/nuget/index.json" --name gitlab --username gitlab-ci-token --password "$CI_JOB_TOKEN" --store-password-in-clear-text
+    - dotnet nuget push "out/Bks.Engine.${VERSION}.nupkg" --source gitlab
+    - >
+      curl --fail --header "JOB-TOKEN: ${CI_JOB_TOKEN}"
+      --upload-file "out/${SQL_PACKAGE}-${VERSION}.tar.gz"
+      "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${SQL_PACKAGE}/${VERSION}/${SQL_PACKAGE}-${VERSION}.tar.gz"
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+
+release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/cli:latest
+  script:
+    - echo "release $CI_COMMIT_TAG"
+  release:
+    tag_name: $CI_COMMIT_TAG
+    name: "Bks.Engine $CI_COMMIT_TAG"
+    description: "Pacote Bks.Engine no registro NuGet do projeto e scripts SQL da mesma versão."
+    assets:
+      links:
+        - name: "Scripts SQL $VERSION"
+          url: "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${SQL_PACKAGE}/${VERSION}/${SQL_PACKAGE}-${VERSION}.tar.gz"
+          link_type: package
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/

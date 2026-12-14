@@ -117,10 +117,13 @@ CALL bks.spx_grant_runtime('app_runtime');
 ```
 
 A procedure faz três coisas:
-- passa as rotinas do motor a `SECURITY DEFINER`, com `search_path` fixo em `pg_catalog, bks`, para rodarem
+- passa as rotinas do motor a `SECURITY DEFINER`, com `search_path` fixo em `pg_catalog, bks, pg_temp`, para rodarem
   como o dono;
 - tira de `PUBLIC` e do papel de runtime toda permissão nas tabelas e nas rotinas do motor;
 - dá ao papel de runtime o uso do schema, a leitura das tabelas e a execução das rotinas, menos a dela própria.
+
+O `pg_temp` vai no fim do caminho de busca. Sem ele ali, o PostgreSQL procura antes no esquema temporário, e
+uma tabela temporária do papel de runtime poderia tomar o lugar de uma tabela do motor.
 
 Assim a `spt` do consumidor, rodando como o papel de runtime, grava o log e a chave pelas rotinas, mas um
 `UPDATE` direto em `bks.idempotency` ou em `bks.business_log` recusa com `42501`. Sem essa separação, quem

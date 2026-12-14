@@ -6,7 +6,17 @@
     <PackageId>Bks.Engine</PackageId>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>Transactional engine for APIs and services over relational databases, using stored procedures.</Description>
+    <Version>1.0.0</Version>
+    <Authors>BackSide</Authors>
+    <PackageTags>transaction;idempotency;postgresql;stored-procedure</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Bks.Engine.Tests" />

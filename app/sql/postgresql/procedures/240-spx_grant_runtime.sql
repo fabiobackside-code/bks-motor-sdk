@@ -14,7 +14,7 @@ BEGIN
         FROM pg_proc AS p JOIN pg_namespace AS n ON n.oid = p.pronamespace
         WHERE n.nspname = 'bks' AND p.proname <> 'spx_grant_runtime'
     LOOP
-        EXECUTE format('ALTER ROUTINE %s SECURITY DEFINER SET search_path = pg_catalog, bks', v_routine);
+        EXECUTE format('ALTER ROUTINE %s SECURITY DEFINER SET search_path = pg_catalog, bks, pg_temp', v_routine);
         EXECUTE format('REVOKE ALL ON ROUTINE %s FROM PUBLIC', v_routine);
         EXECUTE format('GRANT EXECUTE ON ROUTINE %s TO %I', v_routine, p_role);
     END LOOP;

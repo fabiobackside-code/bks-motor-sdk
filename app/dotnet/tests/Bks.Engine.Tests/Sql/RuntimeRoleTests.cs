@@ -61,6 +61,22 @@ public sealed class RuntimeRoleTests(PostgreSqlFixture fixture)
         Assert.True(await SampleNoteTests.ExecutedNoteAsync(runtime, "k-r07-3") > 0);
     }
 
+    [Fact]
+    public async Task Grant_PinsTheTemporarySchemaLast_InEveryEngineRoutine()
+    {
+        await using var owner = await _kit.CreateInstalledDatabaseAsync();
+        var role = $"r_{Guid.NewGuid():N}";
+        await SqlTestKit.ExecuteAsync(owner, $"CREATE ROLE {role}; CALL bks.spx_grant_runtime('{role}');");
+
+        var unpinned = await SqlTestKit.ScalarAsync<long>(owner, """
+            SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'bks' AND p.proname <> 'spx_grant_runtime'
+              AND NOT coalesce('search_path=pg_catalog, bks, pg_temp' = ANY (p.proconfig), false)
+            """);
+
+        Assert.Equal(0L, unpinned);
+    }
+
     private async Task<NpgsqlConnection> RuntimeAsync(NpgsqlConnection owner)
     {
         var role = $"r_{Guid.NewGuid():N}";

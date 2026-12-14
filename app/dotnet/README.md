@@ -27,6 +27,17 @@ dotnet pack Bks.Engine.slnx
 
 O `pack` gera um único pacote, `Bks.Engine`, com um único assembly; a API de exemplo não gera pacote.
 
+## Publicação
+
+A tag `vX.Y.Z` dispara o `.gitlab-ci.yml` da raiz do repositório. A pipeline roda a suíte e confere se a
+tag é igual à `Version` do `Bks.Engine.csproj`. Depois gera o pacote `Bks.Engine` e o arquivo
+`bks-engine-sql-X.Y.Z.tar.gz`, com `app/sql/README.md` e a pasta `postgresql/`, `migrations/` incluída.
+O pacote vai para o registro NuGet do projeto no GitLab; o arquivo vai para o registro genérico e entra como
+anexo da release da mesma tag. Pacote e scripts saem sempre com a mesma versão.
+
+Para instalar, aponte o NuGet para `{gitlab}/api/v4/projects/{id}/packages/nuget/index.json` e baixe o
+arquivo de scripts da release da versão que você referencia.
+
 O `dotnet test` precisa de Docker. A suíte de `tests/Bks.Engine.Tests/Sql/` sobe um contêiner
 `postgres:18-alpine` por execução, aplica os scripts e chama as rotinas por `Npgsql`. Sem Docker, esses
 testes falham com a mensagem do Testcontainers; nunca são pulados.
