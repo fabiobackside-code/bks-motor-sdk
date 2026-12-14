@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treinamento Bks.Engine</title>
+<style>
+  :root {
+    --bg: #f7f7f5;
+    --card: #ffffff;
+    --ink: #1d2433;
+    --muted: #5b6474;
+    --line: #e2e4e8;
+    --accent: #1f5fa8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171c;
+      --card: #1c2027;
+      --ink: #e6e8ec;
+      --muted: #9aa3b2;
+      --line: #2c323c;
+      --accent: #7fb0ea;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 920px; margin: 0 auto; padding: 48px 24px 64px; }
+  h1 { font-size: 1.9rem; margin: 0 0 8px; letter-spacing: -0.01em; }
+  .lead { color: var(--muted); margin: 0 0 28px; max-width: 68ch; }
+  .facts { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 32px; padding: 0; list-style: none; }
+  .facts li {
+    background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 14px; font-size: 0.92rem; color: var(--muted);
+  }
+  .facts strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+  ol.modules { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  ol.modules li {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 18px 20px; display: grid; grid-template-columns: 56px 1fr auto; gap: 4px 16px; align-items: baseline;
+  }
+  .num { font-size: 1.3rem; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .title { font-weight: 600; font-size: 1.05rem; }
+  .title a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }
+  .title a:hover, .title a:focus { color: var(--accent); border-bottom-color: var(--accent); }
+  .dur { color: var(--muted); font-size: 0.92rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .goal { grid-column: 2 / 4; color: var(--muted); margin: 0; }
+  code { font: 0.9em ui-monospace, SFMono-Regular, Consolas, monospace; }
+  footer { margin-top: 36px; color: var(--muted); font-size: 0.9rem; }
+  @media (max-width: 600px) {
+    ol.modules li { grid-template-columns: 40px 1fr; }
+    .dur { grid-column: 2; }
+    .goal { grid-column: 1 / 3; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Treinamento do motor Bks.Engine</h1>
+  <p class="lead">
+    Nove módulos de até uma hora para o desenvolvedor .NET que vai usar o motor. Cada módulo tem conceito,
+    demonstração com uma rota da API de exemplo, exercícios com resultado verificável e gabarito. Os exercícios
+    usam os três domínios da API de exemplo: carteira (<code>/wallet</code>), academia (<code>/gym</code>) e
+    clínica (<code>/clinic</code>).
+  </p>
+  <ul class="facts">
+    <li><strong>9</strong> módulos</li>
+    <li><strong>8 h 15 min</strong> no total</li>
+    <li><strong>58</strong> exercícios</li>
+    <li>Pré-requisito: .NET 10, PostgreSQL e <code>psql</code></li>
+  </ul>
+
+  <ol class="modules">
+    <li>
+      <span class="num">01</span>
+      <span class="title"><a href="modulo-01-ambiente-e-anatomia.md">O ambiente e a anatomia de uma transação</a></span>
+      <span class="dur">60 min</span>
+      <p class="goal">Subir a API de exemplo contra um PostgreSQL local, chamar as quatro consultas e ler a resposta de recusa do motor.</p>
+    </li>
+    <li>
+      <span class="num">02</span>
+      <span class="title"><a href="modulo-02-gravar-com-regra.md">Gravar com regra: na aplicação ou na spt</a></span>
+      <span class="dur">55 min</span>
+      <p class="goal">Cadastrar aluno e médico, ler o que o motor grava no log e decidir onde mora a regra de negócio.</p>
+    </li>
+    <li>
+      <span class="num">03</span>
+      <span class="title"><a href="modulo-03-idempotencia.md">Idempotência: o reenvio pela chave</a></span>
+      <span class="dur">50 min</span>
+      <p class="goal">Prever a resposta de um reenvio pela mesma chave, no sucesso, na recusa e no conflito de código.</p>
+    </li>
+    <li>
+      <span class="num">04</span>
+      <span class="title"><a href="modulo-04-validacao-e-avaliacao.md">Validação da entrada e avaliação sem gravar</a></span>
+      <span class="dur">45 min</span>
+      <p class="goal">Recusar a entrada antes do banco e perguntar se uma transação passaria, sabendo até onde a avaliação vai.</p>
+    </li>
+    <li>
+      <span class="num">05</span>
+      <span class="title"><a href="modulo-05-pendente-e-decisao.md">Execução pendente e decisão posterior</a></span>
+      <span class="dur">60 min</span>
+      <p class="goal">Deixar um pagamento pendente, confirmar ou cancelar depois e prever a recusa de cada decisão fora de hora.</p>
+    </li>
+    <li>
+      <span class="num">06</span>
+      <span class="title"><a href="modulo-06-recuperacao-e-encerramento.md">Recuperação de estado e encerramento da execução desconhecida</a></span>
+      <span class="dur">55 min</span>
+      <p class="goal">Apurar o estado pelo número da transação ou pela chave e encerrar a chave presa de uma execução sem desfecho.</p>
+    </li>
+    <li>
+      <span class="num">07</span>
+      <span class="title"><a href="modulo-07-estorno.md">Estorno de uma transação confirmada</a></span>
+      <span class="dur">50 min</span>
+      <p class="goal">Estornar um pagamento confirmado, prever as recusas do estorno fora de hora e conferir a marca no log.</p>
+    </li>
+    <li>
+      <span class="num">08</span>
+      <span class="title"><a href="modulo-08-pos-processamento-e-compensacao.md">Pós-processamento e compensação</a></span>
+      <span class="dur">60 min</span>
+      <p class="goal">Escolher entre pós-processamento crítico e não crítico, ver o desfazer automático e provocar uma compensação.</p>
+    </li>
+    <li>
+      <span class="num">09</span>
+      <span class="title"><a href="modulo-09-telemetria-e-cache.md">Telemetria e cache de idempotência</a></span>
+      <span class="dur">60 min</span>
+      <p class="goal">Ler o trace de uma transação no painel do .NET Aspire e ver quem respondeu um reenvio: o cache ou o banco.</p>
+    </li>
+  </ol>
+
+  <footer>
+    Siga os módulos na ordem: cada um parte do ambiente e dos conceitos dos anteriores.
+  </footer>
+</main>
+</body>
+</html>

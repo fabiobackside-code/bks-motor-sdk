@@ -13,6 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 var options = builder.Configuration.GetSection("Bks").Get<BksEngineOptions>()
     ?? throw new InvalidOperationException("A seção Bks não está na configuração.");
 builder.Services.AddBksEngine(options);
+builder.Services.AddSampleTelemetry(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddBksReferenceDateProvider<CalendarReferenceDate>();
 builder.Services.AddWallet();

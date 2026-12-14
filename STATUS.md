@@ -3,7 +3,7 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-14, no branch `dev-1.0.0`: T-16 a T-18 concluídas e commitadas; T-19 em andamento
+> Última atualização: 2026-12-14, no branch `dev-1.0.0`: T-16 a T-19 concluídas e commitadas; T-20 em andamento
 
 ---
 
@@ -19,7 +19,7 @@ arquitetura, a avaliação final e a tag.
 
 ## Fase atual
 
-**Fechamento do 1.0.0: as T-15 a T-18 estão concluídas.** O autor pediu, em 2026-12-13, para concluir o
+**Fechamento do 1.0.0: as T-15 a T-19 estão concluídas.** O autor pediu, em 2026-12-13, para concluir o
 motor até a tag `v1.0.0` preparada localmente (T-15 a T-22), parando em cada aprovação. O push da tag e a
 publicação no registry ficam para aval posterior.
 
@@ -45,8 +45,9 @@ O que mudou no comportamento:
 |---|---|
 | CONTEXT | **v29**, rascunho, de 2026-12-14; **defasado pela emenda da regra 16 da decisão** |
 | Revisão do 1.0.0 | `outputs/run/revisao-1.0.0.md`, com o resultado da T-17 |
-| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; T-00 a T-18 concluídas |
+| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; T-00 a T-19 concluídas |
 | Publicação (T-18) | `Version` 1.0.0 no `.csproj`; `.gitlab-ci.yml` na raiz; `pack` e arquivo de scripts ensaiados localmente, nada publicado; suíte `total: 1090` · `falhou: 0` |
+| Pacote documental (T-19) | README no roteiro de uso, `DEBUG.md`, `CHANGELOG.md`, README da API de exemplo e `outputs/treinamento/`, com 9 módulos de até 1 h; a API de exemplo enriquece o trace sem pacote novo; suíte `total: 1093` · `falhou: 0` |
 | PRD (documento de requisitos do produto) | **v14**, rascunho, de 2026-12-01, sobre o CONTEXT v22 |
 | FEATs das guardas, composição, esquema SQL, 4a, reenvio e cache, 4c-1, 4c-2, 4d e telemetria | **concluídas**: TASKs 001 a 171 |
 | FEATs da publicação e da documentação | a especificar |
@@ -57,7 +58,20 @@ O que mudou no comportamento:
 
 ### Sem push
 
-Tudo até a T-18 está commitado no `dev-1.0.0`. O push espera o pedido do autor.
+Tudo até a T-19 está commitado no `dev-1.0.0`. O push espera o pedido do autor.
+
+### Comportamentos que o guia de debug achou
+
+Ao conferir o guia contra o código, apareceram cinco pontos de comportamento. Nenhum foi mudado na T-19, que é
+de documentação; o guia descreve cada um como fato do código. O autor decide se algum vira correção antes da
+tag:
+- o `CancelPendingAsync` aceita a pendente cuja compensação falhou e chama o `Cancel` de novo, enquanto a
+  recuperação diz que ela não tem ação permitida;
+- quando o desfazer automático falha depois do `Confirm`, a chave fica em 2 e o reenvio devolve sucesso,
+  embora o cliente tenha recebido a falha;
+- com `timeout_seconds` zero, a chave presa em 1 nunca vira `ExecutionUnknown` e não há rota para encerrá-la;
+- o `50500` perde o `sqlstate` e o `routine` que a `spt` devolve no `p_error`;
+- reaplicar os scripts desfaz parte do que a `bks.spx_grant_runtime` fez, e ela precisa rodar de novo.
 
 ### Canônico defasado pela emenda da decisão
 
@@ -126,11 +140,10 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 ## Próximo passo
 
-1. **Destino da publicação:** o `origin` é o GitHub, e a pipeline da T-18 é do GitLab, como manda a decisão
-   de publicação. O autor decide se o repositório ganha um remoto GitLab ou se a decisão muda.
-2. **`/bks:canonize`**, para levar a emenda da decisão, a T-17 e a T-18 ao CONTEXT.
-3. **T-19 a T-22:** pacote documental, arquitetura, avaliação final e tag `v1.0.0` preparada, sem push. A T-19
-   pede aprovação de pacote para o exportador de trace na API de exemplo.
+1. **Os cinco comportamentos do guia de debug:** o autor decide quais viram correção antes da tag.
+2. **Destino da publicação:** o `origin` é o GitHub e a pipeline é do GitLab; o autor decide.
+3. **`/bks:canonize`**, para levar a T-17, a T-18 e a T-19 ao CONTEXT.
+4. **T-20 a T-22:** diagrama e arquitetura, avaliação final e tag `v1.0.0` preparada, sem push.
 
 ## Decisões desta sessão
 

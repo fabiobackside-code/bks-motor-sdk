@@ -47,8 +47,8 @@ A `bks.fcn_idempotency` recebe tenant, canal e chave e devolve sempre uma linha,
 | `raw_data` | a saída da `spt` que a primeira chamada recebeu, gravada já no estado `4` e trocada pela da conclusão |
 | `error` | o erro gravado na conclusão com erro, com a origem |
 
-Com o `outcome` `1` ou `2`, o motor monta o reenvio a partir do `raw_data` ou do `error`. Com o `3` ou o
-`4`, recusa com `40010`. O `transaction_code` serve para recusar com `40008` a chave já usada por outro
+Com o `outcome` `1`, `2` ou `4`, o motor monta o reenvio a partir do `raw_data` ou do `error`. Com o `3`,
+recusa com `40010`. O `transaction_code` serve para recusar com `40008` a chave já usada por outro
 código. Na chave ausente, as quatro últimas colunas vêm nulas:
 
 ```sql

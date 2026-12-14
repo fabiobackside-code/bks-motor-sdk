@@ -29,14 +29,14 @@ domínio, mais o pagamento, o pagamento com recibo e o estorno da carteira. Cada
 
 Cada transação tem quatro tipos, na pasta do domínio: a entrada, o envelope, a saída e o executor. O
 executor deriva de `BksTransactionalExecutor<TEnvelope, TValidation, TOut>` e percorre `Validate`,
-`Execute` e `Confirm`, cada um chamando a `spt` do catálogo. As duas transações que gravam têm um quinto
+`Execute` e `Confirm`, cada um chamando a `spt` do catálogo. Os dois cadastros, de aluno e de médico, têm um quinto
 tipo, o da validação, `StudentValidation` e `DoctorValidation`, para o que o `Validate` devolve não se
 confundir com a saída. Nas consultas, o `Validate` não traz dado, e o executor devolve a validação como
 veio. O envelope manda a entrada à `spt` como veio
 do cliente. O `WalletModule`, o `GymModule` e o `ClinicModule` registram as transações com
 `AddBksTransaction` e mapeiam as rotas.
 
-As duas transações que gravam mostram, lado a lado, os dois lugares da regra de negócio:
+Os dois cadastros mostram, lado a lado, os dois lugares da regra de negócio:
 
 - **Cadastrar aluno** tem a regra no `ApplyRuleAsync` do executor. O aluno precisa ter 14 anos na data de
   referência da transação; abaixo disso, a recusa é `62201`, com origem `Application`, antes do
@@ -76,8 +76,8 @@ existe.
 As `spt` seguem o template do motor. A recusa de negócio no `Execute` preenche `p_status` e `p_error` e
 lança a exceção que desfaz o bloco, sem `RETURN`. O `confirmed` do aluno e do médico não tem valor
 padrão: toda gravação diz o valor. O médico tem ainda o `CHECK` `ck_doctor_confirmed`,
-`confirmed OR transaction_id IS NOT NULL`, porque o da carga, sem transação, só entra confirmado. As duas que gravam exigem o
-cabeçalho `Idempotency-Key`: sem ele, o motor recusa com `40007`. As consultas não leem o cabeçalho.
+`confirmed OR transaction_id IS NOT NULL`, porque o da carga, sem transação, só entra confirmado. Os cinco códigos que gravam, os
+dois cadastros e o pagamento, o pagamento com recibo e o estorno da carteira, exigem o cabeçalho `Idempotency-Key`: sem ele, o motor recusa com `40007`. As consultas não leem o cabeçalho.
 
 Os erros de negócio das `spt` ficam na faixa de cada domínio: `62100` a `62199` na carteira, `62200` a
 `62299` na academia e `62300` a `62399` na clínica.
@@ -139,6 +139,24 @@ dotnet run --project samples/Bks.Engine.Sample.Api
 
 A API sobe em `http://localhost:5080`.
 
+## A telemetria
+
+A API compõe a telemetria pelo motor, com `AddSampleTelemetry`, e acrescenta a dela:
+
+- cada rota de transação abre um span da API, `POST /wallet/payments` por exemplo, com o canal, o código, a
+  operação, o status HTTP e se a `Idempotency-Key` veio. Os spans do motor ficam embaixo dele;
+- o contador `sample.transaction.calls` conta as chamadas por canal, código, operação e status.
+
+Tudo sai pelo protocolo do OpenTelemetry (OTLP), pelo exportador que o motor já traz; a API não referencia pacote nenhum. Para ver o
+trace, suba um painel que recebe OTLP, como o do .NET Aspire:
+
+```
+docker run --rm -d -p 18888:18888 -p 4317:18889 --name aspire-dashboard mcr.microsoft.com/aspire/dashboard:latest
+```
+
+Rode a API, chame uma rota do `.http` e abra `http://localhost:18888`, com o token do login que o painel escreve no log do contêiner (`docker logs aspire-dashboard`). O nome do serviço vem de
+`Sample:Telemetry:ServiceName`, `bks-engine-sample-api` por padrão.
+
 ## O que o `.http` exercita
 
 `Bks.Engine.Sample.Api.http` traz duas chamadas por transação, uma de sucesso e uma de recusa:
@@ -153,7 +171,9 @@ A API sobe em `http://localhost:5080`.
 | consultar a agenda | a agenda de todos, com `registry` nulo | o médico que não existe, `62302` |
 
 Toda chamada leva `X-User-Id` e `X-Device-Id`; a clínica leva também `X-Approver-Id`, que vai à
-identidade como aprovador. As duas que gravam levam uma `Idempotency-Key` nova a cada chamada.
+identidade como aprovador. Os cadastros levam uma `Idempotency-Key` nova a cada chamada; os pagamentos usam chaves fixas, como
+`pag-001` e `rec-001`. Por isso o saldo esperado no `.http` só vale na primeira execução depois da carga: de
+novo, as chaves fixas devolvem as respostas antigas e o saldo da `acc-001` já mudou.
 
 Por fim, o reenvio: cadastrar aluno e cadastrar médico rodam duas vezes com a mesma `Idempotency-Key`
 fixa. A segunda chamada não grava nada e devolve o `transaction_id` da primeira. Com o cache ligado, quem
@@ -203,8 +223,9 @@ cache vive na memória do processo e some quando a API reinicia.
 ## Como a falha vira resposta
 
 O motor não decide o que o cliente vê. A API de exemplo mostra uma política de exposição, a mesma da
-API de depuração do motor NQuantic: toda recusa sai `422`, com a coleção inteira de erros, na ordem em
-que o motor a devolveu. Quem recebe escolhe o que mostrar.
+API de depuração do motor NQuantic: toda recusa do motor sai `422`, com a coleção inteira de erros, na ordem em
+que o motor a devolveu. O corpo que não se lê como JSON, como o estorno sem `{}`, recusa antes, com o `400` do
+ASP.NET Core. Quem recebe escolhe o que mostrar.
 
 ```json
 {
@@ -225,7 +246,8 @@ O estorno desfaz um pagamento confirmado. O `WALLET.PAYMENT.REVERSAL` é registr
 com `.Reverses(WalletModule.Payment)`, e o motor confere a ligação na composição. A `spt`
 `wallet.spt_payment_reversal` lê o NSU do pagamento em `p_context ->> 'reversal_of'`: o `Execute` marca a
 original pela `bks.spx_reverse_transaction` e devolve o valor ao saldo, e o `Cancel` desfaz as duas coisas.
-A original que não é um pagamento debitado recusa com `62105`. O estorno exige `Idempotency-Key`, como o
+A original que não é um pagamento debitado recusaria na `spt` com `62105`, mas o motor confere antes e
+recusa com `60602` ou `60603`: o `62105` fica como segunda barreira. O estorno exige `Idempotency-Key`, como o
 pagamento.
 
 As rotas de recuperação não gravam nada. `GET /wallet/payments/{id}` e `GET /wallet/payments/by-key` devolvem

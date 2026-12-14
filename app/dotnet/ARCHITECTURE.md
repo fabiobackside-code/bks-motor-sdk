@@ -412,7 +412,7 @@ nunca sai:
 
 | Caso | Código | Origem |
 |---|---|---|
-| `SQLSTATE` `42883`, procedure inexistente | `50103`, com o nome da `spt` | `SqlRuntime` |
+| `SQLSTATE` `42883`, procedure inexistente | `50103`, com o nome da `spt`; vazio quando falta rotina do motor | `SqlRuntime` |
 | tempo do comando esgotado | `50104` | `SqlRuntime` ou `Network` |
 | outro `SQLSTATE` | `50105`, com o `SQLSTATE` | `SqlRuntime` |
 | conexão recusada ou que não abre | `50105` | `Network` |
@@ -458,6 +458,7 @@ e do estorno tem um código fixo, e o código diz onde procurar a causa. A colun
 
 | Código | Constante em `BksErrorCodes` | Natureza | Causa | Onde olhar |
 |---|---|---|---|---|
+| `40001` | `InvalidSessionHeader` | `Contract` | `DeviceId` vazio ou só com espaços no cabeçalho da sessão | o `BksRequestHeader` que o host montou |
 | `40002` | `TransactionNotRegistered` | `Contract` | o código não tem registro na composição | o `AddBksTransaction` do host |
 | `40003` | `TransactionTypesMismatch` | `Contract` | `TIn` ou `TOut` diferentes dos do registro | a chamada de `ExecuteAsync` contra o registro |
 | `40004` | `BodyTypeMismatch` | `Contract` | o tipo do corpo da mensagem não bate com o `input_schema` | o `ToInputMessage` do envelope e o `input_schema` do catálogo |
@@ -471,6 +472,7 @@ e do estorno tem um código fixo, e o código diz onde procurar a causa. A colun
 | `40012` | `ReversalOfOtherCode` | `Contract` | o `BksTransactionKey` da original tem código diferente do que o estorno desfaz | o `.Reverses` do registro contra o código da chave |
 | `40013` | `ReversalRouteMismatch` | `Contract` | o código de estorno por `ExecuteAsync` ou `ExecutePendingAsync`, ou o `ReverseAsync` com código sem ligação | o `.Reverses` do registro |
 | `40014` | `PendingDecisionNotAllowed` | `Contract` | o pós decide a pendente fora do crítico do `ExecutePendingAsync` com o executor em sucesso, ou decide duas vezes | o registro do pós e a chamada ao `decision` |
+| `50001` | `UnexpectedSessionFailure` | `Infrastructure` | uma porta lançou exceção na abertura da sessão | `bks.exception.type` no `bks.session.open` |
 | `50002` | `UnexpectedExecutionFailure` | `Infrastructure` | exceção inesperada de porta, fábrica ou executor | o tipo da exceção no span `bks.transaction.execute` |
 | `50101` | `CatalogEntryNotFound` | `Infrastructure` | o código sem linha ativa no catálogo | `bks.transaction_catalog`, coluna `active` |
 | `50102` | `CatalogEntryUnreadable` | `Infrastructure` | schema ilegível ou `spt_name` fora do formato | os schemas e o `spt_name` da linha do catálogo |
@@ -485,10 +487,16 @@ e do estorno tem um código fixo, e o código diz onde procurar a causa. A colun
 | `50204` | `CompensationFailed` | `Infrastructure` | o `Cancel` da compensação falhou | o span `CALL {spt}` do `Cancel` e a linha do log |
 | `50205` | `CriticalPostProcessingFailed` | `Infrastructure` | o pós crítico falhou, e o motor tentou desfazer a transação; é também a causa do estorno automático; com o `50204` depois dele, o desfazer falhou | o erro do pós antes dele na coleção, a chave em 3 e o `info_cancel` do log |
 | `50301` | `CriticalIdempotencyCacheFailed` | `Infrastructure` | o cache declarado crítico falhou ou lançou | o evento `bks.error` do span `bks.idempotency.check` e o próprio cache |
+| `50500` | `SptUnexpectedFailure` | `Infrastructure` | falha inesperada dentro da `spt`, capturada pelo bloco `EXCEPTION` do template | `bks.error.source` com a `spt`; o `sqlstate` fica no `p_error` |
+| `50600` | `SptCalledWithoutLog` | `Infrastructure` | uma `spt` que grava foi chamada sem o bit de registro | o `writes_log` do catálogo |
+| `52001` | `SecretUnavailable` | `Infrastructure` | a string de conexão não está na porta de segredo | o `ConnectionSecretName` das options e o `IBksSecretProvider` |
+| `52002` | `ConnectionStringRefused` | `Infrastructure` | a string de conexão recusada pela política do banco | `Host`, `Database` e `SSL Mode` da string |
+| `52003` | `ReferenceDateUnavailable` | `Infrastructure` | o provedor da data de referência falhou | o `IBksReferenceDateProvider` do host |
 | `60600` | `ReversalOriginalNotFound` | `Business` | a original do estorno não existe, é de outro código ou de outro tenant | o NSU e o código no `business_log` do tenant |
 | `60601` | `ReversalOriginalIsReversal` | `Business` | a original é, ela mesma, um estorno | o `reversal_of` da linha do log |
 | `60602` | `ReversalOriginalNotConfirmed` | `Business` | a original não está confirmada | o `status` da linha do log |
 | `60603` | `ReversalOriginalAlreadyReversed` | `Business` | a original já foi estornada; vem do motor, ou da `spt` quando a original mudou depois da leitura | o `reversed_at` da linha do log |
+| `60604` | `ReversalAlreadyConfirmed` | `Business` | o desfazer de um estorno já confirmado, recusado pela `bks.spx_reverse_transaction` | a linha do estorno no log |
 | `60700` | `DecisionHeaderMismatch` | `Business` | o cabeçalho da decisão difere do da execução; a mensagem nomeia o campo | a sessão que decide contra o usuário, o dispositivo, o canal, a chave e o aprovador gravados no log |
 | `60701` | `NoPendingTransaction` | `Business` | não há pendente com esse NSU e código no tenant, ou a decisão não cabe no estado | o `BksTransactionKey` e o `status` e o `reversed_at` da linha do log |
 | `60702` | `ConfirmOfCancelledTransaction` | `Business` | confirmar a pendente já cancelada | a linha do log, com `status` P e marca |
@@ -498,13 +506,15 @@ e do estorno tem um código fixo, e o código diz onde procurar a causa. A colun
 | `60706` | `TransactionNotFound` | `Business` | a recuperação não acha a transação com esse identificador e código; a mensagem não diz se faltou a transação, o código ou o tenant | o NSU ou a chave, o código e o tenant da sessão; a chave concluída sem linha no log também recusa |
 | `60707` | `CloseRequiresUnknownExecution` | `Business` | o encerramento de estado que não é `ExecutionUnknown`; a mensagem nomeia o estado apurado | a recuperação da mesma chave, o `timeout_seconds` do catálogo e a linha do log |
 | `60708` | `ExecutionClosed` | `Business` | a causa gravada na chave encerrada; o reenvio da chave a devolve, e a etapa 1 do `Execute` da `spt` atrasada recusa com ela | a trilha da chave, com o passo `Execute` em estado 3 |
+| `60999` | `TransactionNotCompleted` | `Business` | o reportável padrão que o motor acrescenta a toda falha; muda com o `DefaultFailureCode` | os erros antes dele na coleção |
+| `70001` | `IdentityRefused` | `Security` | usuário ausente, credencial recusada ou tenant diferente do das options | `bks.identity.refusal` no `bks.session.open` |
 | `70002` | `NotAuthorized` | `Security` | a autorização negou o código | o `IBksAuthorizer` e o motivo no span |
 
 O consumidor trata um código pela constante, e não pelo número, como no `README.md`. O erro que a `spt`
 declara no `p_error` chega com o código dela, como o `60100` da nota de exemplo, e com a
 origem `SqlBusiness` ou `SqlTransaction`. Os blocos do template devolvem dois códigos. O `50500`,
-`SptUnexpectedFailure`, vem da falha inesperada dentro da `spt`, com o `sqlstate` e o `routine`, a rotina e
-a linha que falharam, sem a mensagem do banco. O `50600`, `SptCalledWithoutLog`, vem da chamada sem o bit
+`SptUnexpectedFailure`, vem da falha inesperada dentro da `spt`. O `p_error` traz o `sqlstate` e o `routine`, a rotina e
+a linha que falharam, sem a mensagem do banco; o motor não os repassa ao resultado nem ao span. O `50600`, `SptCalledWithoutLog`, vem da chamada sem o bit
 de log a uma `spt` que grava.
 
 > *Decisão: os códigos da transação e a origem de cada erro foram aprovados junto com o contrato do executor (ADR-053).*
@@ -979,7 +989,7 @@ dela é um estorno desta original, e a etapa da chave responde.
 O `p_context` de toda chamada do estorno, inclusive o `Cancel` da compensação, é
 `{"bks": {"rule_in_spt": <valor>}, "reversal_of": <NSU da original>}`. A `spt` de estorno lê o NSU dali e marca a original
 no `Execute`; a compensação desfaz a marca no `Cancel`. A `spt` guarda sob lock e recusa com as mesmas razões, origem
-`Spt`, se a original mudou entre a leitura e a chamada.
+`SqlBusiness`, se a original mudou entre a leitura e a chamada.
 
 A composição recusa com `BksCompositionException`, nomeando o código de estorno, a ligação para código não registrado,
 para outro código de estorno e para si mesmo. A conferência acontece no `AddBksTransaction`, e por isso o original é
@@ -1221,6 +1231,16 @@ de idempotência entra crua no `bks.idempotency.check`: quem lê os traces pode 
 primeira resposta, e por isso o acesso ao backend de traces é controle de segurança. Atributo de métrica
 é de conjunto fechado: NSU, chave, usuário e dispositivo ficam no span, nunca na métrica, e `error.type` é
 a natureza do erro, nunca o código.
+
+### O que o host acrescenta
+
+O host enriquece a telemetria pelas duas ações do `BksTelemetryOptions`, `Tracing` e `Metrics`, sem pacote
+além dos que o motor já traz. A API de exemplo mostra o caso: o `SampleTelemetry` liga a fonte e o
+medidor `Bks.Engine.Sample.Api` e abre, por filtro de rota, um span `Server` com o método e a rota. Os spans
+do motor nascem filhos dele. O span leva o canal, o código, a operação e o status HTTP, e o contador
+`sample.transaction.calls` conta as chamadas com os mesmos atributos. A presença da chave entra como
+booleano, nunca o valor. O span HTTP padrão do ASP.NET Core exigiria a instrumentação dele, um pacote que a
+API de exemplo não referencia.
 
 ### A lista de nomes
 

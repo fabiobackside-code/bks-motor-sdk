@@ -74,7 +74,7 @@ T-22 ──► T-23 ──► T-24 ──┐
 | T-16 | Revisão independente do código inteiro | ANALYSIS | T-15 | ~60k | CONCLUÍDA |
 | T-17 | Refatoração dos achados e do backlog F5 | REFACTOR | T-16 | ~120k+ | CONCLUÍDA |
 | T-18 | Publicação: guardas do release, pack, scripts, pipeline | INFRA | T-17 | ~80k | CONCLUÍDA |
-| T-19 | Pacote documental e exportador de trace no sample | DOCS | T-17 | ~80k | PENDENTE |
+| T-19 | Pacote documental e exportador de trace no sample | DOCS | T-17 | ~80k | CONCLUÍDA |
 | T-20 | Diagrama archify e `outputs/ARCH-bks-motor-sdk.md` | DOCS | T-18, T-19 | ~40k | PENDENTE |
 | T-21 | Avaliação final `/bks:maintainability` + fundamentação v2 | ANALYSIS | T-20 | ~60k | PENDENTE |
 | T-22 | `/bks:save` e preparo da tag 1.0.0 | INFRA | T-21 | ~10k | PENDENTE |
@@ -280,7 +280,7 @@ Três guardas do release, `dotnet pack` do `Bks.Engine` 1.0.0, arquivo de script
 ### T-19 — Pacote documental
 
 Guia de uso, guia de debug, changelog, treinamento com exercícios sobre o sample; provider e exportador de trace no sample (pacote NuGet listado para aprovação).
-**Checklist:** [ ] cada documento conferido contra o código (R118) · [ ] o sample mostra o trace
+**Checklist:** [x] cada documento conferido contra o código (R118) · [x] o sample mostra o trace
 
 ### T-20 — Diagrama e ARCH
 
@@ -362,7 +362,7 @@ Texto final em `knowledge/raw/autorais/`, `artigo-txc.md` com status `publicado-
 | T-16 | CONCLUÍDA | 2026-12-14 | outputs/run/revisao-1.0.0.md: 2 bloqueantes, 9 importantes, 16 sugestões |
 | T-17 | CONCLUÍDA | 2026-12-14 | 15 achados e o A13 corrigidos; suíte 1086 |
 | T-18 | CONCLUÍDA | 2026-12-14 | pack 1.0.0 local, arquivo de scripts, .gitlab-ci.yml ensaiado sem publicar; pg_temp fixado; suíte 1090 |
-| T-19 | PENDENTE | — | — |
+| T-19 | CONCLUÍDA | 2026-12-14 | README no roteiro, DEBUG, CHANGELOG, treinamento em 9 módulos de até 1 h; a API enriquece o trace sem pacote novo |
 | T-20 | PENDENTE | — | — |
 | T-21 | PENDENTE | — | — |
 | T-22 | PENDENTE | — | — |

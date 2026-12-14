@@ -30,7 +30,7 @@ public static class BksErrorCodes
     /// <summary>Sessão com uma execução já em curso.</summary>
     public const int ConcurrentSessionUse = 40009;
 
-    /// <summary>Chave de idempotência cuja chamada ainda está em execução ou aguardando decisão.</summary>
+    /// <summary>Chave de idempotência cuja chamada ainda está em execução; a aguardando decisão é reenviada.</summary>
     public const int ExecutionInProgress = 40010;
 
     /// <summary>Operação que depende do log num código que não grava log.</summary>
