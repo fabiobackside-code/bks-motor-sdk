@@ -3,7 +3,7 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-14, no branch `dev-1.0.0`: T-16 a T-20 commitadas; T-21 executada, sem commit, aguardando decisão do autor
+> Última atualização: 2026-12-14, no branch `dev-1.0.0`: T-16 a T-21 commitadas (T-21 em `d6e0b4b`); aguardando decisão do autor sobre o que corrigir antes da tag
 
 ---
 
@@ -59,10 +59,9 @@ O que mudou no comportamento:
 
 ## O que trava
 
-### Sem commit e sem push
+### Sem push
 
-Tudo até a T-20 está commitado no `dev-1.0.0`. A saída da T-21 (pareceres, backlogs, mapas, `run.json`,
-fundamentação v3, catálogo, registro e plano) está sem commit. O push espera o pedido do autor.
+Tudo até a T-21 está commitado no `dev-1.0.0`; a T-21 é o `d6e0b4b`. O push espera o pedido do autor.
 
 ### Comportamentos que o guia de debug achou
 
@@ -155,12 +154,23 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 ## Próximo passo
 
-1. **Retomar da T-21:** o autor escolhe, entre as ações dos backlogs de 2026-12-14, o que corrigir antes da
-   tag, ou fecha o 1.0.0 com as notas como estão; depois, commit da saída da T-21.
-2. **Os cinco comportamentos do guia de debug:** o autor decide quais viram correção antes da tag.
-3. **Destino da publicação:** o `origin` é o GitHub e a pipeline é do GitLab; o autor decide.
-4. **`/bks:canonize`**, para levar a emenda da decisão e as T-17 a T-21 ao CONTEXT.
-5. **T-22:** `/bks:save` e tag `v1.0.0` preparada, sem push.
+Em ordem, para retomar daqui:
+
+1. **Decidir o que corrigir antes da tag.** Três caminhos, a partir dos backlogs de 2026-12-14 em
+   `outputs/maintainability/`:
+   - mínimo recomendado: o cancelamento na abertura da sessão, que hoje contradiz o `CHANGELOG.md`;
+   - motor a 85: o mínimo mais os resíduos de nome e a telemetria numa fonte e num medidor só;
+   - lista completa das três aplicações, até 85 ou mais em todas;
+   - ou fechar o 1.0.0 com as notas como estão.
+2. **Decidir os cinco comportamentos do guia de debug** (seção acima): quais viram correção antes da tag.
+   Convém decidir junto com o passo 1, porque as correções entram no mesmo lote.
+3. **Corrigir o que foi aprovado** nos passos 1 e 2, pelo `/bks:loop`, com teste de regressão em cada item;
+   verificar com `dotnet build --no-incremental` e `dotnet test` com o Docker no ar; commit.
+4. **Reavaliar só as aplicações tocadas** com o `/bks:maintainability`, se a meta de 85 for mantida.
+5. **Decidir o destino da publicação:** o `origin` é o GitHub e a pipeline é do GitLab.
+6. **`/bks:canonize`**, para levar a emenda da regra 16 e as T-17 em diante ao CONTEXT.
+7. **T-22:** `/bks:save` e a tag `v1.0.0` preparada localmente, sem push.
+8. **Push e publicação**, só com o aval do autor.
 
 ## Decisões desta sessão
 
