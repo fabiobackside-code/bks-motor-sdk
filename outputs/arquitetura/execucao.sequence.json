@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Uma execução completa",
+    "subtitle": "ExecuteAsync de um código que grava, do host à conclusão da chave",
+    "output": "execucao.html",
+    "quality_profile": "standard",
+    "viewBox": [
+      920,
+      800
+    ]
+  },
+  "participants": [
+    {
+      "id": "host",
+      "type": "frontend",
+      "label": "Host",
+      "sublabel": "API ou Worker"
+    },
+    {
+      "id": "session",
+      "type": "cloud",
+      "label": "IBksSession",
+      "sublabel": "motor"
+    },
+    {
+      "id": "pipeline",
+      "type": "cloud",
+      "label": "Pipeline",
+      "sublabel": "motor"
+    },
+    {
+      "id": "executor",
+      "type": "backend",
+      "label": "Executor",
+      "sublabel": "consumidor"
+    },
+    {
+      "id": "spt",
+      "type": "database",
+      "label": "spt",
+      "sublabel": "consumidor"
+    },
+    {
+      "id": "bks",
+      "type": "database",
+      "label": "schema bks",
+      "sublabel": "rotinas do motor"
+    }
+  ],
+  "segments": [
+    {
+      "from": 165,
+      "to": 300,
+      "label": "01 / ADMISSÃO"
+    },
+    {
+      "from": 310,
+      "to": 380,
+      "label": "02 / CHAVE"
+    },
+    {
+      "from": 390,
+      "to": 640,
+      "label": "03 / EXECUÇÃO"
+    },
+    {
+      "from": 650,
+      "to": 720,
+      "label": "04 / RESPOSTA"
+    }
+  ],
+  "messages": [
+    {
+      "id": "execute",
+      "from": "host",
+      "to": "session",
+      "y": 205,
+      "label": "ExecuteAsync",
+      "variant": "emphasis"
+    },
+    {
+      "id": "run",
+      "from": "session",
+      "to": "pipeline",
+      "y": 235,
+      "label": "autoriza e valida"
+    },
+    {
+      "id": "catalog",
+      "from": "pipeline",
+      "to": "bks",
+      "y": 265,
+      "label": "lê o catálogo"
+    },
+    {
+      "id": "claim",
+      "from": "pipeline",
+      "to": "bks",
+      "y": 340,
+      "label": "spx_idempotency: 1",
+      "variant": "emphasis"
+    },
+    {
+      "id": "actions",
+      "from": "pipeline",
+      "to": "executor",
+      "y": 410,
+      "label": "Validate e regra"
+    },
+    {
+      "id": "execute-spt",
+      "from": "executor",
+      "to": "spt",
+      "y": 450,
+      "label": "Execute",
+      "variant": "emphasis"
+    },
+    {
+      "id": "log-p",
+      "from": "spt",
+      "to": "bks",
+      "y": 480,
+      "label": "log P"
+    },
+    {
+      "id": "execute-out",
+      "from": "spt",
+      "to": "executor",
+      "y": 510,
+      "label": "p_payload_out",
+      "variant": "return"
+    },
+    {
+      "id": "confirm-spt",
+      "from": "executor",
+      "to": "spt",
+      "y": 560,
+      "label": "Confirm",
+      "variant": "emphasis"
+    },
+    {
+      "id": "conclude",
+      "from": "spt",
+      "to": "bks",
+      "y": 590,
+      "label": "log C, chave 2"
+    },
+    {
+      "id": "confirm-out",
+      "from": "executor",
+      "to": "pipeline",
+      "y": 620,
+      "label": "saída",
+      "variant": "return"
+    },
+    {
+      "id": "post",
+      "from": "pipeline",
+      "to": "session",
+      "y": 670,
+      "label": "pós",
+      "variant": "return"
+    },
+    {
+      "id": "result",
+      "from": "session",
+      "to": "host",
+      "y": 700,
+      "label": "BksResult",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "pipeline",
+      "from": 215,
+      "to": 680,
+      "type": "cloud"
+    },
+    {
+      "participant": "executor",
+      "from": 405,
+      "to": 625,
+      "type": "backend"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "Admissão",
+      "items": [
+        "Autorização, catálogo e validação da entrada antes da chave",
+        "A validação recusa sem gravar nada"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Chave e log",
+      "items": [
+        "A chave abre em 1 antes do Execute",
+        "A spt conclui a chave em 2 na mesma transação do Confirm"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Falha",
+      "items": [
+        "Falha depois do Execute: o motor chama o Cancel da spt",
+        "A chave conclui em 3 com o erro"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Banco",
+      "items": [
+        "Toda chamada ao banco passa pelo adaptador PostgreSQL do motor"
+      ]
+    }
+  ]
+}

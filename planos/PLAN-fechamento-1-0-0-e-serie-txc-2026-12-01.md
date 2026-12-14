@@ -75,7 +75,7 @@ T-22 ──► T-23 ──► T-24 ──┐
 | T-17 | Refatoração dos achados e do backlog F5 | REFACTOR | T-16 | ~120k+ | CONCLUÍDA |
 | T-18 | Publicação: guardas do release, pack, scripts, pipeline | INFRA | T-17 | ~80k | CONCLUÍDA |
 | T-19 | Pacote documental e exportador de trace no sample | DOCS | T-17 | ~80k | CONCLUÍDA |
-| T-20 | Diagrama archify e `outputs/ARCH-bks-motor-sdk.md` | DOCS | T-18, T-19 | ~40k | PENDENTE |
+| T-20 | Diagrama archify e `outputs/ARCH-bks-motor-sdk.md` | DOCS | T-18, T-19 | ~40k | CONCLUÍDA |
 | T-21 | Avaliação final `/bks:maintainability` + fundamentação v2 | ANALYSIS | T-20 | ~60k | PENDENTE |
 | T-22 | `/bks:save` e preparo da tag 1.0.0 | INFRA | T-21 | ~10k | PENDENTE |
 | T-23 | Confronto dos artigos com o motor 1.0.0 | ANALYSIS | T-22 | ~25k | PENDENTE |
@@ -285,7 +285,7 @@ Guia de uso, guia de debug, changelog, treinamento com exercícios sobre o sampl
 ### T-20 — Diagrama e ARCH
 
 `archify` em HTML autocontido e `outputs/ARCH-bks-motor-sdk.md`.
-**Checklist:** [ ] HTML abre sozinho · [ ] ARCH cita o diagrama · [ ] `brain/engineering/` com o padrão de construção
+**Checklist:** [x] HTML abre sozinho · [x] ARCH cita o diagrama · [x] `brain/engineering/` com o padrão de construção
 
 ### T-21 — Avaliação final
 
@@ -363,7 +363,7 @@ Texto final em `knowledge/raw/autorais/`, `artigo-txc.md` com status `publicado-
 | T-17 | CONCLUÍDA | 2026-12-14 | 15 achados e o A13 corrigidos; suíte 1086 |
 | T-18 | CONCLUÍDA | 2026-12-14 | pack 1.0.0 local, arquivo de scripts, .gitlab-ci.yml ensaiado sem publicar; pg_temp fixado; suíte 1090 |
 | T-19 | CONCLUÍDA | 2026-12-14 | README no roteiro, DEBUG, CHANGELOG, treinamento em 9 módulos de até 1 h; a API enriquece o trace sem pacote novo |
-| T-20 | PENDENTE | — | — |
+| T-20 | CONCLUÍDA | 2026-12-14 | diagramas de arquitetura e de sequência em HTML autocontido; ARCH de entrada; padrão de construção em brain/engineering/ |
 | T-21 | PENDENTE | — | — |
 | T-22 | PENDENTE | — | — |
 | T-23 | PENDENTE | — | — |

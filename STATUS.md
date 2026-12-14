@@ -3,7 +3,7 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-14, no branch `dev-1.0.0`: T-16 a T-19 concluídas e commitadas; T-20 em andamento
+> Última atualização: 2026-12-14, no branch `dev-1.0.0`: T-16 a T-20 concluídas e commitadas; T-21 em andamento
 
 ---
 
@@ -12,14 +12,14 @@
 **O motor conduz a transação inteira no PostgreSQL e está completo para o 1.0.0.** Cobre compensação, reenvio,
 a pendente com decisão posterior, a recuperação, a chave presa, o estorno, a validação da entrada, o
 pós-processamento com estorno automático, a avaliação e a própria telemetria. A revisão independente
-do 1.0.0 foi feita e os achados aprovados estão corrigidos. Falta a publicação local, o pacote documental, a
-arquitetura, a avaliação final e a tag.
+do 1.0.0 foi feita e os achados aprovados estão corrigidos. A publicação local, o pacote documental e a
+arquitetura estão prontos; falta a avaliação final e a tag.
 
 ---
 
 ## Fase atual
 
-**Fechamento do 1.0.0: as T-15 a T-19 estão concluídas.** O autor pediu, em 2026-12-13, para concluir o
+**Fechamento do 1.0.0: as T-15 a T-20 estão concluídas.** O autor pediu, em 2026-12-13, para concluir o
 motor até a tag `v1.0.0` preparada localmente (T-15 a T-22), parando em cada aprovação. O push da tag e a
 publicação no registry ficam para aval posterior.
 
@@ -45,7 +45,8 @@ O que mudou no comportamento:
 |---|---|
 | CONTEXT | **v29**, rascunho, de 2026-12-14; **defasado pela emenda da regra 16 da decisão** |
 | Revisão do 1.0.0 | `outputs/run/revisao-1.0.0.md`, com o resultado da T-17 |
-| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; T-00 a T-19 concluídas |
+| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; T-00 a T-20 concluídas |
+| Arquitetura (T-20) | `outputs/ARCH-bks-motor-sdk.md`, com os diagramas `outputs/arquitetura/motor.html` e `execucao.html`; padrão de construção em `brain/engineering/padrao-de-construcao.md` |
 | Publicação (T-18) | `Version` 1.0.0 no `.csproj`; `.gitlab-ci.yml` na raiz; `pack` e arquivo de scripts ensaiados localmente, nada publicado; suíte `total: 1090` · `falhou: 0` |
 | Pacote documental (T-19) | README no roteiro de uso, `DEBUG.md`, `CHANGELOG.md`, README da API de exemplo e `outputs/treinamento/`, com 9 módulos de até 1 h; a API de exemplo enriquece o trace sem pacote novo; suíte `total: 1093` · `falhou: 0` |
 | PRD (documento de requisitos do produto) | **v14**, rascunho, de 2026-12-01, sobre o CONTEXT v22 |
@@ -58,7 +59,7 @@ O que mudou no comportamento:
 
 ### Sem push
 
-Tudo até a T-19 está commitado no `dev-1.0.0`. O push espera o pedido do autor.
+Tudo até a T-20 está commitado no `dev-1.0.0`. O push espera o pedido do autor.
 
 ### Comportamentos que o guia de debug achou
 
@@ -92,7 +93,7 @@ compensação.
 
 ### Desalinhamentos conhecidos
 
-O `CLAUDE.md` aponta para `outputs/ARCH-bks-motor-sdk.md`, que não existe (T-20). O PRD está na v14, sobre o
+O PRD está na v14, sobre o
 CONTEXT v22. O `VOCABULARIO.md` tem duas linhas antigas que a guarda de escrita acusa, com siglas sem
 definição; não foram tocadas. A `bks-dotnet-solutions` acumula cinco aprendizados sem aplicar, o da telemetria
 incluído.
@@ -143,7 +144,7 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 1. **Os cinco comportamentos do guia de debug:** o autor decide quais viram correção antes da tag.
 2. **Destino da publicação:** o `origin` é o GitHub e a pipeline é do GitLab; o autor decide.
 3. **`/bks:canonize`**, para levar a T-17, a T-18 e a T-19 ao CONTEXT.
-4. **T-20 a T-22:** diagrama e arquitetura, avaliação final e tag `v1.0.0` preparada, sem push.
+4. **T-21 e T-22:** avaliação final de manutenibilidade e tag `v1.0.0` preparada, sem push.
 
 ## Decisões desta sessão
 
