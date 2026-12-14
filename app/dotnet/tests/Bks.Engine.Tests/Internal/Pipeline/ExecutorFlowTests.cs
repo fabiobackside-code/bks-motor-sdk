@@ -24,6 +24,8 @@ public sealed class ExecutorFlowTests
     private const string TwiceValidate = "NOTE.TWICE.VALIDATE";
     private const string ThrowingRule = "NOTE.THROWING.RULE";
     private const string ThrowingEnvelope = "NOTE.THROWING.ENVELOPE";
+    private const string RefusingRule = "NOTE.REFUSING.RULE";
+    private const string Counted = "NOTE.COUNTED";
 
     [Fact]
     public async Task ScopedDependency_IsOnePerSession()
@@ -123,17 +125,127 @@ public sealed class ExecutorFlowTests
         Assert.Equal(0, runner.CountOf(BksAction.Execute));
     }
 
+    [Fact]
+    public async Task ConsumerException_InTheRule_FailsTheKeyWith50002()
+    {
+        var flow = new FlowLog();
+        var runner = new RecordingRunner(flow);
+        using var provider = Build(runner, keys: new RecordingKeyStore(flow),
+            configure: services => RegisterThrowing(services, () => new InvalidOperationException("quebrou")));
+
+        var result = await ExecuteAsync<NoteOutput>(provider, "k-r01", ThrowingRule);
+
+        AssertFailure(result, BksErrorType.Infrastructure, 50002);
+        Assert.Contains("key-fail:k-r01:50002", flow.Events);
+    }
+
     [Theory]
     [InlineData(ThrowingEnvelope)]
     [InlineData(ThrowingRule)]
-    public async Task ConsumerCancellation_BeforeTheExecute_Propagates(string code)
+    public async Task ConsumerTimeout_BeforeTheExecute_Returns50002(string code)
+    {
+        var flow = new FlowLog();
+        var runner = new RecordingRunner(flow);
+        using var provider = Build(runner, keys: new RecordingKeyStore(flow),
+            configure: services => RegisterThrowing(services, () => new TaskCanceledException("tempo limite do cliente")));
+
+        var result = await ExecuteAsync<NoteOutput>(provider, "k-r02", code);
+
+        AssertFailure(result, BksErrorType.Infrastructure, 50002);
+        Assert.Equal(0, runner.CountOf(BksAction.Execute));
+        Assert.Equal(code == ThrowingRule, flow.Events.Contains("key-fail:k-r02:50002"));
+    }
+
+    [Theory]
+    [InlineData(ThrowingEnvelope)]
+    [InlineData(ThrowingRule)]
+    public async Task CallCancellation_BeforeTheExecute_Propagates(string code)
     {
         var runner = new RecordingRunner();
-        using var provider = Build(runner, configure: services => RegisterThrowing(services, () => new OperationCanceledException()));
+        using var call = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        using var provider = Build(runner, configure: services => RegisterThrowing(services, () =>
+        {
+            call.Cancel();
+            return new OperationCanceledException(call.Token);
+        }));
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ExecuteAsync<NoteOutput>(provider, "k-1", code));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ExecuteAsync<NoteOutput>(provider, "k-1", code, call.Token));
         Assert.Equal(0, runner.CountOf(BksAction.Execute));
-        Assert.Equal(code == ThrowingRule ? 1 : 0, runner.CountOf(BksAction.Validate));
+    }
+
+    [Fact]
+    public async Task ExecuteThatThrowsInTheRunner_LeavesTheKeyOpen()
+    {
+        var flow = new FlowLog();
+        var runner = new RecordingRunner(flow)
+        {
+            Respond = call => RecordingRunner.Has(call, BksAction.Execute) ? throw new TimeoutException("rede") : RecordingRunner.Ok(call),
+        };
+        using var provider = Build(runner, keys: new RecordingKeyStore(flow));
+
+        var result = await ExecuteAsync<NoteOutput>(provider, "k-r01b");
+
+        AssertFailure(result, BksErrorType.Infrastructure, 50002);
+        Assert.DoesNotContain(flow.Events, entry => entry.StartsWith("key-fail", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task FailingKeyWrite_KeepsTheBusinessError()
+    {
+        var flow = new FlowLog();
+        using var provider = Build(new RecordingRunner(flow), keys: new RecordingKeyStore(flow) { FailThrows = true },
+            configure: services => services.AddBksTransaction<NoteInput, NoteEnvelope, NoteOutput>(RefusingRule, note => note
+                .Envelope((seed, input) => new NoteEnvelope(seed, input)).Executor<RefusingRuleExecutor>()));
+
+        var result = await ExecuteAsync<NoteOutput>(provider, "k-r09", RefusingRule);
+
+        Assert.Equal(RefusingRuleExecutor.Code, result.Errors[0].Code);
+    }
+
+    [Fact]
+    public async Task KeyAwaitingDecision_IsWrittenWithoutTheCallToken()
+    {
+        var flow = new FlowLog();
+        var keys = new RecordingKeyStore(flow);
+        using var provider = Build(new RecordingRunner(flow), keys: keys);
+        using var call = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var opened = await SessionTestKit.OpenAsync(provider);
+        await using var session = opened.Value!;
+
+        var result = await session.ExecutePendingAsync<NoteInput, NoteOutput>(Note, Hello, "k-r09-p", call.Token);
+
+        Assert.True(result.IsSuccess);
+        Assert.Contains(flow.Events, entry => entry.StartsWith("key-await:k-r09-p", StringComparison.Ordinal));
+        Assert.False(keys.AwaitToken.CanBeCanceled);
+    }
+
+    [Fact]
+    public async Task AuthorizerTimeout_Returns50002()
+    {
+        using var provider = Build(new RecordingRunner(), configure: services => services.AddSingleton<Bks.Engine.Extensibility.IBksAuthorizer>(new TimingOutAuthorizer()));
+
+        var result = await ExecuteAsync<NoteOutput>(provider, "k-r08");
+
+        AssertFailure(result, BksErrorType.Infrastructure, 50002);
+    }
+
+    [Fact]
+    public async Task EmptyConfirm_OfAValueOutput_KeepsTheExecuteOutput()
+    {
+        var runner = new RecordingRunner
+        {
+            Respond = call => RecordingRunner.Has(call, BksAction.Execute)
+                ? new SptOutcome(0, "42", null, RecordingRunner.GeneratedId)
+                : new SptOutcome(0, null, null, call.TransactionSeqLogId),
+        };
+        using var provider = Build(runner, configure: services => services
+            .AddBksTransaction<NoteInput, CountEnvelope, long>(Counted, count => count
+                .Envelope((seed, input) => new CountEnvelope(seed)).Executor<CountExecutor>()));
+
+        var result = await ExecuteAsync<long>(provider, "k-r06", Counted);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(42L, result.Value);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -217,5 +329,30 @@ public sealed class ExecutorFlowTests
             throw thrower.Create();
 
         internal sealed record Thrower(Func<Exception> Create);
+    }
+
+    internal sealed class RefusingRuleExecutor : BksTransactionalExecutor<NoteEnvelope, NoteOutput, NoteOutput>
+    {
+        public const int Code = 62901;
+
+        protected override Task<BksResult<NoteOutput>> ApplyRuleAsync(NoteEnvelope envelope, NoteOutput validation, CancellationToken ct) =>
+            Task.FromResult(BksResult<NoteOutput>.Failure(new BksError(BksErrorType.Business, BksErrorOrigin.Application, Code, "regra recusou")));
+    }
+
+    internal sealed class CountEnvelope(BksEnvelopeSeed seed) : BksTransactionEnvelope<long>(seed)
+    {
+        public override BksActionMessage ToInputMessage() => BksActionMessage.From(new { Text = "olá" });
+    }
+
+    internal sealed class CountExecutor : BksTransactionalExecutor<CountEnvelope, long, long>
+    {
+        protected override Task<BksResult<long>> ApplyRuleAsync(CountEnvelope envelope, long validation, CancellationToken ct) =>
+            Task.FromResult(BksResult<long>.Success(validation));
+    }
+
+    internal sealed class TimingOutAuthorizer : Bks.Engine.Extensibility.IBksAuthorizer
+    {
+        public Task<BksResult<bool>> AuthorizeAsync(Bks.Engine.Sessions.BksIdentity identity, string transactionCode, BksAction action, CancellationToken ct) =>
+            throw new TaskCanceledException("tempo limite do autorizador");
     }
 }

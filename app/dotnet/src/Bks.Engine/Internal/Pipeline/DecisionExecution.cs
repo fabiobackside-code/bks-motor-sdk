@@ -18,7 +18,8 @@ internal sealed class DecisionExecution(CompleteExecution core, ITransactionLogR
     public async Task<BksResult<TOut>> DecideAsync<TOut>(ExecutionRequest<BksTransactionKey> request, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        using var activity = OperationTelemetry.Start(TransactionTelemetry.OperationOf(request.Mode), request.Code, request.Identity.Channel);
+        using var activity = OperationTelemetry.Start(
+            TransactionTelemetry.OperationOf(request.Mode), request.Code, core.Registry.Find(request.Code) is not null, request.Identity.Channel);
         var admitted = Admit<TOut>(request.Code);
         if (!admitted.IsSuccess)
         {
@@ -29,7 +30,7 @@ internal sealed class DecisionExecution(CompleteExecution core, ITransactionLogR
         {
             return core.Report(activity, await RunAsync(request, admitted.Value!, ct).ConfigureAwait(false));
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (CallCancellation.IsFailure(exception, ct))
         {
             TransactionTelemetry.TagException(exception);
             return core.Report(activity, BksResult<TOut>.Failure(TransactionErrors.Unexpected()));
@@ -102,7 +103,7 @@ internal sealed class DecisionExecution(CompleteExecution core, ITransactionLogR
             return step.Close(executed);
         }
 
-        var gateway = new ActionGateway(context, row, core.Ports.Runner, core.Contract);
+        var gateway = new ActionGateway(context, row, core.Ports.Runner, core.Contract, core.Ports.Keys);
         gateway.Resume(pending.TransactionSeqLogId);
         var executor = core.Ports.ExecutorOf(admission.ExecutorType);
         var result = await admission.Binding.DecideAsync(
@@ -201,7 +202,23 @@ internal static class DecisionRules
     {
         var confirm = mode == BksExecutionMode.ConfirmPending;
         var output = Part(confirm ? pending.InfoConfirm : pending.InfoCancel, "output") ?? Part(pending.InfoExecute, "output");
-        return output is null && !confirm ? BksResult<TOut>.Failure(TransactionErrors.NotExecuted()) : OutputOf<TOut>(output);
+        return output is null && !confirm && !CancelledByDecision(pending)
+            ? BksResult<TOut>.Failure(TransactionErrors.NotExecuted())
+            : OutputOf<TOut>(output);
+    }
+
+    // O cancelamento pedido pelo consumidor é sucesso também no reenvio; o da compensação já respondeu falha.
+    private static bool CancelledByDecision(RecordedTransaction pending)
+    {
+        if (Part(pending.InfoCancel, "input") is not { } input)
+        {
+            return false;
+        }
+
+        using var document = JsonDocument.Parse(input);
+        return document.RootElement.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object
+            && error.TryGetProperty("code", out var code) && code.TryGetInt32(out var value)
+            && value == BksErrorCodes.CancelledByDecision;
     }
 
     private static string? MismatchOf(ExecutionRequest<BksTransactionKey> request, RecordedTransaction pending)

@@ -10,7 +10,7 @@ na mesma release do pacote, em artefato à parte.
 |---|---|
 | `postgresql/tables/` | o schema, as tabelas, a sequência e os índices |
 | `postgresql/functions/` | as consultas do motor: `bks.fcn_idempotency` e `bks.fcn_idempotency_attempt` |
-| `postgresql/procedures/` | as rotinas do motor: `bks.spx_idempotency`, `bks.spx_log_transaction`, `bks.spx_recover_transaction` e `bks.spx_reverse_transaction` |
+| `postgresql/procedures/` | as rotinas do motor: `bks.spx_idempotency`, `bks.spx_log_transaction`, `bks.spx_recover_transaction`, `bks.spx_reverse_transaction` e `bks.spx_grant_runtime` |
 | `postgresql/version/` | a linha da versão em `bks.schema_version`; roda por último |
 | `postgresql/verify/` | `verify.sql`, a conferência da instalação |
 | `postgresql/templates/` | `spt_template.sql`, o modelo de uma `spt`; não é aplicado na base |
@@ -105,6 +105,28 @@ como desfecho de uma transação. Gravar estado numa chave já concluída é des
 
 O consumidor não altera coluna nem restrição das tabelas do motor. O catálogo é a exceção de escrita
 porque é ele quem diz quais transações existem e qual `spt` executa cada uma.
+
+## Papéis: quem é dono e quem roda
+
+A posse acima só se impõe com dois papéis. O dono instala os scripts, é dono das tabelas e escreve o
+catálogo no deploy. O papel de runtime é o da string de conexão da aplicação: ele chama a `spt` e só lê as
+tabelas do motor. Depois da instalação, o dono roda:
+
+```sql
+CALL bks.spx_grant_runtime('app_runtime');
+```
+
+A procedure faz três coisas:
+- passa as rotinas do motor a `SECURITY DEFINER`, com `search_path` fixo em `pg_catalog, bks`, para rodarem
+  como o dono;
+- tira de `PUBLIC` e do papel de runtime toda permissão nas tabelas e nas rotinas do motor;
+- dá ao papel de runtime o uso do schema, a leitura das tabelas e a execução das rotinas, menos a dela própria.
+
+Assim a `spt` do consumidor, rodando como o papel de runtime, grava o log e a chave pelas rotinas, mas um
+`UPDATE` direto em `bks.idempotency` ou em `bks.business_log` recusa com `42501`. Sem essa separação, quem
+escreve direto na chave forja o reenvio, e quem apaga `reversed_at` libera um estorno em dobro. Papel
+inexistente lança `22023`. Rodar de novo não falha. As permissões do schema e das `spt` do consumidor são
+dele.
 
 ## Retenção
 

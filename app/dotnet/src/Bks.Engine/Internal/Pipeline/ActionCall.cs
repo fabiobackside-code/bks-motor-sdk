@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -41,6 +42,10 @@ internal sealed record ActionCall<T>(BksAction Action, CallGuard Guard, BksSptCa
         }
     }
 
+    /// <summary>Verdadeiro quando o sucesso veio sem saída: nulo, ou o padrão do tipo com a <c>spt</c> sem payload.</summary>
+    public bool CameEmpty(BksResult<T> result) =>
+        result.IsSuccess && (result.Value is null || (Reply.Empty && EqualityComparer<T>.Default.Equals(result.Value, default)));
+
     private BksResult<T>? Settled() =>
         (Action & Settlers) != 0 && !Guard.Repeated && Reply.Value is { IsSuccess: true } replied ? replied : null;
 
@@ -55,6 +60,9 @@ internal sealed record ActionCall<T>(BksAction Action, CallGuard Guard, BksSptCa
 internal sealed class CallReply<T>
 {
     public BksResult<T>? Value { get; set; }
+
+    /// <summary>Verdadeiro quando a <c>spt</c> respondeu com sucesso e sem payload.</summary>
+    public bool Empty { get; set; }
 }
 
 /// <summary>Conta as vezes que a chamada de uma action foi usada.</summary>

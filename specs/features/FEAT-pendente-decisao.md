@@ -110,8 +110,10 @@ O estado sai do log: `status` e a marca `reversed_at`.
 
 16. **A decisão repetida é reenvio.** Ela devolve o desfecho da primeira vez sem chamar a `spt` e sem
     gravar log, chave ou trilha. O desfecho da confirmação é a saída do `Confirm` gravada no log e, sem
-    ela, a do `Execute`. O do cancelamento é a saída do `Cancel` e, sem ela, a do `Execute`; sem
-    nenhuma das duas, recusa com `60999`.
+    ela, a do `Execute`. O do cancelamento é a saída do `Cancel` e, sem ela, a do `Execute`. Sem
+    nenhuma das duas, o cancelamento pedido pelo consumidor é sucesso com valor nulo, como na primeira vez;
+    a linha cancelada por outro motivo, como a compensação, recusa com `60999`. *(emenda do autor, 2026-12-14,
+    pela revisão do 1.0.0)*
 17. **Cancelar a confirmada e confirmar a estornada recusam com `60701`.** Nenhuma das duas está
     pendente, e desfazer uma confirmada é estorno, que é transação nova. *(autor, 2026-12-03)*
 18. `Cancelled` e `Reversed` continuam terminais: a decisão repetida responde, mas não muda o estado.

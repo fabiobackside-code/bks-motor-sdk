@@ -370,24 +370,25 @@ regra ficam na linha do catálogo, lida na execução.
 
 ### As portas internas
 
-Três portas em `Internal/Ports/` separam o pipeline do banco, e a suíte as dubla:
+Quatro portas em `Internal/Ports/` separam o pipeline do banco, e a suíte as dubla:
 
 | Porta | O que faz |
 |---|---|
 | `ICatalogReader` | lê a linha ativa do código, sem cache |
 | `ISptRunner` | chama a `spt` e devolve status, saída, erro e `transaction_id` |
-| `IIdempotencyStore` | consulta o desfecho da chave e pede o estado 1 |
+| `IIdempotencyStore` | consulta o desfecho da chave, pede o estado 1, grava a chave em 4 e em 3, encerra a chave sem log e acrescenta o passo à trilha |
+| `ITransactionLogReader` | lê a linha do log, pelo NSU ou pela chave, a chave sem linha e a trilha |
 
 A linha do catálogo, `CatalogEntry`, é tipo de domínio, em `Internal/Domain/`: a máscara e o tradutor
 da `spt` a recebem inteira, em vez de um `bool` por declaração, e o domínio não depende da porta que a lê.
 
-A implementação das três é o adaptador PostgreSQL, em `Internal/Database/PostgreSql/`, que o
+A implementação das quatro é o adaptador PostgreSQL, em `Internal/Database/PostgreSql/`, que o
 `AddBksEngine` registra quando `Database` é `PostgreSql`. Nenhuma recebe conexão por parâmetro: a conexão
 é da sessão.
 
 ### O adaptador PostgreSQL
 
-As três portas, o conector e o mapeamento de erro do driver moram em `Internal/Database/PostgreSql/`, a
+As quatro portas, o conector e o mapeamento de erro do driver moram em `Internal/Database/PostgreSql/`, a
 única pasta que referencia `Npgsql` e `Dapper`.
 
 - **O catálogo** é um `SELECT` inline da linha ativa do código, pelo `Dapper`, com as três colunas no
@@ -476,7 +477,7 @@ e do estorno tem um código fixo, e o código diz onde procurar a causa. A colun
 | `50202` | `SecondSptCall` | `Infrastructure` | a action chamou a `spt` duas vezes | a action sobrescrita no executor |
 | `50203` | `CallCancelledBeforeConfirm` | `Infrastructure` | o token da chamada cancelado entre o `Execute` e o `Confirm`; é a causa do `Cancel` | quem cancelou o token; a chave em 3 e o `info_cancel` do log com o código |
 | `50204` | `CompensationFailed` | `Infrastructure` | o `Cancel` da compensação falhou | o span `CALL {spt}` do `Cancel` e a linha do log |
-| `50205` | `CriticalPostProcessingFailed` | `Infrastructure` | o pós crítico falhou e a transação foi desfeita; é também a causa do estorno automático | o erro do pós antes dele na coleção, a chave em 3 e o `info_cancel` do log |
+| `50205` | `CriticalPostProcessingFailed` | `Infrastructure` | o pós crítico falhou, e o motor tentou desfazer a transação; é também a causa do estorno automático; com o `50204` depois dele, o desfazer falhou | o erro do pós antes dele na coleção, a chave em 3 e o `info_cancel` do log |
 | `50301` | `CriticalIdempotencyCacheFailed` | `Infrastructure` | o cache declarado crítico falhou ou lançou | o evento `bks.error` do span `bks.idempotency.check` e o próprio cache |
 | `60600` | `ReversalOriginalNotFound` | `Business` | a original do estorno não existe, é de outro código ou de outro tenant | o NSU e o código no `business_log` do tenant |
 | `60601` | `ReversalOriginalIsReversal` | `Business` | a original é, ela mesma, um estorno | o `reversal_of` da linha do log |
@@ -535,6 +536,8 @@ primeiro passo que recusa encerra:
 
 Em qualquer recusa, o escopo é descartado antes de o resultado voltar. A coleção traz o erro técnico e
 o `Business` reportável. Porta que lança exceção vira `Infrastructure` `50001`; cancelamento propaga.
+A métrica da abertura leva o canal da identidade resolvida, e vazio quando a abertura recusa antes dela: o
+canal do cabeçalho vem do chamador e, livre, faria a métrica crescer sem limite. O span leva o do cabeçalho.
 
 Usuário ausente, credencial recusada e tenant divergente dão o mesmo `70001`, com a mesma mensagem: um
 código por capacidade, para a resposta não dizer qual verificação falhou. O código que o resolver do
@@ -596,7 +599,8 @@ recusa encerra a chamada:
 | a condução do executor | o erro da action |
 
 O token já cancelado lança `OperationCanceledException` antes do primeiro passo. Exceção de qualquer
-porta vira `Infrastructure` `50002`, com o tipo da exceção no span; o cancelamento propaga. A marca é
+porta vira `Infrastructure` `50002`, com o tipo da exceção no span. Só o cancelamento do token da chamada
+propaga: o que nasce dentro de uma porta, como o tempo limite de um `HttpClient`, é exceção como as outras. A marca é
 solta no `finally`, com sucesso, falha ou exceção.
 
 A chave é conferida depois do catálogo porque é a linha do catálogo que diz se o código usa
@@ -692,8 +696,15 @@ de banco. Sem as duas leituras simultâneas, a segunda chamada lê a chave já e
 `40010`, ou já concluída e recebe o reenvio. Nos três casos, a `spt` roda uma vez só.
 
 A chave fica em 1 enquanto a base conduz. Se a transação falha antes de a `spt` do `Execute` responder com
-sucesso, o núcleo conclui a chave em 3, com o primeiro erro, pela porta da chave. A falha depois desse
-ponto é da compensação: quem conclui a chave então é a etapa 2 do log, no `Cancel`.
+sucesso, o núcleo conclui a chave em 3, com o primeiro erro, pela porta da chave. A exceção nesse trecho, na
+regra ou na validação do consumidor, vira `50002` antes disso e também conclui a chave. A exceção do runner
+no `Execute` é a exceção: a `spt` foi chamada e não respondeu, o motor não sabe se ela commitou, e a chave
+fica em 1, como no tempo esgotado. A falha depois desse ponto é da compensação: quem conclui a chave então
+é a etapa 2 do log, no `Cancel`.
+
+A escrita que conclui a chave em 3 tem o mesmo invólucro das outras escritas da chave: a falha dela vai ao
+span da chave e não troca o erro da transação. A escrita da chave em 4, depois do `Execute` pendente, roda
+sem o token da chamada, porque a pendente já está gravada.
 
 ### A base única
 
@@ -709,7 +720,9 @@ que seja o retorno dela. A action transicionadora que devolve sucesso sem chamar
 `Validate` não transiciona e pode não chamar. O gateway guarda também o id que o `Execute` devolveu: ele
 vai no `p_transaction_id` do `Confirm` e no `TransactionSeqLogId` do resultado, no código com `writes_log`.
 
-A saída da transação é a do `Confirm`; vazia, herda a do `Execute`, lida do resultado em memória. O
+A saída da transação é a do `Confirm`; vazia, herda a do `Execute`, lida do resultado em memória. Vazia
+quer dizer a `spt` sem payload: com saída de tipo valor, o padrão do tipo não basta, e a chamada guarda se o
+payload veio vazio. A decisão da pendente segue a mesma regra. O
 retorno da `spt` com `p_status` diferente de `0` vira o erro que ela declarou no `p_error`, com a origem
 `SqlBusiness` ou `SqlTransaction` e a fonte do campo `source`. Sem `source`, ou com ele vazio, a fonte é a
 do tradutor, `SptReply.ErrorOf`. O erro nasce por uma fábrica `internal` do `BksError`, e não por uma
@@ -762,7 +775,8 @@ a exceção. A causa passada ao `CancelAsync` é o `Infrastructure` `50203`, ori
 `info_cancel -> 'input' -> 'error' ->> 'code'`, sem coluna nova.
 
 A exceção do executor nesse mesmo intervalo também compensa, com a causa `50002`. Vale para a exceção do
-`ExecuteAsync` depois da `spt` e do `ConfirmAsync` antes da `spt` do `Confirm`. A resposta é o `50002` com o
+`ExecuteAsync` depois da `spt` e do `ConfirmAsync` antes da `spt` do `Confirm`. O cancelamento que não vem do
+token da chamada, como o tempo limite de um cliente HTTP, conta como exceção. A resposta é o `50002` com o
 par reportável. Exceção depois do commit do `Confirm` não compensa.
 
 O resultado com falha leva o `TransactionSeqLogId` até a saída: o par reportável que o núcleo acrescenta
@@ -770,14 +784,15 @@ preserva o id.
 
 ### O caminho salto a salto
 
-Do `ExecuteAsync` da sessão ao runner são oito saltos, um por método, e cada um acrescenta alguma coisa à
-chamada:
+Da sessão ao runner são oito métodos, contando os dois, e cada um acrescenta alguma coisa à chamada. O teto
+do projeto conta os métodos do motor entre a sessão e o runner: aqui são seis, os saltos 2 a 7, dentro do
+teto de sete. O trecho do runner ao driver não entra na medida:
 
 | Salto | Método | O que acrescenta |
 |---|---|---|
 | 1 | `BksSession.ExecuteAsync` | resolve do escopo as portas e o executor e monta o pedido |
 | 2 | `CompleteExecution.ExecuteAsync` | o span da operação, o registro, a marca de uso concorrente, a preparação e a exceção como `50002` |
-| 3 | `CompleteExecution.RunExecutorAsync` | o `step.40`, o gateway da transação, a chave em 3 e o `TransactionSeqLogId` do resultado |
+| 3 | `CompleteExecution.RunExecutorAsync` | o `step.40`, o gateway da transação, a exceção antes do commit do `Execute` como `50002`, a chave em 3 e o `TransactionSeqLogId` do resultado |
 | 4 | `TransactionRegistration.RunAsync` | os tipos do envelope e do executor, que o núcleo não conhece |
 | 5 | `BksTransactionalExecutor.RunAsync` | a ordem das actions e a compensação |
 | 6 | `BksTransactionalExecutor.ExecuteAsync` | o `Execute` do consumidor, quando ele sobrescreve |
@@ -791,8 +806,9 @@ contexto, contrato e validação da entrada ficam no `PrepareAsync`, que já ret
 
 O gateway não envolve a action. O `Bind` devolve a chamada amarrada, a base a entrega à action, e o
 `Checked` confere depois a resposta contra o uso: segunda chamada, `50202`; transição sem chamada,
-`50201`. O teste `ExecutionPathTests` captura a pilha no runner e exige este mesmo caminho, com no
-máximo seis métodos do motor entre a sessão e o runner.
+`50201`. O teste `ExecutionPathTests` troca o runner por um dublê, captura a pilha nele e exige este mesmo
+caminho, com no máximo seis métodos do motor entre a sessão e o runner. Por isso a última linha da tabela não
+é conferida, e um salto a mais dentro do adaptador não seria visto pelo teste.
 
 ### A decisão sobre a pendente é um núcleo à parte
 
@@ -811,7 +827,8 @@ autorização, o catálogo, o contexto e o par reportável, e acrescenta o que s
    `IdempotencyKey` e, quando a execução gravou um, `ApproverId`; a diferença recusa com `60700` nomeando a
    propriedade, sem os valores;
 4. aplica a tabela de aceitação pelo `status` e pela marca `reversed_at`; o reenvio do desfecho sai do log,
-   sem chamar a `spt`;
+   sem chamar a `spt`. O reenvio do cancelamento sem saída nenhuma olha o motivo gravado. Cancelada por
+   decisão, a resposta é sucesso nulo, como na primeira vez; por outro motivo, como a compensação, `60999`;
 5. reidrata o envelope pela fábrica do registro, `rehydrate` ou `create` com a entrada gravada, e chama a
    action pelo mesmo `ActionGateway`, retomado no NSU da pendente.
 
@@ -888,6 +905,7 @@ Das duas rotas ao leitor da porta são, no máximo, sete métodos do motor:
 | 3 | `RecoveryExecution.RunAsync` |
 | 4 | `RecoveryExecution.ReadAsync` |
 | 5 | `RecoveryExecution.ReadByIdAsync` ou `ReadByKeyAsync` |
+| 6 | `TracedLogReader.ReadAsync`, que abre o `bks.transaction.read` antes do leitor |
 
 O teste `ExecutionPathTests` mede as duas rotas até o leitor, com teto de sete. No código
 sem chave não há trilha: o `Cancel` que falhou deixa o log pendente e sem marca, e o estado devolvido é
@@ -1037,7 +1055,8 @@ explícita: a `bks.spx_idempotency` recusa gravar em chave concluída, exceto co
 erro a chave concluída com sucesso. A trilha ganha o passo `Cancel` com `50205`, e o reenvio devolve o erro do
 pós seguido do `50205`, com o `TransactionSeqLogId`. A desfeita fica `C` com `reversed_at` e sem
 `reversal_transaction_id`, e a recuperação a apura como `Reversed` sem referência. Quando o desfazer falha, a
-recuperação lê o `Cancel` com `50204` também na linha confirmada e devolve `CompensationFailed`.
+recuperação lê o `Cancel` com `50204` também na linha confirmada e devolve `CompensationFailed`. Vale também
+na decisão da pendente: o gateway do `ConfirmPendingAsync` recebe a porta da chave e grava o passo na trilha.
 
 O pós que lança vira `50002`. O cancelamento só sobe como exceção quando vem do token da chamada; o que nasce
 dentro do pós, como o tempo limite de um `HttpClient`, é falha da etapa e passa pelo desfazer. Sem essa guarda, a
@@ -1045,8 +1064,8 @@ transação ficaria confirmada com o crítico em falha.
 
 O estorno automático de um estorno desfaz também a marca da original, no ramo `Confirmed` da `spt` de
 estorno, e a original volta a `Confirmed`. No código sem log, o `Cancel` vai sem o bit de registro e não há
-marca a gravar. O token cancelado durante o crítico desfaz com `CancellationToken.None`, com a causa
-`50203` e o `50205`, e relança a exceção.
+marca a gravar. O token cancelado durante o crítico desfaz com `CancellationToken.None` e relança a exceção.
+A coleção leva o `50203` e o `50205`, e a causa passada ao `Cancel` é o `50205`, o último.
 
 A decisão da pendente pelo pós usa a decisão posterior do executor: o `BksPendingDecision<TOut>` recebe um
 delegado só no crítico do `ExecutePendingAsync` com o executor em sucesso, e o `Interlocked` garante uma
@@ -1155,6 +1174,8 @@ o token cancela a chamada e nada é relatado, o descarte fecha o span em erro e 
 O nome sai do modo da execução: `Complete` é `execute`, `Pending` é `execute_pending`, e assim por diante.
 A recuperação passa o seu, `recover` ou `close`, porque roda no modo completo. Recusa antes de achar a
 transação, como o código sem registro, também abre span e mede; só não leva o NSU.
+Na métrica, o código sem registro entra como `unregistered`: o código vem do chamador, e um valor
+arbitrário por chamada faria a métrica crescer sem limite. O span leva o código como veio.
 
 Os eventos `bks.error` ficam só no span da operação, para a coleção de erros aparecer uma vez no trace.
 Quando o pós-processamento crítico falha e o motor desfaz a transação, o span da operação ganha o evento
@@ -1232,7 +1253,7 @@ do span da `spt` é a exceção, porque o nome completo leva a `spt` chamada.
 | `bks.idempotency.cache.failures` | contador | a falha do cache | — |
 | `bks.postprocessing.reversals` | contador | o estorno automático | — |
 | `bks.operation` | atributo | `bks.transaction.duration` | `execute`, `execute_pending`, `evaluate`, `confirm`, `cancel`, `recover`, `close`, `reverse` |
-| `bks.transaction.code` | atributo | o span da operação, as etapas, `bks.transaction.duration` e `bks.postprocessing.reversals` | — |
+| `bks.transaction.code` | atributo | o span da operação, as etapas, `bks.transaction.duration` e `bks.postprocessing.reversals` | na métrica, o código registrado ou `unregistered` |
 | `bks.transaction.id` | atributo | o span da operação que acha ou gera a transação | — |
 | `bks.channel` | atributo | os spans de operação e de abertura, e as durações deles | — |
 | `bks.outcome` | atributo | as durações, o evento e o contador do estorno | `Success`, `Failure` |

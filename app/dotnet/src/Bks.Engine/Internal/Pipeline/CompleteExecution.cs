@@ -39,7 +39,8 @@ internal sealed class CompleteExecution(
     public async Task<BksResult<TOut>> ExecuteAsync<TIn, TOut>(ExecutionRequest<TIn> request, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        using var activity = OperationTelemetry.Start(TransactionTelemetry.OperationOf(request.Mode), request.Code, request.Identity.Channel);
+        using var activity = OperationTelemetry.Start(
+            TransactionTelemetry.OperationOf(request.Mode), request.Code, registry.Find(request.Code) is not null, request.Identity.Channel);
         var admitted = Admit<TIn, TOut>(request);
         if (!admitted.IsSuccess)
         {
@@ -54,7 +55,7 @@ internal sealed class CompleteExecution(
                 : prepared.Value!.Answer ?? await RunExecutorAsync(prepared.Value, ct).ConfigureAwait(false);
             return Report(activity, result);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (CallCancellation.IsFailure(exception, ct))
         {
             TransactionTelemetry.TagException(exception);
             return Report(activity, BksResult<TOut>.Failure(TransactionErrors.Unexpected()));
@@ -185,18 +186,19 @@ internal sealed class CompleteExecution(
         using var step = PipelineStep.Open(BksDiagnostics.Step40SpanName, context.TransactionCode);
         var gateway = new ActionGateway(context, row, ports.Runner, contract, ports.Keys);
         var executor = ports.ExecutorOf(prepared.Admission.ExecutorType);
-        var result = await prepared.Admission.Binding.RunAsync(executor, prepared.Envelope, prepared.Input, gateway, ct).ConfigureAwait(false);
-        var keyed = row.UsesIdempotency && context.Mode != BksExecutionMode.Evaluate;
-        if (!result.IsSuccess && keyed && gateway.ExecutedTransactionId is null && !IsTimeout(result))
+        BksResult<TOut> result;
+        try
         {
-            await ports.Keys.FailAsync(context, result.Errors[0], ct).ConfigureAwait(false);
+            result = await prepared.Admission.Binding.RunAsync(executor, prepared.Envelope, prepared.Input, gateway, ct).ConfigureAwait(false);
+        }
+        // Antes do commit do Execute, a exceção vira 50002 para a chave concluir em 3; o cancelamento da chamada sobe.
+        catch (Exception exception) when (CallCancellation.IsFailure(exception, ct) && gateway.ExecutedTransactionId is null)
+        {
+            TransactionTelemetry.TagException(exception);
+            result = BksResult<TOut>.Failure(TransactionErrors.Unexpected());
         }
 
-        if (result.IsSuccess && gateway.StopsAfterExecute && row.UsesIdempotency && gateway.ExecutedTransactionId is { } pending)
-        {
-            await ports.Keys.AwaitDecisionAsync(context, pending, gateway.ExecutedOutput, ct).ConfigureAwait(false);
-        }
-
+        await SettleKeyAsync(context, row, gateway, result, ct).ConfigureAwait(false);
         var outcome = step.Close(row.WritesLog && gateway.ExecutedTransactionId is { } id ? result with { TransactionSeqLogId = id } : result);
         step.Dispose();
         return context.Mode == BksExecutionMode.Evaluate
@@ -204,6 +206,21 @@ internal sealed class CompleteExecution(
             : await PostProcessing.RunAsync(
                 ports, prepared.Admission.Steps, new PostTarget<TOut>(prepared.Admission.Binding, executor, prepared.Envelope, gateway), outcome, ct)
                 .ConfigureAwait(false);
+    }
+
+    // A chave conclui em 3 na falha antes do commit do Execute e vai a 4 depois do Execute pendente, já sem o token da chamada.
+    private async Task SettleKeyAsync<TOut>(BksTransactionContext context, CatalogEntry row, ActionGateway gateway, BksResult<TOut> result, CancellationToken ct)
+    {
+        var keyed = row.UsesIdempotency && context.Mode != BksExecutionMode.Evaluate;
+        if (!result.IsSuccess && keyed && gateway.ExecutedTransactionId is null && !gateway.ExecuteUnanswered && !IsTimeout(result))
+        {
+            await ports.Keys.FailAsync(context, result.Errors[0], ct).ConfigureAwait(false);
+        }
+
+        if (result.IsSuccess && gateway.StopsAfterExecute && row.UsesIdempotency && gateway.ExecutedTransactionId is { } pending)
+        {
+            await ports.Keys.AwaitDecisionAsync(context, pending, gateway.ExecutedOutput, CancellationToken.None).ConfigureAwait(false);
+        }
     }
 
     // Tempo esgotado deixa o desfecho em aberto: a chave fica em 1 para a apuração.

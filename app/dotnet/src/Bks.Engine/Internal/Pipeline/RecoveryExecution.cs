@@ -31,7 +31,8 @@ internal sealed class RecoveryExecution(CompleteExecution core, ITransactionLogR
     {
         ct.ThrowIfCancellationRequested();
         using var activity = OperationTelemetry.Start(
-            lookup.Close ? BksDiagnostics.OperationClose : BksDiagnostics.OperationRecover, request.Code, request.Identity.Channel);
+            lookup.Close ? BksDiagnostics.OperationClose : BksDiagnostics.OperationRecover,
+            request.Code, core.Registry.Find(request.Code) is not null, request.Identity.Channel);
         var admitted = Admit(request.Code);
         if (!admitted.IsSuccess)
         {
@@ -42,7 +43,7 @@ internal sealed class RecoveryExecution(CompleteExecution core, ITransactionLogR
         {
             return core.Report(activity, await RunAsync(request, lookup, ct).ConfigureAwait(false));
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (CallCancellation.IsFailure(exception, ct))
         {
             TransactionTelemetry.TagException(exception);
             return core.Report(activity, BksResult<BksTransactionState>.Failure(TransactionErrors.Unexpected()));

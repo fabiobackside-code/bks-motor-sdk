@@ -84,7 +84,7 @@ public static class BksErrorCodes
     /// <summary>Compensação que falhou.</summary>
     public const int CompensationFailed = 50204;
 
-    /// <summary>Pós-processamento crítico que falhou; a transação foi desfeita.</summary>
+    /// <summary>Pós-processamento crítico que falhou; o motor tenta desfazer a transação, e o <c>50204</c> depois dele diz que o desfazer falhou.</summary>
     public const int CriticalPostProcessingFailed = 50205;
 
     /// <summary>Cache de idempotência declarado crítico que não respondeu.</summary>

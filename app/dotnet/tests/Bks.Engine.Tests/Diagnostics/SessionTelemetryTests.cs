@@ -144,6 +144,25 @@ public sealed class SessionTelemetryTests
         Assert.Equal(string.Empty, Assert.Single(metrics.Measurements).Tags[BksDiagnostics.ChannelTag]);
     }
 
+    [Fact]
+    public async Task Duration_MeasuresTheResolvedChannel_AndAnEmptyOneBeforeTheIdentity()
+    {
+        using var metrics = new MeasurementCapture(Duration);
+        using var resolved = Build(Options(), services => services.AddScoped<IBksIdentityResolver, NormalizingResolver>());
+        using var refused = Build(Options(), services => services.AddScoped<IBksIdentityResolver, RejectingIdentityResolver>());
+
+        await (await OpenAsync(resolved, ValidHeader with { Channel = "canal-livre-1" })).Value!.DisposeAsync();
+        await OpenAsync(refused, ValidHeader with { Channel = "canal-livre-2" });
+
+        Assert.Equal(["app", string.Empty], metrics.Measurements.Select(item => item.Tags[BksDiagnostics.ChannelTag]));
+    }
+
+    private sealed class NormalizingResolver : IBksIdentityResolver
+    {
+        public Task<BksResult<BksIdentity>> ResolveAsync(BksRequestHeader header, CancellationToken ct) =>
+            Task.FromResult(BksResult<BksIdentity>.Success(new BksIdentity { Subject = "u-1", TenantId = "acme", Channel = "app" }));
+    }
+
     private sealed class ActivityCapture : IDisposable
     {
         private readonly ActivityListener _listener;

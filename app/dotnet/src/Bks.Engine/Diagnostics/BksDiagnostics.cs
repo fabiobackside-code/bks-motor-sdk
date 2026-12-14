@@ -30,6 +30,9 @@ public static class BksDiagnostics
     /// <summary>Contador dos estornos automáticos pela falha do pós crítico.</summary>
     public const string PostProcessingReversalsName = "bks.postprocessing.reversals";
 
+    /// <summary>Valor de <see cref="TransactionCodeTag"/> na métrica quando o código não tem registro, para a métrica não crescer com código arbitrário.</summary>
+    public const string TransactionCodeUnregistered = "unregistered";
+
     /// <summary>Operação pública medida: um dos oito valores <c>Operation*</c>.</summary>
     public const string OperationTag = "bks.operation";
 

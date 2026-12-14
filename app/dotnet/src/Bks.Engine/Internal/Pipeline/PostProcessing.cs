@@ -107,7 +107,7 @@ internal static class PostProcessing
             return step.Close(await target.Binding.PostProcessAsync(resolve(), target.Envelope, outcome, decision, ct).ConfigureAwait(false));
         }
         // Só o cancelamento do token da chamada sobe; o resto, como o tempo limite de um cliente HTTP, é falha da etapa.
-        catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
+        catch (Exception exception) when (CallCancellation.IsFailure(exception, ct))
         {
             TransactionTelemetry.TagException(exception);
             return BksResult<bool>.Failure(TransactionErrors.Unexpected());

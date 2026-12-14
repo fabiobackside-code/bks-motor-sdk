@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Bks.Engine.Sessions.Results;
@@ -31,6 +32,24 @@ public sealed class PostProcessingDecisionTests(PostgreSqlFixture fixture)
         Assert.Equal([PostProcessingScript.RefusalCode, BksErrorCodes.CriticalPostProcessingFailed], result.Errors.Select(error => error.Code));
         Assert.Equal("C,R", await LogStateAsync(database, id));
         Assert.Equal(BksStatus.Reversed, RecoveryTestKit.Succeeded(await RecoveryTestKit.RecoverAsync(engine, id, Critical)).Status);
+    }
+
+    [Fact]
+    public async Task FailedUndo_OnTheLaterConfirm_GoesToTheTrail_AndRecoveryReadsCompensationFailed()
+    {
+        await using var database = await DatabaseAsync(_kit);
+        using var engine = AutomaticReversalTests.Engine(_kit, database, _script);
+        var pending = await PendingModeTests.PendingAsync(engine, "olá", "d-r05", AutomaticReversalTests.CancelRefused);
+        var id = pending.TransactionSeqLogId!.Value;
+        _script.Behavior = PostBehavior.Refuses;
+
+        var result = await DecisionTestKit.DecideAsync(engine, DecisionTestKit.Confirm, id, "d-r05", AutomaticReversalTests.CancelRefused);
+
+        Assert.Equal(BksErrorCodes.CompensationFailed, result.Errors[^1].Code);
+        Assert.Contains(await RecoveryTestKit.TrailAsync(database, "d-r05"), step => step.StartsWith("8:", StringComparison.Ordinal) && step.EndsWith(":50204", StringComparison.Ordinal));
+        var state = RecoveryTestKit.Succeeded(await RecoveryTestKit.RecoverAsync(engine, id, AutomaticReversalTests.CancelRefused));
+        Assert.Equal(BksStatus.CompensationFailed, state.Status);
+        Assert.DoesNotContain(BksAllowedAction.Reverse, state.AllowedActions);
     }
 
     [Fact]

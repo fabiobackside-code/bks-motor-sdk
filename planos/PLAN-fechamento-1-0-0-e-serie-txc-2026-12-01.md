@@ -63,16 +63,16 @@ T-22 ──► T-23 ──► T-24 ──┐
 | T-05 | Backlog de melhoria: antes da 4b × F5 | ANALYSIS | T-04 | ~10k | CONCLUÍDA |
 | T-06 | Divergências kit × motor (regras 14/16/17, `nqsdk`) | ANALYSIS | T-01 | ~15k | CONCLUÍDA |
 | T-07 | Atualizar as skills no `prj-bks-kit` | DOCS | T-06 | ~20k | CONCLUÍDA |
-| T-08 | `/bks:spec` emenda da 4a | DOCS | T-05, T-07 | ~40k | PENDENTE |
-| T-09 | `/bks:loop` emenda da 4a | IMPL | T-08 | ~150k+ | PENDENTE |
-| T-10 | `/bks:spec` 4b — idempotência, replay, cache | DOCS | T-09 | ~50k | PENDENTE |
-| T-11 | `/bks:loop` 4b | IMPL | T-10 | ~200k+ | PENDENTE |
-| T-12 | `/bks:spec` 4c — recuperação, pendente, decisão, estorno | DOCS | T-11 | ~50k | PENDENTE |
-| T-13 | `/bks:loop` 4c | IMPL | T-12 | ~200k+ | PENDENTE |
-| T-14 | `/bks:spec` + `/bks:loop` 4d — `[10]`, `[50]`, avaliação | IMPL | T-13 | ~150k+ | PENDENTE |
-| T-15 | `/bks:spec` + `/bks:loop` telemetria | IMPL | T-14 | ~100k+ | PENDENTE |
-| T-16 | Revisão independente do código inteiro | ANALYSIS | T-15 | ~60k | PENDENTE |
-| T-17 | Refatoração dos achados e do backlog F5 | REFACTOR | T-16 | ~120k+ | PENDENTE |
+| T-08 | `/bks:spec` emenda da 4a | DOCS | T-05, T-07 | ~40k | CONCLUÍDA |
+| T-09 | `/bks:loop` emenda da 4a | IMPL | T-08 | ~150k+ | CONCLUÍDA |
+| T-10 | `/bks:spec` 4b — idempotência, replay, cache | DOCS | T-09 | ~50k | CONCLUÍDA |
+| T-11 | `/bks:loop` 4b | IMPL | T-10 | ~200k+ | CONCLUÍDA |
+| T-12 | `/bks:spec` 4c — recuperação, pendente, decisão, estorno | DOCS | T-11 | ~50k | CONCLUÍDA |
+| T-13 | `/bks:loop` 4c | IMPL | T-12 | ~200k+ | CONCLUÍDA |
+| T-14 | `/bks:spec` + `/bks:loop` 4d — `[10]`, `[50]`, avaliação | IMPL | T-13 | ~150k+ | CONCLUÍDA |
+| T-15 | `/bks:spec` + `/bks:loop` telemetria | IMPL | T-14 | ~100k+ | CONCLUÍDA |
+| T-16 | Revisão independente do código inteiro | ANALYSIS | T-15 | ~60k | CONCLUÍDA |
+| T-17 | Refatoração dos achados e do backlog F5 | REFACTOR | T-16 | ~120k+ | CONCLUÍDA |
 | T-18 | Publicação: guardas do release, pack, scripts, pipeline | INFRA | T-17 | ~80k | PENDENTE |
 | T-19 | Pacote documental e exportador de trace no sample | DOCS | T-17 | ~80k | PENDENTE |
 | T-20 | Diagrama archify e `outputs/ARCH-bks-motor-sdk.md` | DOCS | T-18, T-19 | ~40k | PENDENTE |
@@ -351,16 +351,16 @@ Texto final em `knowledge/raw/autorais/`, `artigo-txc.md` com status `publicado-
 | T-05 | CONCLUÍDA | 2026-12-01 | backlog aprovado; ADR-059 e ADR-060 |
 | T-06 | CONCLUÍDA | 2026-12-01 | outputs/run/divergencias-kit.md; escopo da T-07 com o autor |
 | T-07 | CONCLUÍDA | 2026-12-01 | kit 1.3.0 (`077b427`), harness `24dafd9`, plugin bks 1.3.0; nqsdk à parte |
-| T-08 | PENDENTE | — | — |
-| T-09 | PENDENTE | — | — |
-| T-10 | PENDENTE | — | — |
-| T-11 | PENDENTE | — | — |
-| T-12 | PENDENTE | — | — |
-| T-13 | PENDENTE | — | — |
-| T-14 | PENDENTE | — | — |
-| T-15 | PENDENTE | — | — |
-| T-16 | PENDENTE | — | — |
-| T-17 | PENDENTE | — | — |
+| T-08 | CONCLUÍDA | 2026-12-02 | emenda da 4a especificada |
+| T-09 | CONCLUÍDA | 2026-12-02 | emenda da 4a entregue |
+| T-10 | CONCLUÍDA | 2026-12-03 | 4b especificada |
+| T-11 | CONCLUÍDA | 2026-12-03 | 4b entregue |
+| T-12 | CONCLUÍDA | 2026-12-07 | 4c-1 e 4c-2 especificadas |
+| T-13 | CONCLUÍDA | 2026-12-07 | 4c-1 em 2026-12-03, 4c-2 em 2026-12-07 |
+| T-14 | CONCLUÍDA | 2026-12-11 | 4d; correção f01428e em 2026-12-13 |
+| T-15 | CONCLUÍDA | 2026-12-14 | telemetria, commit 3406b0b; CONTEXT v29 |
+| T-16 | CONCLUÍDA | 2026-12-14 | outputs/run/revisao-1.0.0.md: 2 bloqueantes, 9 importantes, 16 sugestões |
+| T-17 | CONCLUÍDA | 2026-12-14 | 15 achados e o A13 corrigidos; suíte 1086 |
 | T-18 | PENDENTE | — | — |
 | T-19 | PENDENTE | — | — |
 | T-20 | PENDENTE | — | — |

@@ -7,6 +7,25 @@
 
 ---
 
+## 2026-12-14 · Revisão independente do 1.0.0 e as correções aprovadas
+
+O CONTEXT foi à v29, com a telemetria. A revisão independente rodou dois revisores só de leitura e achou 2
+bloqueantes, 9 importantes e 16 sugestões, em `outputs/run/revisao-1.0.0.md`. O autor aprovou corrigir os
+bloqueantes, os importantes, quatro sugestões de documentação e o `A13`. Decidiu também que cancelar a pendente
+é sucesso no reenvio, o que emendou a regra 16 da decisão. Build sem cache com `0 Aviso(s)` e `0 Erro(s)`; suíte
+com `total: 1086` e `falhou: 0`. Tudo sem commit; o CONTEXT v29 ficou defasado pela emenda e a T-18 é a próxima.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 1.926 | 803.165 | 3.296.177 | 209.211.334 | 213.312.602 | US$ 157,6562 |
+| **TOTAL** | **1.926** | **803.165** | **3.296.177** | **209.211.334** | **213.312.602** | **US$ 157,6562** |
+
+A sessão é a mesma das entradas de 2026-12-10 a 2026-12-14; a tabela é o acumulado dela e substitui as anteriores.
+Os dois revisores somaram 490.398 tokens fora do custo acima. Acumulado do processo: **1.776.623.800 tokens —
+US$ 1.331,0446**.
+
 ## 2026-12-14 · A telemetria concluída: TASKs 160 a 171
 
 O autor aprovou a especificação de feature, a de teste e o índice da telemetria, e o `/bks:loop` rodou as TASKs 160

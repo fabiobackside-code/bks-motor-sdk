@@ -42,6 +42,10 @@ samples/Bks.Engine.Sample.Api/   a API de exemplo, fora do pacote
 ../sql/postgresql/               os scripts do esquema no PostgreSQL, entregues à parte do pacote
 ```
 
+No deploy, a base tem dois papéis: o dono instala os scripts e roda `CALL bks.spx_grant_runtime('papel')`, e a
+string de conexão da aplicação usa o papel de runtime, que só lê as tabelas do motor e grava por ele. O
+`app/sql/README.md` descreve o que a procedure concede.
+
 | Área | Papel |
 |---|---|
 | `Hosting` | o que o consumidor configura: registro do motor, options, troca das portas |
@@ -143,6 +147,9 @@ app.MapPost("/wallet/session", async (HttpRequest request, IBksSessionFactory se
 });
 ```
 
+O `ToString` do cabeçalho não mostra a credencial nem os cabeçalhos extras: a credencial sai como `***`, e
+os cabeçalhos, só pela contagem. O cabeçalho pode ir para log sem levar o segredo.
+
 Num Worker, o serviço monta o próprio cabeçalho, com o usuário dele, e abre uma sessão por unidade de
 trabalho:
 
@@ -240,7 +247,8 @@ public sealed class ReadNoteExecutor : BksTransactionalExecutor<ReadNoteEnvelope
 A ação que sobrescreve chama a `spt` uma vez só. A segunda chamada não chega ao banco e falha a ação com
 `Infrastructure` `50202`. O `ExecuteAsync`, o `ConfirmAsync` e o `CancelAsync` que devolvem sucesso sem
 chamar a `spt` viram `Infrastructure` `50201`; o `ValidateAsync` pode não chamar. A saída da transação é a
-do `Confirm` e, quando ela vem vazia, a do `Execute`.
+do `Confirm` e, quando a `spt` do `Confirm` não devolve payload, a do `Execute`, também para saída de tipo
+valor.
 O contexto da transação, `BksTransactionContext`, é imutável e não traz retorno da `spt`. O NSU (número sequencial único) que o
 log gera no `Execute` volta em `BksResult<T>.TransactionSeqLogId`. O campo de mesmo nome no contexto vem
 nulo na execução e, na decisão sobre uma pendente, traz o NSU do `BksTransactionKey`.
@@ -262,7 +270,7 @@ var cancelled = await session.CancelPendingAsync<NoteOutput>(pending, idempotenc
 | Situação | Resposta |
 |---|---|
 | pendente | confirma, ou cancela com a causa `Business` `60705` |
-| decisão repetida | o desfecho da primeira vez, sem chamar a `spt` |
+| decisão repetida | o desfecho da primeira vez, sem chamar a `spt`; o cancelamento pedido é sucesso também no reenvio, mesmo sem saída |
 | cabeçalho diferente do da execução | `Business` `60700`, com o nome do campo |
 | sem pendente com esse NSU e código, ou cancelar a confirmada, ou confirmar a estornada | `Business` `60701` |
 | confirmar a cancelada | `Business` `60702` |
@@ -448,7 +456,10 @@ A linha do catálogo do código declara três colunas, e cada uma muda a conduç
 | `rule_in_spt` | o motor não chama o `ApplyRuleAsync`, e a `spt` aplica a regra | a regra é do `ApplyRuleAsync` |
 
 O motor avisa a `spt` do modo da regra em toda chamada, pelo `p_context` `{"bks": {"rule_in_spt": …}}`. No
-código com idempotência, a falha antes do commit do `Execute` conclui a chave com o primeiro erro.
+código com idempotência, a falha antes do commit do `Execute` conclui a chave com o primeiro erro. A exceção
+do consumidor nesse trecho, na regra ou na validação, vira `Infrastructure` `50002` e também conclui a chave.
+Só o cancelamento do token da chamada sobe como exceção; o tempo limite de um cliente HTTP dentro do executor
+ou de uma porta é exceção como as outras e vira `50002`.
 
 O `AddBksEngine` registra o adaptador PostgreSQL do catálogo, da chave e do runner. A falha do banco
 chega tipada: procedure inexistente é `Infrastructure` `50103`, tempo limite da `spt` esgotado é `50104`,
@@ -544,7 +555,7 @@ Quando a chamada é cancelada entre o `Execute` e o `Confirm`, a base chama o `C
 que não está cancelado e depois deixa a `OperationCanceledException` seguir. A causa passada ao `Cancel` é o
 `Infrastructure` `50203`, `BksErrorCodes.CallCancelledBeforeConfirm`, e não o `Business` padrão das
 options. A exceção do executor no mesmo intervalo também compensa, com a causa `50002`, que é também a
-resposta.
+resposta. O cancelamento que nasce dentro do executor, sem vir do token da chamada, conta como exceção.
 
 ### A falha depois da confirmação
 
@@ -699,14 +710,16 @@ Seis instrumentos medem o motor:
 | Instrumento | O que mede |
 |---|---|
 | `bks.transaction.duration` | cada operação pública, recusa e cancelamento incluídos, em segundos |
-| `bks.session.open.duration` | a abertura da sessão, em segundos |
+| `bks.session.open.duration` | a abertura da sessão, em segundos, com o canal da identidade resolvida |
 | `db.client.operation.duration` | cada chamada de `spt`, a do `Cancel` inclusive, em segundos |
 | `bks.idempotency.outcomes` | o desfecho de cada consulta da chave |
 | `bks.idempotency.cache.failures` | as falhas do cache de idempotência |
 | `bks.postprocessing.reversals` | os estornos automáticos, com o desfecho do desfazer |
 
 Atributo de métrica é de conjunto fechado: NSU, chave, usuário e dispositivo ficam no span, nunca na
-métrica. Payload, saída, senha, mensagem de erro e mensagem de exceção não entram em span nem em métrica.
+métrica. O código sem registro entra na métrica como `unregistered`. O canal entra como o resolvedor de
+identidade o devolve: o resolvedor do consumidor que repassa o canal do cliente sem conferir faz a métrica
+crescer sem limite, e cabe a ele normalizar o canal a um conjunto fechado. Payload, saída, senha, mensagem de erro e mensagem de exceção não entram em span nem em métrica.
 
 **A chave de idempotência vai crua ao trace.** Quem lê os traces pode reenviar a chave e receber a
 primeira resposta da transação. O acesso ao backend de traces é, por isso, controle de segurança: dê a

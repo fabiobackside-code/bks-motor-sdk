@@ -38,44 +38,33 @@ internal sealed class IdempotencyStep(IIdempotencyStore keys, IdempotencyCachePr
     }
 
     /// <summary>Grava a chave em 4 depois do <c>Execute</c> pendente; a falha vai ao span da chave, sem a mensagem, e não muda o resultado.</summary>
-    public async Task AwaitDecisionAsync(BksTransactionContext context, long transactionId, string? rawData, CancellationToken ct)
-    {
-        using var activity = TransactionTelemetry.StartKeyCheck(context.IdempotencyKey);
-        try
-        {
-            var written = await keys.AwaitDecisionAsync(context, transactionId, rawData, ct).ConfigureAwait(false);
-            if (!written.IsSuccess)
-            {
-                TransactionTelemetry.RecordFailure(activity, written.Errors);
-            }
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            TransactionTelemetry.RecordException(activity, exception);
-        }
-    }
+    public Task AwaitDecisionAsync(BksTransactionContext context, long transactionId, string? rawData, CancellationToken ct) =>
+        WriteAsync(context, token => keys.AwaitDecisionAsync(context, transactionId, rawData, token), ct);
 
-    /// <summary>Conclui a chave em 3 com o erro da falha antes do commit do <c>Execute</c>.</summary>
-    public Task<BksResult<int>> FailAsync(BksTransactionContext context, BksError error, CancellationToken ct) =>
-        keys.FailAsync(context, error, ct);
+    /// <summary>Conclui a chave em 3 com o erro da falha antes do commit do <c>Execute</c>; a falha da escrita vai ao span da chave e não troca o erro.</summary>
+    public Task FailAsync(BksTransactionContext context, BksError error, CancellationToken ct) =>
+        WriteAsync(context, token => keys.FailAsync(context, error, token), ct);
 
     /// <summary>Conclui em 3 a chave sem linha no log, só se ela segue em 1; devolve 0 quando recusa.</summary>
     public Task<BksResult<int>> CloseUnloggedAsync(BksTransactionContext context, BksError error, CancellationToken ct) =>
         keys.CloseUnloggedAsync(context, error, ct);
 
     /// <summary>Grava na trilha o <c>Cancel</c> que falhou, sem mudar a chave; a falha vai ao span da chave, sem a mensagem, e não muda o resultado.</summary>
-    public async Task RecordFailedCancelAsync(BksTransactionContext context, BksError error, CancellationToken ct)
+    public Task RecordFailedCancelAsync(BksTransactionContext context, BksError error, CancellationToken ct) =>
+        WriteAsync(context, token => keys.RecordAttemptAsync(context, BksAction.Cancel, error, token), ct);
+
+    private static async Task WriteAsync(BksTransactionContext context, Func<CancellationToken, Task<BksResult<int>>> write, CancellationToken ct)
     {
         using var activity = TransactionTelemetry.StartKeyCheck(context.IdempotencyKey);
         try
         {
-            var written = await keys.RecordAttemptAsync(context, BksAction.Cancel, error, ct).ConfigureAwait(false);
+            var written = await write(ct).ConfigureAwait(false);
             if (!written.IsSuccess)
             {
                 TransactionTelemetry.RecordFailure(activity, written.Errors);
             }
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (CallCancellation.IsFailure(exception, ct))
         {
             TransactionTelemetry.RecordException(activity, exception);
         }

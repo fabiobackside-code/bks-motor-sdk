@@ -140,17 +140,27 @@ internal sealed class RecordingKeyStore(FlowLog flow) : IIdempotencyStore
         return Task.FromResult(BksResult<int>.Success(1));
     }
 
+    public CancellationToken AwaitToken { get; private set; }
+
     public Task<BksResult<int>> AwaitDecisionAsync(BksTransactionContext context, long transactionId, string? rawData, CancellationToken ct)
     {
         Calls++;
+        AwaitToken = ct;
         flow.Add($"key-await:{context.IdempotencyKey}:{transactionId}");
         return Task.FromResult(BksResult<int>.Success(1));
     }
+
+    public bool FailThrows { get; init; }
 
     public Task<BksResult<int>> FailAsync(BksTransactionContext context, BksError error, CancellationToken ct)
     {
         Calls++;
         flow.Add($"key-fail:{context.IdempotencyKey}:{error.Code}");
+        if (FailThrows)
+        {
+            throw new InvalidOperationException("escrita da chave quebrou");
+        }
+
         return Task.FromResult(BksResult<int>.Success(1));
     }
 

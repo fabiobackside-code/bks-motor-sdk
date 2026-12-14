@@ -23,7 +23,7 @@ public sealed class AutomaticReversalTests(PostgreSqlFixture fixture)
     public const string CancelRefused = "TEST.AUTO.CANCELFAILS";
     private const string WithoutLog = "TEST.AUTO.NOLOG";
     private const string Reversal = "TEST.AUTO.REVERSAL";
-    private const string UndoneMessage = "o pós-processamento crítico falhou e a transação foi desfeita";
+    private const string UndoneMessage = "o pós-processamento crítico falhou";
 
     private readonly EndToEndTestKit _kit = new(fixture);
     private readonly PostProcessingScript _script = new();

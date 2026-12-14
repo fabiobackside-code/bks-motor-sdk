@@ -68,7 +68,7 @@ public abstract class BksTransactionalExecutor<TEnvelope, TValidation, TOut> : B
             await CompensateAsync(envelope, gateway, BksResult<TOut>.Failure(gateway.CancellationCause), ct).ConfigureAwait(false);
             throw;
         }
-        catch (Exception exception) when (exception is not OperationCanceledException && gateway.ShouldCompensate(null))
+        catch (Exception exception) when (CallCancellation.IsFailure(exception, ct) && gateway.ShouldCompensate(null))
         {
             TransactionTelemetry.TagException(exception);
             return await CompensateAsync(envelope, gateway, BksResult<TOut>.Failure(TransactionErrors.Unexpected()), ct).ConfigureAwait(false);
@@ -79,19 +79,12 @@ public abstract class BksTransactionalExecutor<TEnvelope, TValidation, TOut> : B
     internal sealed override async Task<BksResult<TOut>> DecideAsync(
         TEnvelope envelope, TOut executed, BksAction decision, BksError cause, ActionGateway gateway, CancellationToken ct)
     {
-        BksResult<TOut> decided;
-        if (decision == BksAction.Confirm)
-        {
-            var confirm = gateway.Bind<TOut>(BksAction.Confirm, envelope.ToConfirmMessage(executed));
-            decided = await confirm.SettleAsync(ConfirmAsync(envelope, executed, confirm.Call, ct)).ConfigureAwait(false);
-        }
-        else
-        {
-            var cancel = gateway.Bind<TOut>(BksAction.Cancel, envelope.ToCancelMessage(cause));
-            decided = await cancel.SettleAsync(CancelAsync(envelope, cause, cancel.Call, ct)).ConfigureAwait(false);
-        }
-
-        return !decided.IsSuccess || decided.Value is not null ? decided : BksResult<TOut>.Success(executed);
+        var confirms = decision == BksAction.Confirm;
+        var call = gateway.Bind<TOut>(decision, confirms ? envelope.ToConfirmMessage(executed) : envelope.ToCancelMessage(cause));
+        var decided = await call.SettleAsync(confirms
+            ? ConfirmAsync(envelope, executed, call.Call, ct)
+            : CancelAsync(envelope, cause, call.Call, ct)).ConfigureAwait(false);
+        return call.CameEmpty(decided) ? BksResult<TOut>.Success(executed) : decided;
     }
 
     private async Task<BksResult<TValidation>> RuleAsync(
@@ -105,7 +98,7 @@ public abstract class BksTransactionalExecutor<TEnvelope, TValidation, TOut> : B
         var output = executed.Value!;
         var confirm = gateway.Bind<TOut>(BksAction.Confirm, envelope.ToConfirmMessage(output));
         var confirmed = await confirm.SettleAsync(ConfirmAsync(envelope, output, confirm.Call, ct)).ConfigureAwait(false);
-        return !confirmed.IsSuccess || confirmed.Value is not null ? confirmed : executed;
+        return confirm.CameEmpty(confirmed) ? executed : confirmed;
     }
 
     /// <summary>Desfaz a transação pelo <c>Cancel</c>, com a causa no fim da coleção; o gateway escolhe o estado esperado.</summary>

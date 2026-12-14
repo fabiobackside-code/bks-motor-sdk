@@ -3,42 +3,49 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-14, no branch `dev-1.0.0`: a telemetria (T-15) concluída, TASKs 160 a 171, sem commit
+> Última atualização: 2026-12-14, no branch `dev-1.0.0`: revisão independente (T-16) e refatoração (T-17) concluídas, sem commit
 
 ---
 
 ## Em uma frase
 
-**O motor conduz a transação inteira no PostgreSQL, com compensação, reenvio, a execução pendente com
-decisão posterior, a recuperação, o encerramento da chave presa, o estorno, a validação da entrada, o
-pós-processamento com estorno automático e a avaliação.** Agora ele também compõe e emite a própria telemetria.
-Falta o resto do fechamento do 1.0.0, da revisão independente à tag.
+**O motor conduz a transação inteira no PostgreSQL e está completo para o 1.0.0.** Cobre compensação, reenvio,
+a pendente com decisão posterior, a recuperação, a chave presa, o estorno, a validação da entrada, o
+pós-processamento com estorno automático, a avaliação e a própria telemetria. A revisão independente
+do 1.0.0 foi feita e os achados aprovados estão corrigidos. Falta a publicação local, o pacote documental, a
+arquitetura, a avaliação final e a tag.
 
 ---
 
 ## Fase atual
 
-**Fechamento do 1.0.0: a T-15, telemetria, está concluída.** O autor pediu, em 2026-12-13, para concluir o
+**Fechamento do 1.0.0: as T-15, T-16 e T-17 estão concluídas.** O autor pediu, em 2026-12-13, para concluir o
 motor até a tag `v1.0.0` preparada localmente (T-15 a T-22), parando em cada aprovação. O push da tag e a
 publicação no registry ficam para aval posterior.
 
-A especificação de feature (FEAT), a especificação de teste (TEST) e o índice da telemetria foram aprovados em 2026-12-14 e estão concluídos. O `/bks:loop` rodou
-as TASKs 160 a 171 em lote, todas concluídas na primeira tentativa de cada uma. A verificação final, com o
-Docker no ar:
+A T-16 rodou dois revisores separados, só de leitura, e juntou os achados em `outputs/run/revisao-1.0.0.md`:
+2 bloqueantes, 9 importantes e 16 sugestões. O autor aprovou os bloqueantes, os importantes, quatro sugestões
+de documentação e o item `A13` do backlog. A T-17 corrigiu todos, com teste de regressão para cada achado de
+código. A verificação final, com o Docker no ar:
 
 - `dotnet build --no-incremental`: `0 Aviso(s)` · `0 Erro(s)`
-- `dotnet test`: `total: 1062` · `falhou: 0` · `concluído com êxito: 1062` · `ignorados: 0`
+- `dotnet test`: `total: 1086` · `falhou: 0` · `ignorados: 0`
 
-O que entrou: `AddBksEngineTelemetry` e `BksTelemetryOptions`; um span por operação pública; o
-`bks.transaction.read`; o span `CALL {spt}` pela convenção de banco; o desfecho da chave em texto; seis
-instrumentos; o evento e o contador do estorno automático. Entrou também a lista de nomes no ARCHITECTURE,
-com a guarda nova, a décima terceira. A conferência dos 21 critérios está no Resultado da TASK-171.
+O que mudou no comportamento:
+- só o cancelamento do token da chamada sobe como exceção; o resto, o tempo limite de um cliente HTTP
+  incluído, vira `50002`, e antes do commit do `Execute` conclui a chave em 3;
+- a decisão grava na trilha o desfazer que falhou;
+- a saída de tipo valor herda a do `Execute`;
+- o reenvio do cancelamento pedido é sucesso;
+- a métrica da abertura leva o canal resolvido;
+- o `ToString` do cabeçalho esconde a credencial;
+- a procedure nova `bks.spx_grant_runtime` separa o dono do papel de runtime.
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | **v28**, rascunho, de 2026-12-13; **defasado pela telemetria** |
-| FEAT da telemetria | **concluída**, com TEST e TASKs 160 a 171 |
-| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; a tabela ainda marca T-08 a T-15 como pendentes |
+| CONTEXT | **v29**, rascunho, de 2026-12-14; **defasado pela emenda da regra 16 da decisão** |
+| Revisão do 1.0.0 | `outputs/run/revisao-1.0.0.md`, com o resultado da T-17 |
+| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; T-00 a T-17 concluídas |
 | PRD (documento de requisitos do produto) | **v14**, rascunho, de 2026-12-01, sobre o CONTEXT v22 |
 | FEATs das guardas, composição, esquema SQL, 4a, reenvio e cache, 4c-1, 4c-2, 4d e telemetria | **concluídas**: TASKs 001 a 171 |
 | FEATs da publicação e da documentação | a especificar |
@@ -49,15 +56,25 @@ com a guarda nova, a décima terceira. A conferência dos 21 critérios está no
 
 ### Sem commit
 
-Toda a telemetria está no disco, sem commit: código, testes, README, ARCHITECTURE, `VOCABULARIO.md`, FEAT, TEST,
-índice e TASKs 160 a 171. Também o ajuste do vocabulário de 2026-12-13, na regra 43 da FEAT da 4d e no CONTEXT
-v28. O commit e o push esperam o pedido do autor.
+Estão no disco, sem commit:
+- a correção do código `unregistered` na métrica;
+- o CONTEXT v29, com a v28 arquivada e o critério do canonize;
+- a revisão e as correções da T-17, com testes, README, ARCHITECTURE e README do SQL;
+- a emenda da regra 16 da decisão e o plano atualizado.
 
-### Canônico defasado pela telemetria
+O commit e o push esperam o pedido do autor.
 
-O CONTEXT v28 é anterior à `FEAT-telemetria.md`, ao `TEST-telemetria.md`, ao `INDEX-telemetria.md` e às
-TASKs 160 a 171. A § Telemetria do canônico ainda fala em `bks.spt.exec`, `bks.spt.duration`,
-`bks.pending.recover`, `bks.execution.record` e no atributo de modo. Destrava com o `/bks:canonize`.
+### Canônico defasado pela emenda da decisão
+
+O CONTEXT v29 é anterior à emenda da regra 16 da `FEAT-pendente-decisao.md`, que tornou sucesso o reenvio
+do cancelamento pedido. As mudanças de comportamento da T-17 também não estão nele: o cancelamento que não é
+da chamada, a procedure de papéis e o canal resolvido na métrica. Destrava com o `/bks:canonize`.
+
+### Desvio da especificação da transação
+
+A regra 65 da especificação de feature da transação, a 4a, manda propagar toda `OperationCanceledException`.
+Desde a T-17, só propaga a do token da chamada, como a 4d já fazia no pós-processamento. A especificação não
+foi emendada; o desvio está no resultado da T-17.
 
 ### Decisão do autor em aberto
 
@@ -66,9 +83,10 @@ compensação.
 
 ### Desalinhamentos conhecidos
 
-O `CLAUDE.md` aponta para `outputs/ARCH-bks-motor-sdk.md`, que não existe (T-20). A tabela do plano ainda marca
-as T-08 a T-15 como pendentes. O PRD está na v14, sobre o CONTEXT v22. O `VOCABULARIO.md` tem duas linhas
-antigas que a guarda de escrita acusa, com siglas sem definição; não foram tocadas.
+O `CLAUDE.md` aponta para `outputs/ARCH-bks-motor-sdk.md`, que não existe (T-20). O PRD está na v14, sobre o
+CONTEXT v22. O `VOCABULARIO.md` tem duas linhas antigas que a guarda de escrita acusa, com siglas sem
+definição; não foram tocadas. A `bks-dotnet-solutions` acumula cinco aprendizados sem aplicar, o da telemetria
+incluído.
 
 ### Parecer de manutenibilidade: as três aplicações em Atenção
 
@@ -113,21 +131,22 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 ## Próximo passo
 
-1. **Commit** da telemetria e do ajuste do vocabulário, quando o autor pedir.
-2. **`/bks:canonize`**, para levar a telemetria ao CONTEXT.
-3. **T-16 a T-22:** revisão independente, refatoração, publicação local, pacote documental, arquitetura,
-   avaliação final e tag `v1.0.0` preparada, sem push. A T-19 sobe a API de exemplo com
-   `AddBksEngineTelemetry` e um coletor local.
+1. **Commit** da telemetria em diante, quando o autor pedir.
+2. **`/bks:canonize`**, para levar a emenda da decisão e a T-17 ao CONTEXT.
+3. **T-18:** publicação local, com as guardas do release, o `dotnet pack` do 1.0.0, o arquivo dos scripts
+   e a pipeline em dry-run, sem publicar.
+4. **T-19 a T-22:** pacote documental, arquitetura, avaliação final e tag `v1.0.0` preparada, sem push. A T-19
+   pede aprovação de pacote para o exportador de trace na API de exemplo.
 
 ## Decisões desta sessão
 
 | Decisão | Onde ficou |
 |---|---|
-| Especificações de feature e de teste e índice da telemetria aprovados pelo autor | os três arquivos, com Status concluído |
-| O valor `postgresql` fica interno: a guarda que recusa nome de banco na superfície pública fora de `Hosting` barrou a constante | TASK-165, Resultado |
-| O nome do span da operação sai da operação, `bks.transaction.{operação}`, e o span e a duração nascem juntos no `OperationTelemetry` | ARCHITECTURE, seção 9 |
-| O cancelamento da chamada fecha o span da operação em erro e mede `Failure`, sem `error.type` | ARCHITECTURE, seção 9; TASK-167 |
-| A lista de nomes da telemetria vira guarda de arquitetura, a décima terceira | ARCHITECTURE, seções 3 e 9 |
+| Na métrica, o código de transação sem registro entra como `unregistered` | ARCHITECTURE, seção 9 |
+| A T-17 corrige os bloqueantes, os importantes e quatro sugestões de documentação da revisão, mais o `A13`; o `C15` fica como dívida | `outputs/run/revisao-1.0.0.md` |
+| Só o cancelamento do token da chamada sobe como exceção, em todo o motor | ARCHITECTURE, seções 8 e a da compensação; resultado da T-17 |
+| Cancelar a pendente é sucesso também no reenvio sem saída; a cancelada pela compensação segue com `60999` | `FEAT-pendente-decisao.md`, regra 16 |
+| O dono roda `bks.spx_grant_runtime` no deploy, e a aplicação conecta com o papel de runtime | `app/sql/README.md` |
 
 
 ## O que o motor é, em resumo

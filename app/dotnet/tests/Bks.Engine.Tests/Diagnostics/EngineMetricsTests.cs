@@ -48,6 +48,21 @@ public sealed class EngineMetricsTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
+    public async Task TransactionDuration_OfAnUnregisteredCode_MeasuresAFixedValue()
+    {
+        await using var database = await _kit.CreateDatabaseAsync();
+        using var engine = _kit.Engine(database);
+        using var metrics = new MetricCapture();
+
+        var result = await NoteAsync(engine, "olá", "m-unreg", "TEST.ARBITRARY.CODE.4711");
+
+        Assert.False(result.IsSuccess);
+        var measured = Assert.Single(metrics.Of(BksDiagnostics.TransactionDurationName));
+        Assert.Equal(BksDiagnostics.TransactionCodeUnregistered, measured.Tags[BksDiagnostics.TransactionCodeTag]);
+        Assert.Equal("unregistered", BksDiagnostics.TransactionCodeUnregistered);
+    }
+
+    [Fact]
     public async Task TransactionDuration_OfACancelledCall_IsAFailure_AndTheSpanIsAnError()
     {
         await using var database = await AutomaticReversalTests.DatabaseAsync(_kit);

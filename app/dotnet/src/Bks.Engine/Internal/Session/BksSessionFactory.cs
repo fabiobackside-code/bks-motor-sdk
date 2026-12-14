@@ -19,17 +19,18 @@ internal sealed class BksSessionFactory(BksEngineOptions options, IServiceScopeF
     {
         using var activity = SessionTelemetry.StartOpen(header.Channel);
         var started = Stopwatch.GetTimestamp();
-        var result = await OpenCoreAsync(header, ct).ConfigureAwait(false);
-        SessionTelemetry.RecordOpen(activity, header.Channel, result, Stopwatch.GetElapsedTime(started));
-        return result;
+        var opened = await OpenCoreAsync(header, ct).ConfigureAwait(false);
+        SessionTelemetry.RecordOpen(activity, opened.Channel, opened.Session, Stopwatch.GetElapsedTime(started));
+        return opened.Session;
     }
 
-    private async Task<BksResult<IBksSession>> OpenCoreAsync(BksRequestHeader header, CancellationToken ct)
+    // A métrica leva o canal da identidade resolvida; antes dela, vazio, porque o cabeçalho vem do chamador.
+    private async Task<Opened> OpenCoreAsync(BksRequestHeader header, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(header.DeviceId))
         {
-            return Fail(SessionErrors.InvalidHeader());
+            return new Opened(Fail(SessionErrors.InvalidHeader()), null);
         }
 
         var opening = new SessionOpening(header, scopes.CreateAsyncScope());
@@ -37,10 +38,10 @@ internal sealed class BksSessionFactory(BksEngineOptions options, IServiceScopeF
         if (error is not null)
         {
             await opening.Scope.DisposeAsync().ConfigureAwait(false);
-            return Fail(error);
+            return new Opened(Fail(error), opening.Identity?.Channel);
         }
 
-        return BksResult<IBksSession>.Success(new BksSession(opening));
+        return new Opened(BksResult<IBksSession>.Success(new BksSession(opening)), opening.Identity!.Channel);
     }
 
     private async Task<BksError?> RunGuardedAsync(SessionOpening opening, CancellationToken ct)
@@ -119,4 +120,6 @@ internal sealed class BksSessionFactory(BksEngineOptions options, IServiceScopeF
 
     private BksResult<IBksSession> Fail(BksError error) =>
         BksResult<IBksSession>.Failure([error, SessionErrors.Reportable(options)]);
+
+    private sealed record Opened(BksResult<IBksSession> Session, string? Channel);
 }

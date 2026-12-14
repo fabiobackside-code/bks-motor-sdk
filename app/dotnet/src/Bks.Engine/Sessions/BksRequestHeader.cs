@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text;
 
 namespace Bks.Engine.Sessions;
 
@@ -39,4 +40,12 @@ public readonly record struct BksRequestHeader
 
     /// <summary>Cabeçalhos extras para um resolver de identidade do consumidor.</summary>
     public IReadOnlyDictionary<string, string>? Headers { get; init; }
+
+    // A credencial e os cabeçalhos extras não saem no ToString: o cabeçalho costuma ir para log.
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append($"DeviceId = {DeviceId}, Channel = {Channel}, UserId = {UserId}, ApproverId = {ApproverId}, ");
+        builder.Append($"Credential = {(Credential is null ? string.Empty : "***")}, Headers = {Headers?.Count ?? 0}");
+        return true;
+    }
 }

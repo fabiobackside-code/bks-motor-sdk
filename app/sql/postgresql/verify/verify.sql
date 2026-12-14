@@ -21,7 +21,8 @@ BEGIN
             ('bks.spx_idempotency', 'routine'),
             ('bks.spx_log_transaction', 'routine'),
             ('bks.spx_recover_transaction', 'routine'),
-            ('bks.spx_reverse_transaction', 'routine')
+            ('bks.spx_reverse_transaction', 'routine'),
+            ('bks.spx_grant_runtime', 'routine')
         ) AS expected (name, kind)
     LOOP
         IF v_kind = 'routine' THEN

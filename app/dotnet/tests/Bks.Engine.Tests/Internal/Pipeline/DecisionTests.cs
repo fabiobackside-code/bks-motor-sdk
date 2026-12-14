@@ -211,6 +211,27 @@ public sealed class DecisionTests(PostgreSqlFixture fixture)
         Assert.Contains(withoutOutput.Errors, error => error.Code == 60999);
     }
 
+    [Fact]
+    public async Task ReplayOfTheCancelDecision_WithoutAnyOutput_IsTheSameSuccess()
+    {
+        await using var database = await _kit.CreateDatabaseAsync();
+        using var engine = _kit.Engine(database);
+        var pending = await PendingAsync(engine, "olá", "p-r10");
+        var id = Assert.IsType<long>(pending.TransactionSeqLogId);
+        var first = await DecideAsync(engine, Cancel, id, "p-r10");
+        Assert.True(first.IsSuccess, Errors(first));
+        await SqlTestKit.ExecuteAsync(database, $"""
+            UPDATE bks.business_log SET info_execute = info_execute - 'output', info_cancel = info_cancel - 'output'
+             WHERE transaction_id = {id}
+            """);
+
+        var replay = await DecideAsync(engine, Cancel, id, "p-r10");
+
+        Assert.True(replay.IsSuccess, Errors(replay));
+        Assert.Null(replay.Value);
+        Assert.Equal(id, replay.TransactionSeqLogId);
+    }
+
     [Theory]
     [InlineData("cancelled", Confirm, BksErrorCodes.ConfirmOfCancelledTransaction)]
     [InlineData("confirmed", Cancel, BksErrorCodes.NoPendingTransaction)]

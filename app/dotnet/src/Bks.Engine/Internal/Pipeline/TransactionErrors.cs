@@ -52,7 +52,7 @@ internal static class TransactionErrors
         new(BksErrorType.Contract, BksErrorOrigin.Engine, BksErrorCodes.PendingDecisionNotAllowed, "A pendente só é decidida pelo pós-processamento crítico, com o executor em sucesso, e uma vez.");
 
     public static BksError CriticalPostProcessingFailed() =>
-        new(BksErrorType.Infrastructure, BksErrorOrigin.Engine, BksErrorCodes.CriticalPostProcessingFailed, "o pós-processamento crítico falhou e a transação foi desfeita");
+        new(BksErrorType.Infrastructure, BksErrorOrigin.Engine, BksErrorCodes.CriticalPostProcessingFailed, "o pós-processamento crítico falhou");
 
     public static BksError CompensationFailed() =>
         new(BksErrorType.Infrastructure, BksErrorOrigin.Engine, BksErrorCodes.CompensationFailed, "A compensação falhou.");

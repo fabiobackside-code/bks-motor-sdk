@@ -27,6 +27,9 @@ internal sealed class ActionGateway(
     /// <summary>O id que o <c>Execute</c> devolveu; nulo enquanto a <c>spt</c> do <c>Execute</c> não respondeu com sucesso.</summary>
     public long? ExecutedTransactionId { get; private set; }
 
+    /// <summary>Verdadeiro quando a <c>spt</c> do <c>Execute</c> foi chamada e não respondeu: o desfecho fica em aberto.</summary>
+    public bool ExecuteUnanswered { get; private set; }
+
     /// <summary>A saída que a <c>spt</c> do <c>Execute</c> devolveu, como texto JSON; nula sem saída.</summary>
     public string? ExecutedOutput { get; private set; }
 
@@ -91,7 +94,7 @@ internal sealed class ActionGateway(
             var call = Bind<TOut>(BksAction.Cancel, message);
             cancelled = await call.SettleAsync(executor.CancelThroughAsync(envelope, cause, call.Call, live)).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (CallCancellation.IsFailure(exception, live))
         {
             cancelled = BksResult<TOut>.Failure(TransactionErrors.CompensationFailed());
         }
@@ -143,10 +146,13 @@ internal sealed class ActionGateway(
 
             using var activity = TransactionTelemetry.StartSpt(row.SptName, action);
             var started = Stopwatch.GetTimestamp();
+            ExecuteUnanswered |= action == BksAction.Execute;
             var ran = await runner.RunAsync(CallOf(action, shape.Value!, message), ct).ConfigureAwait(false);
+            ExecuteUnanswered &= action != BksAction.Execute;
             var replied = ran.IsSuccess ? await TranslateReplyAsync<T>(action, ran.Value!, ct).ConfigureAwait(false) : BksResult<T>.Failure(ran.Errors);
             TransactionTelemetry.CloseSpt(activity, row.SptName, action, replied.IsSuccess ? null : replied.Errors[0].Type, started);
             reply.Value = replied;
+            reply.Empty = replied.IsSuccess && string.IsNullOrWhiteSpace(ran.Value!.PayloadOut);
             return replied;
         }, reply);
     }

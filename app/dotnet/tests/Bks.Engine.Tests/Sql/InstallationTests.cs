@@ -21,6 +21,7 @@ public sealed class InstallationTests(PostgreSqlFixture fixture)
         { "bks.spx_log_transaction", "procedure" },
         { "bks.spx_recover_transaction", "procedure" },
         { "bks.spx_reverse_transaction", "procedure" },
+        { "bks.spx_grant_runtime", "procedure" },
     };
 
     private readonly SqlTestKit _kit = new(fixture);

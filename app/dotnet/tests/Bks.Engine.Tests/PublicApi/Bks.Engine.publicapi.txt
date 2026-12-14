@@ -53,6 +53,7 @@ F:Bks.Engine.Diagnostics.BksDiagnostics.TransactionActionTag
 F:Bks.Engine.Diagnostics.BksDiagnostics.TransactionCancelSpanName
 F:Bks.Engine.Diagnostics.BksDiagnostics.TransactionCloseSpanName
 F:Bks.Engine.Diagnostics.BksDiagnostics.TransactionCodeTag
+F:Bks.Engine.Diagnostics.BksDiagnostics.TransactionCodeUnregistered
 F:Bks.Engine.Diagnostics.BksDiagnostics.TransactionConfirmSpanName
 F:Bks.Engine.Diagnostics.BksDiagnostics.TransactionDurationName
 F:Bks.Engine.Diagnostics.BksDiagnostics.TransactionEvaluateSpanName
