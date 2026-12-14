@@ -3,64 +3,72 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-13, no branch `dev-1.0.0`: corrigido o defeito do crítico que não desfazia; próximo, o `/bks:canonize`
+> Última atualização: 2026-12-14, no branch `dev-1.0.0`: a telemetria (T-15) concluída, TASKs 160 a 171, sem commit
 
 ---
 
 ## Em uma frase
 
 **O motor conduz a transação inteira no PostgreSQL, com compensação, reenvio, a execução pendente com
-decisão posterior, a recuperação, o encerramento da chave presa e o estorno como operação do motor.** Com a 4d,
-concluída em 2026-12-11, ganhou a validação da entrada, o pós-processamento crítico e não crítico com o estorno
-automático, a avaliação sem gravar e a falha depois da confirmação que não muda mais o resultado.
+decisão posterior, a recuperação, o encerramento da chave presa, o estorno, a validação da entrada, o
+pós-processamento com estorno automático e a avaliação.** Agora ele também compõe e emite a própria telemetria.
+Falta o resto do fechamento do 1.0.0, da revisão independente à tag.
 
 ---
 
 ## Fase atual
 
-**4d concluída em 2026-12-11, no commit `319b5ea`, enviado ao `origin/master`.** O trabalho segue no branch
-`dev-1.0.0`, aberto a partir desse commit e enviado ao `origin/dev-1.0.0`. A 4d trouxe a validação da entrada, o
-pós-processamento crítico e não crítico com o estorno automático, a decisão da pendente pelo pós, a avaliação sem
-gravar e a falha depois da confirmação que não muda mais o resultado (`ADR-063` e `ADR-064`). Em 2026-12-13, no `dev-1.0.0`, o cancelamento que o pós lança sem
-vir do token da chamada passou a ser falha da etapa, `50002`, e o crítico desfaz a transação: build com
-`0 Aviso(s) · 0 Erro(s)`; suíte em `total: 988 · falhou: 0 · concluído com êxito: 988 · ignorados: 0`. Validação
-final da 4d, na TASK-159: build sem cache com `0 Aviso(s) · 0 Erro(s)`; suíte em
-`total: 986 · falhou: 0 · concluído com êxito: 986 · ignorados: 0`; os 31 critérios implementados; o `.http`
-inteiro rodado contra uma base nova do exemplo. O histórico de cada TASK está no `JOURNAL.md` e no
-`sessions/2026-12-11-loop.md`.
+**Fechamento do 1.0.0: a T-15, telemetria, está concluída.** O autor pediu, em 2026-12-13, para concluir o
+motor até a tag `v1.0.0` preparada localmente (T-15 a T-22), parando em cada aprovação. O push da tag e a
+publicação no registry ficam para aval posterior.
 
-| Peça da 4d | Estado |
-|---|---|
-| `specs/features/FEAT-validacao-posprocessamento-avaliacao.md` | **concluída** em 2026-12-11, 53 regras e 31 critérios implementados |
-| `specs/tests/TEST-validacao-posprocessamento-avaliacao.md` | **concluído** em 2026-12-11, 31 cenários e as bordas `B1` a `B7` |
-| `specs/tasks/INDEX-validacao-posprocessamento-avaliacao.md` | **concluído**: TASKs 144 a 159 |
+A especificação de feature (FEAT), a especificação de teste (TEST) e o índice da telemetria foram aprovados em 2026-12-14 e estão concluídos. O `/bks:loop` rodou
+as TASKs 160 a 171 em lote, todas concluídas na primeira tentativa de cada uma. A verificação final, com o
+Docker no ar:
 
-Dois achados da leitura do código entraram na FEAT: a falha devolvida pelo `ConfirmAsync` depois de a `spt`
-confirmar levava a um `Cancel` sobre a confirmada, e a exceção nesse ponto escapava (regras 39 a 41); e a
-`bks.spx_idempotency` recusava gravar na chave concluída, o que derrubaria o estorno automático (regra 25). Os dois foram corrigidos na 4d.
+- `dotnet build --no-incremental`: `0 Aviso(s)` · `0 Erro(s)`
+- `dotnet test`: `total: 1062` · `falhou: 0` · `concluído com êxito: 1062` · `ignorados: 0`
+
+O que entrou: `AddBksEngineTelemetry` e `BksTelemetryOptions`; um span por operação pública; o
+`bks.transaction.read`; o span `CALL {spt}` pela convenção de banco; o desfecho da chave em texto; seis
+instrumentos; o evento e o contador do estorno automático. Entrou também a lista de nomes no ARCHITECTURE,
+com a guarda nova, a décima terceira. A conferência dos 21 critérios está no Resultado da TASK-171.
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | **v27**, rascunho, de 2026-12-08; defasado pela 4d (ver o que trava) |
-| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; a tabela ainda marca T-08 a T-14 como pendentes |
+| CONTEXT | **v28**, rascunho, de 2026-12-13; **defasado pela telemetria** |
+| FEAT da telemetria | **concluída**, com TEST e TASKs 160 a 171 |
+| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; a tabela ainda marca T-08 a T-15 como pendentes |
 | PRD (documento de requisitos do produto) | **v14**, rascunho, de 2026-12-01, sobre o CONTEXT v22 |
-| FEATs das guardas, composição, esquema SQL, 4a, reenvio e cache, 4c-1, 4c-2 e 4d | **concluídas**: TASKs 001 a 159 |
-| FEATs da telemetria, publicação e documentação | a especificar |
+| FEATs das guardas, composição, esquema SQL, 4a, reenvio e cache, 4c-1, 4c-2, 4d e telemetria | **concluídas**: TASKs 001 a 171 |
+| FEATs da publicação e da documentação | a especificar |
 
 ---
 
 ## O que trava
 
-### Canônico defasado pela 4d
+### Sem commit
 
-O `docs/canonical/CONTEXT.md` (v27) é anterior à FEAT, ao TEST, às TASKs 144 a 159 e aos `ADR-063` e
-`ADR-064`. Ele ainda traz o estorno automático como `[!uncertain]` e a tabela de modos sem validação e sem
-pós-processamento no estorno. Destrava com o `/bks:canonize`, que é o próximo passo agora que a 4d está concluída.
+Toda a telemetria está no disco, sem commit: código, testes, README, ARCHITECTURE, `VOCABULARIO.md`, FEAT, TEST,
+índice e TASKs 160 a 171. Também o ajuste do vocabulário de 2026-12-13, na regra 43 da FEAT da 4d e no CONTEXT
+v28. O commit e o push esperam o pedido do autor.
+
+### Canônico defasado pela telemetria
+
+O CONTEXT v28 é anterior à `FEAT-telemetria.md`, ao `TEST-telemetria.md`, ao `INDEX-telemetria.md` e às
+TASKs 160 a 171. A § Telemetria do canônico ainda fala em `bks.spt.exec`, `bks.spt.duration`,
+`bks.pending.recover`, `bks.execution.record` e no atributo de modo. Destrava com o `/bks:canonize`.
+
+### Decisão do autor em aberto
+
+Medir ou não o caminho do desfazer, doze métodos entre a sessão e o runner, fora do teto de sete saltos, como a
+compensação.
 
 ### Desalinhamentos conhecidos
 
-O `CLAUDE.md` aponta para `outputs/ARCH-bks-motor-sdk.md`, que não existe (T-20), e a tabela do plano ainda
-marca as T-08 a T-13 como pendentes. O PRD está na v14, sobre o CONTEXT v22.
+O `CLAUDE.md` aponta para `outputs/ARCH-bks-motor-sdk.md`, que não existe (T-20). A tabela do plano ainda marca
+as T-08 a T-15 como pendentes. O PRD está na v14, sobre o CONTEXT v22. O `VOCABULARIO.md` tem duas linhas
+antigas que a guarda de escrita acusa, com siglas sem definição; não foram tocadas.
 
 ### Parecer de manutenibilidade: as três aplicações em Atenção
 
@@ -105,24 +113,22 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 ## Próximo passo
 
-1. **Commit da correção do crítico** no `dev-1.0.0`, quando o autor pedir.
-2. **`/bks:canonize`** — o CONTEXT v27 é anterior à 4d; levar o estorno automático, as etapas, a avaliação e os
-   códigos `40014` e `50205` ao `VOCABULARIO.md`.
-3. **Decisão do autor:** medir ou não o caminho do desfazer, hoje com doze métodos e fora do teto de sete, como a
-   compensação.
-4. **T-15:** telemetria; depois T-16 a T-22 (revisão, refatoração, publicação, documentação e tag 1.0.0).
+1. **Commit** da telemetria e do ajuste do vocabulário, quando o autor pedir.
+2. **`/bks:canonize`**, para levar a telemetria ao CONTEXT.
+3. **T-16 a T-22:** revisão independente, refatoração, publicação local, pacote documental, arquitetura,
+   avaliação final e tag `v1.0.0` preparada, sem push. A T-19 sobe a API de exemplo com
+   `AddBksEngineTelemetry` e um coletor local.
 
 ## Decisões desta sessão
 
 | Decisão | Onde ficou |
 |---|---|
-| O estorno automático passa pelo `Cancel` da própria `spt`, que aceita a confirmada com o estado esperado `Confirmed`; o modelo de `spt` ganha os dois ramos | `ADR-063`, itens 1 e 2 |
-| A chave concluída com sucesso passa a erro só nesse caminho, a pedido explícito, e o registro nomeia a origem com `50205`; quem revisa a criticidade é o consumidor | `ADR-063`, itens 3 a 5 |
-| O pós-processamento crítico decide a pendente; o não crítico roda em escopo próprio; o crítico que falha no pendente cancela; o estorno roda as duas etapas; a avaliação devolve só o veredito | `ADR-064` |
-| A option `ExecutionTimeout` sai dentro da 4d; saiu do código, dos testes, da lista aprovada e do README | TASK-144, concluída |
-| O pagamento com recibo do exemplo ganha a mesma validação do valor do pagamento, a pedido da revisão de segurança automática | TASK-157 |
-| O trabalho a caminho da 1.0.0 segue no branch `dev-1.0.0` | git, `origin/dev-1.0.0` |
-| O cancelamento que nasce dentro do pós é falha da etapa; só o do token da chamada sobe como exceção | `ARCHITECTURE.md`, o estorno automático |
+| Especificações de feature e de teste e índice da telemetria aprovados pelo autor | os três arquivos, com Status concluído |
+| O valor `postgresql` fica interno: a guarda que recusa nome de banco na superfície pública fora de `Hosting` barrou a constante | TASK-165, Resultado |
+| O nome do span da operação sai da operação, `bks.transaction.{operação}`, e o span e a duração nascem juntos no `OperationTelemetry` | ARCHITECTURE, seção 9 |
+| O cancelamento da chamada fecha o span da operação em erro e mede `Failure`, sem `error.type` | ARCHITECTURE, seção 9; TASK-167 |
+| A lista de nomes da telemetria vira guarda de arquitetura, a décima terceira | ARCHITECTURE, seções 3 e 9 |
+
 
 ## O que o motor é, em resumo
 
@@ -145,7 +151,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | Registro | `bks.business_log`, fonte de verdade do desfecho, mais a chave e a trilha; sem journal [ADR-016, ADR-049] |
 | Compensação | disparada pela base do executor; como compensar é da `spt` e do executor [ADR-039] |
 | Erro | dois eixos, coleção, reportável em toda saída pública [ADR-009, ADR-023] |
-| Telemetria | Semantic Conventions, `bks.tenant.id` no recurso, composta pelo motor a pedido do cliente [ADR-020, ADR-039] |
+| Telemetria | Semantic Conventions, `bks.tenant.id` no recurso, composta pelo motor por `AddBksEngineTelemetry`; um span por operação e seis instrumentos [ADR-020, ADR-039] |
 
 ---
 
@@ -224,7 +230,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 
 | O que | Onde |
 |---|---|
-| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v27, rascunho**; critério em `docs/prompts/prompt-canonize-2026-12-08.md` |
+| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v28, rascunho**, defasado pela telemetria; critério em `docs/prompts/prompt-canonize-2026-12-13.md` |
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md` |
 | PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v14, rascunho**, sobre o CONTEXT v22 |
 | Versões anteriores | `docs/history/` — CONTEXT v1 a v21, PRD v1 e v3 a v12, FEATs de guardas v1 |
@@ -232,7 +238,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | Documentos normativos | `docs/canonical/PACOTES.md` (sem o cache distribuído; DI, `Npgsql` e `Testcontainers.PostgreSql` com versão) e `docs/canonical/VOCABULARIO.md` (34 tipos, 28 `entregue`) |
 | Código | `app/dotnet/` — solution, API de exemplo em `samples/Bks.Engine.Sample.Api/`, `Bks.Engine` com a composição em `Hosting/` e `Diagnostics/`, o resultado em `Sessions/Results/`, a sessão em `Sessions/`, as portas em `Extensibility/`, a abertura em `Internal/Session/`, as portas internas em `Internal/Ports/` e a política do PostgreSQL em `Internal/Database/PostgreSql/`, e `Internal/` no layout do 3.0.0; `Bks.Engine.Tests` com o leitor de documentos, as guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, baseline de pacotes, orçamento de comentário e vocabulário |
 | Scripts SQL | `app/sql/postgresql/` — `tables/`, `functions/`, `procedures/`, `version/`, `verify/`, `templates/`, `samples/` e `migrations/` vazia; o roteiro em `app/sql/README.md` |
-| Tasks | `specs/tasks/TASK-001` a `TASK-159`; concluídas até a 150, pendentes da 151 à 159, no `INDEX-validacao-posprocessamento-avaliacao.md`; índices da 4a em `INDEX-transacao-executor.md` e `INDEX-correcoes-4a.md`, do reenvio e cache em `INDEX-idempotencia-replay-cache.md`, da 4c-1 em `INDEX-pendente-decisao.md` e da 4c-2 em `INDEX-recuperacao-estorno.md` |
+| Tasks | `specs/tasks/TASK-001` a `TASK-171`, todas concluídas; a telemetria no `INDEX-telemetria.md`, a 4d no `INDEX-validacao-posprocessamento-avaliacao.md`; índices da 4a em `INDEX-transacao-executor.md` e `INDEX-correcoes-4a.md`, do reenvio e cache em `INDEX-idempotencia-replay-cache.md`, da 4c-1 em `INDEX-pendente-decisao.md` e da 4c-2 em `INDEX-recuperacao-estorno.md` |
 | Decisões | `decisions/ADR-001.md` a `ADR-064.md` |
 | Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
 | Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-12-02.md` |

@@ -22,7 +22,13 @@ internal sealed class IdempotencyStep(IIdempotencyStore keys, IdempotencyCachePr
     {
         using var step = PipelineStep.Open(BksDiagnostics.Step20SpanName, context.TransactionCode);
         using var activity = TransactionTelemetry.StartKeyCheck(context.IdempotencyKey);
-        var answer = await DecideAsync<TOut>(context, activity, ct).ConfigureAwait(false);
+        var (answer, outcome) = await DecideAsync<TOut>(context, activity, ct).ConfigureAwait(false);
+        if (outcome is not null)
+        {
+            activity?.SetTag(BksDiagnostics.IdempotencyOutcomeTag, outcome);
+            EngineMetrics.CountKey(outcome);
+        }
+
         if (answer is { IsSuccess: false })
         {
             TransactionTelemetry.MarkFailure(activity);
@@ -75,36 +81,35 @@ internal sealed class IdempotencyStep(IIdempotencyStore keys, IdempotencyCachePr
         }
     }
 
-    private async Task<BksResult<TOut>?> DecideAsync<TOut>(BksTransactionContext context, Activity? activity, CancellationToken ct)
+    private async Task<Claim<TOut>> DecideAsync<TOut>(BksTransactionContext context, Activity? activity, CancellationToken ct)
     {
         if (cache is not null)
         {
             var cached = await cache.FindAsync(context, activity, ct).ConfigureAwait(false);
             if (!cached.IsSuccess)
             {
-                return BksResult<TOut>.Failure(cached.Errors);
+                return new(BksResult<TOut>.Failure(cached.Errors), null);
             }
 
             if (cached.Value is { } entry)
             {
                 activity?.SetTag(BksDiagnostics.IdempotencyReplayTag, true);
-                return KeyReplay.Of<TOut>(entry);
+                return new(KeyReplay.Of<TOut>(entry), BksDiagnostics.IdempotencyOutcomeReplayed);
             }
         }
 
         return await ReadKeyAsync<TOut>(context, activity, ct).ConfigureAwait(false);
     }
 
-    private async Task<BksResult<TOut>?> ReadKeyAsync<TOut>(BksTransactionContext context, Activity? activity, CancellationToken ct)
+    private async Task<Claim<TOut>> ReadKeyAsync<TOut>(BksTransactionContext context, Activity? activity, CancellationToken ct)
     {
         var read = await keys.ReadAsync(context, ct).ConfigureAwait(false);
         if (!read.IsSuccess)
         {
-            return BksResult<TOut>.Failure(read.Errors);
+            return new(BksResult<TOut>.Failure(read.Errors), null);
         }
 
         var found = read.Value!;
-        activity?.SetTag(BksDiagnostics.IdempotencyOutcomeTag, found.Outcome);
         if (found.Outcome == Absent)
         {
             return await RequestAsync<TOut>(context, ct).ConfigureAwait(false);
@@ -112,16 +117,16 @@ internal sealed class IdempotencyStep(IIdempotencyStore keys, IdempotencyCachePr
 
         if (!string.Equals(found.TransactionCode, context.TransactionCode, StringComparison.Ordinal))
         {
-            return BksResult<TOut>.Failure(TransactionErrors.KeyAlreadyUsed(context.TransactionCode));
+            return new(BksResult<TOut>.Failure(TransactionErrors.KeyAlreadyUsed(context.TransactionCode)), BksDiagnostics.IdempotencyOutcomeKeyConflict);
         }
 
         if (found.Outcome is Succeeded or Failed or Awaiting)
         {
             activity?.SetTag(BksDiagnostics.IdempotencyReplayTag, true);
-            return KeyReplay.Of<TOut>(found);
+            return new(KeyReplay.Of<TOut>(found), BksDiagnostics.IdempotencyOutcomeReplayed);
         }
 
-        return BksResult<TOut>.Failure(TransactionErrors.ExecutionInProgress(context.TransactionCode));
+        return new(BksResult<TOut>.Failure(TransactionErrors.ExecutionInProgress(context.TransactionCode)), BksDiagnostics.IdempotencyOutcomeInProgress);
     }
 
     private static BksResult<TOut>? Proceed<TOut>(PipelineStep step)
@@ -130,14 +135,19 @@ internal sealed class IdempotencyStep(IIdempotencyStore keys, IdempotencyCachePr
         return null;
     }
 
-    private async Task<BksResult<TOut>?> RequestAsync<TOut>(BksTransactionContext context, CancellationToken ct)
+    private async Task<Claim<TOut>> RequestAsync<TOut>(BksTransactionContext context, CancellationToken ct)
     {
         var rows = await keys.RequestAsync(context, ct).ConfigureAwait(false);
         if (!rows.IsSuccess)
         {
-            return BksResult<TOut>.Failure(rows.Errors);
+            return new(BksResult<TOut>.Failure(rows.Errors), null);
         }
 
-        return rows.Value == 0 ? BksResult<TOut>.Failure(TransactionErrors.KeyAlreadyUsed(context.TransactionCode)) : null;
+        return rows.Value == 0
+            ? new(BksResult<TOut>.Failure(TransactionErrors.KeyAlreadyUsed(context.TransactionCode)), BksDiagnostics.IdempotencyOutcomeKeyConflict)
+            : new(null, BksDiagnostics.IdempotencyOutcomeRegistered);
     }
+
+    /// <summary>A resposta que encerra a chamada, nula quando ela segue, e o desfecho da chave, nulo quando a consulta falhou.</summary>
+    private sealed record Claim<TOut>(BksResult<TOut>? Answer, string? Outcome);
 }

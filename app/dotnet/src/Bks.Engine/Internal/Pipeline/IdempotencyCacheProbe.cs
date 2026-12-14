@@ -44,6 +44,7 @@ internal sealed class IdempotencyCacheProbe(IBksIdempotencyCache cache, bool cri
     private BksResult<BksIdempotencyEntry?> Failed(Activity? activity, string tag, object? value)
     {
         activity?.SetTag(BksDiagnostics.IdempotencyCacheOutcomeTag, BksDiagnostics.IdempotencyCacheFailed);
+        EngineMetrics.CountCacheFailure();
         activity?.AddEvent(new ActivityEvent(BksDiagnostics.ErrorEventName, tags: new ActivityTagsCollection { [tag] = value }));
         return critical
             ? BksResult<BksIdempotencyEntry?>.Failure(TransactionErrors.CriticalCacheFailed())

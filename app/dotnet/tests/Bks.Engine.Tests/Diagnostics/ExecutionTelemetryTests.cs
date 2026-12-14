@@ -24,8 +24,7 @@ public sealed class ExecutionTelemetryTests
     private const string Step20Span = "step.20";
     private const string KeySpan = "bks.idempotency.check";
     private const string Step40Span = "step.40";
-    private const string SptSpan = "bks.spt.exec";
-    private const string ProcedureTag = "bks.procedure";
+    private const string SptSpan = "CALL bks_sample.spt_sample_note";
     private const string ActionTag = "bks.transaction.action";
     private const string Sentinel = "sentinela-123";
 
@@ -101,7 +100,7 @@ public sealed class ExecutionTelemetryTests
         var calls = spans.Stopped.Where(activity => activity.OperationName == SptSpan).ToList();
         Assert.All(calls, call =>
         {
-            Assert.Equal("bks_sample.spt_sample_note", call.GetTagItem(ProcedureTag));
+            Assert.Equal("bks_sample.spt_sample_note", call.GetTagItem(BksDiagnostics.DbStoredProcedureNameTag));
             Assert.NotNull(call.GetTagItem(ActionTag));
         });
         Assert.Equal(3, calls.Select(call => call.GetTagItem(ActionTag)).Distinct().Count());

@@ -637,29 +637,84 @@ com `40013`, porque o estorno só roda pelo `ReverseAsync`.
 
 ## Telemetria
 
-A fonte e o medidor do motor se chamam `Bks.Engine`, os dois em `BksDiagnostics`. O motor não cria
-provider: o host liga a fonte e o medidor no provider dele. Com o provider ligado, a abertura da sessão
-emite o span `bks.session.open`, o filho `bks.session.secret` e o histograma
-`bks.session.open.duration`, com o desfecho `Success` ou `Failure`. Cada nome é uma constante de
-`BksDiagnostics`. Usuário, dispositivo, aprovador, credencial e segredo não entram em span nem em
-métrica.
+### Compor a telemetria pelo motor
 
-O trace de uma transação começa em `bks.transaction.execute`. Abaixo dele vêm `bks.catalog.resolve`, a
-leitura do catálogo, e `step.40`, o executor, com um `bks.spt.exec` por chamada de `spt`, a do `Cancel`
-inclusive. Cada `bks.spt.exec` traz a `spt` em `bks.procedure` e a action em `bks.transaction.action`. No
-código com idempotência, o trace ganha `step.20` e, dentro dele, `bks.idempotency.check`, com a chave e o
-desfecho que a consulta achou; no código sem idempotência, os dois não aparecem. O mesmo span marca
-`bks.idempotency.replay` quando a resposta é de uma chamada anterior, venha do cache ou do banco. Com
-cache registrado, ele marca também `bks.idempotency.cache.outcome`, com `hit`, `miss` ou `failed`. A
-falha do cache vira um evento `bks.error` com o código do erro ou o tipo da exceção, sem a mensagem, que
-pode trazer endereço e credencial do cliente de cache. O código com validação da
-entrada ganha `step.10`, antes da chave, e o código com pós-processamento ganha `step.50`, depois do
-`step.40`; o `step.50` do não crítico pode terminar depois da resposta, e a falha dele fica só ali. O span que
-falha termina em erro. Payload, saída e senha não entram em span.
+O cliente liga o OpenTelemetry com uma chamada, encadeada depois do `AddBksEngine`:
+
+```csharp
+builder.Services
+    .AddBksEngine(options)
+    .AddBksEngineTelemetry(telemetry =>
+    {
+        telemetry.ServiceName = "orders-api";
+        telemetry.Tracing = tracing => tracing.AddAspNetCoreInstrumentation();
+        telemetry.Metrics = metrics => metrics.AddAspNetCoreInstrumentation();
+    });
+```
+
+A chamada cria um provider de traces, um de métricas e um de log, com a fonte e o medidor do motor e o que o
+cliente acrescentou, e exporta pelo protocolo do OpenTelemetry (OTLP). O recurso leva `service.name` e
+`bks.tenant.id`, o tenant das options. Endereço do coletor, amostragem e fila vêm das variáveis `OTEL_*`.
+Sem a chamada, nada é coletado. Não componha também por fora, com `AddOpenTelemetry` ou `UseOtlpExporter`:
+a telemetria se compõe num lugar só.
+
+`AddBksEngineTelemetry` recusa com `BksCompositionException` a chamada sem `AddBksEngine` antes, a segunda
+chamada e o `ServiceName` vazio.
+
+### O que o motor emite
+
+A fonte e o medidor do motor se chamam `Bks.Engine`, os dois em `BksDiagnostics`. Sem
+`AddBksEngineTelemetry`, o motor não cria provider, e o host pode ligar a fonte e o medidor no provider
+dele. Cada nome é uma constante de `BksDiagnostics`, e a lista completa, com o tipo e os valores, está na
+seção de telemetria do `ARCHITECTURE.md`.
+
+A abertura da sessão emite o span `bks.session.open`, o filho `bks.session.secret` e o histograma
+`bks.session.open.duration`. Cada operação pública abre o seu span:
+
+| Operação | Span | `bks.operation` |
+|---|---|---|
+| `ExecuteAsync` | `bks.transaction.execute` | `execute` |
+| `ExecutePendingAsync` | `bks.transaction.execute_pending` | `execute_pending` |
+| `EvaluateAsync` | `bks.transaction.evaluate` | `evaluate` |
+| `ConfirmPendingAsync` | `bks.transaction.confirm` | `confirm` |
+| `CancelPendingAsync` | `bks.transaction.cancel` | `cancel` |
+| `RecoverAsync` e `RecoverByKeyAsync` | `bks.transaction.recover` | `recover` |
+| `CloseUnknownAsync` | `bks.transaction.close` | `close` |
+| `ReverseAsync` | `bks.transaction.reverse` | `reverse` |
+
+O span da operação leva o código, o canal e, quando a operação acha ou gera a transação, o número
+sequencial único (NSU) em `bks.transaction.id`. A falha termina o span em erro, com um evento `bks.error`
+por erro. Abaixo dele vêm a leitura do catálogo, as etapas `step.10`, `step.20`, `step.40` e `step.50` e a
+leitura do log, `bks.transaction.read`, nas operações que leem a transação. O `step.50` diz se o
+pós-processamento é crítico. Quando o crítico falha e o motor desfaz a transação, o span da operação ganha
+o evento `bks.reversal.automatic`, com o desfecho do desfazer.
+
+Cada chamada de `spt` abre o span `CALL {spt}`, na convenção de banco do OpenTelemetry, com a `spt` em
+`db.stored_procedure.name` e a action em `bks.transaction.action`. No código com idempotência, o
+`bks.idempotency.check` traz a chave e o desfecho: `registered`, `replayed`, `in_progress` ou
+`key_conflict`.
+
+Seis instrumentos medem o motor:
+
+| Instrumento | O que mede |
+|---|---|
+| `bks.transaction.duration` | cada operação pública, recusa e cancelamento incluídos, em segundos |
+| `bks.session.open.duration` | a abertura da sessão, em segundos |
+| `db.client.operation.duration` | cada chamada de `spt`, a do `Cancel` inclusive, em segundos |
+| `bks.idempotency.outcomes` | o desfecho de cada consulta da chave |
+| `bks.idempotency.cache.failures` | as falhas do cache de idempotência |
+| `bks.postprocessing.reversals` | os estornos automáticos, com o desfecho do desfazer |
+
+Atributo de métrica é de conjunto fechado: NSU, chave, usuário e dispositivo ficam no span, nunca na
+métrica. Payload, saída, senha, mensagem de erro e mensagem de exceção não entram em span nem em métrica.
+
+**A chave de idempotência vai crua ao trace.** Quem lê os traces pode reenviar a chave e receber a
+primeira resposta da transação. O acesso ao backend de traces é, por isso, controle de segurança: dê a
+ele o mesmo cuidado que ao banco.
 
 ## As guardas de arquitetura
 
-`dotnet test` roda, junto dos testes do motor, doze guardas que conferem a estrutura:
+`dotnet test` roda, junto dos testes do motor, treze guardas que conferem a estrutura:
 
 - cada pasta só usa o que o papel dela permite, e o driver de banco fica no adaptador;
 - porta é assíncrona, e a superfície pública fica nas seis áreas, com o prefixo `Bks`;
@@ -670,7 +725,8 @@ falha termina em erro. Payload, saída e senha não entram em span.
   motor;
 - código de erro do motor nasce da constante de `BksErrorCodes`, nunca de número solto;
 - todo `await` do motor leva `ConfigureAwait(false)`;
-- tipo interno mora em `Internal/`, e a árvore de testes espelha a de código.
+- tipo interno mora em `Internal/`, e a árvore de testes espelha a de código;
+- todo nome de telemetria é constante de `BksDiagnostics` e consta da lista do `ARCHITECTURE.md`.
 
 Quem acrescenta tipo, membro público ou pacote atualiza o documento ou a lista na mesma mudança; senão a
 guarda reprova.

@@ -11,7 +11,9 @@ using Bks.Engine.Sessions;
 using Bks.Engine.Sessions.Transactions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using OpenTelemetry;
 using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 
 namespace Bks.Engine.Hosting;
@@ -21,6 +23,7 @@ public static class BksEngineServiceCollectionExtensions
 {
     private const int MinFailureCode = 60000;
     private const int MaxFailureCode = 69999;
+    private const string TenantResourceAttribute = "bks.tenant.id";
 
     /// <summary>Compõe o motor com as options prontas, sem I/O; recusa options inválidas e a segunda chamada.</summary>
     public static IServiceCollection AddBksEngine(this IServiceCollection services, BksEngineOptions options)
@@ -48,6 +51,36 @@ public static class BksEngineServiceCollectionExtensions
         RegistryOf(services);
         services.ConfigureOpenTelemetryTracerProvider(builder => builder.AddSource(BksDiagnostics.SourceName));
         services.ConfigureOpenTelemetryMeterProvider(builder => builder.AddMeter(BksDiagnostics.MeterName));
+        return services;
+    }
+
+    /// <summary>Compõe o OpenTelemetry pelo motor, com o tenant no recurso e a exportação OTLP; recusa sem o motor, duas vezes ou sem nome de serviço.</summary>
+    public static IServiceCollection AddBksEngineTelemetry(this IServiceCollection services, Action<BksTelemetryOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+        var engine = services.FirstOrDefault(descriptor => descriptor.ServiceType == typeof(BksEngineOptions))?.ImplementationInstance as BksEngineOptions
+            ?? throw new BksCompositionException("AddBksEngineTelemetry exige AddBksEngine antes, no mesmo IServiceCollection.");
+        if (services.Any(descriptor => descriptor.ServiceType == typeof(BksTelemetryOptions)))
+        {
+            throw new BksCompositionException("AddBksEngineTelemetry já foi chamado neste IServiceCollection.");
+        }
+
+        var telemetry = new BksTelemetryOptions();
+        configure(telemetry);
+        if (string.IsNullOrWhiteSpace(telemetry.ServiceName))
+        {
+            throw new BksCompositionException("BksTelemetryOptions.ServiceName não pode ser vazio.");
+        }
+        services.AddSingleton(telemetry);
+        services.AddOpenTelemetry()
+            .ConfigureResource(resource => resource
+                .AddService(telemetry.ServiceName)
+                .AddAttributes([new(TenantResourceAttribute, engine.TenantId)]))
+            .WithTracing(tracing => telemetry.Tracing?.Invoke(tracing))
+            .WithMetrics(metrics => telemetry.Metrics?.Invoke(metrics))
+            .WithLogging()
+            .UseOtlpExporter();
         return services;
     }
 

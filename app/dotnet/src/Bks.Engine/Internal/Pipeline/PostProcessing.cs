@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Bks.Engine.Internal.Contract;
@@ -11,8 +12,6 @@ namespace Bks.Engine.Internal.Pipeline;
 /// <summary>A etapa <c>[50]</c>: o crítico roda na sessão antes da resposta e desfaz a transação quando falha; o não crítico, em segundo plano e em escopo próprio.</summary>
 internal static class PostProcessing
 {
-    private const string SpanName = "step.50";
-
     /// <summary>A resposta depois do pós: a do executor ou a da decisão, ou a falha do crítico, com o desfazer quando há o que desfazer.</summary>
     public static async Task<BksResult<TOut>> RunAsync<TOut>(
         ExecutionPorts ports, TransactionSteps steps, PostTarget<TOut> target, BksResult<TOut> outcome, CancellationToken ct)
@@ -39,12 +38,12 @@ internal static class PostProcessing
     {
         try
         {
-            return await RunStepAsync(resolve, target, outcome, decision, ct).ConfigureAwait(false);
+            return await RunStepAsync(resolve, target, outcome, decision, true, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested && outcome.IsSuccess && target.Gateway.CanUndo)
         {
-            await target.UndoAsync([TransactionErrors.CallCancelled(), TransactionErrors.CriticalPostProcessingFailed()], CancellationToken.None)
-                .ConfigureAwait(false);
+            Report(target.Envelope.Code, await target.UndoAsync([TransactionErrors.CallCancelled(), TransactionErrors.CriticalPostProcessingFailed()], CancellationToken.None)
+                .ConfigureAwait(false));
             throw;
         }
     }
@@ -64,8 +63,16 @@ internal static class PostProcessing
         }
 
         BksError[] errors = [.. processed.Errors, TransactionErrors.CriticalPostProcessingFailed()];
-        var undone = target.Gateway.CanUndo ? await target.UndoAsync(errors, ct).ConfigureAwait(false) : BksResult<TOut>.Failure(errors);
+        var undone = target.Gateway.CanUndo ? Report(target.Envelope.Code, await target.UndoAsync(errors, ct).ConfigureAwait(false)) : BksResult<TOut>.Failure(errors);
         return undone with { TransactionSeqLogId = id };
+    }
+
+    private static BksResult<TOut> Report<TOut>(string code, BksResult<TOut> undone)
+    {
+        var succeeded = undone.Errors.All(error => error.Code != BksErrorCodes.CompensationFailed);
+        TransactionTelemetry.RecordAutomaticReversal(succeeded);
+        EngineMetrics.CountReversal(code, succeeded);
+        return undone;
     }
 
     private static BksPendingDecision<TOut> DecisionOf<TOut>(PostTarget<TOut> target, BksResult<TOut> outcome) =>
@@ -79,7 +86,7 @@ internal static class PostProcessing
             DetachedScope? scope = null;
             try
             {
-                await RunStepAsync(() => (scope = openScope()).Resolve(type), target, outcome, new BksPendingDecision<TOut>(), CancellationToken.None)
+                await RunStepAsync(() => (scope = openScope()).Resolve(type), target, outcome, new BksPendingDecision<TOut>(), false, CancellationToken.None)
                     .ConfigureAwait(false);
             }
             finally
@@ -92,9 +99,9 @@ internal static class PostProcessing
         });
 
     private static async Task<BksResult<bool>> RunStepAsync<TOut>(
-        Func<object> resolve, PostTarget<TOut> target, BksResult<TOut> outcome, BksPendingDecision<TOut> decision, CancellationToken ct)
+        Func<object> resolve, PostTarget<TOut> target, BksResult<TOut> outcome, BksPendingDecision<TOut> decision, bool critical, CancellationToken ct)
     {
-        using var step = PipelineStep.Open(SpanName, target.Envelope.Code);
+        using var step = PipelineStep.OpenPostProcessing(target.Envelope.Code, critical);
         try
         {
             return step.Close(await target.Binding.PostProcessAsync(resolve(), target.Envelope, outcome, decision, ct).ConfigureAwait(false));

@@ -39,7 +39,7 @@ internal sealed class CompleteExecution(
     public async Task<BksResult<TOut>> ExecuteAsync<TIn, TOut>(ExecutionRequest<TIn> request, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        using var activity = TransactionTelemetry.StartExecute(request.Code, request.Identity.Channel);
+        using var activity = OperationTelemetry.Start(TransactionTelemetry.OperationOf(request.Mode), request.Code, request.Identity.Channel);
         var admitted = Admit<TIn, TOut>(request);
         if (!admitted.IsSuccess)
         {
@@ -229,15 +229,18 @@ internal sealed class CompleteExecution(
     };
 
     /// <summary>Devolve o sucesso como veio; na falha, acrescenta o par reportável e marca o span.</summary>
-    internal BksResult<TOut> Report<TOut>(Activity? activity, BksResult<TOut> result)
+    internal BksResult<TOut> Report<TOut>(OperationTelemetry operation, BksResult<TOut> result)
     {
+        TransactionTelemetry.TagTransaction(operation.Activity, result.TransactionSeqLogId ?? (result.Value as BksTransactionState)?.TransactionSeqLogId);
         if (result.IsSuccess)
         {
+            operation.Report(true, null);
             return result;
         }
 
         var reported = AddReportable(result);
-        TransactionTelemetry.RecordFailure(activity, reported.Errors);
+        TransactionTelemetry.RecordFailure(operation.Activity, reported.Errors);
+        operation.Report(false, reported.Errors[0].Type);
         return reported;
     }
 

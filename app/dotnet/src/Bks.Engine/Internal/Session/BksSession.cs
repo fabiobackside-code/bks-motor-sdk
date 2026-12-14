@@ -81,11 +81,11 @@ internal sealed class BksSession(SessionOpening opening) : IBksSession
     private ExecutionRequest<BksTransactionKey> DecisionRequestOf(BksTransactionKey pending, string? idempotencyKey, BksExecutionMode mode) =>
         RequestOf(pending.TransactionCode, pending, idempotencyKey, mode) with { TransactionSeqLogId = pending.TransactionSeqLogId };
 
-    private DecisionExecution DecisionOf() =>
-        new(ExecutionOf(), opening.Scope.ServiceProvider.GetRequiredService<ITransactionLogReader>());
+    private DecisionExecution DecisionOf() => new(ExecutionOf(), LogOf(opening.Scope.ServiceProvider));
 
-    private RecoveryExecution RecoveryOf() =>
-        new(ExecutionOf(), opening.Scope.ServiceProvider.GetRequiredService<ITransactionLogReader>());
+    private RecoveryExecution RecoveryOf() => new(ExecutionOf(), LogOf(opening.Scope.ServiceProvider));
+
+    private static TracedLogReader LogOf(IServiceProvider services) => new(services.GetRequiredService<ITransactionLogReader>());
 
     private ExecutionRequest<TIn> RequestOf<TIn>(string code, TIn input, string? idempotencyKey, BksExecutionMode mode)
     {
@@ -106,7 +106,7 @@ internal sealed class BksSession(SessionOpening opening) : IBksSession
                 new IdempotencyStep(services.GetRequiredService<IIdempotencyStore>(), CacheProbeOf(services)),
                 services.GetRequiredService<ISptRunner>(),
                 services.GetRequiredService,
-                services.GetRequiredService<ITransactionLogReader>(),
+                LogOf(services),
                 DetachedScopesOf(services.GetRequiredService<IServiceScopeFactory>())),
             this);
     }

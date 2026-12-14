@@ -18,7 +18,7 @@ internal sealed class DecisionExecution(CompleteExecution core, ITransactionLogR
     public async Task<BksResult<TOut>> DecideAsync<TOut>(ExecutionRequest<BksTransactionKey> request, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        using var activity = TransactionTelemetry.StartExecute(request.Code, request.Identity.Channel);
+        using var activity = OperationTelemetry.Start(TransactionTelemetry.OperationOf(request.Mode), request.Code, request.Identity.Channel);
         var admitted = Admit<TOut>(request.Code);
         if (!admitted.IsSuccess)
         {

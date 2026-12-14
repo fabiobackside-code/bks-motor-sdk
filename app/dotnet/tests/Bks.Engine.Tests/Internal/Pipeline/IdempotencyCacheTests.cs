@@ -32,16 +32,22 @@ public sealed class IdempotencyCacheTests(PostgreSqlFixture fixture) : IDisposab
         var first = await NoteAsync(engine, "olá", "k-c12");
         _cache.Warm("k-c12", Note, BksIdempotencyEntry.Succeeded(first.TransactionSeqLogId, await RawDataAsync(database, "k-c12")));
         var keyCalls = _kit.Calls.KeyCalls;
+        using var calls = new RecoverySpans();
+        using var metrics = new MetricCapture();
 
         var replay = await NoteAsync(engine, "olá", "k-c12");
 
         Assert.True(replay.IsSuccess, Errors(replay));
+        Assert.DoesNotContain(calls.Own, item => item.OperationName.StartsWith(BksDiagnostics.SptSpanPrefix, StringComparison.Ordinal));
         Assert.Equal(first.Value, replay.Value);
         Assert.Equal(first.TransactionSeqLogId, replay.TransactionSeqLogId);
         Assert.Equal(keyCalls, _kit.Calls.KeyCalls);
         var span = _spans.Last("k-c12");
         Assert.Equal(BksDiagnostics.IdempotencyCacheHit, span.GetTagItem(BksDiagnostics.IdempotencyCacheOutcomeTag));
         Assert.Equal(true, span.GetTagItem(BksDiagnostics.IdempotencyReplayTag));
+        Assert.Equal(BksDiagnostics.IdempotencyOutcomeReplayed, span.GetTagItem(BksDiagnostics.IdempotencyOutcomeTag));
+        var counted = Assert.Single(metrics.Of(BksDiagnostics.IdempotencyOutcomesName));
+        Assert.Equal(BksDiagnostics.IdempotencyOutcomeReplayed, counted.Tags[BksDiagnostics.IdempotencyOutcomeTag]);
     }
 
     [Fact]
@@ -87,10 +93,12 @@ public sealed class IdempotencyCacheTests(PostgreSqlFixture fixture) : IDisposab
         using var engine = Engine(database);
         var first = await NoteAsync(engine, "olá", key);
         _cache.Mode = mode;
+        using var metrics = new MetricCapture();
 
         var replay = await NoteAsync(engine, "olá", key);
 
         Assert.True(replay.IsSuccess, Errors(replay));
+        Assert.Empty(Assert.Single(metrics.Of(BksDiagnostics.IdempotencyCacheFailuresName)).Tags);
         Assert.Equal(first.Value, replay.Value);
         var span = _spans.Last(key);
         Assert.Equal(BksDiagnostics.IdempotencyCacheFailed, span.GetTagItem(BksDiagnostics.IdempotencyCacheOutcomeTag));
@@ -106,9 +114,11 @@ public sealed class IdempotencyCacheTests(PostgreSqlFixture fixture) : IDisposab
         await using var database = await _kit.CreateDatabaseAsync();
         using var engine = Engine(database, critical: true);
         _cache.Mode = mode;
+        using var metrics = new MetricCapture();
 
         var result = await NoteAsync(engine, "olá", key);
 
+        Assert.Empty(Assert.Single(metrics.Of(BksDiagnostics.IdempotencyCacheFailuresName)).Tags);
         PipelineTestKit.AssertFailure(result, BksErrorType.Infrastructure, BksErrorCodes.CriticalIdempotencyCacheFailed);
         Assert.Equal(BksErrorOrigin.Engine, result.Errors[0].Origin);
         Assert.Equal("none", await KeyStateAsync(database, key));

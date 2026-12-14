@@ -78,7 +78,7 @@ public sealed class ReversalTests(PostgreSqlFixture fixture)
         Assert.Equal(BksErrorType.Business, error.Type);
         Assert.Equal(BksErrorOrigin.Engine, error.Origin);
         Assert.Empty(_kit.Calls.Spt);
-        Assert.DoesNotContain(spans.Own, span => span.OperationName == BksDiagnostics.SptExecSpanName);
+        Assert.DoesNotContain(spans.Own, span => span.OperationName.StartsWith(BksDiagnostics.SptSpanPrefix, StringComparison.Ordinal));
         Assert.Equal("none", await KeyStateAsync(database, "r-15"));
         Assert.Equal(before, await SnapshotAsync(database));
     }

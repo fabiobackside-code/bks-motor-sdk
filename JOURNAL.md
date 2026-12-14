@@ -7,6 +7,43 @@
 
 ---
 
+## 2026-12-14 · A telemetria concluída: TASKs 160 a 171
+
+O autor aprovou a especificação de feature, a de teste e o índice da telemetria, e o `/bks:loop` rodou as TASKs 160
+a 171 em lote, cada uma na primeira tentativa. O motor passa a compor o OpenTelemetry por `AddBksEngineTelemetry`.
+Ele abre um span por operação pública e o `CALL {spt}` pela convenção de banco, e mede seis instrumentos. A
+lista de nomes ficou no ARCHITECTURE, conferida pela décima terceira guarda. Build sem cache com `0 Aviso(s)` e
+`0 Erro(s)`; suíte com `total: 1062` e `falhou: 0`. Tudo sem commit; o CONTEXT v28 ficou defasado e pede o
+`/bks:canonize`.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 1.588 | 677.621 | 2.844.672 | 168.113.556 | 171.637.437 | US$ 129,4520 |
+| **TOTAL** | **1.588** | **677.621** | **2.844.672** | **168.113.556** | **171.637.437** | **US$ 129,4520** |
+
+A sessão é a mesma das entradas de 2026-12-10 a 2026-12-13; a tabela é o acumulado dela e substitui as anteriores.
+Acumulado do processo: **1.563.311.198 tokens — US$ 1.173,3885**.
+
+## 2026-12-13 · O CONTEXT v28 e a FEAT da telemetria em rascunho
+
+O `/bks:canonize` levou a 4d ao CONTEXT v28, commitado em `3fba0ff` e enviado ao `origin/dev-1.0.0`. Em
+seguida, o autor fechou a pergunta do vocabulário: os códigos de erro não entram no `VOCABULARIO.md`. Ele
+também pediu para concluir o motor até a tag `v1.0.0` preparada, parando em cada aprovação. A entrevista da
+T-15 gerou a `FEAT-telemetria.md` em rascunho, com os dois pacotes do OpenTelemetry aprovados. Nada de código
+mudou, e a suíte não rodou; o ajuste do vocabulário e a FEAT estão sem commit.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 1.266 | 527.616 | 2.181.698 | 128.731.376 | 131.441.956 | US$ 99,3794 |
+| **TOTAL** | **1.266** | **527.616** | **2.181.698** | **128.731.376** | **131.441.956** | **US$ 99,3794** |
+
+A sessão é a mesma das entradas de 2026-12-10 a 2026-12-13; a tabela é o acumulado dela e substitui as anteriores.
+Acumulado do processo: **1.391.673.761 tokens — US$ 1.043,9365**.
+
 ## 2026-12-13 · O crítico que lança cancelamento próprio passa a desfazer
 
 No `dev-1.0.0`, a correção do defeito que a revisão de segurança achou no commit da 4d. O cancelamento que o

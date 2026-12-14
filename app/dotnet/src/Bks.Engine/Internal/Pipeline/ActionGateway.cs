@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -141,13 +142,10 @@ internal sealed class ActionGateway(
             }
 
             using var activity = TransactionTelemetry.StartSpt(row.SptName, action);
+            var started = Stopwatch.GetTimestamp();
             var ran = await runner.RunAsync(CallOf(action, shape.Value!, message), ct).ConfigureAwait(false);
             var replied = ran.IsSuccess ? await TranslateReplyAsync<T>(action, ran.Value!, ct).ConfigureAwait(false) : BksResult<T>.Failure(ran.Errors);
-            if (!replied.IsSuccess)
-            {
-                TransactionTelemetry.MarkFailure(activity);
-            }
-
+            TransactionTelemetry.CloseSpt(activity, row.SptName, action, replied.IsSuccess ? null : replied.Errors[0].Type, started);
             reply.Value = replied;
             return replied;
         }, reply);

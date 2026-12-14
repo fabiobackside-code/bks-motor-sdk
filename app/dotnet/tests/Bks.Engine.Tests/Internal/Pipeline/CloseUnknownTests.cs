@@ -50,7 +50,7 @@ public sealed class CloseUnknownTests(PostgreSqlFixture fixture)
         Assert.Equal(logBefore, await CountAsync(database, "bks.business_log"));
         Assert.Empty(_kit.Calls.Spt);
         Assert.NotEmpty(spans.Own);
-        Assert.DoesNotContain(spans.Own, span => span.OperationName == BksDiagnostics.SptExecSpanName);
+        Assert.DoesNotContain(spans.Own, span => span.OperationName.StartsWith(BksDiagnostics.SptSpanPrefix, StringComparison.Ordinal));
 
         var resend = await NoteAsync(engine, "olá", "r-10");
 

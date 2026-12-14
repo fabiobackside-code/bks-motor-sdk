@@ -83,7 +83,7 @@ public sealed class SampleApiSqlTests(PostgreSqlFixture fixture)
         Assert.True(valid.IsSuccess, EndToEndTestKit.Errors(valid));
         Assert.Equal(2, spans.Stopped.Count(span => span.OperationName == BksDiagnostics.TransactionExecuteSpanName
             && Equals(span.GetTagItem(BksDiagnostics.TransactionCodeTag), PasswordCode)));
-        Assert.Contains(spans.Stopped, span => span.OperationName == BksDiagnostics.SptExecSpanName);
+        Assert.Contains(spans.Stopped, span => span.OperationName.StartsWith(BksDiagnostics.SptSpanPrefix, StringComparison.Ordinal));
         var leaks = spans.Stopped.SelectMany(TextsOf)
             .Where(text => text.Contains(ValidPassword, StringComparison.Ordinal) || text.Contains(WrongPassword, StringComparison.Ordinal))
             .ToList();

@@ -231,7 +231,7 @@ public sealed class RecoveryTests(PostgreSqlFixture fixture)
 
         Assert.Equal(before, await SnapshotAsync(database));
         Assert.Empty(_kit.Calls.Spt);
-        Assert.DoesNotContain(spans.Own, span => span.OperationName == BksDiagnostics.SptExecSpanName);
+        Assert.DoesNotContain(spans.Own, span => span.OperationName.StartsWith(BksDiagnostics.SptSpanPrefix, StringComparison.Ordinal));
         Assert.NotEmpty(spans.Own);
         Assert.DoesNotContain(spans.Texts(), text =>
             text.Contains("texto-gravado-8", StringComparison.Ordinal) || text.Contains("transaction_id", StringComparison.Ordinal));

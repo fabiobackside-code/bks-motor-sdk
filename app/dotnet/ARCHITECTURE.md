@@ -13,7 +13,7 @@ guardas conferem e o dicionário dos tipos. O código só carrega contrato e gua
 6. Resultado e erro
 7. Porta de segredo
 8. Abertura da sessão
-9. Telemetria da sessão
+9. Telemetria
 10. Esquema SQL
 
 ## 1. Empacotamento
@@ -87,7 +87,7 @@ porta pública. O adaptador é do consumidor.
 
 ## 3. Guardas de arquitetura
 
-Doze guardas, em `tests/Bks.Engine.Tests/Architecture/`, conferem a estrutura antes do primeiro tipo
+Treze guardas, em `tests/Bks.Engine.Tests/Architecture/`, conferem a estrutura antes do primeiro tipo
 público. Uma regra sem guarda executável é intenção, e intenção não sobrevive à pressa.
 
 | Guarda | Inspeciona | Por quê |
@@ -104,6 +104,7 @@ público. Uma regra sem guarda executável é intenção, e intenção não sobr
 | espelho da suíte | pastas de `tests/.../Internal/` | o teste fica onde a peça está |
 | código de erro por constante | literais numéricos de código no motor | o código nasce de `BksErrorCodes`, e o consumidor o trata pelo mesmo nome |
 | `ConfigureAwait` | todo `await` e `await using` do motor | a biblioteca não depende do contexto de sincronização do consumidor |
+| lista de nomes da telemetria | constantes de `BksDiagnostics` contra a lista da seção 9, e literais do motor | quem consulta a telemetria acha cada nome documentado, e nenhum nome nasce fora da constante |
 
 > *Decisão: as guardas vivem no projeto de teste, em `Architecture/`, e entram antes do código (ADR-018).*
 
@@ -116,7 +117,7 @@ público. Uma regra sem guarda executável é intenção, e intenção não sobr
 **Como cada guarda é provada.** Um detector estático devolve a lista de violações, e três testes o
 cercam: nenhuma violação no código real; a violação plantada é recusada; o legítimo parecido passa.
 Sem o segundo, uma guarda quebrada passa verde para sempre; sem o terceiro, vira ruído e é desligada.
-`GuardInventoryTests` confere o conjunto: doze detectores, os três testes de cada, nenhum teste pulado e
+`GuardInventoryTests` confere o conjunto: treze detectores, os três testes de cada, nenhum teste pulado e
 nenhum nome de `PACOTES.md` copiado em literal nos detectores. Foi provado por mutação: com um literal
 plantado e um teste renomeado, ele falha.
 
@@ -236,6 +237,14 @@ com `[CompilerGenerated]`, como os atributos que ele embute no assembly — não
 `src/Bks.Engine/Internal/` e recusa a pasta de teste sem par em `src/`. O teste de uma peça interna fica
 onde a peça está, e quem procura um sabe onde achar o outro. Sem `Internal/` de teste, a guarda passa.
 
+### Lista de nomes da telemetria
+
+`TelemetryNamesDetector` lê a tabela de "A lista de nomes", na seção 9, e a compara com as constantes
+públicas de `BksDiagnostics` nos dois sentidos. Toda constante aparece na lista, como nome ou como valor
+de conjunto fechado, e todo nome da lista é constante. A mesma guarda recusa, no motor fora de
+`BksDiagnostics`, o texto solto igual a um nome da lista. O prefixo `CALL ` do span da `spt` é a exceção,
+porque o nome completo leva a `spt` chamada.
+
 As listas que as guardas usam vêm só dos documentos normativos (NF19). O leitor em
 `Architecture/Documents/` sobe a partir da saída do teste até `docs/canonical/` e lê `PACOTES.md` e
 `VOCABULARIO.md`; documento ausente faz a guarda falhar, nunca a pula. O leitor depende dos títulos de
@@ -327,7 +336,13 @@ Recusa também a segunda chamada no mesmo `IServiceCollection`. A exceção é e
 vira resultado.
 
 A composição não faz I/O. Ela declara a fonte de spans e o medidor de nome `Bks.Engine` pelo registro
-do OpenTelemetry, que só vale quando o host cria o provider. O motor não cria provider.
+do OpenTelemetry, que só vale quando o host cria o provider. O `AddBksEngine` não cria provider.
+
+`AddBksEngineTelemetry`, encadeado depois, é quem cria: chama `AddOpenTelemetry` com o recurso
+`service.name` e `bks.tenant.id`, a fonte e o medidor do motor, o `Tracing` e o `Metrics` de
+`BksTelemetryOptions`, o log e o `UseOtlpExporter`. É o único ponto do motor que toca o SDK e o exportador,
+dentro de `Hosting/`. Recusa sem o `AddBksEngine`, na segunda chamada e com `ServiceName` vazio. Um
+processo serve um tenant, e por isso o tenant é atributo do recurso, não de cada span.
 
 Cada porta tem um adaptador padrão, registrado com `TryAdd`, e uma troca explícita, encadeada em
 `AddBksEngine`. A troca remove o registro anterior e aceita o tempo de vida que o consumidor declarar,
@@ -460,7 +475,7 @@ e do estorno tem um código fixo, e o código diz onde procurar a causa. A colun
 | `50201` | `TransitionWithoutSptCall` | `Infrastructure` | a transicionadora devolveu sucesso sem chamar a `spt` | a action sobrescrita no executor |
 | `50202` | `SecondSptCall` | `Infrastructure` | a action chamou a `spt` duas vezes | a action sobrescrita no executor |
 | `50203` | `CallCancelledBeforeConfirm` | `Infrastructure` | o token da chamada cancelado entre o `Execute` e o `Confirm`; é a causa do `Cancel` | quem cancelou o token; a chave em 3 e o `info_cancel` do log com o código |
-| `50204` | `CompensationFailed` | `Infrastructure` | o `Cancel` da compensação falhou | o span `bks.spt.exec` do `Cancel` e a linha do log |
+| `50204` | `CompensationFailed` | `Infrastructure` | o `Cancel` da compensação falhou | o span `CALL {spt}` do `Cancel` e a linha do log |
 | `50205` | `CriticalPostProcessingFailed` | `Infrastructure` | o pós crítico falhou e a transação foi desfeita; é também a causa do estorno automático | o erro do pós antes dele na coleção, a chave em 3 e o `info_cancel` do log |
 | `50301` | `CriticalIdempotencyCacheFailed` | `Infrastructure` | o cache declarado crítico falhou ou lançou | o evento `bks.error` do span `bks.idempotency.check` e o próprio cache |
 | `60600` | `ReversalOriginalNotFound` | `Business` | a original do estorno não existe, é de outro código ou de outro tenant | o NSU e o código no `business_log` do tenant |
@@ -766,7 +781,7 @@ chamada:
 | 4 | `TransactionRegistration.RunAsync` | os tipos do envelope e do executor, que o núcleo não conhece |
 | 5 | `BksTransactionalExecutor.RunAsync` | a ordem das actions e a compensação |
 | 6 | `BksTransactionalExecutor.ExecuteAsync` | o `Execute` do consumidor, quando ele sobrescreve |
-| 7 | `ActionGateway.Bind` | o uso único da chamada, a máscara, o `bks.spt.exec`, a resposta traduzida e a saída conferida |
+| 7 | `ActionGateway.Bind` | o uso único da chamada, a máscara, o `CALL {spt}`, a resposta traduzida e a saída conferida |
 | 8 | `PostgreSqlSptRunner.RunAsync` | a conexão da sessão, o `CALL` e o driver |
 
 As etapas anteriores ao `Execute` rodam em sequência, e não aninhadas. Autorização, catálogo, chave,
@@ -1107,61 +1122,138 @@ uma trava a mais esconderia um defeito do pipeline em vez de expô-lo.
 
 > *Decisão: uma conexão por sessão, e o uso concorrente da mesma sessão é recusado (ADR-053).*
 
-## 9. Telemetria da sessão
+## 9. Telemetria
 
-A abertura nasce instrumentada, pela fonte e pelo medidor `Bks.Engine`:
+A abertura da sessão e cada operação pública nascem instrumentadas, pela fonte e pelo medidor
+`Bks.Engine`. Sem ouvinte, a fonte não cria span. Com `AddBksEngineTelemetry`, o motor compõe os
+providers do OpenTelemetry com o recurso e o exportador; sem ela, o host liga a fonte e o medidor no
+provider dele.
 
-| Nome | Tipo | Atributos |
-|---|---|---|
-| `bks.session.open` | span, a abertura inteira | `bks.channel` |
-| `bks.session.secret` | span filho, a ida à porta de segredo | — |
-| `bks.session.open.duration` | histograma, em segundos | `bks.channel`, `bks.outcome`, `error.type` |
+### A abertura da sessão
+
+O span `bks.session.open` cobre a abertura inteira, e o `bks.session.secret` é o filho da ida à porta de
+segredo. O histograma `bks.session.open.duration` mede a abertura em segundos, com o canal, o desfecho e,
+na falha, `error.type`.
 
 Na falha, o span termina com status de erro e ganha um evento `bks.error` por erro da coleção, com
-`error.type`, `bks.error.code` e `bks.error.source`; a mensagem não entra. O desfecho do histograma é
-`Success` ou `Failure`. A recusa de identidade leva ao span o motivo real, sem valor:
-`resolver_refused` ou `tenant_mismatch`. A falha inesperada leva só o tipo da exceção, porque a mensagem
-do adaptador pode carregar dado sensível.
-
-Atributo de métrica é de conjunto fechado: usuário, dispositivo e aprovador não entram em atributo
-nenhum, nem a credencial, nem o segredo. Sem ouvinte, a fonte não cria span.
-
-Os nomes são constantes públicas de `BksDiagnostics`: a fonte, o medidor, os spans, o instrumento e os
-atributos. O host liga a fonte e o medidor por elas, e quem filtra ou consulta a telemetria usa os mesmos
-nomes. A composição da telemetria completa a lista, nas convenções semânticas do OpenTelemetry.
+`error.type`, `bks.error.code` e `bks.error.source`; a mensagem não entra. O desfecho é `Success` ou
+`Failure`. A recusa de identidade leva ao span o motivo real, sem valor: `resolver_refused` ou
+`tenant_mismatch`. A falha inesperada leva só o tipo da exceção, porque a mensagem do adaptador pode
+carregar dado sensível.
 
 > *Decisão: nomes públicos, `error.type` no evento e `Success`/`Failure` no desfecho, como no motor
 > NQuantic 3.x (ADR-048).*
 
-### Os spans da execução
+### Um span por operação pública
 
-A execução abre um span por operação, todos na fonte `Bks.Engine` e com os nomes em `BksDiagnostics`:
+Cada operação da sessão abre o seu span, `bks.transaction.{operação}`, e a duração dela entra no
+`bks.transaction.duration` com o mesmo nome em `bks.operation`. O span e a medição nascem juntos no
+`OperationTelemetry`, um escopo interno de `Internal/Pipeline/`. Quando a operação devolve o resultado,
+ele mede o desfecho e marca o número sequencial único (NSU) da transação em `bks.transaction.id`. Quando
+o token cancela a chamada e nada é relatado, o descarte fecha o span em erro e mede `Failure`.
 
-| Span | Onde abre | Atributos |
-|---|---|---|
-| `bks.transaction.execute` | o `ExecuteAsync` inteiro; recebe os eventos `bks.error` | `bks.transaction.code`, `bks.channel` |
-| `bks.catalog.resolve` | a leitura do catálogo | `bks.transaction.code` |
-| `step.20` | a `[20]`, só no código com idempotência | `bks.transaction.code` |
-| `bks.idempotency.check` | a consulta ao cache e à chave e o pedido, dentro do `step.20` | `bks.idempotency.key`, `bks.idempotency.outcome`, `bks.idempotency.replay`, `bks.idempotency.cache.outcome` |
-| `step.10` | a validação da entrada, só no código que a registra | `bks.transaction.code` |
-| `step.40` | o executor, com a compensação | `bks.transaction.code` |
-| `step.50` | o pós-processamento, crítico ou não, depois de fechar o `step.40` | `bks.transaction.code` |
-| `bks.spt.exec` | cada chamada de `spt`, no `ActionGateway` | `bks.procedure`, `bks.transaction.action` |
+O nome sai do modo da execução: `Complete` é `execute`, `Pending` é `execute_pending`, e assim por diante.
+A recuperação passa o seu, `recover` ou `close`, porque roda no modo completo. Recusa antes de achar a
+transação, como o código sem registro, também abre span e mede; só não leva o NSU.
 
-As etapas e a leitura do catálogo abrem o span pelo `PipelineStep`, a base interna de etapa, em
-`Internal/Pipeline/`. É um escopo descartável: abre o span no `Open`, recebe o resultado no `Close` e,
-no descarte, marca o span em erro quando a etapa falhou ou lançou antes de fechar. Como escopo, e não
-como delegado, ela não acrescenta método ao caminho da chamada. Os eventos `bks.error` da coleção de erros
-ficam só no span da operação, para ela aparecer uma vez no trace. O `bks.spt.exec` abre no ponto em que a
-chamada chega ao runner. A segunda chamada recusada não chega lá e por isso não abre span. O atributo leva
-o nome da `spt` e da action, nunca a mensagem nem a saída.
+Os eventos `bks.error` ficam só no span da operação, para a coleção de erros aparecer uma vez no trace.
+Quando o pós-processamento crítico falha e o motor desfaz a transação, o span da operação ganha o evento
+`bks.reversal.automatic`. O evento leva em `bks.outcome` o desfecho do desfazer, e o contador
+`bks.postprocessing.reversals` conta o mesmo desfecho com o código.
 
-O `bks.idempotency.check` diz quem respondeu à chave. O `bks.idempotency.replay` vale `true` quando a
-resposta é de uma chamada anterior, venha do cache ou do banco. O `bks.idempotency.cache.outcome` aparece
-só com cache registrado, com `hit`, `miss` ou `failed`. A falha do cache acrescenta ao próprio span um
-evento `bks.error` com `bks.error.code`, quando o cache devolveu erro, ou `bks.exception.type`, quando
-lançou. A mensagem fica fora porque vem de um cliente de cache que o motor não conhece, e ela pode trazer
-o endereço do servidor e a credencial.
+### Os spans internos
+
+As etapas `step.10`, `step.20`, `step.40` e `step.50` e a leitura do catálogo abrem o span pelo
+`PipelineStep`. É um escopo descartável: abre o span no `Open`, recebe o resultado no `Close` e, no
+descarte, marca o span em erro quando a etapa falhou ou lançou antes de fechar. Como escopo, e não como
+delegado, ele não acrescenta método ao caminho da chamada. O `step.50` leva a criticidade em
+`bks.postprocessing.critical`, e o da não crítica continua filho do span da operação, mesmo fechando
+depois dele.
+
+A leitura do log pela recuperação abre o `bks.transaction.read`. Ela serve às decisões, à recuperação, ao
+encerramento e à conferência do estorno. O `TracedLogReader` envolve a porta interna de leitura nos três
+pontos em que a sessão monta os núcleos, e assim nenhum núcleo abre o span à mão.
+
+Cada chamada de `spt` abre o span `CALL {spt}` no `ActionGateway`, na convenção de banco do
+OpenTelemetry. O span é de cliente e leva `db.system.name`, `db.operation.name`,
+`db.stored_procedure.name` e a action em `bks.transaction.action`. A mesma chamada é medida no
+`db.client.operation.duration`, com os mesmos atributos e, na recusa, `error.type`. A segunda chamada
+recusada não chega ao runner e por isso não abre span nem mede.
+
+O `bks.idempotency.check` diz quem respondeu à chave. O `bks.idempotency.outcome` é texto de conjunto
+fechado, decidido num só ponto da etapa da chave e contado no `bks.idempotency.outcomes`. O
+`bks.idempotency.replay` vale `true` quando a resposta é de uma chamada anterior, venha do cache ou do
+banco. O `bks.idempotency.cache.outcome` aparece só com cache registrado. A falha do cache acrescenta ao
+span um evento `bks.error` e conta no `bks.idempotency.cache.failures`, sem atributo. A mensagem do cache
+fica fora, porque pode trazer o endereço do servidor e a credencial.
+
+### O que fica fora
+
+Payload, saída, senha, mensagem de erro e mensagem de exceção não entram em span nem em métrica. A chave
+de idempotência entra crua no `bks.idempotency.check`: quem lê os traces pode reenviá-la e receber a
+primeira resposta, e por isso o acesso ao backend de traces é controle de segurança. Atributo de métrica
+é de conjunto fechado: NSU, chave, usuário e dispositivo ficam no span, nunca na métrica, e `error.type` é
+a natureza do erro, nunca o código.
+
+### A lista de nomes
+
+Todo nome abaixo é constante pública de `BksDiagnostics`, e toda constante dela está aqui. Um teste de
+arquitetura confere os dois sentidos e recusa nome escrito como texto solto no motor. O prefixo `CALL `
+do span da `spt` é a exceção, porque o nome completo leva a `spt` chamada.
+
+| Nome | Tipo | Onde aparece | Valores |
+|---|---|---|---|
+| `Bks.Engine` | fonte de spans | `BksDiagnostics.SourceName` | — |
+| `Bks.Engine` | medidor | `BksDiagnostics.MeterName` | — |
+| `bks.session.open` | span | a abertura da sessão | — |
+| `bks.session.secret` | span | a ida à porta de segredo, filho do `bks.session.open` | — |
+| `bks.transaction.execute` | span | `ExecuteAsync` | — |
+| `bks.transaction.execute_pending` | span | `ExecutePendingAsync` | — |
+| `bks.transaction.evaluate` | span | `EvaluateAsync` | — |
+| `bks.transaction.confirm` | span | `ConfirmPendingAsync` | — |
+| `bks.transaction.cancel` | span | `CancelPendingAsync` | — |
+| `bks.transaction.recover` | span | `RecoverAsync` e `RecoverByKeyAsync` | — |
+| `bks.transaction.close` | span | `CloseUnknownAsync` | — |
+| `bks.transaction.reverse` | span | `ReverseAsync` | — |
+| `bks.transaction.read` | span | a leitura do log, sob o span da operação | — |
+| `bks.catalog.resolve` | span | a leitura do catálogo | — |
+| `step.10` | span | a validação da entrada | — |
+| `step.20` | span | a etapa da chave | — |
+| `step.40` | span | o executor, com a compensação | — |
+| `step.50` | span | o pós-processamento | — |
+| `bks.idempotency.check` | span | a consulta ao cache e à chave, dentro do `step.20` | — |
+| `CALL {spt}` | span | cada chamada de `spt` | — |
+| `bks.error` | evento | o span com a falha, um por erro | — |
+| `bks.reversal.automatic` | evento | o span da operação, no estorno automático | — |
+| `bks.transaction.duration` | histograma, segundos | a operação pública | — |
+| `bks.session.open.duration` | histograma, segundos | a abertura da sessão | — |
+| `db.client.operation.duration` | histograma, segundos | cada chamada de `spt` | — |
+| `bks.idempotency.outcomes` | contador | a consulta da chave | — |
+| `bks.idempotency.cache.failures` | contador | a falha do cache | — |
+| `bks.postprocessing.reversals` | contador | o estorno automático | — |
+| `bks.operation` | atributo | `bks.transaction.duration` | `execute`, `execute_pending`, `evaluate`, `confirm`, `cancel`, `recover`, `close`, `reverse` |
+| `bks.transaction.code` | atributo | o span da operação, as etapas, `bks.transaction.duration` e `bks.postprocessing.reversals` | — |
+| `bks.transaction.id` | atributo | o span da operação que acha ou gera a transação | — |
+| `bks.channel` | atributo | os spans de operação e de abertura, e as durações deles | — |
+| `bks.outcome` | atributo | as durações, o evento e o contador do estorno | `Success`, `Failure` |
+| `error.type` | atributo | os eventos `bks.error` e as medições da falha | os nomes de `BksErrorType` |
+| `bks.error.code` | atributo | o evento `bks.error` | — |
+| `bks.error.source` | atributo | o evento `bks.error` | — |
+| `bks.exception.type` | atributo | o span com falha inesperada | — |
+| `bks.identity.refusal` | atributo | `bks.session.open` | `resolver_refused`, `tenant_mismatch` |
+| `bks.authorization.refusal` | atributo | o span da operação | — |
+| `bks.postprocessing.critical` | atributo | `step.50` | `true`, `false` |
+| `bks.transaction.action` | atributo | `CALL {spt}` e `db.client.operation.duration` | `Validate`, `Execute`, `Confirm`, `Cancel` |
+| `db.system.name` | atributo | `CALL {spt}` e `db.client.operation.duration` | `postgresql` |
+| `db.operation.name` | atributo | `CALL {spt}` e `db.client.operation.duration` | `CALL` |
+| `db.stored_procedure.name` | atributo | `CALL {spt}` e `db.client.operation.duration` | — |
+| `bks.idempotency.key` | atributo | `bks.idempotency.check` | — |
+| `bks.idempotency.outcome` | atributo | `bks.idempotency.check` e `bks.idempotency.outcomes` | `registered`, `replayed`, `in_progress`, `key_conflict` |
+| `bks.idempotency.replay` | atributo | `bks.idempotency.check` | `true` |
+| `bks.idempotency.cache.outcome` | atributo | `bks.idempotency.check`, só com cache | `hit`, `miss`, `failed` |
+
+O recurso dos providers compostos pelo motor leva ainda `service.name` e `bks.tenant.id`, que são do
+recurso e não de span.
 
 ## 10. Esquema SQL
 

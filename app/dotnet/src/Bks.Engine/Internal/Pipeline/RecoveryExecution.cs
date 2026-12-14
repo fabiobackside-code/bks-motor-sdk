@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Bks.Engine.Diagnostics;
 using Bks.Engine.Internal.Domain;
 using Bks.Engine.Internal.Ports;
 using Bks.Engine.Sessions;
@@ -29,7 +30,8 @@ internal sealed class RecoveryExecution(CompleteExecution core, ITransactionLogR
     private async Task<BksResult<BksTransactionState>> RunGuardedAsync<TIn>(ExecutionRequest<TIn> request, Lookup lookup, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        using var activity = TransactionTelemetry.StartExecute(request.Code, request.Identity.Channel);
+        using var activity = OperationTelemetry.Start(
+            lookup.Close ? BksDiagnostics.OperationClose : BksDiagnostics.OperationRecover, request.Code, request.Identity.Channel);
         var admitted = Admit(request.Code);
         if (!admitted.IsSuccess)
         {

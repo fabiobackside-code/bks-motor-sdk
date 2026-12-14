@@ -17,7 +17,8 @@ a confronta com os tipos exportados; o teste não guarda cópia dela.
 | registro tipado de uma transação | `BksTransactionBuilder<TIn, TEnvelope, TOut>` | `Bks.Engine.Hosting` | entregue |
 | composição recusada na subida | `BksCompositionException` | `Bks.Engine.Hosting` | entregue |
 | composição do motor e troca das portas | `BksEngineServiceCollectionExtensions` | `Bks.Engine.Hosting` | entregue |
-| nomes da fonte, do medidor, dos spans e dos atributos | `BksDiagnostics` | `Bks.Engine.Diagnostics` | entregue |
+| o que o cliente entrega para compor a telemetria pelo motor | `BksTelemetryOptions` | `Bks.Engine.Hosting` | entregue |
+| nomes da fonte, do medidor, dos spans, dos eventos, dos instrumentos e dos atributos | `BksDiagnostics` | `Bks.Engine.Diagnostics` | entregue |
 | sessão aberta pelo consumidor | `IBksSession` | `Bks.Engine.Sessions` | entregue |
 | fábrica que abre a sessão | `IBksSessionFactory` | `Bks.Engine.Sessions` | entregue |
 | o que o host entrega para abrir a sessão | `BksRequestHeader` | `Bks.Engine.Sessions` | entregue |
