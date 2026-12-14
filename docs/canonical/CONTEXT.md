@@ -178,8 +178,8 @@ feature) ou o TEST (especificação de teste) previam outra coisa, a linha da ta
 
 Nada contradiz o material de `docs/input/`.
 
-**Contagem:** uma pergunta em aberto, nova: se os códigos de erro entram no `VOCABULARIO.md`, como a regra
-43 da 4d pede, ou se a menção é engano da FEAT. A da v27 o ADR-063 fechou. Divergências com skills: 5, a
+**Contagem:** nenhuma pergunta em aberto. A da v27 o ADR-063 fechou; a nova da v28, sobre os códigos de
+erro no `VOCABULARIO.md`, o autor fechou em 2026-12-13: a menção da regra 43 era engano da FEAT. Divergências com skills: 5, a
 exceção do `IOptions<T>` e quatro aprendizados da `bks-dotnet-solutions`, o do reenvio, o da 4c-1, o da
 4c-2 e o da 4d.
 
@@ -2603,13 +2603,13 @@ cada namespace, o uso em Minimal API, Controllers e Worker, e fecha com os conce
 
 ## Perguntas em aberto
 
-Uma, surgida na consolidação da v28. A da v27 perguntava como o estorno automático marca a transação já
-confirmada. O autor a respondeu na entrevista da 4d, em 2026-12-10, pelo ADR-063: pelo mesmo `Cancel`, com
-o estado esperado `Confirmed` na etapa 1 e um ramo novo no template.
+Nenhuma. A da v27 perguntava como o estorno automático marca a transação já confirmada. O autor a
+respondeu na entrevista da 4d, em 2026-12-10, pelo ADR-063: pelo mesmo `Cancel`, com o estado esperado
+`Confirmed` na etapa 1 e um ramo novo no template.
 
-| Pergunta | Onde aparece |
-|---|---|
-| A regra 43 da FEAT da 4d manda os códigos `40014` e `50205` para o `VOCABULARIO.md`, mas o dicionário só lista tipos públicos e diz que "membro de tipo não entra"; nenhum código anterior está lá, e a guarda de vocabulário lê a tabela de forma fixa. Os códigos de erro entram no `VOCABULARIO.md`, numa tabela própria que a guarda não lê, ou a menção da regra 43 fica como engano da FEAT, com os códigos só em `BksErrorCodes` e na tabela do `ARCHITECTURE.md`? | § Vocabulário normativo e guardas |
+A da v28 perguntava se os códigos de erro entram no `VOCABULARIO.md`, como dizia a regra 43 da 4d. O autor
+fechou em 2026-12-13: a menção era engano da FEAT, corrigida nela. Os códigos ficam só em `BksErrorCodes` e
+na tabela do `ARCHITECTURE.md`, porque o dicionário lista só tipos públicos.
 
 Fica também uma decisão do autor que não é pergunta do canônico: medir ou não o caminho do desfazer. São
 doze métodos entre a sessão e o runner, fora do teto de sete saltos, e a compensação também nunca foi

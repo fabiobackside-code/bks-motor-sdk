@@ -210,7 +210,9 @@ Cobre do PRD:
 | `50205` | `Infrastructure` | `CriticalPostProcessingFailed` | o pós-processamento crítico falhou e a transação foi desfeita; é também a causa do estorno automático |
 
 43. Os códigos nascem como constantes em `BksErrorCodes`, com origem `Engine`, e entram na tabela de códigos
-    do `ARCHITECTURE.md` e no `VOCABULARIO.md`. A guarda de número solto continua valendo.
+    do `ARCHITECTURE.md`. A guarda de número solto continua valendo.
+    *(Correção de 2026-12-13, decisão do autor: a menção ao `VOCABULARIO.md` era engano. O dicionário lista
+    só tipos públicos, e membro de tipo não entra nele.)*
 
 ### Forma interna
 
