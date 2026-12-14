@@ -1,0 +1,15 @@
+graph LR
+  Bks_Engine["Bks.Engine<br/>outro"]:::outro
+  Bks_Engine_Sample_Api["Bks.Engine.Sample.Api<br/>outro"]:::outro
+  Bks_Engine_Tests["Bks.Engine.Tests<br/>teste"]:::teste
+  Bks_Engine_Sample_Api --> Bks_Engine
+  Bks_Engine_Tests --> Bks_Engine
+  Bks_Engine_Tests --> Bks_Engine_Sample_Api
+  classDef dominio fill:#2d6a4f,color:#fff
+  classDef porta fill:#40916c,color:#fff
+  classDef aplicacao fill:#1d3557,color:#fff
+  classDef adapter_entrada fill:#9d0208,color:#fff
+  classDef adapter_saida fill:#e85d04,color:#fff
+  classDef adapter fill:#e85d04,color:#fff
+  classDef teste fill:#6c757d,color:#fff
+  classDef outro fill:#495057,color:#fff

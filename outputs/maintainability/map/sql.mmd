@@ -1,0 +1,12 @@
+graph LR
+  bks_spx_log_transaction["bks.spx_log_transaction"]
+  bks_sample_spt_sample_note["bks_sample.spt_sample_note"]
+  bks_sample_spt_sample_note_read["bks_sample.spt_sample_note_read"]
+  bks_sample_spt_sample_note_reversal["bks_sample.spt_sample_note_reversal"]
+  if["if"]
+  spt_template["spt_template"]
+  bks_spx_log_transaction --> if
+  bks_sample_spt_sample_note --> if
+  bks_sample_spt_sample_note_read --> if
+  bks_sample_spt_sample_note_reversal --> if
+  spt_template --> if

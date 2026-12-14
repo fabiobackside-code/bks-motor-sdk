@@ -1,0 +1,256 @@
+{
+ "objetos": [
+  {
+   "nome": "bks.fcn_idempotency",
+   "tipo": "FUNCTION",
+   "arquivo": "app/sql/postgresql/functions/100-fcn_idempotency.sql"
+  },
+  {
+   "nome": "bks.fcn_idempotency_attempt",
+   "tipo": "FUNCTION",
+   "arquivo": "app/sql/postgresql/functions/110-fcn_idempotency_attempt.sql"
+  },
+  {
+   "nome": "bks.spx_grant_runtime",
+   "tipo": "PROCEDURE",
+   "arquivo": "app/sql/postgresql/procedures/240-spx_grant_runtime.sql"
+  },
+  {
+   "nome": "bks.spx_idempotency",
+   "tipo": "PROCEDURE",
+   "arquivo": "app/sql/postgresql/procedures/200-spx_idempotency.sql"
+  },
+  {
+   "nome": "bks.spx_log_transaction",
+   "tipo": "PROCEDURE",
+   "arquivo": "app/sql/postgresql/procedures/210-spx_log_transaction.sql"
+  },
+  {
+   "nome": "bks.spx_recover_transaction",
+   "tipo": "PROCEDURE",
+   "arquivo": "app/sql/postgresql/procedures/220-spx_recover_transaction.sql"
+  },
+  {
+   "nome": "bks.spx_reverse_transaction",
+   "tipo": "PROCEDURE",
+   "arquivo": "app/sql/postgresql/procedures/230-spx_reverse_transaction.sql"
+  },
+  {
+   "nome": "bks_sample.spt_sample_note",
+   "tipo": "PROCEDURE",
+   "arquivo": "app/sql/postgresql/samples/910-spt_sample_note.sql"
+  },
+  {
+   "nome": "bks_sample.spt_sample_note_read",
+   "tipo": "PROCEDURE",
+   "arquivo": "app/sql/postgresql/samples/930-spt_sample_note_read.sql"
+  },
+  {
+   "nome": "bks_sample.spt_sample_note_reversal",
+   "tipo": "PROCEDURE",
+   "arquivo": "app/sql/postgresql/samples/920-spt_sample_note_reversal.sql"
+  },
+  {
+   "nome": "if",
+   "tipo": "TABLE",
+   "arquivo": "app/sql/postgresql/tables/050-idempotency_attempt.sql"
+  },
+  {
+   "nome": "spt_template",
+   "tipo": "PROCEDURE",
+   "arquivo": "app/sql/postgresql/templates/spt_template.sql"
+  }
+ ],
+ "arestas": [
+  [
+   "bks.spx_log_transaction",
+   "if"
+  ],
+  [
+   "bks_sample.spt_sample_note",
+   "if"
+  ],
+  [
+   "bks_sample.spt_sample_note_read",
+   "if"
+  ],
+  [
+   "bks_sample.spt_sample_note_reversal",
+   "if"
+  ],
+  [
+   "spt_template",
+   "if"
+  ]
+ ],
+ "arquivos": [
+  {
+   "arquivo": "app/sql/postgresql/functions/100-fcn_idempotency.sql",
+   "linhas": 31,
+   "bytes": 1155,
+   "objetos": [
+    "bks.fcn_idempotency"
+   ]
+  },
+  {
+   "arquivo": "app/sql/postgresql/functions/110-fcn_idempotency_attempt.sql",
+   "linhas": 26,
+   "bytes": 962,
+   "objetos": [
+    "bks.fcn_idempotency_attempt"
+   ]
+  },
+  {
+   "arquivo": "app/sql/postgresql/procedures/200-spx_idempotency.sql",
+   "linhas": 136,
+   "bytes": 7635,
+   "objetos": [
+    "bks.spx_idempotency"
+   ]
+  },
+  {
+   "arquivo": "app/sql/postgresql/procedures/210-spx_log_transaction.sql",
+   "linhas": 143,
+   "bytes": 7850,
+   "objetos": [
+    "bks.spx_log_transaction"
+   ]
+  },
+  {
+   "arquivo": "app/sql/postgresql/procedures/220-spx_recover_transaction.sql",
+   "linhas": 76,
+   "bytes": 4583,
+   "objetos": [
+    "bks.spx_recover_transaction"
+   ]
+  },
+  {
+   "arquivo": "app/sql/postgresql/procedures/230-spx_reverse_transaction.sql",
+   "linhas": 74,
+   "bytes": 3749,
+   "objetos": [
+    "bks.spx_reverse_transaction"
+   ]
+  },
+  {
+   "arquivo": "app/sql/postgresql/procedures/240-spx_grant_runtime.sql",
+   "linhas": 33,
+   "bytes": 1759,
+   "objetos": [
+    "bks.spx_grant_runtime"
+   ]
+  },
+  {
+   "arquivo": "app/sql/postgresql/samples/900-sample_schema.sql",
+   "linhas": 17,
+   "bytes": 921,
+   "objetos": [
+    "if"
+   ]
+  },
+  {
+   "arquivo": "app/sql/postgresql/samples/910-spt_sample_note.sql",
+   "linhas": 149,
+   "bytes": 6685,
+   "objetos": [
+    "bks_sample.spt_sample_note"
+   ]
+  },
+  {
+   "arquivo": "app/sql/postgresql/samples/920-spt_sample_note_reversal.sql",
+   "linhas": 156,
+   "bytes": 6902,
+   "objetos": [
+    "bks_sample.spt_sample_note_reversal"
+   ]
+  },
+  {
+   "arquivo": "app/sql/postgresql/samples/930-spt_sample_note_read.sql",
+   "linhas": 122,
+   "bytes": 4894,
+   "objetos": [
+    "bks_sample.spt_sample_note_read"
+   ]
+  },
+  {
+   "arquivo": "app/sql/postgresql/tables/000-schema.sql",
+   "linhas": 4,
+   "bytes": 202,
+   "objetos": []
+  },
+  {
+   "arquivo": "app/sql/postgresql/tables/010-schema_version.sql",
+   "linhas": 12,
+   "bytes": 630,
+   "objetos": [
+    "if"
+   ]
+  },
+  {
+   "arquivo": "app/sql/postgresql/tables/020-transaction_catalog.sql",
+   "linhas": 36,
+   "bytes": 2440,
+   "objetos": [
+    "if"
+   ]
+  },
+  {
+   "arquivo": "app/sql/postgresql/tables/030-business_log.sql",
+   "linhas": 66,
+   "bytes": 3973,
+   "objetos": [
+    "if"
+   ]
+  },
+  {
+   "arquivo": "app/sql/postgresql/tables/040-idempotency.sql",
+   "linhas": 31,
+   "bytes": 1878,
+   "objetos": [
+    "if"
+   ]
+  },
+  {
+   "arquivo": "app/sql/postgresql/tables/050-idempotency_attempt.sql",
+   "linhas": 26,
+   "bytes": 1646,
+   "objetos": [
+    "if"
+   ]
+  },
+  {
+   "arquivo": "app/sql/postgresql/templates/spt_template.sql",
+   "linhas": 150,
+   "bytes": 6577,
+   "objetos": [
+    "spt_template"
+   ]
+  },
+  {
+   "arquivo": "app/sql/postgresql/verify/verify.sql",
+   "linhas": 61,
+   "bytes": 2562,
+   "objetos": []
+  },
+  {
+   "arquivo": "app/sql/postgresql/version/990-schema_version_1_0_0.sql",
+   "linhas": 4,
+   "bytes": 261,
+   "objetos": []
+  }
+ ],
+ "violacoes": [],
+ "totais": {
+  "arquivos": 20,
+  "linhas": 1353,
+  "objetos": 12
+ },
+ "app": "sql",
+ "stack": "SQL",
+ "tipos": [
+  "sql"
+ ],
+ "raiz": "app/sql",
+ "gerado_em": "2026-12-14T17:06:05Z",
+ "commit": "8e8931a"
+}

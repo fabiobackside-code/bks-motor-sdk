@@ -7,6 +7,35 @@
 
 ---
 
+## 2026-12-14 · Publicação, pacote documental, arquitetura e a avaliação final do 1.0.0
+
+As T-18 a T-20 foram commitadas (`e6848dd`, `7c65fb2`, `8e8931a`): versão 1.0.0 verificada por teste, pipeline
+GitLab, `search_path` fixado nas rotinas, telemetria própria da API de exemplo, README, DEBUG, CHANGELOG,
+treinamento em 9 módulos e diagramas archify. Suíte em `7c65fb2`: `total: 1093` · `falhou: 0`. A T-21 deu motor
+82,0, API de exemplo 74,5 e SQL 77,0, todos em Bom e abaixo da meta de 85, mais a fundamentação v3; não rodou
+build nem teste. A saída da T-21 está sem commit, e a tag espera o autor decidir o que corrigir.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 2.334 | 932.422 | 3.858.081 | 248.773.730 | 253.566.567 | US$ 186,2899 |
+| **TOTAL** | **2.334** | **932.422** | **3.858.081** | **248.773.730** | **253.566.567** | **US$ 186,2899** |
+
+A sessão é a mesma das entradas de 2026-12-10 a 2026-12-14; a tabela é o acumulado dela e substitui as anteriores.
+Acumulado do processo: **2.030.190.367 tokens — US$ 1.517,3345**. Estimativa pela tabela local de preços, não fatura.
+
+### Modelos usados
+
+| Agente | Modelo | Invocações | Tokens |
+|---|---|---:|---:|
+| `general-purpose` | ? | 7 | 1.843.184 |
+| `bks:reviewer` | ? | 2 | 490.398 |
+| `desconhecido` | ? | 1 | 90.442 |
+| **TOTAL** | | **10** | **2.424.024** |
+
+Os agentes escreveram a documentação da T-19, os três pareceres e a fundamentação da T-21, e fizeram a revisão da T-16.
+
 ## 2026-12-14 · Revisão independente do 1.0.0 e as correções aprovadas
 
 O CONTEXT foi à v29, com a telemetria. A revisão independente rodou dois revisores só de leitura e achou 2

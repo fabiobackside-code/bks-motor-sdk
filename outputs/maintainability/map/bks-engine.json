@@ -1,0 +1,5694 @@
+{
+ "partes": [
+  {
+   "projeto": "app/dotnet/src/Bks.Engine/Bks.Engine.csproj",
+   "tipo": "componente",
+   "camada": "outro",
+   "referencias": [],
+   "pacotes": [
+    "Microsoft.Extensions.DependencyInjection.Abstractions",
+    "OpenTelemetry.Api.ProviderBuilderExtensions",
+    "OpenTelemetry.Extensions.Hosting",
+    "OpenTelemetry.Exporter.OpenTelemetryProtocol",
+    "Npgsql",
+    "NJsonSchema",
+    "Dapper"
+   ],
+   "nome": "Bks.Engine"
+  },
+  {
+   "projeto": "app/dotnet/samples/Bks.Engine.Sample.Api/Bks.Engine.Sample.Api.csproj",
+   "tipo": "api",
+   "camada": "outro",
+   "referencias": [
+    "Bks.Engine"
+   ],
+   "pacotes": [],
+   "nome": "Bks.Engine.Sample.Api"
+  },
+  {
+   "projeto": "app/dotnet/tests/Bks.Engine.Tests/Bks.Engine.Tests.csproj",
+   "tipo": "indeterminado",
+   "camada": "teste",
+   "referencias": [
+    "Bks.Engine",
+    "Bks.Engine.Sample.Api"
+   ],
+   "pacotes": [
+    "xunit.v3",
+    "xunit.runner.visualstudio",
+    "Microsoft.NET.Test.Sdk",
+    "Microsoft.Extensions.DependencyInjection",
+    "Testcontainers.PostgreSql",
+    "Npgsql"
+   ],
+   "nome": "Bks.Engine.Tests"
+  }
+ ],
+ "arestas": [
+  [
+   "Bks.Engine.Sample.Api",
+   "Bks.Engine"
+  ],
+  [
+   "Bks.Engine.Tests",
+   "Bks.Engine"
+  ],
+  [
+   "Bks.Engine.Tests",
+   "Bks.Engine.Sample.Api"
+  ]
+ ],
+ "arquivos": [
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Diagnostics/BksDiagnostics.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Diagnostics",
+   "usings": [],
+   "linhas": 200,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 9571
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Extensibility/BksIdempotencyEntry.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Extensibility",
+   "usings": [
+    "System",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 41,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1496
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Extensibility/BksIdempotencyLookup.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Extensibility",
+   "usings": [
+    "System"
+   ],
+   "linhas": 32,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1190
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Extensibility/BksSecret.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Extensibility",
+   "usings": [
+    "System"
+   ],
+   "linhas": 22,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 627
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Extensibility/IBksAuthorizer.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Extensibility",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 14,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 585
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Extensibility/IBksIdempotencyCache.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Extensibility",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 12,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 492
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Extensibility/IBksIdentityResolver.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Extensibility",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 13,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 423
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Extensibility/IBksReferenceDateProvider.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Extensibility",
+   "usings": [
+    "System",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 14,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 471
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Extensibility/IBksSecretProvider.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Extensibility",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 15,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 563
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Hosting/BksCompositionException.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Hosting",
+   "usings": [
+    "System"
+   ],
+   "linhas": 13,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 378
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Hosting/BksDatabase.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Hosting",
+   "usings": [],
+   "linhas": 8,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 237
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Hosting/BksEngineOptions.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Hosting",
+   "usings": [
+    "System.Collections.Generic",
+    "System.Collections.ObjectModel",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 32,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1411
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Hosting/BksEngineServiceCollectionExtensions.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Hosting",
+   "usings": [
+    "System",
+    "System.Linq",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Internal.Contract",
+    "Bks.Engine.Internal.Database.PostgreSql",
+    "Bks.Engine.Internal.Pipeline",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Internal.Session",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Transactions",
+    "Microsoft.Extensions.DependencyInjection",
+    "Microsoft.Extensions.DependencyInjection.Extensions",
+    "OpenTelemetry",
+    "OpenTelemetry.Metrics",
+    "OpenTelemetry.Resources",
+    "OpenTelemetry.Trace"
+   ],
+   "linhas": 238,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 11831
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Hosting/BksTelemetryOptions.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Hosting",
+   "usings": [
+    "System",
+    "OpenTelemetry.Metrics",
+    "OpenTelemetry.Trace"
+   ],
+   "linhas": 23,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 886
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Hosting/BksTransactionBuilder.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Hosting",
+   "usings": [
+    "System",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 86,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 3404
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Contract/ContractErrors.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Contract",
+   "usings": [
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 19,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1074
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Contract/ContractMatcher.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Contract",
+   "usings": [
+    "System",
+    "System.Collections",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Text.Json",
+    "System.Text.Json.Serialization.Metadata",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "NJsonSchema"
+   ],
+   "linhas": 77,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 3747
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Contract/EngineJson.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Contract",
+   "usings": [
+    "System.Text.Json",
+    "System.Text.Json.Serialization.Metadata"
+   ],
+   "linhas": 10,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 425
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Contract/IContractMatcher.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Contract",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 13,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 442
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Contract/MessageContract.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Contract",
+   "usings": [
+    "System",
+    "System.Collections.Concurrent",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Domain",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 59,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 2555
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Contract/SchemaReader.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Contract",
+   "usings": [
+    "System",
+    "System.Collections.Concurrent",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Pipeline",
+    "NJsonSchema"
+   ],
+   "linhas": 30,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1177
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Contract/TransactionRegistration.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Contract",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Pipeline",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 107,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 5320
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Contract/TransactionRegistry.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Contract",
+   "usings": [
+    "System",
+    "System.Collections.Generic"
+   ],
+   "linhas": 37,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1424
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Database/PostgreSql/PostgreSqlCatalogReader.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Database.PostgreSql",
+   "usings": [
+    "System",
+    "System.Text.RegularExpressions",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Domain",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Dapper"
+   ],
+   "linhas": 54,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 2288
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Database/PostgreSql/PostgreSqlConnectionPolicy.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Database.PostgreSql",
+   "usings": [
+    "System",
+    "System.Linq",
+    "Bks.Engine.Internal.Ports",
+    "Npgsql"
+   ],
+   "linhas": 42,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1348
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Database/PostgreSql/PostgreSqlConnector.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Database.PostgreSql",
+   "usings": [
+    "System",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Npgsql"
+   ],
+   "linhas": 42,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1809
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Database/PostgreSql/PostgreSqlErrors.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Database.PostgreSql",
+   "usings": [
+    "System",
+    "Bks.Engine.Sessions.Results",
+    "Npgsql"
+   ],
+   "linhas": 48,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 3136
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Database/PostgreSql/PostgreSqlIdempotencyStore.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Database.PostgreSql",
+   "usings": [
+    "System",
+    "System.Text.Json",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Dapper"
+   ],
+   "linhas": 134,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 5960
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Database/PostgreSql/PostgreSqlSptRunner.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Database.PostgreSql",
+   "usings": [
+    "System",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Npgsql"
+   ],
+   "linhas": 94,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 4758
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Database/PostgreSql/PostgreSqlTransactionLogReader.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Database.PostgreSql",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Npgsql"
+   ],
+   "linhas": 150,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 7145
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Domain/ActionMask.cs",
+   "projeto": "Bks.Engine",
+   "camada": "dominio",
+   "namespace": "Bks.Engine.Internal.Domain",
+   "usings": [
+    "System.Globalization",
+    "System.Numerics",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 47,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 2438
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Domain/CatalogEntry.cs",
+   "projeto": "Bks.Engine",
+   "camada": "dominio",
+   "namespace": "Bks.Engine.Internal.Domain",
+   "usings": [],
+   "linhas": 13,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 401
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/ActionCall.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 78,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 3053
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/ActionGateway.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.Linq",
+    "System.Text.Json",
+    "System.Text.Json.Nodes",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Contract",
+    "Bks.Engine.Internal.Domain",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 199,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 9789
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/CallCancellation.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Threading"
+   ],
+   "linhas": 12,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 518
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/CompleteExecution.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Internal.Contract",
+    "Bks.Engine.Internal.Domain",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Internal.Session",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 281,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 13712
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/DecisionExecution.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Text.Json",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Internal.Contract",
+    "Bks.Engine.Internal.Domain",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 248,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 10589
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/EngineMetrics.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Diagnostics",
+    "System.Diagnostics.Metrics",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 82,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 3844
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/ExecutionPorts.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Internal.Ports",
+    "System.Threading.Tasks"
+   ],
+   "linhas": 24,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 877
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/ExecutionRequest.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 18,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 553
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/IdempotencyCacheProbe.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Diagnostics",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 53,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 2363
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/IdempotencyCacheRegistration.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [],
+   "linhas": 4,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 186
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/IdempotencyStep.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Diagnostics",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 142,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 6500
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/InputValidation.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 27,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1138
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/KeyReplay.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Text.Json",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Internal.Contract",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 78,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 3397
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/OperationTelemetry.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Diagnostics",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 47,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1814
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/PipelineStep.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Diagnostics",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 49,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1624
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/PostProcessing.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Contract",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 126,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 6207
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/RecoveryExecution.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Internal.Domain",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 306,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 14260
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/ReversalCheck.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Domain",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 77,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 3815
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/SptReply.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Text.Json",
+    "Bks.Engine.Internal.Contract",
+    "Bks.Engine.Internal.Domain",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 65,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 2375
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/TracedLogReader.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System.Collections.Generic",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 30,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1393
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/TransactionErrors.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 107,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 7463
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Pipeline/TransactionTelemetry.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 137,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 6270
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Ports/ICatalogReader.cs",
+   "projeto": "Bks.Engine",
+   "camada": "porta",
+   "namespace": "Bks.Engine.Internal.Ports",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Domain",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 12,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 391
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Ports/IConnectionPolicy.cs",
+   "projeto": "Bks.Engine",
+   "camada": "porta",
+   "namespace": "Bks.Engine.Internal.Ports",
+   "usings": [],
+   "linhas": 7,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 186
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Ports/IDatabaseConnector.cs",
+   "projeto": "Bks.Engine",
+   "camada": "porta",
+   "namespace": "Bks.Engine.Internal.Ports",
+   "usings": [
+    "System",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 16,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 567
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Ports/IIdempotencyStore.cs",
+   "projeto": "Bks.Engine",
+   "camada": "porta",
+   "namespace": "Bks.Engine.Internal.Ports",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 28,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1773
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Ports/ISessionConnection.cs",
+   "projeto": "Bks.Engine",
+   "camada": "porta",
+   "namespace": "Bks.Engine.Internal.Ports",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 11,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 338
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Ports/ISptRunner.cs",
+   "projeto": "Bks.Engine",
+   "camada": "porta",
+   "namespace": "Bks.Engine.Internal.Ports",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 27,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 979
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Ports/ITransactionLogReader.cs",
+   "projeto": "Bks.Engine",
+   "camada": "porta",
+   "namespace": "Bks.Engine.Internal.Ports",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 50,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 2326
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Ports/KeyOutcome.cs",
+   "projeto": "Bks.Engine",
+   "camada": "porta",
+   "namespace": "Bks.Engine.Internal.Ports",
+   "usings": [],
+   "linhas": 8,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 401
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Session/BksSession.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Session",
+   "usings": [
+    "System",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Internal.Contract",
+    "Bks.Engine.Internal.Pipeline",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Microsoft.Extensions.DependencyInjection"
+   ],
+   "linhas": 133,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 6816
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Session/BksSessionFactory.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Session",
+   "usings": [
+    "System",
+    "System.Diagnostics",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Microsoft.Extensions.DependencyInjection"
+   ],
+   "linhas": 125,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 4820
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Session/InMemorySecretProvider.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Session",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 23,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1024
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Session/SessionConnection.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Session",
+   "usings": [
+    "System",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Microsoft.Extensions.DependencyInjection"
+   ],
+   "linhas": 45,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1544
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Session/SessionConnectionSlot.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Session",
+   "usings": [
+    "System",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 27,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 974
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Session/SessionErrors.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Session",
+   "usings": [
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 29,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1601
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Session/SessionOpening.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Session",
+   "usings": [
+    "System",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Sessions",
+    "Microsoft.Extensions.DependencyInjection"
+   ],
+   "linhas": 28,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 874
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Session/SessionTelemetry.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Session",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.Diagnostics.Metrics",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 66,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 2601
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Session/TrustedHostAuthorizer.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Session",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 15,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 568
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Internal/Session/TrustedHostIdentityResolver.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Internal.Session",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 29,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 995
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/BksIdentity.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions",
+   "usings": [
+    "System.Collections.Generic",
+    "System.Collections.ObjectModel"
+   ],
+   "linhas": 34,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1205
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/BksRequestHeader.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions",
+   "usings": [
+    "System.Collections.Generic",
+    "System.Text"
+   ],
+   "linhas": 51,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1845
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/BksTransactionKey.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions",
+   "usings": [
+    "System"
+   ],
+   "linhas": 21,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 720
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/IBksSession.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions",
+   "usings": [
+    "System",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 47,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 3044
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/IBksSessionFactory.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 12,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 422
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Results/BksError.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Results",
+   "usings": [
+    "System.IO",
+    "System.Runtime.CompilerServices"
+   ],
+   "linhas": 53,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1721
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Results/BksErrorCodes.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Results",
+   "usings": [],
+   "linhas": 158,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 6911
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Results/BksErrorOrigin.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Results",
+   "usings": [],
+   "linhas": 23,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 581
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Results/BksErrorType.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Results",
+   "usings": [],
+   "linhas": 17,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 474
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Results/BksResult.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Results",
+   "usings": [
+    "System",
+    "System.Collections.Generic"
+   ],
+   "linhas": 51,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1758
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Transactions/BksAction.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Transactions",
+   "usings": [
+    "System"
+   ],
+   "linhas": 20,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 538
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Transactions/BksActionMessage.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Transactions",
+   "usings": [
+    "System",
+    "System.Text.Json",
+    "Bks.Engine.Internal.Contract"
+   ],
+   "linhas": 52,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1714
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Transactions/BksAllowedAction.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Transactions",
+   "usings": [],
+   "linhas": 17,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 518
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Transactions/BksEnvelopeSeed.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Transactions",
+   "usings": [],
+   "linhas": 6,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 374
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Transactions/BksExecutionHeader.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Transactions",
+   "usings": [],
+   "linhas": 25,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 853
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Transactions/BksExecutionMode.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Transactions",
+   "usings": [],
+   "linhas": 23,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 712
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Transactions/BksExecutor.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Transactions",
+   "usings": [
+    "System.Collections.Generic",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Pipeline",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 25,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1140
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Transactions/BksPendingDecision.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Transactions",
+   "usings": [
+    "System",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Pipeline",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 49,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 2207
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Transactions/BksPostProcessingStep.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Transactions",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 23,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1134
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Transactions/BksRecordedExecution.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Transactions",
+   "usings": [
+    "System.Text.Json",
+    "Bks.Engine.Internal.Contract"
+   ],
+   "linhas": 23,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 836
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Transactions/BksSptCall.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Transactions",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 10,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 430
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Transactions/BksStatus.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Transactions",
+   "usings": [],
+   "linhas": 29,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 923
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Transactions/BksTransactionContext.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Transactions",
+   "usings": [
+    "System"
+   ],
+   "linhas": 54,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 2030
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Transactions/BksTransactionEnvelope.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Transactions",
+   "usings": [
+    "System",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 39,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1555
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Transactions/BksTransactionState.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Transactions",
+   "usings": [
+    "System",
+    "System.Collections.Generic"
+   ],
+   "linhas": 48,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1882
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Transactions/BksTransactionStep.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Transactions",
+   "usings": [
+    "System"
+   ],
+   "linhas": 26,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 809
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Transactions/BksTransactionalExecutor.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Transactions",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Pipeline",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 121,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 6992
+  },
+  {
+   "arquivo": "app/dotnet/src/Bks.Engine/Sessions/Transactions/BksValidationStep.cs",
+   "projeto": "Bks.Engine",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sessions.Transactions",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 20,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 807
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Program.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": null,
+   "usings": [
+    "System",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sample.Api.Clinic",
+    "Bks.Engine.Sample.Api.Gym",
+    "Bks.Engine.Sample.Api.Transactions",
+    "Bks.Engine.Sample.Api.Wallet",
+    "Microsoft.AspNetCore.Builder",
+    "Microsoft.Extensions.Configuration",
+    "Microsoft.Extensions.DependencyInjection"
+   ],
+   "linhas": 30,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1000
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Clinic/Appointment.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Clinic",
+   "usings": [
+    "System",
+    "System.Text.Json.Serialization"
+   ],
+   "linhas": 7,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 275
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Clinic/ClinicModule.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Clinic",
+   "usings": [
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sample.Api.Transactions",
+    "Microsoft.AspNetCore.Builder",
+    "Microsoft.Extensions.DependencyInjection"
+   ],
+   "linhas": 34,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1656
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Clinic/DoctorCreated.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Clinic",
+   "usings": [
+    "System.Text.Json.Serialization"
+   ],
+   "linhas": 6,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 265
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Clinic/DoctorEnvelope.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Clinic",
+   "usings": [
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 13,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 529
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Clinic/DoctorExecutor.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Clinic",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 14,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 693
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Clinic/DoctorInput.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Clinic",
+   "usings": [],
+   "linhas": 4,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 179
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Clinic/DoctorValidation.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Clinic",
+   "usings": [],
+   "linhas": 4,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 180
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Clinic/Schedule.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Clinic",
+   "usings": [
+    "System.Collections.Generic"
+   ],
+   "linhas": 6,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 203
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Clinic/ScheduleEnvelope.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Clinic",
+   "usings": [
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 13,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 529
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Clinic/ScheduleExecutor.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Clinic",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 14,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 628
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Clinic/ScheduleInput.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Clinic",
+   "usings": [],
+   "linhas": 4,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 180
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Gym/GymModule.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Gym",
+   "usings": [
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sample.Api.Transactions",
+    "Microsoft.AspNetCore.Builder",
+    "Microsoft.Extensions.DependencyInjection"
+   ],
+   "linhas": 34,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1624
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Gym/StudentCreated.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Gym",
+   "usings": [
+    "System.Text.Json.Serialization"
+   ],
+   "linhas": 6,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 261
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Gym/StudentEnvelope.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Gym",
+   "usings": [
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 13,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 528
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Gym/StudentExecutor.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Gym",
+   "usings": [
+    "System",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 30,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1464
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Gym/StudentInput.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Gym",
+   "usings": [
+    "System",
+    "System.Text.Json.Serialization"
+   ],
+   "linhas": 7,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 246
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Gym/StudentValidation.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Gym",
+   "usings": [],
+   "linhas": 4,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 176
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Gym/Workout.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Gym",
+   "usings": [
+    "System.Collections.Generic"
+   ],
+   "linhas": 6,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 203
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Gym/WorkoutEnvelope.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Gym",
+   "usings": [
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 13,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 529
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Gym/WorkoutExecutor.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Gym",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 14,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 624
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Gym/WorkoutInput.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Gym",
+   "usings": [],
+   "linhas": 4,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 165
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Transactions/CalendarReferenceDate.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Transactions",
+   "usings": [
+    "System",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 16,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 711
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Transactions/Decision.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Transactions",
+   "usings": [],
+   "linhas": 11,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 283
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Transactions/FailureResults.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Transactions",
+   "usings": [
+    "System.Collections.Generic",
+    "System.Linq",
+    "Bks.Engine.Sessions.Results",
+    "Microsoft.AspNetCore.Http",
+    "Microsoft.Extensions.Logging"
+   ],
+   "linhas": 31,
+   "tipos_publicos": 3,
+   "metodos_longos": [],
+   "bytes": 1308
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Transactions/InMemoryIdempotencyCache.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Transactions",
+   "usings": [
+    "System",
+    "System.Collections.Concurrent",
+    "System.Text.Json",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Microsoft.Extensions.Configuration",
+    "Microsoft.Extensions.DependencyInjection"
+   ],
+   "linhas": 61,
+   "tipos_publicos": 2,
+   "metodos_longos": [],
+   "bytes": 2934
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Transactions/KeyRule.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Transactions",
+   "usings": [],
+   "linhas": 11,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 386
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Transactions/RequestHeaders.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Transactions",
+   "usings": [
+    "Bks.Engine.Sessions",
+    "Microsoft.AspNetCore.Http"
+   ],
+   "linhas": 25,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 975
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Transactions/SampleTelemetry.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Transactions",
+   "usings": [
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.Diagnostics.Metrics",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Microsoft.AspNetCore.Builder",
+    "Microsoft.AspNetCore.Http",
+    "Microsoft.AspNetCore.Routing",
+    "Microsoft.Extensions.Configuration",
+    "Microsoft.Extensions.DependencyInjection",
+    "OpenTelemetry.Metrics",
+    "OpenTelemetry.Trace"
+   ],
+   "linhas": 71,
+   "tipos_publicos": 2,
+   "metodos_longos": [],
+   "bytes": 3894
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Transactions/TransactionCall.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Transactions",
+   "usings": [],
+   "linhas": 4,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 288
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Transactions/TransactionEndpoints.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Transactions",
+   "usings": [
+    "System",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Microsoft.AspNetCore.Builder",
+    "Microsoft.AspNetCore.Http",
+    "Microsoft.AspNetCore.Routing",
+    "Microsoft.Extensions.Logging"
+   ],
+   "linhas": 127,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 8308
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Transactions/TransactionStateView.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Transactions",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Text.Json.Serialization",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 24,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1364
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/AccountBalance.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "System.Text.Json.Serialization"
+   ],
+   "linhas": 6,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 236
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/BalanceEnvelope.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 13,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 531
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/BalanceExecutor.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 14,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 654
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/BalanceInput.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "System.Text.Json.Serialization"
+   ],
+   "linhas": 6,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 217
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/PasswordCheck.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [],
+   "linhas": 4,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 148
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/PasswordEnvelope.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 13,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 536
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/PasswordExecutor.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 14,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 694
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/PasswordInput.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "System.Text.Json.Serialization"
+   ],
+   "linhas": 14,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 510
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/PaymentEnvelope.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 17,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 899
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/PaymentExecutor.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 14,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 748
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/PaymentInput.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "System.Text.Json.Serialization"
+   ],
+   "linhas": 8,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 305
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/PaymentNotification.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Microsoft.Extensions.Logging"
+   ],
+   "linhas": 23,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1139
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/PaymentOrder.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "System.Text.Json.Serialization"
+   ],
+   "linhas": 12,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 513
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/PaymentReceipt.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 21,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1146
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/PaymentRefunded.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "System.Text.Json.Serialization"
+   ],
+   "linhas": 9,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 393
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/PaymentReserved.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "System.Text.Json.Serialization"
+   ],
+   "linhas": 9,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 406
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/PaymentReversalEnvelope.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 14,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 563
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/PaymentReversalExecutor.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 15,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 763
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/PaymentReversalInput.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [],
+   "linhas": 4,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 183
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/PaymentValidation.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 20,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 970
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/ReceiptPaymentEnvelope.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 13,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 619
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/ReceiptPaymentExecutor.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 15,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 777
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/ReceiptPaymentInput.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "System.Text.Json.Serialization"
+   ],
+   "linhas": 9,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 456
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/ReceiptPaymentValidation.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions"
+   ],
+   "linhas": 17,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 909
+  },
+  {
+   "arquivo": "app/dotnet/samples/Bks.Engine.Sample.Api/Wallet/WalletModule.cs",
+   "projeto": "Bks.Engine.Sample.Api",
+   "camada": "outro",
+   "namespace": "Bks.Engine.Sample.Api.Wallet",
+   "usings": [
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sample.Api.Transactions",
+    "Microsoft.AspNetCore.Builder",
+    "Microsoft.Extensions.DependencyInjection"
+   ],
+   "linhas": 62,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 4160
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/ApprovedSurfaceDetector.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Xml.Linq",
+    "Bks.Engine.Tests.Architecture.Reflection"
+   ],
+   "linhas": 35,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1769
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/ApprovedSurfaceTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.IO",
+    "System.Linq",
+    "System.Reflection",
+    "Bks.Engine.Tests.Architecture.Samples",
+    "Xunit"
+   ],
+   "linhas": 86,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 3609
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/CommentBudgetDetector.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Text.RegularExpressions",
+    "Bks.Engine.Tests.Architecture.Sources"
+   ],
+   "linhas": 84,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 3296
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/CommentBudgetTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.IO",
+    "System.Linq",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Bks.Engine.Tests.Sql",
+    "Xunit"
+   ],
+   "linhas": 105,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 3522
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/ConfigureAwaitDetector.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Text.RegularExpressions",
+    "Bks.Engine.Tests.Architecture.Sources"
+   ],
+   "linhas": 54,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 2110
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/ConfigureAwaitTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Xunit"
+   ],
+   "linhas": 48,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1613
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/ContractConfinementTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Linq",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Xunit"
+   ],
+   "linhas": 27,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1031
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/DomainPurityDetector.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "Bks.Engine.Tests.Architecture.Documents",
+    "Bks.Engine.Tests.Architecture.Sources"
+   ],
+   "linhas": 44,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 2074
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/DomainPurityTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "Bks.Engine.Tests.Architecture.Documents",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Xunit"
+   ],
+   "linhas": 65,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 2171
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/ErrorCodeLiteralDetector.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Text.RegularExpressions",
+    "Bks.Engine.Tests.Architecture.Sources"
+   ],
+   "linhas": 42,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1930
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/ErrorCodeLiteralTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Xunit"
+   ],
+   "linhas": 50,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1899
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/ExecutionPathTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.IO",
+    "System.Linq",
+    "System.Reflection",
+    "System.Text.RegularExpressions",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Internal.Session",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.PipelineTestKit"
+   ],
+   "linhas": 357,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 15797
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/GuardInventoryTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.IO",
+    "System.Linq",
+    "System.Reflection",
+    "Bks.Engine.Tests.Architecture.Documents",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Xunit"
+   ],
+   "linhas": 82,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 3662
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/InternalPlacementDetector.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Reflection",
+    "System.Runtime.CompilerServices",
+    "Bks.Engine.Tests.Architecture.Reflection"
+   ],
+   "linhas": 25,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1122
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/InternalPlacementTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Reflection",
+    "Bks.Engine.Sessions",
+    "Xunit"
+   ],
+   "linhas": 50,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1419
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/InternalShapeTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Reflection",
+    "System.Text.RegularExpressions",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Xunit"
+   ],
+   "linhas": 122,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 5000
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/MethodLengthTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Text.RegularExpressions",
+    "Bks.Engine.Tests.Architecture.Samples",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Xunit"
+   ],
+   "linhas": 116,
+   "tipos_publicos": 2,
+   "metodos_longos": [],
+   "bytes": 3952
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/PackageBaselineDetector.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.IO",
+    "System.Linq",
+    "System.Xml.Linq",
+    "Bks.Engine.Tests.Architecture.Documents",
+    "Bks.Engine.Tests.Architecture.Sources"
+   ],
+   "linhas": 50,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 2469
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/PackageBaselineTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "Bks.Engine.Tests.Architecture.Documents",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Xunit"
+   ],
+   "linhas": 65,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 2767
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/PortPurityDetector.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Reflection",
+    "System.Threading.Tasks",
+    "Bks.Engine.Tests.Architecture.Reflection"
+   ],
+   "linhas": 42,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1935
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/PortPurityTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Reflection",
+    "Bks.Engine.Tests.Architecture.Documents",
+    "Bks.Engine.Tests.Architecture.Samples",
+    "Xunit"
+   ],
+   "linhas": 53,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1764
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/PublicSurfaceDetector.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "Bks.Engine.Tests.Architecture.Reflection"
+   ],
+   "linhas": 64,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 2781
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/PublicSurfaceTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Reflection",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Internal.Sample",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Tests.Architecture.Documents",
+    "Xunit"
+   ],
+   "linhas": 58,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 2076
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/SuiteMirrorDetector.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq"
+   ],
+   "linhas": 19,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 830
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/SuiteMirrorTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Xunit"
+   ],
+   "linhas": 51,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1635
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/TelemetryNamesDetector.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Reflection",
+    "System.Text.RegularExpressions",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Tests.Architecture.Sources"
+   ],
+   "linhas": 85,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 4128
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/TelemetryNamesTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.IO",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Xunit"
+   ],
+   "linhas": 80,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 3431
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/TransportBoundaryDetector.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System.Collections.Generic",
+    "System.Linq",
+    "Bks.Engine.Tests.Architecture.Documents",
+    "Bks.Engine.Tests.Architecture.Sources"
+   ],
+   "linhas": 42,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 2121
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/TransportBoundaryTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "Bks.Engine.Tests.Architecture.Documents",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Xunit"
+   ],
+   "linhas": 65,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 2727
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/VocabularyDetector.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "Bks.Engine.Tests.Architecture.Documents"
+   ],
+   "linhas": 53,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 2264
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/VocabularyTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture",
+   "usings": [
+    "System",
+    "System.Reflection",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Tests.Architecture.Documents",
+    "Xunit"
+   ],
+   "linhas": 76,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 2539
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/Documents/NormativeDocumentModels.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture.Documents",
+   "usings": [
+    "System.Collections.Generic"
+   ],
+   "linhas": 33,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1508
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/Documents/NormativeDocumentReader.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture.Documents",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.IO",
+    "System.Linq"
+   ],
+   "linhas": 144,
+   "tipos_publicos": 0,
+   "metodos_longos": [
+    {
+     "linha": 25,
+     "linhas": 33
+    },
+    {
+     "linha": 109,
+     "linhas": 31
+    }
+   ],
+   "bytes": 6025
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/Documents/NormativeDocumentReaderTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture.Documents",
+   "usings": [
+    "System",
+    "System.IO",
+    "Xunit"
+   ],
+   "linhas": 193,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 6785
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/Reflection/DocumentationId.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture.Reflection",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Reflection",
+    "System.Runtime.CompilerServices"
+   ],
+   "linhas": 64,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 3660
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/Reflection/SignatureTypes.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture.Reflection",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Reflection"
+   ],
+   "linhas": 44,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 2118
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/Samples/ApprovedSurfaceSamples.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture.Samples",
+   "usings": [],
+   "linhas": 18,
+   "tipos_publicos": 2,
+   "metodos_longos": [],
+   "bytes": 709
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/Samples/InternalPlacementSamples.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Sessions",
+   "usings": [
+    "System.Runtime.CompilerServices"
+   ],
+   "linhas": 23,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 649
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/Samples/MethodLengthSamples.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture.Samples",
+   "usings": [
+    "System.Linq"
+   ],
+   "linhas": 28,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 801
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/Samples/PortSamples.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture.Samples",
+   "usings": [
+    "System.Data.Common",
+    "System.Net.Http",
+    "System.Threading.Tasks"
+   ],
+   "linhas": 42,
+   "tipos_publicos": 4,
+   "metodos_longos": [],
+   "bytes": 1096
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/Samples/SurfaceSamples.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Internal.Sample",
+   "usings": [
+    "System.Security.Cryptography"
+   ],
+   "linhas": 49,
+   "tipos_publicos": 8,
+   "metodos_longos": [],
+   "bytes": 1421
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/Samples/VocabularySamples.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Sessions",
+   "usings": [],
+   "linhas": 17,
+   "tipos_publicos": 5,
+   "metodos_longos": [],
+   "bytes": 615
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/Sources/FolderPattern.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture.Sources",
+   "usings": [
+    "System"
+   ],
+   "linhas": 17,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 777
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/Sources/SourceFile.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture.Sources",
+   "usings": [],
+   "linhas": 4,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 248
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/Sources/SourceTree.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture.Sources",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.IO",
+    "System.Linq"
+   ],
+   "linhas": 78,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 3463
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Architecture/Sources/UsingDirectiveReader.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Architecture.Sources",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Text.RegularExpressions"
+   ],
+   "linhas": 34,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 1524
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Contracts/IdempotencyCacheConformance.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Contracts",
+   "usings": [
+    "System",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Sessions.Results",
+    "Xunit"
+   ],
+   "linhas": 90,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 3363
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Contracts/InMemoryIdempotencyCacheConformanceTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Contracts",
+   "usings": [
+    "System.Collections.Concurrent",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 37,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1489
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Diagnostics/DatabaseSpanTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Diagnostics",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Bks.Engine.Tests.Sql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.RecoveryTestKit"
+   ],
+   "linhas": 94,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 4019
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Diagnostics/EngineMetricsTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Diagnostics",
+   "usings": [
+    "System",
+    "System.Diagnostics",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Bks.Engine.Tests.Sql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.RecoveryTestKit"
+   ],
+   "linhas": 187,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 8698
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Diagnostics/ExecutionTelemetryTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Diagnostics",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Bks.Engine.Tests.Sessions",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.PipelineTestKit"
+   ],
+   "linhas": 156,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 6176
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Diagnostics/OperationSpanTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Diagnostics",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.Linq",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Bks.Engine.Tests.Sessions",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.DecisionTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.RecoveryTestKit"
+   ],
+   "linhas": 311,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 14376
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Diagnostics/SessionTelemetryTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Diagnostics",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.Diagnostics.Metrics",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Tests.Sessions",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Sessions.SessionTestKit"
+   ],
+   "linhas": 231,
+   "tipos_publicos": 2,
+   "metodos_longos": [],
+   "bytes": 10153
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Diagnostics/SpanSecrecyTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Diagnostics",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.Linq",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Bks.Engine.Tests.Sessions",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.PipelineTestKit"
+   ],
+   "linhas": 69,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 3273
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Extensibility/BksSecretTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Extensibility",
+   "usings": [
+    "System",
+    "Bks.Engine.Extensibility",
+    "Xunit"
+   ],
+   "linhas": 29,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 611
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Extensibility/IdempotencyCacheShapeTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Extensibility",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Reflection",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Sessions.Results",
+    "Xunit"
+   ],
+   "linhas": 145,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 5857
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Extensibility/SecretProviderTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Extensibility",
+   "usings": [
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions.Results",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit"
+   ],
+   "linhas": 113,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 4123
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Hosting/AddBksEngineTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Hosting",
+   "usings": [
+    "System",
+    "Bks.Engine.Hosting",
+    "Microsoft.Extensions.DependencyInjection",
+    "OpenTelemetry.Metrics",
+    "OpenTelemetry.Trace",
+    "Xunit"
+   ],
+   "linhas": 66,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 2238
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Hosting/AddBksTransactionTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Hosting",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit"
+   ],
+   "linhas": 149,
+   "tipos_publicos": 5,
+   "metodos_longos": [],
+   "bytes": 6152
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Hosting/BksEngineOptionsTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Hosting",
+   "usings": [
+    "System",
+    "Bks.Engine.Hosting",
+    "Xunit"
+   ],
+   "linhas": 29,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 828
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Hosting/IdempotencyCacheRegistrationTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Hosting",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Reflection",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Tests.Extensibility",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit"
+   ],
+   "linhas": 79,
+   "tipos_publicos": 2,
+   "metodos_longos": [],
+   "bytes": 2700
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Hosting/StepRegistrationTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Hosting",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Reflection",
+    "System.Reflection.Emit",
+    "System.Runtime.ExceptionServices",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Tests.Extensibility",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Hosting.AddBksTransactionTests"
+   ],
+   "linhas": 108,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 4807
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Hosting/TelemetryCompositionTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Hosting",
+   "usings": [
+    "System",
+    "System.Collections.Concurrent",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.Diagnostics.Metrics",
+    "System.IO",
+    "System.Linq",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Internal.Domain",
+    "Bks.Engine.Tests.Diagnostics",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Bks.Engine.Tests.Sessions",
+    "Microsoft.Extensions.DependencyInjection",
+    "OpenTelemetry",
+    "OpenTelemetry.Metrics",
+    "OpenTelemetry.Resources",
+    "OpenTelemetry.Trace",
+    "Xunit"
+   ],
+   "linhas": 210,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 8318
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Contract/ContractMatchTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Contract",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Text.Json.Serialization",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Internal.Contract",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.PipelineTestKit"
+   ],
+   "linhas": 115,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 4735
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Contract/SchemaReaderTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Contract",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.Linq",
+    "System.Reflection",
+    "System.Text.RegularExpressions",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Internal.Contract",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Xunit"
+   ],
+   "linhas": 76,
+   "tipos_publicos": 1,
+   "metodos_longos": [
+    {
+     "linha": 32,
+     "linhas": 45
+    }
+   ],
+   "bytes": 2990
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Contract/TransactionRegistrationTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Contract",
+   "usings": [
+    "System.Reflection",
+    "Bks.Engine.Internal.Contract",
+    "Xunit"
+   ],
+   "linhas": 18,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 551
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Database/PostgreSql/AdapterTestKit.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Database.PostgreSql",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Internal.Session",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Bks.Engine.Tests.Sessions",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.PipelineTestKit"
+   ],
+   "linhas": 149,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 6733
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Database/PostgreSql/CatalogReaderTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Database.PostgreSql",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Reflection",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Database.PostgreSql.AdapterTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.PipelineTestKit"
+   ],
+   "linhas": 112,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 4449
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Database/PostgreSql/ConnectionLifetimeTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Database.PostgreSql",
+   "usings": [
+    "System",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sql",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Database.PostgreSql.AdapterTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.PipelineTestKit"
+   ],
+   "linhas": 39,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1565
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Database/PostgreSql/ErrorMappingTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Database.PostgreSql",
+   "usings": [
+    "System",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Tests.Sql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Database.PostgreSql.AdapterTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.PipelineTestKit"
+   ],
+   "linhas": 89,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 3739
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Database/PostgreSql/PostgreSqlConnectionTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Database.PostgreSql",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Reflection",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Database.PostgreSql",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Xunit"
+   ],
+   "linhas": 42,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1479
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Database/PostgreSql/SptRunnerTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Database.PostgreSql",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Database.PostgreSql.AdapterTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.PipelineTestKit"
+   ],
+   "linhas": 103,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 4347
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Domain/ActionMaskTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Domain",
+   "usings": [
+    "System.Text.Json.Nodes",
+    "Bks.Engine.Internal.Domain",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Xunit"
+   ],
+   "linhas": 54,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 2194
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/AfterSptEffectTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Diagnostics",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 176,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 7450
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/AutomaticReversalTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sessions",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 256,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 13897
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/CatalogSwitchTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.ExecutorTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.PipelineTestKit"
+   ],
+   "linhas": 155,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 6374
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/CloseUnknownTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Internal.Database.PostgreSql",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sessions",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.DecisionTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.RecoveryTestKit"
+   ],
+   "linhas": 341,
+   "tipos_publicos": 1,
+   "metodos_longos": [
+    {
+     "linha": 30,
+     "linhas": 32
+    },
+    {
+     "linha": 67,
+     "linhas": 33
+    },
+    {
+     "linha": 198,
+     "linhas": 33
+    }
+   ],
+   "bytes": 15399
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/CompensationTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Tests.Sql",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 219,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 9936
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/DecisionTestKit.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Tests.Sessions",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 57,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 2949
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/DecisionTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sql",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.DecisionTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 490,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 21052
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/EndToEndTestKit.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Text.Json.Serialization",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Internal.Database.PostgreSql",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Internal.Database.PostgreSql",
+    "Bks.Engine.Tests.Sessions",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit"
+   ],
+   "linhas": 661,
+   "tipos_publicos": 28,
+   "metodos_longos": [
+    {
+     "linha": 75,
+     "linhas": 32
+    },
+    {
+     "linha": 252,
+     "linhas": 41
+    }
+   ],
+   "bytes": 33377
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/EntryAndAuthorizationTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Diagnostics",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.PipelineTestKit"
+   ],
+   "linhas": 128,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 4524
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/EvaluationTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sessions",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 175,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 7816
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/ExecutorFlowTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Text.Json.Serialization",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sessions",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.ExecutorTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.PipelineTestKit"
+   ],
+   "linhas": 358,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 16248
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/ExecutorTestKit.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Text.Json.Nodes",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Domain",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit"
+   ],
+   "linhas": 180,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 6059
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/HappyPathTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System.Linq",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Tests.Sql",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 238,
+   "tipos_publicos": 1,
+   "metodos_longos": [
+    {
+     "linha": 73,
+     "linhas": 166
+    }
+   ],
+   "bytes": 9657
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/IdempotencyCacheTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Concurrent",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 234,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 10616
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/KeyOriginTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Tests.Sql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 48,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 2022
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/KeyRaceTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Tests.Sql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 77,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 3062
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/KeyReplayTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System.Linq",
+    "Bks.Engine.Internal.Pipeline",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Xunit"
+   ],
+   "linhas": 40,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1540
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/MetricCapture.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Concurrent",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.Diagnostics.Metrics",
+    "System.Globalization",
+    "System.Linq",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Sessions.Results",
+    "Xunit"
+   ],
+   "linhas": 88,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 3613
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/PendingModeTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Concurrent",
+    "System.Diagnostics",
+    "System.Linq",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sessions",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 217,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 10209
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/PipelineTestKit.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Internal.Domain",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sessions",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit"
+   ],
+   "linhas": 422,
+   "tipos_publicos": 5,
+   "metodos_longos": [],
+   "bytes": 17863
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/PostProcessingDecisionTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.AutomaticReversalTests",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 139,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 7299
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/PostProcessingTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Diagnostics",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 234,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 9797
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/QueryTransactionTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 129,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 4933
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/RecoveryTestKit.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Concurrent",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sessions",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 179,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 9484
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/RecoveryTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Internal.Session",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.DecisionTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.RecoveryTestKit"
+   ],
+   "linhas": 335,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 14908
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/RehydrationTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.DecisionTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 100,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 4382
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/ReplayTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Tests.Sql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 213,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 8534
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/ReversalTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Text.Json.Nodes",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sessions",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.DecisionTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.RecoveryTestKit"
+   ],
+   "linhas": 341,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 16461
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/RuleParityTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System.Threading.Tasks",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Tests.Sql",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 66,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 2665
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/SessionConcurrencyTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sessions",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.ExecutorTestKit",
+    "Bks.Engine.Tests.Internal.Pipeline.PipelineTestKit"
+   ],
+   "linhas": 94,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 3967
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/SptSourceTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Tests.Sql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 47,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1882
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/TestIdempotencyCache.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Concurrent",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 59,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 2068
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/UncertainOutcomeTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Text.Json.Nodes",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 156,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 6436
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Internal/Pipeline/ValidationStepTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Internal.Pipeline",
+   "usings": [
+    "System.Diagnostics",
+    "System.Linq",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Sessions",
+    "Bks.Engine.Tests.Sql",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Internal.Pipeline.EndToEndTestKit"
+   ],
+   "linhas": 107,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 4905
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/PublicApi/PendingSurfaceTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.PublicApi",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Reflection",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Extensibility",
+    "Xunit"
+   ],
+   "linhas": 93,
+   "tipos_publicos": 2,
+   "metodos_longos": [],
+   "bytes": 3790
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/PublicApi/RecoverySurfaceTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.PublicApi",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Reflection",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Extensibility",
+    "Xunit"
+   ],
+   "linhas": 150,
+   "tipos_publicos": 2,
+   "metodos_longos": [],
+   "bytes": 6325
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/PublicApi/StepsSurfaceTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.PublicApi",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Reflection",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Extensibility",
+    "Xunit"
+   ],
+   "linhas": 126,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 6130
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sessions/ConnectionPolicyTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sessions",
+   "usings": [
+    "System.Collections.Generic",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions.Results",
+    "Xunit",
+    "Bks.Engine.Tests.Sessions.SessionTestKit"
+   ],
+   "linhas": 58,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 2270
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sessions/IdentityTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sessions",
+   "usings": [
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions.Results",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Sessions.SessionTestKit"
+   ],
+   "linhas": 39,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1457
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sessions/RequestHeaderTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sessions",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "Bks.Engine.Sessions",
+    "Xunit"
+   ],
+   "linhas": 41,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1426
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sessions/SessionOpenTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sessions",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Sessions.SessionTestKit"
+   ],
+   "linhas": 249,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 8645
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sessions/SessionScopeTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sessions",
+   "usings": [
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions.Results",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Sessions.SessionTestKit"
+   ],
+   "linhas": 73,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 2307
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sessions/SessionStateTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sessions",
+   "usings": [
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Internal.Session",
+    "Bks.Engine.Sessions.Results",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit",
+    "Bks.Engine.Tests.Sessions.SessionTestKit"
+   ],
+   "linhas": 94,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 3080
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sessions/SessionTestKit.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sessions",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit"
+   ],
+   "linhas": 56,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 2212
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sessions/TestAdapters.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sessions",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results"
+   ],
+   "linhas": 128,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 4700
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sessions/Results/BksErrorCodesTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sessions.Results",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.IO",
+    "System.Linq",
+    "System.Reflection",
+    "System.Text.RegularExpressions",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Internal.Contract",
+    "Bks.Engine.Internal.Database.PostgreSql",
+    "Bks.Engine.Internal.Domain",
+    "Bks.Engine.Internal.Pipeline",
+    "Bks.Engine.Internal.Session",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Npgsql",
+    "Xunit"
+   ],
+   "linhas": 193,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 8665
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sessions/Results/BksErrorTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sessions.Results",
+   "usings": [
+    "System",
+    "System.IO",
+    "System.Linq",
+    "System.Reflection",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Xunit"
+   ],
+   "linhas": 92,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 4233
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sessions/Transactions/ActionMessageTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sessions.Transactions",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Reflection",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Internal.Contract",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Microsoft.Extensions.DependencyInjection",
+    "Xunit"
+   ],
+   "linhas": 115,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 4417
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sessions/Transactions/ExecutorShapeTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sessions.Transactions",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Reflection",
+    "Bks.Engine.Sessions.Transactions",
+    "Xunit"
+   ],
+   "linhas": 74,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 2198
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sessions/Transactions/TransactionContextTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sessions.Transactions",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Reflection",
+    "System.Runtime.CompilerServices",
+    "Bks.Engine.Sessions.Transactions",
+    "Xunit"
+   ],
+   "linhas": 51,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1631
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/CommentCoverageTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System.Threading.Tasks",
+    "Xunit"
+   ],
+   "linhas": 40,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1662
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/IdempotencyRoutineTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System.Threading.Tasks",
+    "Npgsql",
+    "NpgsqlTypes",
+    "Xunit"
+   ],
+   "linhas": 412,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 21010
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/InstallationTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System.Threading.Tasks",
+    "Npgsql",
+    "Xunit"
+   ],
+   "linhas": 127,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 5489
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/LogRoutineTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System.Threading.Tasks",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Sql.SqlRoutines"
+   ],
+   "linhas": 395,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 20082
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/PostgreSqlFixture.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System.Threading.Tasks",
+    "Testcontainers.PostgreSql",
+    "Xunit"
+   ],
+   "linhas": 27,
+   "tipos_publicos": 2,
+   "metodos_longos": [],
+   "bytes": 975
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/RecoveryTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Text.Json",
+    "System.Threading.Tasks",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Sql.SqlRoutines"
+   ],
+   "linhas": 195,
+   "tipos_publicos": 1,
+   "metodos_longos": [
+    {
+     "linha": 17,
+     "linhas": 35
+    }
+   ],
+   "bytes": 9008
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/RegisterBitTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System.Text.Json",
+    "System.Threading.Tasks",
+    "Xunit",
+    "Bks.Engine.Tests.Sql.SqlRoutines"
+   ],
+   "linhas": 65,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 2716
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/ReleaseVersionTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System.IO",
+    "System.Text.RegularExpressions",
+    "System.Xml.Linq",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Xunit"
+   ],
+   "linhas": 53,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1851
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/ReversalRoutineTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System.Collections.Generic",
+    "System.Text.Json",
+    "System.Threading.Tasks",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Sql.SqlRoutines"
+   ],
+   "linhas": 146,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 6448
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/RoutineDomainTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.Threading.Tasks",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Sql.SqlRoutines"
+   ],
+   "linhas": 39,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1582
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/RoutineShapeTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.Linq",
+    "System.Text.Json",
+    "System.Text.RegularExpressions",
+    "System.Threading.Tasks",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Sql.SqlRoutines"
+   ],
+   "linhas": 114,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 4786
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/RuntimeRoleTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.Threading.Tasks",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Sql.SqlRoutines"
+   ],
+   "linhas": 99,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 4160
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/SampleApiCacheTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sample.Api.Gym",
+    "Bks.Engine.Sample.Api.Transactions",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Tests.Internal.Database.PostgreSql",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Microsoft.Extensions.Configuration",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit"
+   ],
+   "linhas": 87,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 3779
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/SampleApiPostProcessingTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sample.Api.Transactions",
+    "Bks.Engine.Sample.Api.Wallet",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Internal.Database.PostgreSql",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit"
+   ],
+   "linhas": 153,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 6741
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/SampleApiRefusalTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.IO",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Extensibility",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Internal.Domain",
+    "Bks.Engine.Sample.Api.Clinic",
+    "Bks.Engine.Sample.Api.Gym",
+    "Bks.Engine.Sample.Api.Wallet",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Bks.Engine.Tests.Internal.Database.PostgreSql",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Bks.Engine.Tests.Sessions",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit"
+   ],
+   "linhas": 147,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 6803
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/SampleApiShapeTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.IO",
+    "System.Linq",
+    "System.Text.RegularExpressions",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sample.Api.Clinic",
+    "Bks.Engine.Sample.Api.Gym",
+    "Bks.Engine.Sample.Api.Wallet",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Npgsql",
+    "NJsonSchema",
+    "Xunit"
+   ],
+   "linhas": 155,
+   "tipos_publicos": 1,
+   "metodos_longos": [
+    {
+     "linha": 117,
+     "linhas": 32
+    }
+   ],
+   "bytes": 6767
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/SampleApiSqlTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.Collections.Concurrent",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.Linq",
+    "System.Text.Json.Serialization",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Diagnostics",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Internal.Database.PostgreSql",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit"
+   ],
+   "linhas": 169,
+   "tipos_publicos": 5,
+   "metodos_longos": [],
+   "bytes": 7177
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/SampleApiTelemetryTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.Collections.Concurrent",
+    "System.Collections.Generic",
+    "System.Diagnostics",
+    "System.Diagnostics.Metrics",
+    "System.Linq",
+    "System.Threading.Tasks",
+    "Bks.Engine.Sample.Api.Transactions",
+    "Microsoft.AspNetCore.Http",
+    "Xunit"
+   ],
+   "linhas": 116,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 4924
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/SampleDoctorRaceTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.Collections.Concurrent",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Text.Json.Serialization",
+    "System.Threading",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Internal.Database.PostgreSql",
+    "Bks.Engine.Internal.Ports",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Internal.Database.PostgreSql",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit"
+   ],
+   "linhas": 125,
+   "tipos_publicos": 5,
+   "metodos_longos": [],
+   "bytes": 5667
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/SampleNoteReadTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System.Threading.Tasks",
+    "Xunit",
+    "Bks.Engine.Tests.Sql.SqlRoutines"
+   ],
+   "linhas": 29,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1317
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/SampleNoteTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System.Text.Json",
+    "System.Threading.Tasks",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Sql.SqlRoutines"
+   ],
+   "linhas": 176,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 7827
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/SamplePaymentReversalTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Linq",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sample.Api.Transactions",
+    "Bks.Engine.Sample.Api.Wallet",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Sessions.Transactions",
+    "Bks.Engine.Tests.Internal.Database.PostgreSql",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit"
+   ],
+   "linhas": 96,
+   "tipos_publicos": 1,
+   "metodos_longos": [
+    {
+     "linha": 29,
+     "linhas": 35
+    }
+   ],
+   "bytes": 4714
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/SamplePaymentTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.Threading.Tasks",
+    "Bks.Engine.Hosting",
+    "Bks.Engine.Sample.Api.Transactions",
+    "Bks.Engine.Sample.Api.Wallet",
+    "Bks.Engine.Sessions",
+    "Bks.Engine.Sessions.Results",
+    "Bks.Engine.Tests.Internal.Database.PostgreSql",
+    "Bks.Engine.Tests.Internal.Pipeline",
+    "Microsoft.Extensions.DependencyInjection",
+    "Npgsql",
+    "Xunit"
+   ],
+   "linhas": 135,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 6474
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/SampleReversalTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System.Threading.Tasks",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Sql.SqlRoutines"
+   ],
+   "linhas": 82,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 4194
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/SptTemplateTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.IO",
+    "System.Linq",
+    "System.Text.Json",
+    "System.Text.RegularExpressions",
+    "System.Threading.Tasks",
+    "Npgsql",
+    "Xunit"
+   ],
+   "linhas": 398,
+   "tipos_publicos": 4,
+   "metodos_longos": [],
+   "bytes": 17953
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/SqlRoutines.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.IO",
+    "System.Threading.Tasks",
+    "Npgsql",
+    "NpgsqlTypes"
+   ],
+   "linhas": 217,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 13205
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/SqlSuiteTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.IO",
+    "System.Linq",
+    "System.Reflection",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Xunit"
+   ],
+   "linhas": 41,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1521
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/SqlTestKit.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.Collections.Generic",
+    "System.IO",
+    "System.Linq",
+    "System.Threading.Tasks",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Npgsql",
+    "Xunit"
+   ],
+   "linhas": 159,
+   "tipos_publicos": 0,
+   "metodos_longos": [],
+   "bytes": 6409
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/TableConstraintTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System.Linq",
+    "System.Threading.Tasks",
+    "Npgsql",
+    "Xunit"
+   ],
+   "linhas": 199,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 8483
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/TestCodeRangeTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.IO",
+    "System.Linq",
+    "System.Text.RegularExpressions",
+    "Bks.Engine.Tests.Architecture.Sources",
+    "Xunit"
+   ],
+   "linhas": 41,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1584
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/TestProcedureSmokeTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System.Collections.Generic",
+    "System.Text.Json",
+    "System.Threading.Tasks",
+    "Npgsql",
+    "Xunit",
+    "Bks.Engine.Tests.Sql.SqlRoutines"
+   ],
+   "linhas": 136,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 5416
+  },
+  {
+   "arquivo": "app/dotnet/tests/Bks.Engine.Tests/Sql/VerifyTests.cs",
+   "projeto": "Bks.Engine.Tests",
+   "camada": "teste",
+   "namespace": "Bks.Engine.Tests.Sql",
+   "usings": [
+    "System",
+    "System.IO",
+    "System.Threading.Tasks",
+    "Npgsql",
+    "Xunit"
+   ],
+   "linhas": 38,
+   "tipos_publicos": 1,
+   "metodos_longos": [],
+   "bytes": 1201
+  }
+ ],
+ "violacoes": [],
+ "totais": {
+  "arquivos": 312,
+  "linhas": 25397,
+  "tipos_publicos": 293,
+  "metodos_longos": 12
+ },
+ "app": "bks-engine",
+ "stack": ".NET",
+ "tipos": [
+  "api",
+  "componente"
+ ],
+ "raiz": "app/dotnet",
+ "gerado_em": "2026-12-14T17:06:04Z",
+ "commit": "8e8931a"
+}

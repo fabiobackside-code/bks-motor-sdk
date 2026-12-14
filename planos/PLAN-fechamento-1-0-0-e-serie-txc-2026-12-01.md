@@ -76,7 +76,7 @@ T-22 ──► T-23 ──► T-24 ──┐
 | T-18 | Publicação: guardas do release, pack, scripts, pipeline | INFRA | T-17 | ~80k | CONCLUÍDA |
 | T-19 | Pacote documental e exportador de trace no sample | DOCS | T-17 | ~80k | CONCLUÍDA |
 | T-20 | Diagrama archify e `outputs/ARCH-bks-motor-sdk.md` | DOCS | T-18, T-19 | ~40k | CONCLUÍDA |
-| T-21 | Avaliação final `/bks:maintainability` + fundamentação v2 | ANALYSIS | T-20 | ~60k | PENDENTE |
+| T-21 | Avaliação final `/bks:maintainability` + fundamentação v2 | ANALYSIS | T-20 | ~60k | AGUARDANDO DECISÃO |
 | T-22 | `/bks:save` e preparo da tag 1.0.0 | INFRA | T-21 | ~10k | PENDENTE |
 | T-23 | Confronto dos artigos com o motor 1.0.0 | ANALYSIS | T-22 | ~25k | PENDENTE |
 | T-24 | Revisão final da parte 1 | DOCS | T-23 | ~25k | PENDENTE |
@@ -289,7 +289,12 @@ Guia de uso, guia de debug, changelog, treinamento com exercícios sobre o sampl
 
 ### T-21 — Avaliação final
 
-**Checklist:** [ ] três notas em 85 ou mais · [ ] fundamentação v2
+**Checklist:** [ ] três notas em 85 ou mais · [x] fundamentação nova (saiu a v3)
+
+**Resultado (2026-12-14):** motor 82,0, API de exemplo 74,5, SQL 77,0, todos na faixa Bom e sem premissa violada.
+A fundamentação saiu como v3, porque a v2 já existia. As ações que fecham a diferença estão nos backlogs
+de 2026-12-14 em `outputs/maintainability/`; critério em `docs/prompts/prompt-maintainability-2026-12-14.md`.
+Aguarda o autor decidir o que corrigir antes da tag.
 
 ```
 /clear

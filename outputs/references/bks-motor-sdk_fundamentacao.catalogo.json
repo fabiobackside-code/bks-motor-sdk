@@ -1,17 +1,16 @@
 {
   "solucao": "bks-motor-sdk",
-  "versao_atual": 2,
-  "arquivo_atual": "bks-motor-sdk_fundamentacao_v2_2026-12-01.html",
+  "versao_atual": 3,
+  "arquivo_atual": "bks-motor-sdk_fundamentacao_v3_2026-12-14.html",
   "codigo": {
-    "commit": "23d1ffc",
-    "branch": "master",
-    "codigo_avaliado_em": "df61e50",
+    "commit": "8e8931a",
+    "branch": "dev-1.0.0",
     "arvores": {
-      "bks-engine": "8cb3453",
-      "bks-engine-sample-api": "f1431c3",
-      "bks-sql": "76d5e25"
+      "bks-engine": "0239f59",
+      "bks-engine-sample-api": "50c4a5e",
+      "bks-sql": "b61e68e"
     },
-    "nota": "árvores das três aplicações idênticas às da v1; estado de aplicação reaproveitado"
+    "nota": "as três árvores mudaram desde a v2 (112 commits); conceitos alterados e novos conferidos no código"
   },
   "projetos": [
     {
@@ -19,24 +18,24 @@
       "nome": "Bks.Engine",
       "tipo": "componente",
       "raiz": "app/dotnet/src/Bks.Engine/",
-      "ultima_verificacao": "2026-12-01",
-      "arvore": "8cb3453"
+      "ultima_verificacao": "2026-12-14",
+      "arvore": "0239f59"
     },
     {
       "id": "bks-engine-sample-api",
       "nome": "Bks.Engine.Sample.Api",
       "tipo": "api",
       "raiz": "app/dotnet/samples/Bks.Engine.Sample.Api/",
-      "ultima_verificacao": "2026-12-01",
-      "arvore": "f1431c3"
+      "ultima_verificacao": "2026-12-14",
+      "arvore": "50c4a5e"
     },
     {
       "id": "bks-sql",
       "nome": "bks-sql (PostgreSQL)",
       "tipo": "sql",
       "raiz": "app/sql/",
-      "ultima_verificacao": "2026-12-01",
-      "arvore": "76d5e25"
+      "ultima_verificacao": "2026-12-14",
+      "arvore": "b61e68e"
     }
   ],
   "fora_desta_versao": [],
@@ -84,7 +83,13 @@
         "bks-sql/templates/spt_template.sql",
         "bks-engine/Sessions/Transactions/BksTransactionalExecutor.cs"
       ],
-      "desde": 1
+      "desde": 1,
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Recuperação, encerramento e estorno automático registrados nas consequências (D29, D30)."
+        }
+      ]
     },
     {
       "id": "D03",
@@ -112,11 +117,16 @@
         {
           "versao": 2,
           "descricao": "Ajustes posteriores registrados: D21 (ADR-055) e D24 (ADR-056)."
+        },
+        {
+          "versao": 3,
+          "descricao": "D21 e D24 aplicadas; completada pela D26 (ADR-059)."
         }
       ],
       "adr_ajustes": [
         "ADR-055",
-        "ADR-056"
+        "ADR-056",
+        "ADR-059"
       ]
     },
     {
@@ -153,13 +163,21 @@
       "conceitos": [
         "log-negocio-fonte-verdade",
         "multi-tenant",
-        "registro-duas-etapas"
+        "registro-duas-etapas",
+        "integridade-sem-fk",
+        "recuperacao-estorno"
       ],
       "onde": [
         "bks-sql/tables/030-business_log.sql",
         "bks-sql/procedures/210-spx_log_transaction.sql"
       ],
-      "desde": 1
+      "desde": 1,
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Completada pela D27 (ADR-060); a recuperação lê o log (D29)."
+        }
+      ]
     },
     {
       "id": "D06",
@@ -203,7 +221,13 @@
         "bks-engine/Diagnostics/BksDiagnostics.cs",
         "bks-engine/Internal/Pipeline/TransactionTelemetry.cs"
       ],
-      "desde": 1
+      "desde": 1,
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Composição entregue pela FEAT de telemetria, com seis métricas; detalhes decididos na FEAT, sem ADR."
+        }
+      ]
     },
     {
       "id": "D08",
@@ -308,14 +332,21 @@
         "registry",
         "pipeline-explicito",
         "sessao-unidade-trabalho",
-        "compensacao"
+        "compensacao",
+        "modo-pendente"
       ],
       "onde": [
         "bks-engine/Sessions/Transactions/",
         "bks-engine/Hosting/BksTransactionBuilder.cs",
         "bks-engine/Internal/Contract/TransactionRegistry.cs"
       ],
-      "desde": 1
+      "desde": 1,
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Modo pendente na base (D32); exceção depois do Execute compensada."
+        }
+      ]
     },
     {
       "id": "D13",
@@ -329,13 +360,20 @@
       ],
       "conceitos": [
         "idempotencia",
-        "registro-duas-etapas"
+        "registro-duas-etapas",
+        "cache-idempotencia"
       ],
       "onde": [
         "bks-engine/Internal/Database/PostgreSql/PostgreSqlIdempotencyStore.cs",
         "bks-sql/procedures/200-spx_idempotency.sql"
       ],
-      "desde": 1
+      "desde": 1,
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Reenvio e cache entregues na 4b."
+        }
+      ]
     },
     {
       "id": "D14",
@@ -352,13 +390,21 @@
         "xml-doc",
         "fitness-functions",
         "testcontainers",
-        "semver"
+        "semver",
+        "async-biblioteca",
+        "constantes-codigo-erro"
       ],
       "onde": [
         "tests/Bks.Engine.Tests/Architecture/",
         "tests/Bks.Engine.Tests/PublicApi/"
       ],
-      "desde": 1
+      "desde": 1,
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Pacote documental entregue; dois bool de modo sem justificativa; caminho do desfazer sem medição."
+        }
+      ]
     },
     {
       "id": "D15",
@@ -384,7 +430,13 @@
         "bks-engine/Internal/Session/SessionConnection.cs",
         "bks-sql/procedures/200-spx_idempotency.sql"
       ],
-      "desde": 1
+      "desde": 1,
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Tempo limite só no catálogo; NSU renomeado (D28)."
+        }
+      ]
     },
     {
       "id": "D16",
@@ -405,10 +457,18 @@
         "semver"
       ],
       "onde": [
+        ".gitlab-ci.yml",
         "bks-sql/postgresql/migrations/ (vazia)",
         "bks-sql/version/990-schema_version_1_0_0.sql"
       ],
-      "desde": 1
+      "desde": 1,
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Aplicada parcialmente: a pipeline existe e nunca rodou; destino da publicação em aberto."
+        }
+      ],
+      "aplicacao_no_codigo": "aplicada parcialmente"
     },
     {
       "id": "D17",
@@ -520,17 +580,19 @@
         "compensacao"
       ],
       "onde": [
-        "bks-engine/Sessions/Results/BksErrorOrigin.cs (ainda sem Application)",
-        "bks-engine/Internal/Pipeline/CompleteExecution.cs (a causa ainda é o Reportable() das options)",
+        "bks-engine/Sessions/Results/BksErrorOrigin.cs",
+        "bks-engine/Internal/Pipeline/CallCancellation.cs",
         "bks-engine/Sessions/Transactions/BksTransactionalExecutor.cs"
       ],
       "desde": 1,
-      "aplicacao_no_codigo": "declarada e não aplicada",
-      "nota": "entra na emenda da 4a, antes da 4b",
       "alteracoes": [
         {
           "versao": 2,
           "descricao": "Completada pelo ADR-057: código 50203, origem Engine; chave concluída em 3 com ele e o mesmo código no log."
+        },
+        {
+          "versao": 3,
+          "descricao": "Aplicada na emenda da 4a; desvio da regra 65 da 4a registrado."
         }
       ]
     },
@@ -553,7 +615,13 @@
       "onde": [
         "app/dotnet/samples/Bks.Engine.Sample.Api/"
       ],
-      "desde": 1
+      "desde": 1,
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Telemetria no exemplo, sem ADR e ainda não canonizada; nove transações."
+        }
+      ]
     },
     {
       "id": "D23",
@@ -576,7 +644,7 @@
     },
     {
       "id": "D24",
-      "titulo": "O erro da spt leva a fonte que ela declarou, por um construtor interno",
+      "titulo": "O erro da spt leva a fonte que ela declarou, por uma fábrica interna",
       "status": "vigente",
       "substituida_por": null,
       "origem": "ADR",
@@ -591,13 +659,16 @@
         "opentelemetry"
       ],
       "onde": [
-        "bks-engine/Internal/Pipeline/SptReply.cs (ErrorOf, ainda pelo construtor público)",
+        "bks-engine/Internal/Pipeline/SptReply.cs (ErrorOf, por BksError.Declared)",
         "bks-engine/Sessions/Results/BksError.cs"
       ],
-      "aplicacao_no_codigo": "declarada e não aplicada",
-      "nota": "entra na emenda da 4a, antes da 4b",
       "desde": 2,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Aplicada pela fábrica interna BksError.Declared."
+        }
+      ]
     },
     {
       "id": "D25",
@@ -615,13 +686,221 @@
         "linguagem-ubiqua"
       ],
       "onde": [
-        "bks-engine/Sessions/Transactions/BksActionMessage.cs (ainda From(object))",
+        "bks-engine/Sessions/Transactions/BksActionMessage.cs (From<T> e Of interno)",
         "bks-engine/Sessions/Transactions/BksEnvelopeSeed.cs",
         "tests/Bks.Engine.Tests/PublicApi/Bks.Engine.publicapi.txt"
       ],
-      "aplicacao_no_codigo": "declarada e não aplicada",
-      "nota": "entra na emenda da 4a, antes da 4b",
       "desde": 2,
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Aplicada: From<T> na superfície e Of(object) interno."
+        }
+      ]
+    },
+    {
+      "id": "D26",
+      "titulo": "Os códigos de erro do motor são constantes públicas",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-059"
+      ],
+      "ajusta": "D03",
+      "conceitos": [
+        "constantes-codigo-erro",
+        "valor-nomeado",
+        "superficie-aprovada",
+        "semver",
+        "fitness-functions"
+      ],
+      "onde": [
+        "bks-engine/Sessions/Results/BksErrorCodes.cs",
+        "tests/Bks.Engine.Tests/Architecture/ErrorCodeLiteralTests.cs"
+      ],
+      "desde": 3,
+      "alteracoes": []
+    },
+    {
+      "id": "D27",
+      "titulo": "A chave e a trilha não têm chave estrangeira; quem limpa remove as duas juntas",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-060"
+      ],
+      "ajusta": "D05",
+      "conceitos": [
+        "integridade-sem-fk",
+        "registro-duas-etapas",
+        "schema-proprio",
+        "log-negocio-fonte-verdade"
+      ],
+      "onde": [
+        "bks-sql/tables/040-idempotency.sql",
+        "bks-sql/tables/050-idempotency_attempt.sql",
+        "app/sql/README.md"
+      ],
+      "aplicacao_no_codigo": "aplicada parcialmente",
+      "desde": 3,
+      "alteracoes": []
+    },
+    {
+      "id": "D28",
+      "titulo": "O NSU do log se chama TransactionSeqLogId e viaja no contexto da transação",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-061"
+      ],
+      "ajusta": "D15",
+      "conceitos": [
+        "txc",
+        "linguagem-ubiqua",
+        "modo-pendente",
+        "superficie-aprovada"
+      ],
+      "onde": [
+        "bks-engine/Sessions/Transactions/BksTransactionContext.cs",
+        "bks-engine/Sessions/Results/BksResult.cs",
+        "bks-engine/Sessions/BksTransactionKey.cs"
+      ],
+      "desde": 3,
+      "alteracoes": []
+    },
+    {
+      "id": "D29",
+      "titulo": "Recuperação, encerramento da chave presa e estorno são operações do motor",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-062",
+        "ADR-051",
+        "ADR-026",
+        "ADR-019"
+      ],
+      "conceitos": [
+        "recuperacao-estorno",
+        "log-negocio-fonte-verdade",
+        "maquina-estados",
+        "auth-injetavel",
+        "compensacao",
+        "registro-duas-etapas",
+        "registry"
+      ],
+      "onde": [
+        "bks-engine/Internal/Pipeline/RecoveryExecution.cs",
+        "bks-engine/Internal/Pipeline/ReversalCheck.cs",
+        "bks-sql/procedures/220-spx_recover_transaction.sql",
+        "bks-sql/procedures/230-spx_reverse_transaction.sql"
+      ],
+      "desde": 3,
+      "alteracoes": []
+    },
+    {
+      "id": "D30",
+      "titulo": "O estorno automático usa o Cancel com o estado esperado, e a chave passa a falha",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-063",
+        "ADR-030"
+      ],
+      "conceitos": [
+        "compensacao",
+        "template-spt",
+        "registro-duas-etapas",
+        "maquina-estados",
+        "classificacao-erro",
+        "recuperacao-estorno"
+      ],
+      "onde": [
+        "bks-sql/procedures/210-spx_log_transaction.sql (p_expected_status)",
+        "bks-sql/procedures/200-spx_idempotency.sql (p_fail_completed)",
+        "bks-sql/templates/spt_template.sql",
+        "bks-engine/Internal/Pipeline/PostProcessing.cs"
+      ],
+      "desde": 3,
+      "alteracoes": []
+    },
+    {
+      "id": "D31",
+      "titulo": "A forma do pós-processamento, da validação e da avaliação",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-064",
+        "ADR-024",
+        "ADR-044"
+      ],
+      "conceitos": [
+        "etapas-numeradas",
+        "pos-processamento-segundo-plano",
+        "modo-pendente",
+        "compensacao",
+        "template-method",
+        "valor-nomeado"
+      ],
+      "onde": [
+        "bks-engine/Internal/Pipeline/PostProcessing.cs",
+        "bks-engine/Internal/Pipeline/InputValidation.cs",
+        "bks-engine/Sessions/Transactions/BksPostProcessingStep.cs",
+        "bks-engine/Sessions/Transactions/BksValidationStep.cs",
+        "bks-engine/Sessions/Transactions/BksPendingDecision.cs"
+      ],
+      "desde": 3,
+      "alteracoes": []
+    },
+    {
+      "id": "D32",
+      "titulo": "Modo pendente: executar agora, decidir depois",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "ADR",
+      "adr": [
+        "ADR-042",
+        "ADR-019"
+      ],
+      "conceitos": [
+        "modo-pendente",
+        "two-phase",
+        "maquina-estados",
+        "txc",
+        "idempotencia"
+      ],
+      "onde": [
+        "bks-engine/Sessions/IBksSession.cs",
+        "bks-engine/Internal/Pipeline/DecisionExecution.cs",
+        "bks-sql/tables/040-idempotency.sql (estado 4)"
+      ],
+      "desde": 3,
+      "alteracoes": []
+    },
+    {
+      "id": "D33",
+      "titulo": "As rotinas do motor rodam como o dono, com search_path fixo, e a aplicação conecta com papel de runtime",
+      "status": "vigente",
+      "substituida_por": null,
+      "origem": "decisão do autor (sem ADR)",
+      "adr": [],
+      "conceitos": [
+        "papel-runtime",
+        "schema-proprio",
+        "integridade-sem-fk",
+        "instalacao-idempotente"
+      ],
+      "onde": [
+        "bks-sql/procedures/240-spx_grant_runtime.sql",
+        "tests/Bks.Engine.Tests/Sql/RuntimeRoleTests.cs",
+        "app/sql/README.md"
+      ],
+      "desde": 3,
       "alteracoes": []
     }
   ],
@@ -650,6 +929,10 @@
         {
           "versao": 2,
           "descricao": "Construtor internal do BksError (D24) sem abrir a superfície."
+        },
+        {
+          "versao": 3,
+          "descricao": "D24 aplicada pela fábrica interna BksError.Declared; a superfície passou de 28 para 43 tipos, com o resto em Internal/."
         }
       ]
     },
@@ -658,7 +941,7 @@
       "nome": "Valor nomeado no lugar de bool de modo",
       "categoria": "principios",
       "aplicacao": {
-        "bks-engine": "aplicado",
+        "bks-engine": "parcial",
         "bks-engine-sample-api": "aplicado"
       },
       "nivel": "base",
@@ -669,11 +952,18 @@
       ],
       "decisoes": [
         "D10",
-        "D14"
+        "D14",
+        "D26",
+        "D31"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Parcial no motor: dois bool de modo entraram na superfície pública (pós-processamento crítico e cache crítico), sem justificativa registrada."
+        }
+      ]
     },
     {
       "id": "hexagonal",
@@ -723,6 +1013,10 @@
         {
           "versao": 2,
           "descricao": "Nível base → intermediario pelo repertório BKS 1.0.0: K-79 é RECONHECE: o pleno lê e segue o ADR; escreve com revisão."
+        },
+        {
+          "versao": 3,
+          "descricao": "64 ADRs; decisões da telemetria e da concessão de papéis registradas fora de ADR."
         }
       ]
     },
@@ -732,7 +1026,7 @@
       "categoria": "dominio",
       "aplicacao": {
         "bks-engine": "aplicado",
-        "bks-engine-sample-api": "parcial"
+        "bks-engine-sample-api": "aplicado"
       },
       "nivel": "base",
       "referencias": [
@@ -742,7 +1036,9 @@
       ],
       "decisoes": [
         "D11",
-        "D25"
+        "D25",
+        "D28",
+        "D29"
       ],
       "status": "ativo",
       "desde": 1,
@@ -750,6 +1046,10 @@
         {
           "versao": 2,
           "descricao": "Nomes da semente e do contexto do envelope fixados na FEAT (D25)."
+        },
+        {
+          "versao": 3,
+          "descricao": "Nomes TransactionSeqLogId e BksTransactionKey (D28, D29); no exemplo, a recusa do consumidor sai com origem Application, conferida por teste."
         }
       ]
     },
@@ -796,7 +1096,7 @@
       "nome": "Etapas numeradas de ordem fixa ([10], [20], [40], [50])",
       "categoria": "estrutura",
       "aplicacao": {
-        "bks-engine": "parcial"
+        "bks-engine": "aplicado"
       },
       "nivel": "intermediario",
       "referencias": [
@@ -805,7 +1105,8 @@
         "ADRs do projeto em decisions/ (citados por número em cada conceito)."
       ],
       "decisoes": [
-        "D12"
+        "D12",
+        "D31"
       ],
       "status": "ativo",
       "desde": 1,
@@ -813,6 +1114,10 @@
         {
           "versao": 2,
           "descricao": "Nível base → intermediario pelo repertório BKS 1.0.0: K-15 (base do pipeline com etapas de ordem fixa e o número da etapa como nome do span) é RECONHECE para quem herda e preenche."
+        },
+        {
+          "versao": 3,
+          "descricao": "Aplicado no motor: a 4d entregou a [10] e a [50], com bases públicas e os quatro spans como constantes."
         }
       ]
     },
@@ -850,11 +1155,18 @@
       ],
       "decisoes": [
         "D04",
-        "D15"
+        "D15",
+        "D28",
+        "D32"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "TransactionSeqLogId no contexto (D28), só init e sem o retorno da spt."
+        }
+      ]
     },
     {
       "id": "result-pattern",
@@ -870,11 +1182,18 @@
         "Vault: knowledge/wiki/sdd/definicoes-result.md."
       ],
       "decisoes": [
-        "D03"
+        "D03",
+        "D30",
+        "D31"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "TransactionSeqLogId no resultado; avaliação como BksResult<bool>; a chave guarda e devolve mais de um erro."
+        }
+      ]
     },
     {
       "id": "classificacao-erro",
@@ -892,7 +1211,9 @@
       "decisoes": [
         "D03",
         "D21",
-        "D24"
+        "D24",
+        "D26",
+        "D30"
       ],
       "status": "ativo",
       "desde": 1,
@@ -900,6 +1221,10 @@
         {
           "versao": 2,
           "descricao": "Fonte declarada pela spt (D24) e causa 50203 (D21), decididas e não aplicadas."
+        },
+        {
+          "versao": 3,
+          "descricao": "D21 e D24 aplicadas; códigos com nome (D26); o 50205 do pós-processamento crítico (D30)."
         }
       ]
     },
@@ -908,8 +1233,8 @@
       "nome": "Origem Application para o erro do consumidor",
       "categoria": "estrutura",
       "aplicacao": {
-        "bks-engine": "declarado",
-        "bks-engine-sample-api": "declarado"
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado"
       },
       "nivel": "intermediario",
       "referencias": [
@@ -928,6 +1253,10 @@
         {
           "versao": 2,
           "descricao": "D21 completada pelo ADR-057; continua declarada e não aplicada."
+        },
+        {
+          "versao": 3,
+          "descricao": "Aplicado no motor e no exemplo pela emenda da 4a."
         }
       ]
     },
@@ -987,7 +1316,8 @@
       ],
       "decisoes": [
         "D12",
-        "D20"
+        "D20",
+        "D31"
       ],
       "status": "ativo",
       "desde": 1,
@@ -995,6 +1325,10 @@
         {
           "versao": 2,
           "descricao": "Nível base → intermediario pelo repertório BKS 1.0.0: o executor é base genérica com vários parâmetros de tipo; herdá-la e preencher os tipos é RECONHECE (K-15 e repertório da stack .NET)."
+        },
+        {
+          "versao": 3,
+          "descricao": "Bases da validação e do pós-processamento na mesma forma (D31)."
         }
       ]
     },
@@ -1037,11 +1371,18 @@
         "Martin Fowler. “FluentInterface” (bliki, martinfowler.com)."
       ],
       "decisoes": [
-        "D12"
+        "D12",
+        "D29",
+        "D31"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Validation, PostProcessing e Reverses no builder (D29, D31)."
+        }
+      ]
     },
     {
       "id": "factory",
@@ -1074,11 +1415,17 @@
         "Martin Fowler. Patterns of Enterprise Application Architecture. Addison-Wesley, 2002 — Registry, Unit of Work, Special Case, Gateway."
       ],
       "decisoes": [
-        "D12"
+        "D12",
+        "D29"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Ligação do estorno ao código original no registro (D29)."
+        }
+      ]
     },
     {
       "id": "composition-root",
@@ -1119,7 +1466,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "ExecutionTimeout saiu das options; BksTelemetryOptions na mesma forma."
+        }
+      ]
     },
     {
       "id": "sessao-unidade-trabalho",
@@ -1159,7 +1511,9 @@
       "decisoes": [
         "D01",
         "D04",
-        "D19"
+        "D19",
+        "D28",
+        "D30"
       ],
       "status": "ativo",
       "desde": 1,
@@ -1167,6 +1521,10 @@
         {
           "versao": 2,
           "descricao": "Nível base → intermediario pelo repertório BKS 1.0.0: K-30 põe o contrato JSON da procedure em RECONHECE (conexão e parâmetros tipados são DEVE APLICAR), e K-31 é RECONHECE."
+        },
+        {
+          "versao": 3,
+          "descricao": "Estado esperado Confirmed no estorno automático; NSU como TransactionSeqLogId."
         }
       ]
     },
@@ -1176,7 +1534,7 @@
       "categoria": "persistencia",
       "aplicacao": {
         "bks-engine-sample-api": "aplicado",
-        "bks-sql": "parcial"
+        "bks-sql": "aplicado"
       },
       "nivel": "intermediario",
       "referencias": [
@@ -1185,11 +1543,18 @@
       ],
       "decisoes": [
         "D01",
-        "D20"
+        "D20",
+        "D29",
+        "D30"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Aplicado no SQL: cópias alinhadas e conferidas por teste; ramo Confirmed no Cancel e recusa 60708."
+        }
+      ]
     },
     {
       "id": "controle-transacional-procedure",
@@ -1197,7 +1562,7 @@
       "categoria": "persistencia",
       "aplicacao": {
         "bks-sql": "aplicado",
-        "bks-engine-sample-api": "parcial"
+        "bks-engine-sample-api": "aplicado"
       },
       "nivel": "intermediario",
       "referencias": [
@@ -1207,7 +1572,8 @@
       ],
       "decisoes": [
         "D02",
-        "D04"
+        "D04",
+        "D33"
       ],
       "status": "ativo",
       "desde": 1,
@@ -1215,6 +1581,10 @@
         {
           "versao": 2,
           "descricao": "Nível avancado → intermediario pelo repertório BKS 1.0.0: K-31 (a procedure transacional é dona da gravação e do ACID) é RECONHECE: neutro quando o porquê está documentado, e está nos ADR-005 e 039."
+        },
+        {
+          "versao": 3,
+          "descricao": "Aplicado no exemplo: as consultas recusam com RAISE, conferidas por teste; as rotinas do motor sem COMMIT, compatíveis com SECURITY DEFINER."
         }
       ]
     },
@@ -1254,10 +1624,40 @@
         "Vault: knowledge/wiki/patterns/distributed-transactions.md."
       ],
       "decisoes": [
-        "D02"
+        "D02",
+        "D30",
+        "D32"
       ],
       "status": "ativo",
       "desde": 1,
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Fases em requisições separadas no modo pendente (D32); Cancel da confirmada (D30)."
+        }
+      ]
+    },
+    {
+      "id": "modo-pendente",
+      "nome": "Modo pendente: executar agora, decidir depois",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado",
+        "bks-sql": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Pat Helland. “Life beyond Distributed Transactions: an Apostate's Opinion”. CIDR, 2007 — operações provisórias, confirmação, cancelamento e idempotência.",
+        "Guy Pardon e Cesare Pautasso. “Atomic Distributed Transactions: a RESTful Design”. WWW 2014 Companion, ACM, 2014 — o protocolo Try-Confirm/Cancel (TCC)."
+      ],
+      "decisoes": [
+        "D28",
+        "D31",
+        "D32"
+      ],
+      "status": "ativo",
+      "desde": 3,
       "alteracoes": []
     },
     {
@@ -1265,7 +1665,7 @@
       "nome": "Compensação por ação inversa (estilo Try-Confirm-Cancel)",
       "categoria": "persistencia",
       "aplicacao": {
-        "bks-engine": "parcial",
+        "bks-engine": "aplicado",
         "bks-engine-sample-api": "aplicado",
         "bks-sql": "aplicado"
       },
@@ -1274,7 +1674,7 @@
         "Hector Garcia-Molina e Kenneth Salem. “Sagas”. ACM SIGMOD, 1987.",
         "Chris Richardson. Microservices Patterns. Manning, 2018 — cap. 4, sagas e transações de compensação.",
         "Pat Helland. “Life beyond Distributed Transactions: an Apostate's Opinion”. CIDR, 2007 — operações provisórias, confirmação, cancelamento e idempotência.",
-        "Padrão Try-Confirm-Cancel (TCC) — o nome é corrente na literatura de transações de negócio, mas a fonte primária não foi confirmada por este avaliador. [verificar referência]",
+        "Guy Pardon e Cesare Pautasso. “Atomic Distributed Transactions: a RESTful Design”. WWW 2014 Companion, ACM, 2014 — o protocolo Try-Confirm/Cancel (TCC).",
         "Vault: knowledge/wiki/patterns/distributed-transactions.md."
       ],
       "decisoes": [
@@ -1282,7 +1682,10 @@
         "D12",
         "D15",
         "D20",
-        "D21"
+        "D21",
+        "D29",
+        "D30",
+        "D31"
       ],
       "status": "ativo",
       "desde": 1,
@@ -1290,8 +1693,35 @@
         {
           "versao": 2,
           "descricao": "Causa 50203 (D21); nível avançado confirmado pelo repertório (K-42, SÊNIOR para quem monta a compensação)."
+        },
+        {
+          "versao": 3,
+          "descricao": "Aplicado no motor: exceção depois do Execute compensa, Cancel que falhou na trilha (50204) e estorno automático pelo Cancel com estado esperado Confirmed."
         }
       ]
+    },
+    {
+      "id": "recuperacao-estorno",
+      "nome": "Recuperação do estado, encerramento da chave presa e estorno como operações",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado",
+        "bks-sql": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Pat Helland. “Life beyond Distributed Transactions: an Apostate's Opinion”. CIDR, 2007 — operações provisórias, confirmação, cancelamento e idempotência.",
+        "Microsoft Learn — Azure Architecture Center, “Compensating Transaction pattern”.",
+        "Repertório BKS 1.0.0, K-42 (compensação é ação nova com referência cruzada; estado desconhecido resolvido lendo a fonte)."
+      ],
+      "decisoes": [
+        "D29",
+        "D30"
+      ],
+      "status": "ativo",
+      "desde": 3,
+      "alteracoes": []
     },
     {
       "id": "log-negocio-fonte-verdade",
@@ -1299,7 +1729,7 @@
       "categoria": "persistencia",
       "aplicacao": {
         "bks-sql": "aplicado",
-        "bks-engine": "parcial"
+        "bks-engine": "aplicado"
       },
       "nivel": "intermediario",
       "referencias": [
@@ -1309,7 +1739,9 @@
       ],
       "decisoes": [
         "D05",
-        "D19"
+        "D19",
+        "D27",
+        "D29"
       ],
       "status": "ativo",
       "desde": 1,
@@ -1317,6 +1749,10 @@
         {
           "versao": 2,
           "descricao": "Nível avancado → intermediario pelo repertório BKS 1.0.0: K-42 (estado desconhecido resolvido lendo a fonte) e K-31 são RECONHECE; K-26 (rastro reprocessável persistido) é DEVE APLICAR."
+        },
+        {
+          "versao": 3,
+          "descricao": "Aplicado no motor: a recuperação lê o log e apura o estado (D29)."
         }
       ]
     },
@@ -1336,11 +1772,19 @@
       "decisoes": [
         "D05",
         "D13",
-        "D20"
+        "D20",
+        "D27",
+        "D29",
+        "D30"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Guarda da etapa 1 com a chave em andamento (60708) e estado esperado no Cancel."
+        }
+      ]
     },
     {
       "id": "maquina-estados",
@@ -1358,11 +1802,19 @@
         "ADRs do projeto em decisions/ (citados por número em cada conceito)."
       ],
       "decisoes": [
-        "D19"
+        "D19",
+        "D29",
+        "D30",
+        "D32"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Estado 4 da chave conduzido no modo pendente; BksStatus apurado pela recuperação; exceção nomeada da chave concluída."
+        }
+      ]
     },
     {
       "id": "concorrencia-banco",
@@ -1378,7 +1830,8 @@
         "Martin Kleppmann. Designing Data-Intensive Applications. O'Reilly, 2017 — cap. 7 (Transactions)."
       ],
       "decisoes": [
-        "D15"
+        "D15",
+        "D29"
       ],
       "status": "ativo",
       "desde": 1,
@@ -1386,6 +1839,10 @@
         {
           "versao": 2,
           "descricao": "Nível avancado → intermediario pelo repertório BKS 1.0.0: K-33 (idempotência por constraint, ON CONFLICT DO NOTHING) é DEVE APLICAR e K-34 (transição atômica com guarda e conferência de linhas afetadas) é RECONHECE."
+        },
+        {
+          "versao": 3,
+          "descricao": "Encerramento da chave presa sob o lock da chave (D29)."
         }
       ]
     },
@@ -1417,6 +1874,27 @@
       ]
     },
     {
+      "id": "integridade-sem-fk",
+      "nome": "Integridade sem chave estrangeira, garantida pelas rotinas",
+      "categoria": "persistencia",
+      "aplicacao": {
+        "bks-sql": "parcial"
+      },
+      "nivel": "avancado",
+      "referencias": [
+        "PostgreSQL — documentação oficial: Constraints, seção Foreign Keys.",
+        "Scott Ambler e Pramod Sadalage. Refactoring Databases. Addison-Wesley, 2006.",
+        "Repertório BKS 1.0.0, K-40 (integridade sem FK física: índice em toda coluna de junção e rotina de consistência testada; SÊNIOR)."
+      ],
+      "decisoes": [
+        "D27",
+        "D33"
+      ],
+      "status": "ativo",
+      "desde": 3,
+      "alteracoes": []
+    },
+    {
       "id": "catalogo-dados",
       "nome": "Catálogo dirigido por dados, com a regra configurável entre aplicação e banco",
       "categoria": "persistencia",
@@ -1427,7 +1905,7 @@
       },
       "nivel": "intermediario",
       "referencias": [
-        "Andrew Hunt e David Thomas. The Pragmatic Programmer, edição de 20 anos. Addison-Wesley, 2019 — tópico sobre parametrizar a aplicação por configuração externa. [verificar referência]",
+        "Andrew Hunt e David Thomas. The Pragmatic Programmer, edição de 20 anos. Addison-Wesley, 2019 — Topic 32, “Configuration”, e a Tip 55, “Parameterize Your App Using External Configuration”.",
         "ADRs do projeto em decisions/ (citados por número em cada conceito)."
       ],
       "decisoes": [
@@ -1436,7 +1914,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Tempo limite só no catálogo; referência do Pragmatic Programmer conferida."
+        }
+      ]
     },
     {
       "id": "erro-programacao-vs-recusa",
@@ -1470,7 +1953,8 @@
       ],
       "decisoes": [
         "D04",
-        "D16"
+        "D16",
+        "D33"
       ],
       "status": "ativo",
       "desde": 1,
@@ -1488,11 +1972,18 @@
         "PostgreSQL — documentação oficial: Schemas, COMMENT, cláusulas IF NOT EXISTS e CREATE OR REPLACE."
       ],
       "decisoes": [
-        "D19"
+        "D19",
+        "D27",
+        "D33"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Posse das tabelas imposta por papel de runtime (D33)."
+        }
+      ]
     },
     {
       "id": "versionamento-esquema",
@@ -1511,7 +2002,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Versão única conferida por teste."
+        }
+      ]
     },
     {
       "id": "verificacao-pos-deploy",
@@ -1525,11 +2021,18 @@
         "Martin Fowler e Pramod Sadalage. “Evolutionary Database Design” (artigo, martinfowler.com)."
       ],
       "decisoes": [
-        "D16"
+        "D16",
+        "D29",
+        "D30"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "verify.sql confere as colunas e os parâmetros novos; segue parcial."
+        }
+      ]
     },
     {
       "id": "migracoes-aditivas",
@@ -1583,21 +2086,26 @@
       },
       "nivel": "base",
       "referencias": [
-        "Microsoft Learn — Azure Architecture Center, guia de arquitetura multilocatário (multitenant). [verificar referência]"
+        "Microsoft Learn — Azure Architecture Center, “Architect multitenant solutions on Azure”."
       ],
       "decisoes": [
         "D05"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Referência do guia multilocatário do Azure Architecture Center conferida."
+        }
+      ]
     },
     {
       "id": "idempotencia",
       "nome": "Chave de idempotência (Idempotent Receiver)",
       "categoria": "integracao",
       "aplicacao": {
-        "bks-engine": "parcial",
+        "bks-engine": "aplicado",
         "bks-engine-sample-api": "aplicado",
         "bks-sql": "aplicado"
       },
@@ -1609,7 +2117,8 @@
       "decisoes": [
         "D13",
         "D15",
-        "D20"
+        "D20",
+        "D32"
       ],
       "status": "ativo",
       "desde": 1,
@@ -1617,15 +2126,40 @@
         {
           "versao": 2,
           "descricao": "Nível intermediario → base pelo repertório BKS 1.0.0: K-33 (idempotência por constraint, gravada na mesma transação do negócio) é DEVE APLICAR."
+        },
+        {
+          "versao": 3,
+          "descricao": "Aplicado no motor: reenvio da primeira resposta, 40010 e cache opcional (4b)."
         }
       ]
+    },
+    {
+      "id": "cache-idempotencia",
+      "nome": "Cache de idempotência opcional, que o motor só lê",
+      "categoria": "integracao",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Microsoft Learn — Azure Architecture Center, “Cache-Aside pattern”.",
+        "Gregor Hohpe e Bobby Woolf. Enterprise Integration Patterns. Addison-Wesley, 2003 — Pipes and Filters, Idempotent Receiver.",
+        "Repertório BKS 1.0.0, K-33 (cache, se houver, só de estado terminal) e K-11 (componente de execução não aquece cache)."
+      ],
+      "decisoes": [
+        "D13"
+      ],
+      "status": "ativo",
+      "desde": 3,
+      "alteracoes": []
     },
     {
       "id": "cancelamento-timeout",
       "nome": "Cancelamento propagado e tempo limite por transação",
       "categoria": "resiliencia",
       "aplicacao": {
-        "bks-engine": "parcial",
+        "bks-engine": "aplicado",
         "bks-engine-sample-api": "aplicado"
       },
       "nivel": "base",
@@ -1636,7 +2170,8 @@
       "decisoes": [
         "D03",
         "D15",
-        "D21"
+        "D21",
+        "D29"
       ],
       "status": "ativo",
       "desde": 1,
@@ -1644,6 +2179,10 @@
         {
           "versao": 2,
           "descricao": "Causa 50203 do cancelamento (D21), decidida e não aplicada; o código ainda usa o 60999 das options."
+        },
+        {
+          "versao": 3,
+          "descricao": "Aplicado no motor: causa 50203, recuperação do desfecho desconhecido e tempo limite só no catálogo; desvio da regra 65 da 4a sem emenda."
         }
       ]
     },
@@ -1663,6 +2202,24 @@
       ],
       "status": "ativo",
       "desde": 1,
+      "alteracoes": []
+    },
+    {
+      "id": "async-biblioteca",
+      "nome": "Assíncrono de ponta a ponta na biblioteca, sem bloqueio síncrono",
+      "categoria": "resiliencia",
+      "aplicacao": {
+        "bks-engine": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Stephen Toub. “ConfigureAwait FAQ”. .NET Blog (devblogs.microsoft.com), 2019.",
+        "Stephen Cleary. “Async/Await - Best Practices in Asynchronous Programming”. MSDN Magazine, março de 2013.",
+        "Repertório BKS 1.0.0, K-43 (async correto, ConfigureAwait(false) em biblioteca)."
+      ],
+      "decisoes": [],
+      "status": "ativo",
+      "desde": 3,
       "alteracoes": []
     },
     {
@@ -1701,7 +2258,8 @@
       ],
       "decisoes": [
         "D07",
-        "D18"
+        "D18",
+        "D29"
       ],
       "status": "ativo",
       "desde": 1,
@@ -1709,6 +2267,10 @@
         {
           "versao": 2,
           "descricao": "Nível intermediario → base pelo repertório BKS 1.0.0: K-55 (nada sensível em log, erro, telemetria ou notificação) e K-63 (métrica com atributo de conjunto fechado) são DEVE APLICAR."
+        },
+        {
+          "versao": 3,
+          "descricao": "Código não registrado como unregistered na métrica; gravado da recuperação fora de span e log."
         }
       ]
     },
@@ -1745,11 +2307,17 @@
       ],
       "decisoes": [
         "D06",
-        "D15"
+        "D15",
+        "D29"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Encerramento da chave só por quem a abriu (D29)."
+        }
+      ]
     },
     {
       "id": "hash-senha",
@@ -1766,6 +2334,30 @@
       "decisoes": [],
       "status": "ativo",
       "desde": 1,
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "crypt nos dois caminhos e PasswordInput sem a senha no texto."
+        }
+      ]
+    },
+    {
+      "id": "papel-runtime",
+      "nome": "Rotinas do motor como dono, com search_path fixo, e papel de runtime sem escrita direta",
+      "categoria": "seguranca",
+      "aplicacao": {
+        "bks-sql": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "PostgreSQL — documentação oficial: CREATE FUNCTION, seção “Writing SECURITY DEFINER Functions Safely”; CREATE PROCEDURE.",
+        "Jerome H. Saltzer e Michael D. Schroeder. “The Protection of Information in Computer Systems”. Proceedings of the IEEE, 1975 — menor privilégio."
+      ],
+      "decisoes": [
+        "D33"
+      ],
+      "status": "ativo",
+      "desde": 3,
       "alteracoes": []
     },
     {
@@ -1815,7 +2407,7 @@
       },
       "nivel": "intermediario",
       "referencias": [
-        "IETF HTTPAPI WG. “The Idempotency-Key HTTP Header Field” (Internet-Draft, draft-ietf-httpapi-idempotency-key-header) — conferir o estado atual do draft. [verificar referência]"
+        "IETF HTTPAPI WG. “The Idempotency-Key HTTP Header Field”. Internet-Draft draft-ietf-httpapi-idempotency-key-header, revisão -09, 2026-11-21 — ainda não publicado como RFC."
       ],
       "decisoes": [
         "D15",
@@ -1823,7 +2415,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Referência do Internet-Draft conferida: revisão -09, de 2026-11-21, ainda não RFC."
+        }
+      ]
     },
     {
       "id": "contrato-json-schema",
@@ -1845,7 +2442,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "O batimento confere nome e tipo; valor fica com a validação."
+        }
+      ]
     },
     {
       "id": "adaptador-padrao",
@@ -1884,7 +2486,9 @@
       "decisoes": [
         "D14",
         "D24",
-        "D25"
+        "D25",
+        "D26",
+        "D28"
       ],
       "status": "ativo",
       "desde": 1,
@@ -1896,6 +2500,10 @@
         {
           "versao": 2,
           "descricao": "D24 sem membro público novo; D25 troca o único object da lista, From(System.Object)."
+        },
+        {
+          "versao": 3,
+          "descricao": "Lista com 43 tipos e 301 membros, sem object; D24 e D25 aplicadas."
         }
       ]
     },
@@ -1924,8 +2532,8 @@
       "nome": "Versionamento semântico e CHANGELOG",
       "categoria": "componentes",
       "aplicacao": {
-        "bks-engine": "declarado",
-        "bks-sql": "declarado"
+        "bks-engine": "aplicado",
+        "bks-sql": "aplicado"
       },
       "nivel": "base",
       "referencias": [
@@ -1936,7 +2544,10 @@
         "D14",
         "D16",
         "D21",
-        "D25"
+        "D25",
+        "D26",
+        "D28",
+        "D29"
       ],
       "status": "ativo",
       "desde": 1,
@@ -1944,6 +2555,10 @@
         {
           "versao": 2,
           "descricao": "Mudanças da lista antes da publicação, sem major (D21, D25)."
+        },
+        {
+          "versao": 3,
+          "descricao": "Aplicado: CHANGELOG, versão única conferida por teste e pela pipeline."
         }
       ]
     },
@@ -1974,7 +2589,7 @@
       "categoria": "componentes",
       "aplicacao": {
         "bks-engine": "aplicado",
-        "bks-engine-sample-api": "declarado"
+        "bks-engine-sample-api": "aplicado"
       },
       "nivel": "base",
       "referencias": [
@@ -1985,14 +2600,19 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Aplicado no exemplo: CalendarReferenceDate registrado."
+        }
+      ]
     },
     {
       "id": "tipagem-forte",
       "nome": "Tipagem forte na superfície pública (genérico com restrição no lugar de object)",
       "categoria": "componentes",
       "aplicacao": {
-        "bks-engine": "parcial"
+        "bks-engine": "aplicado"
       },
       "nivel": "base",
       "referencias": [
@@ -2006,8 +2626,33 @@
       ],
       "status": "ativo",
       "desde": 2,
-      "alteracoes": [],
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Aplicado: From<T> na superfície; Of(object) interno, nomeado."
+        }
+      ],
       "nota": "parcial: o único object da lista aprovada, BksActionMessage.From(System.Object), troca por From<T> na emenda da 4a"
+    },
+    {
+      "id": "constantes-codigo-erro",
+      "nome": "Códigos de erro do motor como constantes públicas",
+      "categoria": "componentes",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "base",
+      "referencias": [
+        "Martin Fowler. Refactoring, 2ª ed. Addison-Wesley, 2018 — Replace Magic Literal (catálogo em refactoring.com).",
+        "Krzysztof Cwalina, Jeremy Barton e Brad Abrams. Framework Design Guidelines, 3ª ed. Addison-Wesley, 2020."
+      ],
+      "decisoes": [
+        "D26"
+      ],
+      "status": "ativo",
+      "desde": 3,
+      "alteracoes": []
     },
     {
       "id": "configuracao-externa",
@@ -2030,12 +2675,32 @@
       "alteracoes": []
     },
     {
+      "id": "pos-processamento-segundo-plano",
+      "nome": "Pós-processamento não crítico em segundo plano, com escopo de DI próprio",
+      "categoria": "hospedagem",
+      "aplicacao": {
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado"
+      },
+      "nivel": "intermediario",
+      "referencias": [
+        "Microsoft Learn — Dependency injection in .NET (tempo de vida dos serviços e escopos, IServiceScopeFactory).",
+        "Repertório BKS 1.0.0, K-44 (sem fire-and-forget) e K-45 (concorrência manual isolada em componente nomeado)."
+      ],
+      "decisoes": [
+        "D31"
+      ],
+      "status": "ativo",
+      "desde": 3,
+      "alteracoes": []
+    },
+    {
       "id": "opentelemetry",
       "nome": "OpenTelemetry embutido: ActivitySource, Meter e nomes públicos",
       "categoria": "observabilidade",
       "aplicacao": {
         "bks-engine": "aplicado",
-        "bks-engine-sample-api": "declarado"
+        "bks-engine-sample-api": "aplicado"
       },
       "nivel": "base",
       "referencias": [
@@ -2056,6 +2721,10 @@
         {
           "versao": 2,
           "descricao": "Alterado (evidência): span bks.spt.exec no ActionGateway, sem span no adaptador (K-61); D24 aponta a spt no evento de erro."
+        },
+        {
+          "versao": 3,
+          "descricao": "Span por operação, CALL {spt} na convenção de banco, seis métricas; exemplo com span por rota e contador próprio."
         }
       ]
     },
@@ -2064,31 +2733,39 @@
       "nome": "Composição da telemetria pelo motor (AddBksEngineTelemetry)",
       "categoria": "observabilidade",
       "aplicacao": {
-        "bks-engine": "declarado"
+        "bks-engine": "aplicado",
+        "bks-engine-sample-api": "aplicado"
       },
       "nivel": "base",
       "referencias": [
         "OpenTelemetry — documentação oficial: traces, métricas e Semantic Conventions (atributo error.type).",
-        "Microsoft Learn — .NET distributed tracing (ActivitySource) e .NET metrics (Meter)."
+        "Microsoft Learn — .NET distributed tracing (ActivitySource) e .NET metrics (Meter).",
+        "OpenTelemetry — documentação oficial para .NET: “Exporters” (OTLP, AddOpenTelemetry().WithTracing e WithMetrics)."
       ],
       "decisoes": [
         "D07"
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Aplicado: AddBksEngineTelemetry entregue, usado pela API de exemplo."
+        }
+      ]
     },
     {
       "id": "publicacao-release",
       "nome": "Publicação: NuGet no GitLab e scripts SQL em artefato da mesma versão",
       "categoria": "plataforma",
       "aplicacao": {
-        "bks-engine": "declarado",
-        "bks-sql": "declarado"
+        "bks-engine": "parcial",
+        "bks-sql": "parcial"
       },
       "nivel": "base",
       "referencias": [
-        "GitLab — documentação oficial: NuGet packages in the Package Registry."
+        "GitLab — documentação oficial: NuGet packages in the Package Registry.",
+        "GitLab — documentação oficial: “CI/CD YAML syntax reference” (palavra-chave release) e “GitLab generic packages repository”."
       ],
       "decisoes": [
         "D08",
@@ -2096,7 +2773,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Parcial: a pipeline existe e confere a versão, mas nunca rodou; origin no GitHub, pipeline do GitLab."
+        }
+      ]
     },
     {
       "id": "fitness-functions",
@@ -2113,7 +2795,8 @@
       ],
       "decisoes": [
         "D08",
-        "D14"
+        "D14",
+        "D26"
       ],
       "status": "ativo",
       "desde": 1,
@@ -2121,6 +2804,10 @@
         {
           "versao": 2,
           "descricao": "Nível intermediario → base pelo repertório BKS 1.0.0: K-07 é DEVE APLICAR para manter e rodar a suíte de arquitetura; escrever a primeira guarda é RECONHECE."
+        },
+        {
+          "versao": 3,
+          "descricao": "13 guardas conferidas por inventário; entram literal de código, ConfigureAwait e nomes de telemetria; caminho do desfazer sem medição."
         }
       ]
     },
@@ -2151,7 +2838,7 @@
       "aplicacao": {
         "bks-engine": "aplicado",
         "bks-sql": "aplicado",
-        "bks-engine-sample-api": "parcial"
+        "bks-engine-sample-api": "aplicado"
       },
       "nivel": "base",
       "referencias": [
@@ -2165,7 +2852,12 @@
       ],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Aplicado no exemplo; a pipeline roda a suíte com Docker; divergência registrada com o K-68."
+        }
+      ]
     },
     {
       "id": "tdd",
@@ -2182,7 +2874,12 @@
       "decisoes": [],
       "status": "ativo",
       "desde": 1,
-      "alteracoes": []
+      "alteracoes": [
+        {
+          "versao": 3,
+          "descricao": "Regra escrita no padrão de construção; série 4a a 4d no mesmo rito."
+        }
+      ]
     }
   ],
   "historico": [
@@ -2415,6 +3112,95 @@
         "bks-sql"
       ],
       "nota": "código inalterado desde a v1 (árvores com o mesmo hash); a versão nasce das decisões ADR-056 a 058 e do repertório BKS 1.0.0"
+    },
+    {
+      "versao": 3,
+      "data": "2026-12-14",
+      "entrou": [
+        "modo-pendente",
+        "recuperacao-estorno",
+        "integridade-sem-fk",
+        "cache-idempotencia",
+        "async-biblioteca",
+        "papel-runtime",
+        "constantes-codigo-erro",
+        "pos-processamento-segundo-plano",
+        "D26",
+        "D27",
+        "D28",
+        "D29",
+        "D30",
+        "D31",
+        "D32",
+        "D33"
+      ],
+      "mudou": [
+        "D02",
+        "D03",
+        "D05",
+        "D07",
+        "D12",
+        "D13",
+        "D14",
+        "D15",
+        "D16",
+        "D21",
+        "D22",
+        "D24",
+        "D25",
+        "ocultacao-informacao",
+        "valor-nomeado",
+        "adr",
+        "linguagem-ubiqua",
+        "etapas-numeradas",
+        "txc",
+        "result-pattern",
+        "classificacao-erro",
+        "origem-application",
+        "template-method",
+        "builder",
+        "registry",
+        "options-imutaveis",
+        "stored-procedure-contrato",
+        "template-spt",
+        "controle-transacional-procedure",
+        "two-phase",
+        "compensacao",
+        "log-negocio-fonte-verdade",
+        "registro-duas-etapas",
+        "maquina-estados",
+        "concorrencia-banco",
+        "catalogo-dados",
+        "verificacao-pos-deploy",
+        "versionamento-esquema",
+        "schema-proprio",
+        "idempotencia",
+        "cancelamento-timeout",
+        "auth-injetavel",
+        "redacao-sensivel",
+        "hash-senha",
+        "contrato-json-schema",
+        "idempotency-key-header",
+        "superficie-aprovada",
+        "tipagem-forte",
+        "opentelemetry",
+        "telemetria-composta",
+        "semver",
+        "publicacao-release",
+        "fitness-functions",
+        "testcontainers",
+        "data-referencia",
+        "tdd",
+        "multi-tenant"
+      ],
+      "mudou_nivel": [],
+      "saiu": [],
+      "projetos_verificados": [
+        "bks-engine",
+        "bks-engine-sample-api",
+        "bks-sql"
+      ],
+      "nota": "D21, D24 e D25 passaram de declaradas a aplicadas; D16 e D27 aplicadas em parte; D33 sem ADR. As quatro referências marcadas para verificação na v2 foram conferidas na fonte e corrigidas; nenhuma segue marcada."
     }
   ],
   "regua_nivel": {
@@ -2429,23 +3215,23 @@
     "desde": 2
   },
   "contagens": {
-    "conceitos": 70,
-    "decisoes": 25,
+    "conceitos": 78,
+    "decisoes": 33,
     "matriz": {
-      "aplicado": 97,
-      "parcial": 13,
-      "declarado": 11,
-      "celulas": 121
+      "aplicado": 128,
+      "parcial": 7,
+      "declarado": 2,
+      "celulas": 137
     },
     "nivel": {
-      "base": 41,
-      "intermediario": 27,
-      "avancado": 2
+      "base": 44,
+      "intermediario": 31,
+      "avancado": 3
     },
     "por_projeto": {
-      "bks-engine": 53,
-      "bks-engine-sample-api": 41,
-      "bks-sql": 27
+      "bks-engine": 59,
+      "bks-engine-sample-api": 47,
+      "bks-sql": 31
     }
   }
 }
