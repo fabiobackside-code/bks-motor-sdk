@@ -1,8 +1,8 @@
 ---
 projeto: bks-motor-sdk
-version: 29
+version: 30
 status: rascunho
-atualizado: 2026-12-14
+atualizado: 2026-12-15
 fontes:
   - docs/input/notas/ADOCAO-NQUANTIC.md
   - docs/input/notas/ADOCAO-NQUANTIC-V3.md
@@ -118,6 +118,12 @@ fontes:
   - app/dotnet/ARCHITECTURE.md                      # só a seção da recuperação, conferida na TASK-142
   - docs/canonical/VOCABULARIO.md                   # conferido contra a regra 43 da 4d
   - outputs/maintainability/backlog-1.0.0.md
+  - decisions/ADR-065.md                            # a publicação vai para o GitHub
+  - outputs/run/revisao-1.0.0.md                    # o resultado da T-17, aprovado pelo autor em 2026-12-14
+  - planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md   # o resultado das T-18 a T-22
+  - outputs/maintainability/*_2026-12-14.html       # a avaliação final do 1.0.0
+  - commit 143f788                                  # o cancelamento na abertura da sessão
+  - STATUS.md                                       # o caminho mínimo, decidido pelo autor em 2026-12-15
 ---
 
 # CONTEXT — bks-motor-sdk
@@ -125,16 +131,17 @@ fontes:
 Contexto canônico consolidado. Fonte para o `/prd` e, depois, o `/spec`.
 
 Este documento não introduz decisão: consolida o que já está fechado nas notas de
-`docs/input/notas/`, nos ADRs 001 a 064, nas três FEATs concluídas — `FEAT-guardas-de-arquitetura`,
+`docs/input/notas/`, nos ADRs 001 a 065, nas três FEATs concluídas — `FEAT-guardas-de-arquitetura`,
 `FEAT-composicao-e-sessao` e `FEAT-esquema-sql` — e na `FEAT-transacao-executor`, a 4a, concluída em
 2026-11-24 e, com a emenda aprovada em 2026-12-01, em 2026-12-02. Consolida também a
 `FEAT-idempotencia-replay-cache`, a 4b, concluída em 2026-12-03, a `FEAT-pendente-decisao`, a 4c-1,
 concluída em 2026-12-03, e a `FEAT-recuperacao-estorno`, a 4c-2, concluída em 2026-12-07. A
 `FEAT-validacao-posprocessamento-avaliacao`, a 4d, fechou em 2026-12-11, e a `FEAT-telemetria`, em
-2026-12-14. Onde a fonte
+2026-12-14. O 1.0.0 foi publicado em 2026-12-15. Onde a fonte
 é omissa, o ponto aparece em **Perguntas em aberto**, nunca preenchido por inferência.
 
-As mudanças de cada versão anterior estão no arquivo dela em `docs/history/`: a da v27 para a v28 — a
+As mudanças de cada versão anterior estão no arquivo dela em `docs/history/`: a da v28 para a v29 — a
+telemetria entregue —, em `docs/history/CONTEXT-v29-2026-12-15.md`; a da v27 para a v28 — a
 4d entregue —, em `docs/history/CONTEXT-v28-2026-12-14.md`; a da v26 para a v27 — o
 fechamento da 4c-1 e a 4c-2 entregue —, em `docs/history/CONTEXT-v27-2026-12-13.md`; a da v25 para a v26 — a
 4c-1 especificada —, em `docs/history/CONTEXT-v26-2026-12-03.md`; a da v24 para a v25 — a 4b
@@ -148,20 +155,39 @@ o esquema SQL concluído e o ADR-052 —, em `docs/history/CONTEXT-v18-2026-11-2
 esquema SQL e os ADR-049 a 051 —, em `docs/history/CONTEXT-v17-2026-11-17.md`; a da v15 para a v16, em
 `CONTEXT-v16-2026-11-16.md`; as anteriores, de `CONTEXT-v3` a `CONTEXT-v15`.
 
-## O que mudou desde v28
+## O que mudou desde v29
 
-A v29 registra a telemetria, a T-15 do plano de fechamento. A especificação foi aprovada em 2026-12-13,
-com a entrevista em que o autor fixou a convenção de banco, o span por operação e os contadores novos.
-Fechou em 2026-12-14 pelas TASKs 160 a 171, com build sem aviso, `total: 1062 · falhou: 0` e os 21
-critérios de aceite conferidos [FEAT-telemetria, Status; TASK-171, Resultado]. Nenhum ADR novo: as
-decisões estão na especificação de feature (FEAT), marcadas com o autor e a data.
+A v30 registra o fechamento e a publicação do 1.0.0. Entram a revisão independente e as correções que o autor
+aprovou (T-16 e T-17), a publicação e o pacote documental (T-18 e T-19), a arquitetura (T-20), a avaliação
+final (T-21) e a tag (T-22). Entra também o ADR-065, que leva a publicação ao GitHub. Build sem aviso e suíte
+`total: 1095 · falhou: 0 · ignorados: 0` no commit da tag, `9144a17` [STATUS.md; plano de fechamento, T-22].
 
-Depois do fechamento, uma revisão de segurança apontou que o código da transação, vindo do chamador, fazia
-a métrica crescer sem limite. Na métrica, o código sem registro passou a `unregistered`; o span leva o
-código como veio. A suíte foi a `total: 1063 · falhou: 0`, ainda sem commit [ARCHITECTURE § 9].
-
-| O que mudou | v28 | v29 | Fonte |
+| O que mudou | v29 | v30 | Fonte |
 |---|---|---|---|
+| reenvio da decisão de cancelar sem saída | `60999` | o cancelamento pedido pelo consumidor é sucesso com valor nulo, como na primeira vez; a linha cancelada por outro motivo, como a compensação, segue com `60999` | FEAT-pendente-decisao regra 16, emenda do autor de 2026-12-14; revisão do 1.0.0, R-10 |
+| cancelamento que sobe como exceção | toda `OperationCanceledException`, exceto na `[50]` | só a do token da chamada, em todo o motor. A que nasce dentro de uma porta, como o tempo limite de um cliente HTTP, é exceção como as outras: `50002` no pipeline, `50001` na abertura da sessão | revisão do 1.0.0, R-02 e R-08; commit `143f788` |
+| exceção antes do commit do `Execute` | sem regra própria | vira `50002` e conclui a chave em 3; a exceção do runner no `Execute` deixa a chave em 1 | revisão do 1.0.0, R-01 |
+| desfazer que falha na decisão | não ia à trilha | vai à trilha, e a recuperação lê `CompensationFailed` | revisão do 1.0.0, R-05 |
+| saída de tipo valor no `Confirm` vazio | herdava errado | herda a do `Execute`, pelo indicador de resposta sem payload | revisão do 1.0.0, R-06 |
+| papel do banco | um papel só, dono e aplicação | `bks.spx_grant_runtime(p_role)`: rotinas `SECURITY DEFINER` com `search_path = pg_catalog, bks, pg_temp`, e o papel de runtime só com leitura e execução | revisão do 1.0.0, R-07; T-18 |
+| canal na métrica da abertura | o do cabeçalho | o da identidade resolvida, vazio antes dela | revisão do 1.0.0, R-03 |
+| texto do cabeçalho | com a credencial | a credencial sai `***` | revisão do 1.0.0, R-04 |
+| versão | sem versão fixada | `1.0.0` no `.csproj`, igual à do assembly, à do script de versão e à do `verify.sql`, conferida por teste | plano de fechamento, T-18 |
+| destino da publicação | GitLab Package Registry e release do GitLab, pela pipeline | release do GitHub com o pacote, os símbolos e os scripts, e o pacote no GitHub Packages; a pipeline do GitLab fica sem uso | ADR-065 |
+| artefato de arquitetura | pendente | `outputs/ARCH-bks-motor-sdk.md`, com os diagramas em `outputs/arquitetura/` | plano de fechamento, T-20 |
+| meta de manutenibilidade | 85 ou mais | não atingida: motor 82,0, API de exemplo 74,5, SQL 77,0; o autor aceitou fechar pelo caminho mínimo, com o resto para uma 1.0.x | avaliação de 2026-12-14; STATUS.md, decisão de 2026-12-15 |
+
+A regra 65 da `FEAT-transacao-executor` mandava propagar toda `OperationCanceledException`. A correção que o
+autor aprovou na revisão do 1.0.0 venceu a regra, mas a especificação não foi emendada.
+
+> [!uncertain] A regra 65 da `FEAT-transacao-executor` deve ser emendada para dizer que só o cancelamento do
+> token da chamada propaga, como o código faz desde a T-17?
+
+Nada contradiz o material de `docs/input/`.
+
+**Contagem:** uma pergunta em aberto. Divergências com skills: 6, as mesmas da v29.
+
+---|---|---|---|
 | composição | descrita, sem código | entregue: `AddBksEngineTelemetry(Action<BksTelemetryOptions>)`, com `ServiceName` obrigatório, `Tracing` e `Metrics`; recusa na subida sem o `AddBksEngine`, na segunda chamada e com o nome vazio | FEAT-telemetria regras 1 a 7; TASK-161, Resultado |
 | span das operações | só o `bks.transaction.execute`, aberto por toda operação | um por operação pública, `bks.transaction.{operação}`, com `bks.transaction.code`, `bks.channel` e o número sequencial único (NSU) em `bks.transaction.id` quando a operação acha ou gera a transação | FEAT regras 8 e 9; TASK-163, Resultado |
 | span da `spt` | `bks.spt.exec`, com `bks.procedure` | `CALL {spt}`, de cliente, na convenção de banco do OpenTelemetry: `db.system.name`, `db.operation.name`, `db.stored_procedure.name` e a action em `bks.transaction.action`. O `bks.procedure` saiu | FEAT regra 10; TASK-165, Resultado |
@@ -485,13 +511,16 @@ A documentação é conferida contra o código antes de fechar: no NQ, a que se 
 → telemetria → publicação e documentação. O registro tipado, a autorização e a cifra ficam na FEAT de
 transação, junto do executor, sem tipo-casca antes.
 
-**A publicação** [ADR-045]: o pacote vai ao GitLab Package Registry; os scripts de
-`app/sql/postgresql/` saem num arquivo compactado anexado à mesma release, com a mesma versão, e
+**A publicação** [ADR-045, ADR-065]: o pacote vai ao GitHub Packages; os scripts de
+`app/sql/postgresql/` saem num arquivo compactado anexado à mesma release do GitHub, com a mesma versão, e
 trazem `migrations/`, só acrescentadas, registradas em `bks.schema_version` e aplicadas pelo consumidor.
-A pipeline de publicação — tag, `pack`, registro e anexo — é artefato do release.
+O 1.0.0 foi publicado assim em 2026-12-15, com os artefatos gerados localmente a partir da tag; a pipeline
+`.gitlab-ci.yml` ficou sem uso, e a próxima versão precisa de uma pipeline do GitHub Actions. [ADR-065]
 
 **O release fecha com o `/bks:maintainability`**, mesma rubrica do parecer NQ. Meta: 85 ou mais.
-[ADR-041]
+[ADR-041] No 1.0.0 a meta não foi atingida: motor 82,0, API de exemplo 74,5 e SQL 77,0, todos na faixa Bom
+e sem premissa violada. O autor aceitou fechar corrigindo só o cancelamento na abertura da sessão; o resto
+dos backlogs vai para uma 1.0.x. [avaliação de 2026-12-14; STATUS.md, decisão de 2026-12-15]
 
 ---
 
@@ -1283,7 +1312,7 @@ primeira vez, **sem chamar a `spt`**. Diferente do NQuantic, o bks distingue `Ca
 
 | Pedido | Estado | Resposta |
 |---|---|---|
-| `Cancel` | `Cancelled` | a saída do primeiro cancelamento e, sem ela, a do `Execute`; sem nenhuma, `60999` |
+| `Cancel` | `Cancelled` | a saída do primeiro cancelamento e, sem ela, a do `Execute`; sem nenhuma, sucesso nulo se o cancelamento foi pedido pelo consumidor, e `60999` se veio de outro motivo, como a compensação |
 | `Confirm` | `Confirmed` | a saída do `Confirm` e, sem ela, a do `Execute` |
 | `Confirm` | `Cancelled` | `60702`, `ConfirmOfCancelledTransaction` |
 | `Cancel` | `Confirmed` | `60701`: não está pendente, e desfazer a confirmada é estorno |
@@ -1740,8 +1769,9 @@ e 21]
 
 **Exceção nunca chega crua ao cliente.** `[AUTOR]` Se a fábrica do envelope, o executor ou um step — a `[50]`
 inclusive — lança exceção, o motor a captura e devolve falha tipada `Infrastructure`, com o par
-técnico + reportável (§ abaixo). Vale no pipeline e na decisão da pendente. O cancelamento da chamada
-(`OperationCanceledException`) continua propagando. [ADR-023]
+técnico + reportável (§ abaixo). Vale no pipeline e na decisão da pendente. Só o cancelamento do token da
+chamada continua propagando; a `OperationCanceledException` que nasce dentro de uma porta é exceção como as
+outras. [ADR-023; revisão do 1.0.0, R-02]
 
 **A exceção declarada é o efeito posterior à `spt`.** O que a ação do executor faz depois de a `spt`
 do `Confirm` ou do `Cancel` ter respondido não muda o resultado: a exceção vai ao span
@@ -1879,7 +1909,9 @@ responder. Toda recusa leva o par técnico + reportável. [FEAT-composicao-e-ses
 | 7 | data de referência, se houver provedor | `Infrastructure` `52003` |
 | 8 | gera o `CorrelationId` da sessão | — |
 
-Exceção lançada por uma porta vira `Infrastructure` `50001`; `OperationCanceledException` propaga.
+Exceção lançada por uma porta vira `Infrastructure` `50001`, o cancelamento que nasce dentro dela incluído;
+só o cancelamento do token da chamada propaga, e o escopo da abertura é descartado nos dois casos. [commit
+`143f788`]
 
 Três candidatos foram descartados: `Environment`, rotas e credencial, e `ProductCode`. [ADR-001]
 
@@ -1970,6 +2002,11 @@ soubesse a chave poderia encerrá-la. O estorno sem conferência de dono foi rec
 2026-12-07, depois do achado de acesso a objeto de outro usuário. As recusas `60706` e `60600` não dizem
 se a transação existe em outro tenant ou código, para a resposta não virar oráculo. [ADR-062,
 Alternativas; `STATUS.md`, decisões de 2026-12-07; FEAT-recuperacao-estorno regras 3 e 31]
+
+**O banco separa o dono do papel de runtime.** O dono roda `bks.spx_grant_runtime(p_role)` no deploy: as
+rotinas do motor passam a `SECURITY DEFINER` com `search_path = pg_catalog, bks, pg_temp`, e o papel com que
+a aplicação conecta fica só com leitura e execução. Reaplicar os scripts desfaz parte da concessão, e a
+procedure precisa rodar de novo. [revisão do 1.0.0, R-07; `app/sql/README.md`]
 
 ---
 
@@ -2648,7 +2685,11 @@ cada namespace, o uso em Minimal API, Controllers e Worker, e fecha com os conce
 
 ## Perguntas em aberto
 
-Nenhuma. A da v27 perguntava como o estorno automático marca a transação já confirmada. O autor a
+1. A regra 65 da `FEAT-transacao-executor` deve ser emendada para dizer que só o cancelamento do token da
+   chamada propaga, como o código faz desde a T-17? A correção foi aprovada pelo autor na revisão do 1.0.0,
+   e a especificação ficou para trás. [revisão do 1.0.0, Desvios]
+
+Das versões anteriores, nenhuma segue aberta. A da v27 perguntava como o estorno automático marca a transação já confirmada. O autor a
 respondeu na entrevista da 4d, em 2026-12-10, pelo ADR-063: pelo mesmo `Cancel`, com o estado esperado
 `Confirmed` na etapa 1 e um ramo novo no template.
 
@@ -2671,8 +2712,8 @@ confirma o ADR-054. As três de empacotamento, que bloqueavam o release, foram f
 
 | Pergunta | Decisão |
 |---|---|
-| registro de publicação | NuGet no GitLab Package Registry, publicado pela pipeline na tag |
-| distribuição dos scripts SQL | arquivo compactado anexado à mesma release do GitLab, com a mesma versão do pacote |
+| registro de publicação | NuGet no GitLab Package Registry, publicado pela pipeline na tag; em 2026-12-15 o destino passou ao GitHub Packages [ADR-065] |
+| distribuição dos scripts SQL | arquivo compactado anexado à mesma release, com a mesma versão do pacote; a release passou ao GitHub [ADR-065] |
 | migração de schema | `migrations/` no artefato, só acrescentadas; `bks.schema_version`; o consumidor aplica as pendentes no deploy; o motor não migra nem confere o schema |
 
 ### Artefatos pendentes do release
@@ -2696,17 +2737,18 @@ Resultado]. Com a 4d, em 2026-12-11, saíram o código da `[50]` crítica que fa
 Os nomes do envelope, da semente e do contexto também saíram: `BksTransactionEnvelope<TOut>`,
 `BksEnvelopeSeed` e `BksTransactionContext` estão `entregue` no `VOCABULARIO.md`. Com a telemetria, em
 2026-12-14, saiu a FEAT de telemetria: os spans das operações, as seis métricas e a lista de nomes
-[TASK-171, Resultado].
+[TASK-171, Resultado]. Com o fechamento, em 2026-12-15, saiu o `outputs/ARCH-bks-motor-sdk.md` [T-20].
 
 | Artefato | Governado por |
 |---|---|
-| o artefato de arquitetura que o `CLAUDE.md` aponta, `outputs/ARCH-bks-motor-sdk.md`, e não existe | FEAT-validacao-posprocessamento-avaliacao, Fora de escopo; tarefa do fechamento |
+| a pipeline de publicação no GitHub Actions, para a versão depois do 1.0.0 | ADR-065, Consequências |
 
 ---
 
 ## Divergências com skills
 
-Confronto desta versão: a `bks-dotnet-solutions` 3.1, no `prj-bks-kit`, sem mudança desde 2026-12-01,
+Confronto desta versão: a `bks-dotnet-solutions` 3.1, no `prj-bks-kit`, sem mudança desde 2026-12-01 (conferido no
+`git log` do kit em 2026-12-15),
 contra a 4d e a telemetria entregues. Os aprendizados da 4b, da 4c-1, da 4c-2 e da 4d seguem sem aplicar. A `nqsdk` 4.0.0 não
 foi reconfrontada: a `[50]` crítica e o estorno automático já vinham do NQuantic pelos ADR-024 e ADR-030, e
 a 4d não mudou o que ela descreve. O modo `base` da skill tem as próprias `BksValidationStep` e
@@ -2818,7 +2860,8 @@ PostgreSQL não abre span, como pede a `references/stored-procedures.md`.
    ADR-054; o que a v20 fechou depois da 4a, pelo ADR-055; o que a v21 fechou antes da emenda da 4a, pelos
    ADR-056 a 058; o que a v22 fechou com o backlog de melhoria, pelos ADR-059 e 060; a v24 registra a emenda da 4a
 entregue, sem ADR novo; o que a v26 fechou na 4c-1, pelo ADR-061; o que a v27 fechou na 4c-2, pelo
-ADR-062; o que a v28 fechou na 4d, pelos ADR-063 e 064; a v29 registra a telemetria, sem ADR novo. Nada vale
+ADR-062; o que a v28 fechou na 4d, pelos ADR-063 e 064; a v29 registra a telemetria, sem ADR novo; a v30 registra o fechamento do 1.0.0 e a publicação no GitHub, pelo
+ADR-065. Nada vale
    por vir do NQuantic
 4. **pesquisa técnica** — insumo
 

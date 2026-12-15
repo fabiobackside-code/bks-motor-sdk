@@ -3,15 +3,14 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-15, no branch `dev-1.0.0`: 1.0.0 publicado na release do GitHub; falta o GitHub Packages
+> Última atualização: 2026-12-15, no branch `dev-1.0.0`: 1.0.0 publicado na release do GitHub e no GitHub Packages
 
 ---
 
 ## Em uma frase
 
-**O motor 1.0.0 está publicado.** A tag `v1.0.0` e o branch `dev-1.0.0` estão no GitHub, e a release `v1.0.0`
-leva o pacote, os símbolos e os scripts SQL. Falta enviar o pacote ao GitHub Packages, que depende de o autor
-renovar o escopo do token.
+**O motor 1.0.0 está publicado.** A tag `v1.0.0` e o branch `dev-1.0.0` estão no GitHub; a release `v1.0.0` leva o
+pacote, os símbolos e os scripts SQL, e o pacote está no feed NuGet do GitHub Packages.
 
 ---
 
@@ -43,7 +42,7 @@ O que mudou no comportamento:
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | **v29**, rascunho, de 2026-12-14; **defasado pela emenda da regra 16 da decisão** |
+| CONTEXT | **v30**, rascunho, de 2026-12-15; uma pergunta em aberto, a regra 65 da transação |
 | Revisão do 1.0.0 | `outputs/run/revisao-1.0.0.md`, com o resultado da T-17 |
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; T-00 a T-22 concluídas; T-23 a T-26 são da série de artigos |
 | Avaliação final (T-21) | `outputs/maintainability/*_2026-12-14.html`, com os backlogs ao lado; motor 82,0, API de exemplo 74,5, SQL 77,0, todos em Bom e sem premissa violada; o autor aceitou fechar abaixo da meta, corrigindo só o cancelamento na abertura da sessão (`143f788`); fundamentação v3 em `outputs/references/`; build e testes não rodaram de novo, a evidência é a suíte de `7c65fb2` (`total: 1093` · `falhou: 0`), com código igual |
@@ -58,14 +57,13 @@ O que mudou no comportamento:
 
 ## O que trava
 
-### GitHub Packages espera o escopo do token
+### Publicação no GitHub
 
-O destino da publicação passou ao GitHub. A release
-`https://github.com/fabiobackside-code/bks-motor-sdk/releases/tag/v1.0.0` tem o `Bks.Engine.1.0.0.nupkg`, o
-`.snupkg` e o `bks-engine-sql-1.0.0.tar.gz`, gerados localmente a partir da tag. O token do `gh` não tem
-`write:packages`, e renová-lo pede aprovação no navegador. Depois de o autor rodar
-`gh auth refresh -h github.com -s write:packages`, o envio é
-`dotnet nuget push out/Bks.Engine.1.0.0.nupkg --source https://nuget.pkg.github.com/fabiobackside-code/index.json --api-key <token>`.
+A release `https://github.com/fabiobackside-code/bks-motor-sdk/releases/tag/v1.0.0` tem o
+`Bks.Engine.1.0.0.nupkg`, o `.snupkg` e o `bks-engine-sql-1.0.0.tar.gz`, gerados localmente a partir da tag. O
+pacote foi enviado ao `https://nuget.pkg.github.com/fabiobackside-code/index.json` em 2026-12-15, e a API do
+GitHub lista a versão `1.0.0`. O pacote está privado e sem repositório ligado: o `.csproj` não declara
+`RepositoryUrl`, e a visibilidade só muda pela interface do GitHub.
 
 ### Comportamentos que o guia de debug achou
 
@@ -79,17 +77,11 @@ fato do código, e o autor decidiu, em 2026-12-15, deixá-los para uma 1.0.x:
 - o `50500` perde o `sqlstate` e o `routine` que a `spt` devolve no `p_error`;
 - reaplicar os scripts desfaz parte do que a `bks.spx_grant_runtime` fez, e ela precisa rodar de novo.
 
-### Canônico defasado pela emenda da decisão
+### Regra 65 da transação sem emenda
 
-O CONTEXT v29 é anterior à emenda da regra 16 da `FEAT-pendente-decisao.md`, que tornou sucesso o reenvio
-do cancelamento pedido. As mudanças de comportamento da T-17 também não estão nele: o cancelamento que não é
-da chamada, a procedure de papéis e o canal resolvido na métrica. Destrava com o `/bks:canonize`.
-
-### Desvio da especificação da transação
-
-A regra 65 da especificação de feature da transação, a 4a, manda propagar toda `OperationCanceledException`.
-Desde a T-17, só propaga a do token da chamada, como a 4d já fazia no pós-processamento. A especificação não
-foi emendada; o desvio está no resultado da T-17.
+O CONTEXT v30, de 2026-12-15, está em dia com o fechamento e a publicação. Fica uma pergunta para o autor: a
+regra 65 da especificação de feature da transação ainda manda propagar toda `OperationCanceledException`, e o
+código, desde a T-17, só propaga a do token da chamada. Emendar a especificação fecha a pergunta.
 
 ### Decisão do autor em aberto
 
@@ -157,12 +149,12 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 ## Próximo passo
 
-1. **GitHub Packages:** o autor renova o escopo do token, e o pacote vai ao feed (seção acima).
-2. **`/bks:canonize`**, para levar a emenda da regra 16, as T-17 a T-22, a correção do cancelamento e o
-   ADR-065 ao CONTEXT; foi pedido em 2026-12-15 e interrompido pela publicação.
-3. **Pipeline do GitHub Actions** para a próxima versão, no lugar da do GitLab.
-4. **Série de artigos (T-23 a T-26):** confronto dos artigos com o motor 1.0.0.
-5. **1.0.x:** o backlog de manutenibilidade e os cinco comportamentos do guia de debug.
+O 1.0.0 está concluído e publicado. O que segue não bloqueia a versão:
+
+1. **Regra 65 da transação:** o autor decide emendar a especificação para o comportamento do código.
+2. **Pipeline do GitHub Actions**, antes da próxima versão, no lugar da do GitLab.
+3. **1.0.x:** o backlog de manutenibilidade de 2026-12-14 e os cinco comportamentos do guia de debug.
+4. **Série de artigos (T-23 a T-26):** confronto dos artigos com o motor 1.0.0; trabalho fora do motor.
 
 ## Decisões desta sessão
 
@@ -280,7 +272,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 
 | O que | Onde |
 |---|---|
-| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v29, rascunho**, defasado pela emenda da regra 16 e pelas T-17 a T-21; critério em `docs/prompts/prompt-canonize-2026-12-14.md` |
+| **Contexto consolidado** | `docs/canonical/CONTEXT.md` — **v30, rascunho**, de 2026-12-15; critério em `docs/prompts/prompt-canonize-2026-12-15.md` |
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md` |
 | PRD | `docs/canonical/PRD-bks-motor-sdk.md` — **v14, rascunho**, sobre o CONTEXT v22 |
 | Versões anteriores | `docs/history/` — CONTEXT v1 a v21, PRD v1 e v3 a v12, FEATs de guardas v1 |
