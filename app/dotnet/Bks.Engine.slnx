@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Bks.Engine/Bks.Engine.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Bks.Engine.Sample.Api/Bks.Engine.Sample.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Bks.Engine.Tests/Bks.Engine.Tests.csproj" />
+  </Folder>
+</Solution>
