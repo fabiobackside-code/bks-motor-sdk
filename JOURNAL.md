@@ -7,6 +7,34 @@
 
 ---
 
+## 2026-12-15 · Apresentações do manual de uso e da arquitetura
+
+Duas apresentações HTML em `outputs/apresentacoes/`, cada uma com trilha essencial e completa: o manual de uso
+como treinamento (31 e 53 slides) e a arquitetura e os conceitos (30 e 50). Conferidas no navegador, sem slide
+transbordando. Elas acharam divergências da documentação contra o código, corrigidas no README, no
+ARCHITECTURE, no ARCH, no CONTEXT e na nota do padrão de construção. Build e testes não rodaram: só mudou
+documentação. Trava o artigo da TXC até o autor validar as apresentações e testar o código.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 2.624 | 1.009.622 | 4.390.970 | 282.915.090 | 288.318.306 | US$ 210,6209 |
+| **TOTAL** | **2.624** | **1.009.622** | **4.390.970** | **282.915.090** | **288.318.306** | **US$ 210,6209** |
+
+A tabela é o acumulado da sessão iniciada em 2026-12-10 e substitui as anteriores. O acumulado do processo que o
+script reporta conta a mesma sessão a cada registro e está inflado; não foi copiado.
+
+### Modelos usados
+
+| Agente | Modelo | Invocações | Tokens |
+|---|---|---:|---:|
+| `general-purpose` | ? | 9 | 2.444.276 |
+| **TOTAL** | | **12** | **3.025.116** |
+
+Os agentes escreveram as duas apresentações, os pareceres e a fundamentação da T-21; o total inclui os dois
+revisores da T-16.
+
 ## 2026-12-15 · 1.0.0 publicado no GitHub, CONTEXT v30
 
 O `dev-1.0.0` e a tag `v1.0.0` foram ao GitHub. A release `v1.0.0` leva o pacote, os símbolos e os scripts SQL,
