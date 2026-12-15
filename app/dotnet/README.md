@@ -33,14 +33,14 @@ O `pack` gera um único pacote, `Bks.Engine`, com um único assembly; a API de e
 
 ## Publicação
 
-A tag `vX.Y.Z` dispara o `.gitlab-ci.yml` da raiz do repositório. A pipeline roda a suíte e confere se a
-tag é igual à `Version` do `Bks.Engine.csproj`. Depois gera o pacote `Bks.Engine` e o arquivo
-`bks-engine-sql-X.Y.Z.tar.gz`, com `app/sql/README.md` e a pasta `postgresql/`, `migrations/` incluída.
-O pacote vai para o registro NuGet do projeto no GitLab; o arquivo vai para o registro genérico e entra como
-anexo da release da mesma tag. Pacote e scripts saem sempre com a mesma versão.
+Cada versão sai de uma tag `vX.Y.Z` com o pacote `Bks.Engine` e o arquivo `bks-engine-sql-X.Y.Z.tar.gz`, que
+traz `app/sql/README.md` e a pasta `postgresql/`, `migrations/` incluída. O pacote vai ao GitHub Packages, e o
+pacote, os símbolos e o arquivo de scripts ficam anexados à release da mesma tag no GitHub. Pacote e scripts
+saem sempre com a mesma versão, e a tag precisa ser igual à `Version` do `Bks.Engine.csproj`.
 
-Para instalar, aponte o NuGet para `{gitlab}/api/v4/projects/{id}/packages/nuget/index.json` e baixe o
-arquivo de scripts da release da versão que você referencia.
+Para instalar, adicione o feed `https://nuget.pkg.github.com/fabiobackside-code/index.json`, com um token que
+leia pacotes, e baixe o arquivo de scripts da release da versão que você referencia. O `.gitlab-ci.yml` da
+raiz ficou de uma decisão anterior e não roda no GitHub.
 
 O `dotnet test` precisa de Docker. A suíte de `tests/Bks.Engine.Tests/Sql/` sobe um contêiner
 `postgres:18-alpine` por execução, aplica os scripts e chama as rotinas por `Npgsql`. Sem Docker, esses
@@ -202,7 +202,9 @@ numa resposta. Mande ao cliente o código, a natureza e a mensagem de cada erro,
 **O que o motor faz.** O motor não conhece HTTP. Ele recebe o `CancellationToken` da requisição, e só o
 cancelamento desse token sobe como exceção; o resto volta no resultado.
 
-**Exemplo.** A API de exemplo faz assim em `Transactions/TransactionEndpoints.cs`, com a recusa em `422`:
+**Exemplo.** Uma rota mínima, com a recusa em `422`. A API de exemplo faz o mesmo numa rota genérica, em
+`Transactions/TransactionEndpoints.cs`, com o cabeçalho montado por `RequestHeaders.ToHeader` e a recusa por
+`FailureResults.From`:
 
 ```csharp
 app.MapPost("/wallet/balance", async (BalanceInput input, HttpRequest request, IBksSessionFactory sessions, CancellationToken ct) =>
@@ -855,7 +857,7 @@ a `spt`, e o `BksTransactionContext.ReversalOf` traz o NSU dela ao executor. A `
 `reversal_of` no `p_context`.
 
 A `spt` continua guardando sob lock: se a original mudou entre a leitura do motor e a chamada, ela recusa com as
-mesmas razões, com origem `Spt`. A falha depois do `Execute` compensa com o `Cancel`, que desfaz a marca. A
+mesmas razões, com origem `SqlBusiness`. A falha depois do `Execute` compensa com o `Cancel`, que desfaz a marca. A
 linha do estorno cancelado fica no log e libera a original para um novo estorno. O reenvio da chave de um
 estorno concluído devolve a primeira resposta.
 

@@ -143,11 +143,19 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 ## Próximo passo
 
-O 1.0.0 está concluído e publicado. O que segue não bloqueia a versão:
+O 1.0.0 está concluído e publicado. Em 2026-12-15 o autor pediu duas apresentações antes de retomar o artigo da
+TXC, e elas estão em `outputs/apresentacoes/`: `manual-de-uso.html` (31 slides na trilha essencial, 53 na
+completa) e `arquitetura-e-conceitos.html` (30 e 50). A tecla E alterna a trilha.
 
-1. **Pipeline do GitHub Actions**, antes da próxima versão, no lugar da do GitLab.
-2. **1.0.x:** o backlog de manutenibilidade de 2026-12-14 e os cinco comportamentos do guia de debug.
-3. **Série de artigos (T-23 a T-26):** confronto dos artigos com o motor 1.0.0; trabalho fora do motor.
+1. **O autor lê e valida as apresentações, analisa o código e o testa.** Só depois retoma a série de artigos
+   (T-23 a T-26).
+2. **Divergências de documentação achadas pelas apresentações, ainda abertas:** o CONTEXT cita uma base
+   `BksStep<TSubject>` que não existe (quem abre o span das etapas é o `PipelineStep`); o layout de scripts
+   do CONTEXT não lista o `240-spx_grant_runtime.sql`; o `padrao-de-construcao.md` conta como guardas o
+   caminho de execução e o tamanho de método, que são testes à parte. As do README e da publicação foram
+   corrigidas.
+3. **Pipeline do GitHub Actions**, antes da próxima versão.
+4. **1.0.x:** o backlog de manutenibilidade de 2026-12-14 e os cinco comportamentos do guia de debug.
 
 ## Decisões desta sessão
 

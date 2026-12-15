@@ -75,11 +75,12 @@ salto do código, com o teto de métodos entre a sessão e o runner, está na se
 
 > *Decisão: sem journal: log, chave e trilha no schema `bks` (ADR-049).*
 
-> *Decisão: pacote no registro do GitLab e scripts num arquivo da mesma release (ADR-045).*
+> *Decisão: pacote no GitHub Packages e scripts num arquivo da mesma release do GitHub (ADR-045, ADR-065).*
 
 > *Decisão: pacote documental como item de entrega do release (ADR-041).*
 
 ## O que ainda não fecha
 
-- O `origin` do repositório é o GitHub, e a pipeline de publicação é do GitLab.
-- Cinco comportamentos achados pelo guia de debug esperam decisão do autor; estão no `STATUS.md`.
+- A pipeline de publicação no repositório é do GitLab e ficou sem uso; a próxima versão precisa de uma do GitHub
+  Actions.
+- Cinco comportamentos achados pelo guia de debug ficaram para uma 1.0.x; estão no `STATUS.md`.
