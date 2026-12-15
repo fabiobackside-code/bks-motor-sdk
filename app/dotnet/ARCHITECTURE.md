@@ -551,7 +551,8 @@ primeiro passo que recusa encerra:
 | 8 | gera o `CorrelationId` | — |
 
 Em qualquer recusa, o escopo é descartado antes de o resultado voltar. A coleção traz o erro técnico e
-o `Business` reportável. Porta que lança exceção vira `Infrastructure` `50001`; cancelamento propaga.
+o `Business` reportável. Porta que lança exceção vira `Infrastructure` `50001`, o cancelamento que nasce dentro dela incluído; só o
+cancelamento do token da chamada propaga, e o escopo da abertura é descartado nos dois casos.
 A métrica da abertura leva o canal da identidade resolvida, e vazio quando a abertura recusa antes dela: o
 canal do cabeçalho vem do chamador e, livre, faria a métrica crescer sem limite. O span leva o do cabeçalho.
 

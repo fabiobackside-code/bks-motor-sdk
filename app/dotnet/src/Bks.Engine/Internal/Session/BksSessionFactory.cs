@@ -53,7 +53,7 @@ internal sealed class BksSessionFactory(BksEngineOptions options, IServiceScopeF
                 ?? CheckConnectionString(opening)
                 ?? await ResolveReferenceDateAsync(opening, ct).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             await opening.Scope.DisposeAsync().ConfigureAwait(false);
             throw;

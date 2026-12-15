@@ -75,6 +75,25 @@ internal sealed class CancelingIdentityResolver : IBksIdentityResolver
         throw new OperationCanceledException();
 }
 
+internal sealed class CancelingProbeIdentityResolver(ScopedProbe probe, CallLog log) : IBksIdentityResolver
+{
+    public Task<BksResult<BksIdentity>> ResolveAsync(BksRequestHeader header, CancellationToken ct)
+    {
+        log.Probes.Add(probe);
+        throw new OperationCanceledException();
+    }
+}
+
+internal sealed class CallerCancelingIdentityResolver(CancellationTokenSource caller) : IBksIdentityResolver
+{
+    public Task<BksResult<BksIdentity>> ResolveAsync(BksRequestHeader header, CancellationToken ct)
+    {
+        caller.Cancel();
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(BksResult<BksIdentity>.Success(new BksIdentity { Subject = "u-1", TenantId = "acme" }));
+    }
+}
+
 internal sealed class SpySecretProvider(CallLog log) : IBksSecretProvider
 {
     public Task<BksResult<BksSecret>> GetSecretAsync(string name, CancellationToken ct) => GetConnectionStringAsync(ct);
