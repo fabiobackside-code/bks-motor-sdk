@@ -462,8 +462,10 @@ número que tinham.
 64. **Os códigos já fixados que esta FEAT repassa**: `50500` e `50600`, da `spt`; `60100`, da
     demonstração; `60999`, da `spx` de log no `Cancel` sem erro.
 65. **Exceção nunca chega crua.** Exceção da fábrica do envelope, do autorizador, do executor ou de um
-    adaptador vira `Infrastructure` `50002`. `OperationCanceledException` propaga, depois da compensação
-    quando a regra 44 se aplica.
+    adaptador vira `Infrastructure` `50002`. Só o cancelamento do token da chamada propaga, depois da
+    compensação quando a regra 44 se aplica; a `OperationCanceledException` que nasce dentro de uma porta ou
+    do executor, como o tempo limite de um cliente HTTP, vira `50002` como as outras. *(emenda do autor,
+    2026-12-15, pela revisão do 1.0.0)*
 66. **O par técnico + reportável vale em toda falha de `ExecuteAsync`.** A coleção ganha o `Business`
     padrão das options, salvo quando já traz um erro `Business`.
 67. **A fonte do erro do motor** vem de `CallerMemberName` e `CallerFilePath`. Vai ao span e nunca ao

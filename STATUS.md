@@ -42,7 +42,7 @@ O que mudou no comportamento:
 
 | Peça | Estado |
 |---|---|
-| CONTEXT | **v30**, rascunho, de 2026-12-15; uma pergunta em aberto, a regra 65 da transação |
+| CONTEXT | **v30**, rascunho, de 2026-12-15; sem pergunta em aberto |
 | Revisão do 1.0.0 | `outputs/run/revisao-1.0.0.md`, com o resultado da T-17 |
 | Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; T-00 a T-22 concluídas; T-23 a T-26 são da série de artigos |
 | Avaliação final (T-21) | `outputs/maintainability/*_2026-12-14.html`, com os backlogs ao lado; motor 82,0, API de exemplo 74,5, SQL 77,0, todos em Bom e sem premissa violada; o autor aceitou fechar abaixo da meta, corrigindo só o cancelamento na abertura da sessão (`143f788`); fundamentação v3 em `outputs/references/`; build e testes não rodaram de novo, a evidência é a suíte de `7c65fb2` (`total: 1093` · `falhou: 0`), com código igual |
@@ -76,12 +76,6 @@ fato do código, e o autor decidiu, em 2026-12-15, deixá-los para uma 1.0.x:
 - com `timeout_seconds` zero, a chave presa em 1 nunca vira `ExecutionUnknown` e não há rota para encerrá-la;
 - o `50500` perde o `sqlstate` e o `routine` que a `spt` devolve no `p_error`;
 - reaplicar os scripts desfaz parte do que a `bks.spx_grant_runtime` fez, e ela precisa rodar de novo.
-
-### Regra 65 da transação sem emenda
-
-O CONTEXT v30, de 2026-12-15, está em dia com o fechamento e a publicação. Fica uma pergunta para o autor: a
-regra 65 da especificação de feature da transação ainda manda propagar toda `OperationCanceledException`, e o
-código, desde a T-17, só propaga a do token da chamada. Emendar a especificação fecha a pergunta.
 
 ### Decisão do autor em aberto
 
@@ -151,15 +145,15 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 O 1.0.0 está concluído e publicado. O que segue não bloqueia a versão:
 
-1. **Regra 65 da transação:** o autor decide emendar a especificação para o comportamento do código.
-2. **Pipeline do GitHub Actions**, antes da próxima versão, no lugar da do GitLab.
-3. **1.0.x:** o backlog de manutenibilidade de 2026-12-14 e os cinco comportamentos do guia de debug.
-4. **Série de artigos (T-23 a T-26):** confronto dos artigos com o motor 1.0.0; trabalho fora do motor.
+1. **Pipeline do GitHub Actions**, antes da próxima versão, no lugar da do GitLab.
+2. **1.0.x:** o backlog de manutenibilidade de 2026-12-14 e os cinco comportamentos do guia de debug.
+3. **Série de artigos (T-23 a T-26):** confronto dos artigos com o motor 1.0.0; trabalho fora do motor.
 
 ## Decisões desta sessão
 
 | Decisão | Onde ficou |
 |---|---|
+| A regra 65 da transação passa a propagar só o cancelamento do token da chamada | `FEAT-transacao-executor.md`, regra 65 |
 | A publicação vai para o GitHub: release com os artefatos e pacote no GitHub Packages; a pipeline do GitLab fica sem uso | `decisions/ADR-065.md` |
 | A abertura da sessão só propaga o cancelamento do token da chamada; o que nasce numa porta vira `50001` | ARCHITECTURE, seção da abertura; `143f788` |
 | O 1.0.0 fecha pelo caminho mínimo: só a correção do cancelamento na abertura da sessão; o resto dos backlogs e os cinco comportamentos do guia de debug vão para uma 1.0.x | `STATUS.md`, próximo passo |

@@ -122,6 +122,7 @@ fontes:
   - outputs/run/revisao-1.0.0.md                    # o resultado da T-17, aprovado pelo autor em 2026-12-14
   - planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md   # o resultado das T-18 a T-22
   - outputs/maintainability/*_2026-12-14.html       # a avaliação final do 1.0.0
+  - specs/features/FEAT-transacao-executor.md      # regra 65, emendada em 2026-12-15
   - commit 143f788                                  # o cancelamento na abertura da sessão
   - STATUS.md                                       # o caminho mínimo, decidido pelo autor em 2026-12-15
 ---
@@ -177,15 +178,13 @@ final (T-21) e a tag (T-22). Entra também o ADR-065, que leva a publicação ao
 | artefato de arquitetura | pendente | `outputs/ARCH-bks-motor-sdk.md`, com os diagramas em `outputs/arquitetura/` | plano de fechamento, T-20 |
 | meta de manutenibilidade | 85 ou mais | não atingida: motor 82,0, API de exemplo 74,5, SQL 77,0; o autor aceitou fechar pelo caminho mínimo, com o resto para uma 1.0.x | avaliação de 2026-12-14; STATUS.md, decisão de 2026-12-15 |
 
-A regra 65 da `FEAT-transacao-executor` mandava propagar toda `OperationCanceledException`. A correção que o
-autor aprovou na revisão do 1.0.0 venceu a regra, mas a especificação não foi emendada.
-
-> [!uncertain] A regra 65 da `FEAT-transacao-executor` deve ser emendada para dizer que só o cancelamento do
-> token da chamada propaga, como o código faz desde a T-17?
+A regra 65 da `FEAT-transacao-executor` mandava propagar toda `OperationCanceledException`. O autor a emendou
+em 2026-12-15 para o comportamento da correção da revisão: só o cancelamento do token da chamada propaga.
+[FEAT-transacao-executor regra 65]
 
 Nada contradiz o material de `docs/input/`.
 
-**Contagem:** uma pergunta em aberto. Divergências com skills: 6, as mesmas da v29.
+**Contagem:** nenhuma pergunta em aberto. Divergências com skills: 6, as mesmas da v29.
 
 ---|---|---|---|
 | composição | descrita, sem código | entregue: `AddBksEngineTelemetry(Action<BksTelemetryOptions>)`, com `ServiceName` obrigatório, `Tracing` e `Metrics`; recusa na subida sem o `AddBksEngine`, na segunda chamada e com o nome vazio | FEAT-telemetria regras 1 a 7; TASK-161, Resultado |
@@ -2685,9 +2684,8 @@ cada namespace, o uso em Minimal API, Controllers e Worker, e fecha com os conce
 
 ## Perguntas em aberto
 
-1. A regra 65 da `FEAT-transacao-executor` deve ser emendada para dizer que só o cancelamento do token da
-   chamada propaga, como o código faz desde a T-17? A correção foi aprovada pelo autor na revisão do 1.0.0,
-   e a especificação ficou para trás. [revisão do 1.0.0, Desvios]
+Nenhuma. A da v30, sobre a regra 65 da `FEAT-transacao-executor`, o autor respondeu em 2026-12-15:
+a regra foi emendada para só o cancelamento do token da chamada propagar.
 
 Das versões anteriores, nenhuma segue aberta. A da v27 perguntava como o estorno automático marca a transação já confirmada. O autor a
 respondeu na entrevista da 4d, em 2026-12-10, pelo ADR-063: pelo mesmo `Cancel`, com o estado esperado
