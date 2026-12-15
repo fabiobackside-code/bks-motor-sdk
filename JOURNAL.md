@@ -7,6 +7,24 @@
 
 ---
 
+## 2026-12-15 · 1.0.0 fechado, com a tag `v1.0.0` local
+
+A abertura da sessão passou a propagar só o cancelamento do token da chamada; o que nasce numa porta vira
+`50001`, com o escopo descartado (`143f788`, três testes no lugar do que fixava o comportamento antigo). Com o
+Docker no ar: build `0 Aviso(s)` · `0 Erro(s)`, suíte `total: 1095` · `falhou: 0` · `ignorados: 0`. As T-21 e T-22
+foram fechadas e a tag anotada `v1.0.0` foi criada localmente, sem push. Trava o push e a publicação no destino
+que o autor escolher.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 2.420 | 953.949 | 4.288.073 | 257.040.958 | 262.285.400 | US$ 195,2620 |
+| **TOTAL** | **2.420** | **953.949** | **4.288.073** | **257.040.958** | **262.285.400** | **US$ 195,2620** |
+
+A tabela é o acumulado da sessão iniciada em 2026-12-10 e substitui as anteriores. O acumulado do processo que o
+script reporta, US$ 1.904,3244, conta a mesma sessão a cada registro e está inflado.
+
 ## 2026-12-15 · O 1.0.0 fecha pelo caminho mínimo
 
 A T-21 foi commitada em `d6e0b4b`, e o STATUS ganhou os próximos passos em ordem (`a331b00`). O autor decidiu

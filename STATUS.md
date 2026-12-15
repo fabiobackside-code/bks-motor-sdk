@@ -3,24 +3,24 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-15, no branch `dev-1.0.0`: T-16 a T-21 commitadas (T-21 em `d6e0b4b`); caminho mínimo decidido em 2026-12-15; próximo é a correção do cancelamento na abertura da sessão
+> Última atualização: 2026-12-15, no branch `dev-1.0.0`: 1.0.0 fechado, tag `v1.0.0` local, sem push
 
 ---
 
 ## Em uma frase
 
-**O motor conduz a transação inteira no PostgreSQL e está completo para o 1.0.0.** Cobre compensação, reenvio,
-a pendente com decisão posterior, a recuperação, a chave presa, o estorno, a validação da entrada, o
-pós-processamento com estorno automático, a avaliação e a própria telemetria. A revisão independente
-do 1.0.0 foi feita e os achados aprovados estão corrigidos. A publicação local, o pacote documental e a
-arquitetura estão prontos. A avaliação final deu 82,0, 74,5 e 77,0, abaixo da meta de 85. O autor decidiu fechar
-pelo caminho mínimo: falta corrigir o cancelamento na abertura da sessão e preparar a tag.
+**O motor 1.0.0 está fechado, com a tag `v1.0.0` criada localmente.** Cobre compensação, reenvio, a pendente com
+decisão posterior, a recuperação, a chave presa, o estorno, a validação da entrada, o pós-processamento com
+estorno automático, a avaliação e a própria telemetria. Falta o autor decidir para onde publicar e autorizar o
+push e a publicação.
 
 ---
 
 ## Fase atual
 
-**Fechamento do 1.0.0: as T-15 a T-20 estão concluídas; a T-21 rodou e aguarda decisão.** O autor pediu, em 2026-12-13, para concluir o
+**Fechamento do 1.0.0: as T-15 a T-22 estão concluídas.** Verificação final, em 2026-12-15, com o Docker no ar:
+`dotnet build --no-incremental` com `0 Aviso(s)` · `0 Erro(s)`; `dotnet test` com `total: 1095` · `falhou: 0` ·
+`ignorados: 0`. O autor pediu, em 2026-12-13, para concluir o
 motor até a tag `v1.0.0` preparada localmente (T-15 a T-22), parando em cada aprovação. O push da tag e a
 publicação no registry ficam para aval posterior.
 
@@ -46,8 +46,8 @@ O que mudou no comportamento:
 |---|---|
 | CONTEXT | **v29**, rascunho, de 2026-12-14; **defasado pela emenda da regra 16 da decisão** |
 | Revisão do 1.0.0 | `outputs/run/revisao-1.0.0.md`, com o resultado da T-17 |
-| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; T-00 a T-20 concluídas, T-21 aguardando decisão |
-| Avaliação final (T-21) | `outputs/maintainability/*_2026-12-14.html`, com os backlogs ao lado; motor 82,0, API de exemplo 74,5, SQL 77,0, todos em Bom e sem premissa violada; fundamentação v3 em `outputs/references/`; build e testes não rodaram de novo, a evidência é a suíte de `7c65fb2` (`total: 1093` · `falhou: 0`), com código igual |
+| Plano de fechamento | `planos/PLAN-fechamento-1-0-0-e-serie-txc-2026-12-01.md`; T-00 a T-22 concluídas; T-23 a T-26 são da série de artigos |
+| Avaliação final (T-21) | `outputs/maintainability/*_2026-12-14.html`, com os backlogs ao lado; motor 82,0, API de exemplo 74,5, SQL 77,0, todos em Bom e sem premissa violada; o autor aceitou fechar abaixo da meta, corrigindo só o cancelamento na abertura da sessão (`143f788`); fundamentação v3 em `outputs/references/`; build e testes não rodaram de novo, a evidência é a suíte de `7c65fb2` (`total: 1093` · `falhou: 0`), com código igual |
 | Arquitetura (T-20) | `outputs/ARCH-bks-motor-sdk.md`, com os diagramas `outputs/arquitetura/motor.html` e `execucao.html`; padrão de construção em `brain/engineering/padrao-de-construcao.md` |
 | Publicação (T-18) | `Version` 1.0.0 no `.csproj`; `.gitlab-ci.yml` na raiz; `pack` e arquivo de scripts ensaiados localmente, nada publicado; suíte `total: 1090` · `falhou: 0` |
 | Pacote documental (T-19) | README no roteiro de uso, `DEBUG.md`, `CHANGELOG.md`, README da API de exemplo e `outputs/treinamento/`, com 9 módulos de até 1 h; a API de exemplo enriquece o trace sem pacote novo; suíte `total: 1093` · `falhou: 0` |
@@ -61,13 +61,18 @@ O que mudou no comportamento:
 
 ### Sem push
 
-Tudo até a T-21 está commitado no `dev-1.0.0`; a T-21 é o `d6e0b4b`. O push espera o pedido do autor.
+Tudo está commitado no `dev-1.0.0`, e a tag anotada `v1.0.0` existe só localmente. O push do branch e da tag e a
+publicação no registro esperam o aval do autor.
+
+### Destino da publicação
+
+O `origin` é o GitHub, mas a pipeline (`.gitlab-ci.yml`) e a decisão de publicação são do GitLab. Como está, a
+pipeline nunca roda. O autor decide entre mudar o remoto para o GitLab ou trocar a pipeline.
 
 ### Comportamentos que o guia de debug achou
 
-Ao conferir o guia contra o código, apareceram cinco pontos de comportamento. Nenhum foi mudado na T-19, que é
-de documentação; o guia descreve cada um como fato do código. O autor decide se algum vira correção antes da
-tag:
+Ao conferir o guia contra o código, apareceram cinco pontos de comportamento. O guia descreve cada um como
+fato do código, e o autor decidiu, em 2026-12-15, deixá-los para uma 1.0.x:
 - o `CancelPendingAsync` aceita a pendente cuja compensação falhou e chama o `Cancel` de novo, enquanto a
   recuperação diz que ela não tem ação permitida;
 - quando o desfazer automático falha depois do `Confirm`, a chave fica em 2 e o reenvio devolve sucesso,
@@ -100,23 +105,23 @@ CONTEXT v22. O `VOCABULARIO.md` tem duas linhas antigas que a guarda de escrita 
 definição; não foram tocadas. A `bks-dotnet-solutions` acumula cinco aprendizados sem aplicar, o da telemetria
 incluído.
 
-### Avaliação final abaixo da meta de 85
+### Backlog de manutenibilidade para a 1.0.x
 
-O `/bks:maintainability` de 2026-12-14, sobre o `8e8931a`, deu o motor 82,0 (era 58,5), a API de exemplo
-74,5 (era 65,0) e o SQL 77,0 (era 64,5). Os três estão em Bom, sem P0 nem P1, e a régua não mudou.
-Em 2026-12-15 o autor escolheu só o mínimo recomendado; o resto vai para uma 1.0.x. As ações:
-- **Motor, para 85,0:** renomear os resíduos de nome (+2,0) e unificar fonte e medidor da telemetria,
-  fechando com erro o span da chamada ao banco quando o runner lança (+1,0).
-- **Recomendado antes da tag:** a abertura da sessão relança toda `OperationCanceledException`, contra o
-  que o `CHANGELOG.md` promete, e um teste fixa isso. Depois de publicado, corrigir muda comportamento.
-- **API de exemplo, para 86,0:** cache como parâmetro do handler e com expiração; conferência do template
-  por varredura das `spt`; tipo de validação nas três transações do pagamento; regra do valor positivo
-  numa função; porquês no ARCHITECTURE e README completo.
-- **SQL, para 88,0:** README sem a lista de mudanças e ADR do modelo de papéis; deploy fechado (assinatura
-  completa no `verify.sql`, nome de migração, instalação, rollback, sem os 8 `DROP` mortos); um
-  procedimento por modo da chave; `spt` de leitura do exemplo no template.
+A avaliação final de 2026-12-14 deu o motor 82,0, a API de exemplo 74,5 e o SQL 77,0, abaixo da meta de 85.
+O cancelamento na abertura da sessão foi corrigido antes da tag; o resto dos backlogs de 2026-12-14, em
+`outputs/maintainability/`, fica para uma 1.0.x. O que leva cada aplicação a 85:
+- **Motor:** renomear os resíduos de nome; telemetria numa fonte e num medidor só, com o span da chamada ao
+  banco fechado com erro quando o runner lança.
+- **API de exemplo:** cache como parâmetro do handler e com expiração; conferência do template por varredura
+  das `spt`; tipo de validação nas três transações do pagamento; regra do valor positivo numa função;
+  porquês no ARCHITECTURE e README completo.
+- **SQL:** README sem a lista de mudanças e ADR do modelo de papéis; deploy fechado (assinatura completa no
+  `verify.sql`, nome de migração, instalação, rollback, sem os 8 `DROP` mortos); um procedimento por modo da
+  chave; `spt` de leitura do exemplo no template.
 
 O mapa do kit lê `CREATE TABLE IF NOT EXISTS` como tabela `if`; o defeito é do `app_map.py`, a reportar no kit.
+O `session_cost.py` soma o custo inteiro de uma sessão a cada registro dela no ledger, e o acumulado do
+processo sai inflado.
 
 ### Fora do repositório, com o autor
 
@@ -154,23 +159,17 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 ## Próximo passo
 
-Decidido em 2026-12-15: o 1.0.0 fecha pelo caminho mínimo. Em ordem:
-
-1. **Corrigir o cancelamento na abertura da sessão**, que hoje relança toda `OperationCanceledException`,
-   contra o que o `CHANGELOG.md` promete: só o do token da chamada sobe. Pelo `/bks:loop`, com teste de
-   regressão, ajustando o teste que fixa o comportamento atual; build e suíte com o Docker no ar; commit.
-2. **T-22:** `/bks:save` e a tag `v1.0.0` preparada localmente, sem push.
-3. **Destino da publicação:** o autor decide entre GitHub (`origin`) e GitLab (pipeline e ADR-045).
-4. **Push e publicação**, só com o aval do autor.
-5. **`/bks:canonize`**, para levar a emenda da regra 16 e as T-17 em diante ao CONTEXT.
-
-Ficam para uma 1.0.x, sem quebrar contrato: o resto dos backlogs de 2026-12-14 e os cinco comportamentos do
-guia de debug.
+1. **Decidir o destino da publicação:** GitHub (`origin`) ou GitLab (pipeline e decisão de publicação).
+2. **Push do `dev-1.0.0` e da tag `v1.0.0`, e publicação no registro**, só com o aval do autor.
+3. **`/bks:canonize`**, para levar a emenda da regra 16 e as T-17 a T-22 ao CONTEXT.
+4. **Série de artigos (T-23 a T-26):** confronto dos artigos com o motor 1.0.0.
+5. **1.0.x:** o backlog de manutenibilidade e os cinco comportamentos do guia de debug.
 
 ## Decisões desta sessão
 
 | Decisão | Onde ficou |
 |---|---|
+| A abertura da sessão só propaga o cancelamento do token da chamada; o que nasce numa porta vira `50001` | ARCHITECTURE, seção da abertura; `143f788` |
 | O 1.0.0 fecha pelo caminho mínimo: só a correção do cancelamento na abertura da sessão; o resto dos backlogs e os cinco comportamentos do guia de debug vão para uma 1.0.x | `STATUS.md`, próximo passo |
 | Na métrica, o código de transação sem registro entra como `unregistered` | ARCHITECTURE, seção 9 |
 | A T-17 corrige os bloqueantes, os importantes e quatro sugestões de documentação da revisão, mais o `A13`; o `C15` fica como dívida | `outputs/run/revisao-1.0.0.md` |
