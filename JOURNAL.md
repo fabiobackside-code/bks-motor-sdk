@@ -7,6 +7,23 @@
 
 ---
 
+## 2026-12-15 · 1.0.0 publicado no GitHub, CONTEXT v30
+
+O `dev-1.0.0` e a tag `v1.0.0` foram ao GitHub. A release `v1.0.0` leva o pacote, os símbolos e os scripts SQL,
+gerados a partir da tag, e o pacote está no GitHub Packages: a API lista a versão `1.0.0`. O destino mudou do
+GitLab para o GitHub pelo ADR-065. O CONTEXT foi à v30, e a regra 65 da transação foi emendada; o 1.0.0 fica sem
+pendência, e o que sobra é da próxima versão.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 2.540 | 982.985 | 4.341.796 | 271.098.927 | 276.426.248 | US$ 203,5547 |
+| **TOTAL** | **2.540** | **982.985** | **4.341.796** | **271.098.927** | **276.426.248** | **US$ 203,5547** |
+
+A tabela é o acumulado da sessão iniciada em 2026-12-10 e substitui as anteriores. O acumulado do processo que o
+script reporta conta a mesma sessão a cada registro e está inflado; não foi copiado.
+
 ## 2026-12-15 · 1.0.0 fechado, com a tag `v1.0.0` local
 
 A abertura da sessão passou a propagar só o cancelamento do token da chamada; o que nasce numa porta vira

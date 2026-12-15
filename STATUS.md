@@ -3,7 +3,7 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-15, no branch `dev-1.0.0`: 1.0.0 publicado na release do GitHub e no GitHub Packages
+> Última atualização: 2026-12-15, no branch `dev-1.0.0`: 1.0.0 publicado (release do GitHub e GitHub Packages), CONTEXT v30, sem pendência na versão
 
 ---
 
