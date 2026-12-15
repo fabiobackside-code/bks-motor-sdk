@@ -3,7 +3,7 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-14, no branch `dev-1.0.0`: T-16 a T-21 commitadas (T-21 em `d6e0b4b`); aguardando decisão do autor sobre o que corrigir antes da tag
+> Última atualização: 2026-12-15, no branch `dev-1.0.0`: T-16 a T-21 commitadas (T-21 em `d6e0b4b`); caminho mínimo decidido em 2026-12-15; próximo é a correção do cancelamento na abertura da sessão
 
 ---
 
@@ -13,8 +13,8 @@
 a pendente com decisão posterior, a recuperação, a chave presa, o estorno, a validação da entrada, o
 pós-processamento com estorno automático, a avaliação e a própria telemetria. A revisão independente
 do 1.0.0 foi feita e os achados aprovados estão corrigidos. A publicação local, o pacote documental e a
-arquitetura estão prontos. A avaliação final deu 82,0, 74,5 e 77,0, abaixo da meta de 85; falta o autor decidir
-o que corrigir antes da tag.
+arquitetura estão prontos. A avaliação final deu 82,0, 74,5 e 77,0, abaixo da meta de 85. O autor decidiu fechar
+pelo caminho mínimo: falta corrigir o cancelamento na abertura da sessão e preparar a tag.
 
 ---
 
@@ -104,7 +104,7 @@ incluído.
 
 O `/bks:maintainability` de 2026-12-14, sobre o `8e8931a`, deu o motor 82,0 (era 58,5), a API de exemplo
 74,5 (era 65,0) e o SQL 77,0 (era 64,5). Os três estão em Bom, sem P0 nem P1, e a régua não mudou.
-O autor decide o que corrigir antes da tag:
+Em 2026-12-15 o autor escolheu só o mínimo recomendado; o resto vai para uma 1.0.x. As ações:
 - **Motor, para 85,0:** renomear os resíduos de nome (+2,0) e unificar fonte e medidor da telemetria,
   fechando com erro o span da chamada ao banco quando o runner lança (+1,0).
 - **Recomendado antes da tag:** a abertura da sessão relança toda `OperationCanceledException`, contra o
@@ -154,28 +154,24 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 ## Próximo passo
 
-Em ordem, para retomar daqui:
+Decidido em 2026-12-15: o 1.0.0 fecha pelo caminho mínimo. Em ordem:
 
-1. **Decidir o que corrigir antes da tag.** Três caminhos, a partir dos backlogs de 2026-12-14 em
-   `outputs/maintainability/`:
-   - mínimo recomendado: o cancelamento na abertura da sessão, que hoje contradiz o `CHANGELOG.md`;
-   - motor a 85: o mínimo mais os resíduos de nome e a telemetria numa fonte e num medidor só;
-   - lista completa das três aplicações, até 85 ou mais em todas;
-   - ou fechar o 1.0.0 com as notas como estão.
-2. **Decidir os cinco comportamentos do guia de debug** (seção acima): quais viram correção antes da tag.
-   Convém decidir junto com o passo 1, porque as correções entram no mesmo lote.
-3. **Corrigir o que foi aprovado** nos passos 1 e 2, pelo `/bks:loop`, com teste de regressão em cada item;
-   verificar com `dotnet build --no-incremental` e `dotnet test` com o Docker no ar; commit.
-4. **Reavaliar só as aplicações tocadas** com o `/bks:maintainability`, se a meta de 85 for mantida.
-5. **Decidir o destino da publicação:** o `origin` é o GitHub e a pipeline é do GitLab.
-6. **`/bks:canonize`**, para levar a emenda da regra 16 e as T-17 em diante ao CONTEXT.
-7. **T-22:** `/bks:save` e a tag `v1.0.0` preparada localmente, sem push.
-8. **Push e publicação**, só com o aval do autor.
+1. **Corrigir o cancelamento na abertura da sessão**, que hoje relança toda `OperationCanceledException`,
+   contra o que o `CHANGELOG.md` promete: só o do token da chamada sobe. Pelo `/bks:loop`, com teste de
+   regressão, ajustando o teste que fixa o comportamento atual; build e suíte com o Docker no ar; commit.
+2. **T-22:** `/bks:save` e a tag `v1.0.0` preparada localmente, sem push.
+3. **Destino da publicação:** o autor decide entre GitHub (`origin`) e GitLab (pipeline e ADR-045).
+4. **Push e publicação**, só com o aval do autor.
+5. **`/bks:canonize`**, para levar a emenda da regra 16 e as T-17 em diante ao CONTEXT.
+
+Ficam para uma 1.0.x, sem quebrar contrato: o resto dos backlogs de 2026-12-14 e os cinco comportamentos do
+guia de debug.
 
 ## Decisões desta sessão
 
 | Decisão | Onde ficou |
 |---|---|
+| O 1.0.0 fecha pelo caminho mínimo: só a correção do cancelamento na abertura da sessão; o resto dos backlogs e os cinco comportamentos do guia de debug vão para uma 1.0.x | `STATUS.md`, próximo passo |
 | Na métrica, o código de transação sem registro entra como `unregistered` | ARCHITECTURE, seção 9 |
 | A T-17 corrige os bloqueantes, os importantes e quatro sugestões de documentação da revisão, mais o `A13`; o `C15` fica como dívida | `outputs/run/revisao-1.0.0.md` |
 | Só o cancelamento do token da chamada sobe como exceção, em todo o motor | ARCHITECTURE, seções 8 e a da compensação; resultado da T-17 |

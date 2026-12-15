@@ -7,6 +7,24 @@
 
 ---
 
+## 2026-12-15 · O 1.0.0 fecha pelo caminho mínimo
+
+A T-21 foi commitada em `d6e0b4b`, e o STATUS ganhou os próximos passos em ordem (`a331b00`). O autor decidiu
+fechar o 1.0.0 só com a correção do cancelamento na abertura da sessão, que contradiz o `CHANGELOG.md`; o resto
+dos backlogs de 2026-12-14 e os cinco comportamentos do guia de debug vão para uma 1.0.x. Nada de código mudou
+nesta etapa, e nenhum teste rodou. Libera a correção e, depois dela, a T-22.
+
+### Consumo da sessão
+
+| Modelo | Input | Output | Cache write | Cache read | Total | Custo |
+|---|---:|---:|---:|---:|---:|---:|
+| claude-opus-5-5 | 2.368 | 941.387 | 4.263.611 | 251.090.408 | 256.297.774 | US$ 191,7278 |
+| **TOTAL** | **2.368** | **941.387** | **4.263.611** | **251.090.408** | **256.297.774** | **US$ 191,7278** |
+
+A sessão é a mesma das entradas de 2026-12-10 em diante; a tabela é o acumulado dela e substitui as anteriores.
+O script reporta o acumulado do processo como **2.286.488.141 tokens — US$ 1.709,0624**, mas esse total cresce o
+custo inteiro da sessão a cada registro dela no ledger, então conta a mesma sessão mais de uma vez.
+
 ## 2026-12-14 · Publicação, pacote documental, arquitetura e a avaliação final do 1.0.0
 
 As T-18 a T-20 foram commitadas (`e6848dd`, `7c65fb2`, `8e8931a`): versão 1.0.0 verificada por teste, pipeline
