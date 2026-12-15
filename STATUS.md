@@ -3,16 +3,15 @@
 > Ponto de entrada do projeto. Leia só este arquivo para saber onde as coisas estão e o que fazer
 > a seguir. Atualizado pelo `/save` ao fim de cada sessão; lido pelo `/brain`.
 >
-> Última atualização: 2026-12-15, no branch `dev-1.0.0`: 1.0.0 fechado, tag `v1.0.0` local, sem push
+> Última atualização: 2026-12-15, no branch `dev-1.0.0`: 1.0.0 publicado na release do GitHub; falta o GitHub Packages
 
 ---
 
 ## Em uma frase
 
-**O motor 1.0.0 está fechado, com a tag `v1.0.0` criada localmente.** Cobre compensação, reenvio, a pendente com
-decisão posterior, a recuperação, a chave presa, o estorno, a validação da entrada, o pós-processamento com
-estorno automático, a avaliação e a própria telemetria. Falta o autor decidir para onde publicar e autorizar o
-push e a publicação.
+**O motor 1.0.0 está publicado.** A tag `v1.0.0` e o branch `dev-1.0.0` estão no GitHub, e a release `v1.0.0`
+leva o pacote, os símbolos e os scripts SQL. Falta enviar o pacote ao GitHub Packages, que depende de o autor
+renovar o escopo do token.
 
 ---
 
@@ -59,15 +58,14 @@ O que mudou no comportamento:
 
 ## O que trava
 
-### Sem push
+### GitHub Packages espera o escopo do token
 
-Tudo está commitado no `dev-1.0.0`, e a tag anotada `v1.0.0` existe só localmente. O push do branch e da tag e a
-publicação no registro esperam o aval do autor.
-
-### Destino da publicação
-
-O `origin` é o GitHub, mas a pipeline (`.gitlab-ci.yml`) e a decisão de publicação são do GitLab. Como está, a
-pipeline nunca roda. O autor decide entre mudar o remoto para o GitLab ou trocar a pipeline.
+O destino da publicação passou ao GitHub. A release
+`https://github.com/fabiobackside-code/bks-motor-sdk/releases/tag/v1.0.0` tem o `Bks.Engine.1.0.0.nupkg`, o
+`.snupkg` e o `bks-engine-sql-1.0.0.tar.gz`, gerados localmente a partir da tag. O token do `gh` não tem
+`write:packages`, e renová-lo pede aprovação no navegador. Depois de o autor rodar
+`gh auth refresh -h github.com -s write:packages`, o envio é
+`dotnet nuget push out/Bks.Engine.1.0.0.nupkg --source https://nuget.pkg.github.com/fabiobackside-code/index.json --api-key <token>`.
 
 ### Comportamentos que o guia de debug achou
 
@@ -159,9 +157,10 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 ## Próximo passo
 
-1. **Decidir o destino da publicação:** GitHub (`origin`) ou GitLab (pipeline e decisão de publicação).
-2. **Push do `dev-1.0.0` e da tag `v1.0.0`, e publicação no registro**, só com o aval do autor.
-3. **`/bks:canonize`**, para levar a emenda da regra 16 e as T-17 a T-22 ao CONTEXT.
+1. **GitHub Packages:** o autor renova o escopo do token, e o pacote vai ao feed (seção acima).
+2. **`/bks:canonize`**, para levar a emenda da regra 16, as T-17 a T-22, a correção do cancelamento e o
+   ADR-065 ao CONTEXT; foi pedido em 2026-12-15 e interrompido pela publicação.
+3. **Pipeline do GitHub Actions** para a próxima versão, no lugar da do GitLab.
 4. **Série de artigos (T-23 a T-26):** confronto dos artigos com o motor 1.0.0.
 5. **1.0.x:** o backlog de manutenibilidade e os cinco comportamentos do guia de debug.
 
@@ -169,6 +168,7 @@ O projeto tem ADR ou caso mais novo que o último `/bkhar:harvest`, de 2026-11-1
 
 | Decisão | Onde ficou |
 |---|---|
+| A publicação vai para o GitHub: release com os artefatos e pacote no GitHub Packages; a pipeline do GitLab fica sem uso | `decisions/ADR-065.md` |
 | A abertura da sessão só propaga o cancelamento do token da chamada; o que nasce numa porta vira `50001` | ARCHITECTURE, seção da abertura; `143f788` |
 | O 1.0.0 fecha pelo caminho mínimo: só a correção do cancelamento na abertura da sessão; o resto dos backlogs e os cinco comportamentos do guia de debug vão para uma 1.0.x | `STATUS.md`, próximo passo |
 | Na métrica, o código de transação sem registro entra como `unregistered` | ARCHITECTURE, seção 9 |
@@ -190,7 +190,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 |---|---|
 | Plataforma | **.NET 10 só**; um assembly e um pacote, `Bks.Engine` [ADR-033, ADR-034] |
 | Banco | **PostgreSQL / Supabase** por padrão, conexão direta, escolhido por chave nas options [ADR-015, ADR-035] |
-| Entregável | pacote no GitLab Package Registry **mais** scripts SQL em artefato da mesma release [ADR-045] |
+| Entregável | pacote no GitHub Packages **mais** scripts SQL em artefato da mesma release do GitHub [ADR-045, ADR-065] |
 | Antes do pipeline | identidade na sessão e autorização por transação [ADR-017, ADR-038] |
 | Pipeline | `[10]` validação pura · `[20]` idempotência, ligada no catálogo · `[40]` executor · `[50]` crítica ou não, pelos `ADR-039`, `ADR-040`, `ADR-043`, `ADR-030` e `ADR-054` |
 | Executor | uma base só, `Validate`, regra, `Execute` e `Confirm`, ou `Cancel` na falha; o catálogo diz se a regra é da aplicação ou da `spt`; o efeito depois da `spt` não muda o resultado, pelos `ADR-039`, `ADR-029` e `ADR-054` |
@@ -252,7 +252,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | **ADR-042** | **modo pendente** |
 | **ADR-043** | **a `[30]` sai** |
 | **ADR-044** | **uma base tipada por etapa** |
-| **ADR-045** | **publicação, scripts em artefato separado e migrações** |
+| **ADR-045** | **publicação, scripts em artefato separado e migrações** — destino substituído pelo `ADR-065` |
 | **ADR-046** | **API de exemplo em três domínios** |
 | **ADR-047** | **forma da composição e da sessão** |
 | **ADR-048** | **a sessão alinhada ao NQuantic 3.x: replay, telemetria, escopo e exposição** |
@@ -272,6 +272,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | **`ADR-062`** | **recuperação, encerramento da chave presa e estorno como operações do motor** |
 | **`ADR-063`** | **o estorno automático pelo `Cancel` com o estado esperado, e a chave que passa a falha** |
 | **`ADR-064`** | **a forma do pós-processamento, da validação e da avaliação na 4d** |
+| **`ADR-065`** | **a publicação do 1.0.0 vai para o GitHub** — substitui em parte o `ADR-045` |
 
 ---
 
@@ -288,7 +289,7 @@ transação, a aplicação ou a `spt` decide o negócio, conforme o código, e a
 | Código | `app/dotnet/` — solution, API de exemplo em `samples/Bks.Engine.Sample.Api/`, `Bks.Engine` com a composição em `Hosting/` e `Diagnostics/`, o resultado em `Sessions/Results/`, a sessão em `Sessions/`, as portas em `Extensibility/`, a abertura em `Internal/Session/`, as portas internas em `Internal/Ports/` e a política do PostgreSQL em `Internal/Database/PostgreSql/`, e `Internal/` no layout do 3.0.0; `Bks.Engine.Tests` com o leitor de documentos, as guardas de pureza de domínio, fronteira de transporte, pureza de porta, superfície pública, baseline de pacotes, orçamento de comentário e vocabulário |
 | Scripts SQL | `app/sql/postgresql/` — `tables/`, `functions/`, `procedures/`, `version/`, `verify/`, `templates/`, `samples/` e `migrations/` vazia; o roteiro em `app/sql/README.md` |
 | Tasks | `specs/tasks/TASK-001` a `TASK-171`, todas concluídas; a telemetria no `INDEX-telemetria.md`, a 4d no `INDEX-validacao-posprocessamento-avaliacao.md`; índices da 4a em `INDEX-transacao-executor.md` e `INDEX-correcoes-4a.md`, do reenvio e cache em `INDEX-idempotencia-replay-cache.md`, da 4c-1 em `INDEX-pendente-decisao.md` e da 4c-2 em `INDEX-recuperacao-estorno.md` |
-| Decisões | `decisions/ADR-001.md` a `ADR-064.md` |
+| Decisões | `decisions/ADR-001.md` a `ADR-065.md` |
 | Material bruto | `docs/input/notas/` — doze notas; `ADOCAO-NQUANTIC-V3-2.md` é a quarta colheita |
 | Auditoria da consolidação | `docs/prompts/prompt-canonize-2026-12-02.md` |
 | Pareceres de manutenibilidade | `outputs/maintainability/`, de 2026-11-24, 2026-12-01 e 2026-12-14, os backlogs de 2026-12-14, o `backlog-1.0.0.md` e os mapas em `map/`; critério em `docs/prompts/prompt-maintainability-2026-12-14.md`, e os scripts de medição em `docs/prompts/maintainability-tools/` |
