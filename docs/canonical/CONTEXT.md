@@ -350,6 +350,7 @@ app/sql/
     functions/    100-fcn_idempotency.sql · 110-fcn_idempotency_attempt.sql
     procedures/   200-spx_idempotency.sql · 210-spx_log_transaction.sql
                   220-spx_recover_transaction.sql · 230-spx_reverse_transaction.sql
+                  240-spx_grant_runtime.sql
     version/      990-schema_version_1_0_0.sql
     templates/    spt_template.sql      normativo, não executa
     samples/      900-sample_schema.sql · 910-spt_sample_note.sql
@@ -699,9 +700,11 @@ regras 5 e 8; TASK-146, Resultado]
 
 A `[20]` é do motor, sem base pública; consulta a chave por `bks.fcn_idempotency` e a registra em 1 por
 `bks.spx_idempotency` [ADR-053]. A `[40]` é o executor, a
-única irrestrita (§ O executor). A base interna `BksStep<TSubject>` abre o span `step.{Order}`, mede,
-captura o erro e o marca no span, e as duas bases públicas derivam dela. O tipo impede registrar a
-etapa no lugar errado. [ADR-014, ADR-044]
+única irrestrita (§ O executor). O span de cada etapa é aberto pelo
+pipeline, pelo `PipelineStep` interno, em volta da chamada: ele abre `step.{Order}` e o marca em erro se a
+etapa não fecha com sucesso. As duas bases públicas, `BksValidationStep<TIn>` e
+`BksPostProcessingStep<TEnvelope, TOut>`, não derivam de base comum. O tipo de cada uma impede registrar a
+etapa no lugar errado. [ADR-014, ADR-044; `Internal/Pipeline/PipelineStep.cs`]
 
 ### A autorização precede o pipeline
 

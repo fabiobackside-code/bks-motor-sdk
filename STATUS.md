@@ -149,13 +149,8 @@ completa) e `arquitetura-e-conceitos.html` (30 e 50). A tecla E alterna a trilha
 
 1. **O autor lê e valida as apresentações, analisa o código e o testa.** Só depois retoma a série de artigos
    (T-23 a T-26).
-2. **Divergências de documentação achadas pelas apresentações, ainda abertas:** o CONTEXT cita uma base
-   `BksStep<TSubject>` que não existe (quem abre o span das etapas é o `PipelineStep`); o layout de scripts
-   do CONTEXT não lista o `240-spx_grant_runtime.sql`; o `padrao-de-construcao.md` conta como guardas o
-   caminho de execução e o tamanho de método, que são testes à parte. As do README e da publicação foram
-   corrigidas.
-3. **Pipeline do GitHub Actions**, antes da próxima versão.
-4. **1.0.x:** o backlog de manutenibilidade de 2026-12-14 e os cinco comportamentos do guia de debug.
+2. **Pipeline do GitHub Actions**, antes da próxima versão.
+3. **1.0.x:** o backlog de manutenibilidade de 2026-12-14 e os cinco comportamentos do guia de debug.
 
 ## Decisões desta sessão
 

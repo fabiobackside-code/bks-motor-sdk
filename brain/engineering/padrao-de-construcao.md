@@ -33,18 +33,24 @@ dotnet test
 
 ## As guardas
 
-As guardas de arquitetura ficam em `tests/Bks.Engine.Tests/Architecture/` e rodam com a suíte. As que mais
-pegam no dia a dia:
+As guardas de arquitetura ficam em `tests/Bks.Engine.Tests/Architecture/` e rodam com a suíte. São treze
+detectores, cada um com seus testes, e o `GuardInventoryTests` confere o conjunto. Os que mais pegam no dia a
+dia:
 
 | Guarda | O que recusa |
 |---|---|
-| caminho de execução | mais de 6 métodos do motor entre a sessão e o runner, ou 7 nas rotas novas |
-| tamanho de método | método acima de 30 linhas |
 | orçamento de comentário | bloco acima de 5 linhas, marca de severidade ou ponteiro para documento |
 | superfície aprovada | membro público fora de `PublicApi/Bks.Engine.publicapi.txt` ou sem documentação XML |
 | tipo interno no lugar e espelho da suíte | tipo `internal` de topo fora de `Internal/` e pasta de teste sem par em `src/` |
 | nomes de telemetria | nome de span ou métrica fora da lista do `ARCHITECTURE.md` |
 | vocabulário e literal de código de erro | termo fora do vocabulário e código de erro escrito como número |
+
+Na mesma pasta, dois testes medem a forma do código sem ser detectores do inventário:
+
+| Teste | O que recusa |
+|---|---|
+| `ExecutionPathTests` | mais de 6 métodos do motor entre a sessão e o runner, ou 7 nas rotas novas |
+| `MethodLengthTests` | método acima de 30 linhas |
 
 Fora dessa pasta, o detector de bloqueio síncrono recusa `.Result` e `.Wait()` sobre tarefa, inclusive numa
 propriedade que só se chama `Result`.
