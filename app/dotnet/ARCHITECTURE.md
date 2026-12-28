@@ -3,12 +3,12 @@
 | Pasta | Responsabilidade |
 |---|---|
 | `Configurations` | `AddBksEngine` e o builder da infraestrutura |
-| `Domain/Core/Sessions` | `BksEngine` abre a sessão; `BksSession` autoriza, mede e chama o caso de uso |
+| `Domain/Core/Sessions` | `BksEngine` abre a sessão; `BksSession` autoriza, mede e chama o serviço |
 | `Domain/Core/Catalog` | `CatalogMemory` guarda a linha por banco; `Layout` confere o JSON e tira o campo sensível |
 | `Domain/Core/Contracts` | O contrato BKS, o do cliente, o registro dos dois e o contexto da transação em JSON |
 | `Domain/Core/Pipeline` | As bases das etapas em código e a execução de [10], [20] e [50] |
 | `Domain/Core/Transactions` | A resposta, o log, o contexto da transação e o localizador |
-| `Domain/UseCases` | `RunWrite` (fase única, preparação e estorno), `DecidePrepared` (confirmar e desfazer), `ProcessStep` (a etapa [40] nas duas), `RunQuery` e `EntryLookup` |
+| `Domain/Services` | `WriteService` (fase única, preparação e estorno), `DecisionService` (confirmar e desfazer), `ProcessingService` (a etapa [40] nas duas), `QueryService` e `EntryLookupService` |
 | `Domain/Core/Ports/Outbound` | Portas públicas da aplicação e a porta interna do banco |
 | `Adapters/Outbound` | PostgreSQL e telemetria |
 | `samples/Bks.Engine.Sample.Api` | Minimal API só para teste manual, fora do pacote; a identidade dela confia no cabeçalho |

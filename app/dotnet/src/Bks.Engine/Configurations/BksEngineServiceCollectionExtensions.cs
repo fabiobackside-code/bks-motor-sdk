@@ -5,7 +5,7 @@ using Bks.Engine.Domain.Core.Catalog;
 using Bks.Engine.Domain.Core.Contracts;
 using Bks.Engine.Domain.Core.Pipeline;
 using Bks.Engine.Domain.Core.Ports.Outbound;
-using Bks.Engine.Domain.UseCases;
+using Bks.Engine.Domain.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -28,10 +28,10 @@ public static class BksEngineServiceCollectionExtensions
         services.AddSingleton<CatalogMemory>();
         services.AddSingleton<ContractRegistry>();
         services.AddSingleton<StepPlans>();
-        services.AddSingleton<EntryLookup>();
-        services.AddSingleton<RunWrite>();
-        services.AddSingleton<DecidePrepared>();
-        services.AddSingleton<RunQuery>();
+        services.AddSingleton<EntryLookupService>();
+        services.AddSingleton<WriteService>();
+        services.AddSingleton<DecisionService>();
+        services.AddSingleton<QueryService>();
         services.AddSingleton<IBksEngine, Domain.Core.Sessions.BksEngine>();
         return services;
     }

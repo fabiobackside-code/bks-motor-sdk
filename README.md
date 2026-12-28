@@ -92,6 +92,6 @@ O material do 1.0.0 está na tag `v1.0.0` e no branch `dev-1.0.0`.
 
 | Pasta | O que tem |
 |---|---|
-| `app/dotnet/` | o motor em `src/Bks.Engine`, os testes em `tests/` e a API de exemplo em `samples/` |
+| `app/dotnet/` | o motor em `src/Bks.Engine`, os testes em `src/Bks.Engine.Tests` e a API de exemplo em `samples/` |
 | `app/sql/postgresql/` | o esquema `bks`: tabelas, catálogo, log e as procedures do motor |
 | `outputs/` | arquitetura em diagrama, treinamento e apresentações |

@@ -4,13 +4,13 @@ using System.Threading.Tasks;
 using Bks.Engine.Domain.Core.Pipeline;
 using Bks.Engine.Domain.Core.Ports.Outbound;
 using Bks.Engine.Domain.Core.Transactions;
-using Bks.Engine.Domain.UseCases;
+using Bks.Engine.Domain.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bks.Engine.Domain.Core.Sessions;
 
 internal sealed class BksEngine(
-    IServiceScopeFactory scopes, IEngineDatabaseFactory databases, StepPlans plans, RunWrite write, DecidePrepared decide, RunQuery query,
+    IServiceScopeFactory scopes, IEngineDatabaseFactory databases, StepPlans plans, WriteService write, DecisionService decide, QueryService query,
     EngineSource source, TimeProvider clock) : IBksEngine
 {
     public async Task<BksResult<IBksSession>> OpenSessionAsync(BksSessionRequest request, CancellationToken ct)

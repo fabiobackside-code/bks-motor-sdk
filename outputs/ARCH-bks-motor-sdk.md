@@ -34,7 +34,7 @@ aplicação.
 | Papel | O que é | De quem é |
 |---|---|---|
 | host | a aplicação que compõe o motor e abre uma sessão por chamada | consumidor |
-| `Bks.Engine` | sessão, casos de uso, memória do catálogo, conferência do layout e adaptador PostgreSQL | motor |
+| `Bks.Engine` | sessão, serviços, memória do catálogo, conferência do layout e adaptador PostgreSQL | motor |
 | linha do catálogo | código, versão, modo, procedure, layout de entrada e de saída | consumidor, gravada no banco |
 | procedure e etapas em código | o efeito e a regra de cada código de transação | consumidor |
 | portas | diretório de tenants, identidade e autorização; o contrato do cliente é registro opcional, só para procedure com outra assinatura | consumidor |
@@ -44,7 +44,7 @@ aplicação.
 
 O diagrama de arquitetura mostra o processo do host e o banco do tenant. O host abre a sessão pelo
 `IBksEngine`, com o tenant, o usuário e o canal. A sessão confirma a identidade, acha o banco do tenant e
-autoriza cada código. Os casos de uso leem a linha do catálogo, conferem o JSON pelo layout e conduzem as etapas
+autoriza cada código. Os serviços leem a linha do catálogo, conferem o JSON pelo layout e conduzem as etapas
 em código que o consumidor registrou. Toda ida ao banco passa pelo adaptador PostgreSQL, que é interno ao motor.
 
 No banco, o motor grava o log com a chave, chama a procedure do consumidor e faz o commit. A procedure recebe

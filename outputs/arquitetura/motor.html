@@ -3772,7 +3772,7 @@
       <p class="subtitle">O motor dentro do processo do host e o que ele chama no banco do tenant</p>
     </div>
 
-    <script id="archify-guided-views-data" type="application/json">[{"id":"sessao","label":"Abertura da sessão","focus":["host","engine","ports","session"],"note":"O host abre a sessão; o motor resolve identidade e tenant pelas portas do host."},{"id":"gravacao","label":"Uma gravação","focus":["session","usecases","catalog","steps","adapter","bks","proc"],"note":"Do caso de uso ao banco do tenant: catálogo, etapas, log e procedure."},{"id":"telemetria","label":"Telemetria","focus":["session","telemetry","exporter"],"note":"Um span e uma medida de duração por operação; quem exporta é a aplicação."}]</script>
+    <script id="archify-guided-views-data" type="application/json">[{"id":"sessao","label":"Abertura da sessão","focus":["host","engine","ports","session"],"note":"O host abre a sessão; o motor resolve identidade e tenant pelas portas do host."},{"id":"gravacao","label":"Uma gravação","focus":["session","usecases","catalog","steps","adapter","bks","proc"],"note":"Do serviço ao banco do tenant: catálogo, etapas, log e procedure."},{"id":"telemetria","label":"Telemetria","focus":["session","telemetry","exporter"],"note":"Um span e uma medida de duração por operação; quem exporta é a aplicação."}]</script>
     <div class="guided-views no-print" id="guided-views" hidden aria-label="Guided diagram views">
       <button id="guided-view-prev" type="button" aria-label="Previous guided view" title="Previous guided view ([)">&#8592;</button>
       <div class="guided-view-copy">
@@ -3910,15 +3910,15 @@
         <text data-detail="context" x="495" y="344" class="t-muted" font-size="9" text-anchor="middle">autoriza e mede</text>
         </g>
 
-        <g id="node-usecases" data-node-id="usecases" data-node-label="Casos de uso" tabindex="0" role="button" aria-label="Focus Casos de uso, RunWrite, DecidePrepared, RunQuery, Processo do host" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="RunWrite, DecidePrepared, RunQuery" data-node-context="Processo do host">
-          <title>Casos de uso · RunWrite, DecidePrepared, RunQuery · Processo do host</title>
+        <g id="node-usecases" data-node-id="usecases" data-node-label="Serviços" tabindex="0" role="button" aria-label="Focus Serviços, gravar, decidir, consultar, Processo do host" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="gravar, decidir, consultar" data-node-context="Processo do host">
+          <title>Serviços · gravar, decidir, consultar · Processo do host</title>
           <rect x="630" y="300" width="220" height="60" rx="6" class="c-mask"/>
           <rect x="630" y="300" width="220" height="60" rx="6" class="c-cloud" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(636 306) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-detail-anchor x="740" y="328" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Casos de uso</text>
-        <text data-detail="context" x="740" y="344" class="t-muted" font-size="9" text-anchor="middle">RunWrite, DecidePrepared, RunQuery</text>
+          <text data-detail-anchor x="740" y="328" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Serviços</text>
+        <text data-detail="context" x="740" y="344" class="t-muted" font-size="9" text-anchor="middle">gravar, decidir, consultar</text>
         </g>
 
         <g id="node-catalog" data-node-id="catalog" data-node-label="CatalogMemory" tabindex="0" role="button" aria-label="Focus CatalogMemory, linha por banco; Layout confere o JSON, Processo do host" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="linha por banco; Layout confere o JSON" data-node-context="Processo do host">

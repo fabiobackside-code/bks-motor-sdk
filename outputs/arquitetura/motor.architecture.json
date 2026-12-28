@@ -8,7 +8,7 @@
     "quality_profile": "standard",
     "views": [
       { "id": "sessao", "label": "Abertura da sessão", "focus": ["host", "engine", "ports", "session"], "note": "O host abre a sessão; o motor resolve identidade e tenant pelas portas do host." },
-      { "id": "gravacao", "label": "Uma gravação", "focus": ["session", "usecases", "catalog", "steps", "adapter", "bks", "proc"], "note": "Do caso de uso ao banco do tenant: catálogo, etapas, log e procedure." },
+      { "id": "gravacao", "label": "Uma gravação", "focus": ["session", "usecases", "catalog", "steps", "adapter", "bks", "proc"], "note": "Do serviço ao banco do tenant: catálogo, etapas, log e procedure." },
       { "id": "telemetria", "label": "Telemetria", "focus": ["session", "telemetry", "exporter"], "note": "Um span e uma medida de duração por operação; quem exporta é a aplicação." }
     ]
   },
@@ -17,7 +17,7 @@
     { "id": "ports", "type": "backend", "label": "Portas do host", "sublabel": "tenants, identidade, autorização", "pos": [240, 140], "size": [320, 64] },
     { "id": "engine", "type": "cloud", "label": "IBksEngine", "sublabel": "OpenSessionAsync", "pos": [240, 300], "size": [130, 60] },
     { "id": "session", "type": "cloud", "label": "IBksSession", "sublabel": "autoriza e mede", "pos": [430, 300], "size": [130, 60] },
-    { "id": "usecases", "type": "cloud", "label": "Casos de uso", "sublabel": "RunWrite, DecidePrepared, RunQuery", "pos": [630, 300], "size": [220, 60] },
+    { "id": "usecases", "type": "cloud", "label": "Serviços", "sublabel": "gravar, decidir, consultar", "pos": [630, 300], "size": [220, 60] },
     { "id": "catalog", "type": "cloud", "label": "CatalogMemory", "sublabel": "linha por banco; Layout confere o JSON", "pos": [630, 140], "size": [220, 64] },
     { "id": "steps", "type": "backend", "label": "Etapas do consumidor", "sublabel": "[10] [20] [40] [50] em código", "pos": [630, 470], "size": [220, 60] },
     { "id": "adapter", "type": "cloud", "label": "Adaptador PostgreSQL", "sublabel": "Npgsql + Dapper", "pos": [930, 300], "size": [160, 60] },

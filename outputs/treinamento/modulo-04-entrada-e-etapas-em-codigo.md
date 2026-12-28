@@ -82,7 +82,7 @@ instância.
 Abra `PaymentSteps.cs` na API de exemplo. `UndoNeedsReason` é uma [20] que olha a fase em
 `context.Phase`. `PaymentLog` é uma [50] que registra a fase e o número, sem dado da conta.
 
-Mostre `StepTests.FalhaTecnicaDoCodigoDesfazTudoELiberaAChave` em `tests/Bks.Engine.Tests`: os três casos
+Mostre `StepTests.FalhaTecnicaDoCodigoDesfazTudoELiberaAChave` em `src/Bks.Engine.Tests`: os três casos
 são o erro técnico, o commit pela conexão e a exceção da aplicação.
 
 ## Exercícios

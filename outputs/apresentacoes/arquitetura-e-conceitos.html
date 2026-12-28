@@ -215,7 +215,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
     <table>
       <tr><th>Peça</th><th>O que é</th><th>De quem é</th></tr>
       <tr><td>host</td><td>a API ou o Worker que registra o motor e abre sessões</td><td>aplicação</td></tr>
-      <tr><td><code>Bks.Engine</code></td><td>sessão, etapas, casos de uso, adaptador PostgreSQL e telemetria</td><td>motor</td></tr>
+      <tr><td><code>Bks.Engine</code></td><td>sessão, etapas, serviços, adaptador PostgreSQL e telemetria</td><td>motor</td></tr>
       <tr><td>portas</td><td>diretório de tenant, identidade e autorização</td><td>aplicação, obrigatórias</td></tr>
       <tr><td>etapas e contratos</td><td>regra em C# e procedures de outra assinatura</td><td>aplicação, opcionais</td></tr>
       <tr><td>esquema <code>bks</code></td><td>catálogo, log, gatilho e as procedures do motor</td><td>motor, instalado por scripts</td></tr>
@@ -289,8 +289,8 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
         <text x="312" y="186" fill="#fff" font-weight="600">Sessions</text>
         <text x="312" y="210" fill="#fff" font-size="13">BksEngine abre; BksSession autoriza</text>
         <rect x="568" y="160" width="270" height="70" rx="6" fill="#336698"/>
-        <text x="580" y="186" fill="#fff" font-weight="600">UseCases</text>
-        <text x="580" y="210" fill="#fff" font-size="13">RunWrite · DecidePrepared · RunQuery</text>
+        <text x="580" y="186" fill="#fff" font-weight="600">Services</text>
+        <text x="580" y="210" fill="#fff" font-size="13">gravar, decidir e consultar</text>
         <rect x="856" y="160" width="248" height="70" rx="6" fill="#336698"/>
         <text x="868" y="186" fill="#fff" font-weight="600">Core</text>
         <text x="868" y="210" fill="#fff" font-size="13">catálogo, layout, etapas, log</text>
@@ -326,12 +326,12 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
     <table>
       <tr><th>Pasta</th><th>Responsabilidade</th></tr>
       <tr><td><code>Configurations</code></td><td><code>AddBksEngine</code> e o builder da infraestrutura</td></tr>
-      <tr><td><code>Domain/Core/Sessions</code></td><td><code>BksEngine</code> abre a sessão; <code>BksSession</code> autoriza, mede e chama o caso de uso</td></tr>
+      <tr><td><code>Domain/Core/Sessions</code></td><td><code>BksEngine</code> abre a sessão; <code>BksSession</code> autoriza, mede e chama o serviço</td></tr>
       <tr><td><code>Domain/Core/Catalog</code></td><td><code>CatalogMemory</code> guarda a linha por banco; <code>Layout</code> confere o JSON e tira o campo sensível</td></tr>
       <tr><td><code>Domain/Core/Contracts</code></td><td>o contrato BKS, o do cliente e o contexto em JSON</td></tr>
       <tr><td><code>Domain/Core/Pipeline</code></td><td>as bases das etapas e a execução de [10], [20] e [50]</td></tr>
       <tr><td><code>Domain/Core/Transactions</code></td><td>a resposta, o log, o contexto da transação e o localizador</td></tr>
-      <tr><td><code>Domain/UseCases</code></td><td><code>RunWrite</code>, <code>DecidePrepared</code>, <code>ProcessStep</code>, <code>RunQuery</code> e <code>EntryLookup</code></td></tr>
+      <tr><td><code>Domain/Services</code></td><td><code>WriteService</code>, <code>DecisionService</code>, <code>ProcessingService</code>, <code>QueryService</code> e <code>EntryLookupService</code></td></tr>
       <tr><td><code>Domain/Core/Ports/Outbound</code></td><td>as portas públicas da aplicação e a porta interna do banco</td></tr>
       <tr><td><code>Adapters/Outbound</code></td><td>PostgreSQL e telemetria</td></tr>
     </table>

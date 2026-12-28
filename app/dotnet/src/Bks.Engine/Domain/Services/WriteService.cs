@@ -7,10 +7,10 @@ using Bks.Engine.Domain.Core.Pipeline;
 using Bks.Engine.Domain.Core.Ports.Outbound;
 using Bks.Engine.Domain.Core.Transactions;
 
-namespace Bks.Engine.Domain.UseCases;
+namespace Bks.Engine.Domain.Services;
 
 /// <summary>A gravação: fase única, preparação de duas fases ou estorno. Um commit só, entre a [40] e a [50].</summary>
-internal sealed class RunWrite(EntryLookup lookup)
+internal sealed class WriteService(EntryLookupService lookup)
 {
     public async Task<BksResult<BksReply>> ExecuteAsync(
         IEngineDatabase database, Caller caller, StepSet steps, string code, BksPayload payload, string idempotencyKey,
@@ -87,7 +87,7 @@ internal sealed class RunWrite(EntryLookup lookup)
         IEngineTransaction transaction, WriteRequest request, ReadyEntry ready, BksStepContext context, long authorizationCode, CancellationToken ct)
     {
         var registered = context with { Transaction = context.Transaction with { AuthorizationCode = authorizationCode } };
-        var output = await ProcessStep.RunAsync(transaction, ready, request.Steps, registered, ct).ConfigureAwait(false);
+        var output = await ProcessingService.RunAsync(transaction, ready, request.Steps, registered, ct).ConfigureAwait(false);
         if (output.Errors.Any(static error => error.Kind != BksErrorKind.Business))
         {
             return BksResult<BksReply>.Failure(output.Errors);

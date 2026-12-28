@@ -22,6 +22,8 @@ procedure. O caminho está em `MIGRATION.md`.
 - Estorno como código próprio do catálogo, um por original.
 - Consulta das preparadas abertas.
 - API de exemplo em `samples/Bks.Engine.Sample.Api`, para teste manual.
+- Solution com o motor e os testes em `src/`, `src/Bks.Engine` e `src/Bks.Engine.Tests`, e a API de exemplo em
+  `samples/`. Os serviços internos ficam em `Domain/Services`.
 
 ### O que sai
 

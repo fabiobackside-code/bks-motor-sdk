@@ -6,7 +6,7 @@ using Bks.Engine.Domain.Core.Pipeline;
 using Bks.Engine.Domain.Core.Ports.Outbound;
 using Bks.Engine.Domain.Core.Transactions;
 
-namespace Bks.Engine.Domain.UseCases;
+namespace Bks.Engine.Domain.Services;
 
 /// <summary>Como a sessão chamou a transação.</summary>
 internal enum CallKind
@@ -32,7 +32,7 @@ internal sealed record ReadyEntry(CatalogEntry Entry, BksTransactionContract Con
 }
 
 /// <summary>Acha a linha do catálogo e recusa a que rodaria incompleta nesta aplicação.</summary>
-internal sealed class EntryLookup(CatalogMemory memory, ContractRegistry contracts)
+internal sealed class EntryLookupService(CatalogMemory memory, ContractRegistry contracts)
 {
     public async Task<BksResult<ReadyEntry>> FindAsync(
         IEngineDatabase database, string code, CallKind kind, StepSet steps, bool reload, CancellationToken ct)

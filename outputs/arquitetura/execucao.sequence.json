@@ -62,8 +62,8 @@
     {
       "id": "write",
       "type": "cloud",
-      "label": "RunWrite",
-      "sublabel": "caso de uso"
+      "label": "WriteService",
+      "sublabel": "serviço"
     },
     {
       "id": "catalog",

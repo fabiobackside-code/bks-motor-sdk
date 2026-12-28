@@ -5,10 +5,10 @@ using Bks.Engine.Domain.Core.Pipeline;
 using Bks.Engine.Domain.Core.Ports.Outbound;
 using Bks.Engine.Domain.Core.Transactions;
 
-namespace Bks.Engine.Domain.UseCases;
+namespace Bks.Engine.Domain.Services;
 
 /// <summary>A etapa [40] na transação aberta: o código da aplicação, que pode chamar a procedure, ou só a procedure.</summary>
-internal static class ProcessStep
+internal static class ProcessingService
 {
     public static async Task<BksResult<BksPayload>> RunAsync(
         IEngineTransaction transaction, ReadyEntry ready, StepSet steps, BksStepContext context, CancellationToken ct)

@@ -7,13 +7,13 @@ using Bks.Engine.Adapters.Outbound.Telemetry;
 using Bks.Engine.Domain.Core.Pipeline;
 using Bks.Engine.Domain.Core.Ports.Outbound;
 using Bks.Engine.Domain.Core.Transactions;
-using Bks.Engine.Domain.UseCases;
+using Bks.Engine.Domain.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bks.Engine.Domain.Core.Sessions;
 
 internal sealed class BksSession(
-    AsyncServiceScope scope, IEngineDatabase database, BksIdentity identity, Caller caller, StepPlans plans, RunWrite write, DecidePrepared decide, RunQuery query) : IBksSession
+    AsyncServiceScope scope, IEngineDatabase database, BksIdentity identity, Caller caller, StepPlans plans, WriteService write, DecisionService decide, QueryService query) : IBksSession
 {
 
     public Task<BksResult<BksReply>> ExecuteAsync(string transactionCode, BksPayload payload, string idempotencyKey, CancellationToken ct)

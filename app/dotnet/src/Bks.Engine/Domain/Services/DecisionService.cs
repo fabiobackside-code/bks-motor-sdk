@@ -6,13 +6,13 @@ using Bks.Engine.Domain.Core.Pipeline;
 using Bks.Engine.Domain.Core.Ports.Outbound;
 using Bks.Engine.Domain.Core.Transactions;
 
-namespace Bks.Engine.Domain.UseCases;
+namespace Bks.Engine.Domain.Services;
 
 /// <summary>A recusa de acesso ao código, ou nula quando o autorizador libera.</summary>
 internal delegate Task<IReadOnlyList<BksError>?> CodeAuthorization(string code, CancellationToken ct);
 
 /// <summary>Confirma ou desfaz uma preparada pelas mesmas etapas da preparação. A linha fica travada da leitura ao commit.</summary>
-internal sealed class DecidePrepared(EntryLookup lookup)
+internal sealed class DecisionService(EntryLookupService lookup)
 {
     public async Task<BksResult<BksReply>> DecideAsync(
         IEngineDatabase database, Caller caller, Func<string, StepSet> stepsOf, BksTransactionLocator target, PreparedDecision decision,
@@ -75,7 +75,7 @@ internal sealed class DecidePrepared(EntryLookup lookup)
                 return (settled, false);
             }
 
-            var output = await ProcessStep.RunAsync(transaction, ready, steps, context, ct).ConfigureAwait(false);
+            var output = await ProcessingService.RunAsync(transaction, ready, steps, context, ct).ConfigureAwait(false);
             if (!output.IsSuccess)
             {
                 return (BksResult<BksReply>.Failure(output.Errors), false);

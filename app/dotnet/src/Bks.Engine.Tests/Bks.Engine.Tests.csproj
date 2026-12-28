@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Bks.Engine\Bks.Engine.csproj" />
+    <ProjectReference Include="..\Bks.Engine\Bks.Engine.csproj" />
   </ItemGroup>
 
 </Project>

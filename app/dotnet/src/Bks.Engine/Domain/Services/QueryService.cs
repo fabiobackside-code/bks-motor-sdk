@@ -5,10 +5,10 @@ using Bks.Engine.Domain.Core.Pipeline;
 using Bks.Engine.Domain.Core.Ports.Outbound;
 using Bks.Engine.Domain.Core.Transactions;
 
-namespace Bks.Engine.Domain.UseCases;
+namespace Bks.Engine.Domain.Services;
 
 /// <summary>Consulta: sem log, sem chave e em somente leitura.</summary>
-internal sealed class RunQuery(EntryLookup lookup)
+internal sealed class QueryService(EntryLookupService lookup)
 {
     public async Task<BksResult<BksReply>> ExecuteAsync(
         IEngineDatabase database, Caller caller, StepSet steps, string code, BksPayload payload, CancellationToken ct)
