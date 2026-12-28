@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
+using Xunit;
+
+namespace Bks.Engine.Tests;
+
+public sealed class ContextTests(EngineFixture fixture)
+{
+    private static readonly Guid Correlation = Guid.Parse("0193f2a0-0000-7000-8000-000000000001");
+
+    [Fact]
+    public async Task ProcedureRecebeOContextoInteiroComONumeroDeAutorizacaoEOEspacoDoCliente()
+    {
+        await using var scenario = await fixture.NewScenarioAsync(static (engine, _) => engine.SourceSystem("api-caixa"));
+        var reply = (await EchoAsync(scenario, "k1")).Value!;
+        var header = reply.Output.To<JsonObject>()!["header"]!.AsObject();
+
+        Assert.Equal(
+            (scenario.Tenant, "ana", "sup", "app", "pos-7", "api-caixa", scenario.Code + ".ECHO", 1, "Single", "k1"),
+            (Text(header, "tenantId"), Text(header, "userId"), Text(header, "approverId"), Text(header, "channel"), Text(header, "deviceId"),
+             Text(header, "sourceSystem"), Text(header, "transactionCode"), header["version"]!.GetValue<int>(), Text(header, "phase"), Text(header, "idempotencyKey")));
+        Assert.Equal(reply.AuthorizationCode, header["authorizationCode"]!.GetValue<long>());
+        Assert.Equal(("2026-12-28", Correlation.ToString()), (Text(header, "referenceDate"), Text(header, "correlationId")));
+        Assert.Equal(12, header["custom"]!["agency"]!.GetValue<int>());
+        Assert.Null(header["reversesAuthorizationCode"]);
+        Assert.NotNull(Text(header, "startedAt"));
+    }
+
+    [Fact]
+    public async Task EtapasRecebemOMesmoContextoESoDepoisDoRegistroComONumero()
+    {
+        await using var scenario = await fixture.NewScenarioAsync(static (engine, code) =>
+            engine.Transaction(code + ".ECHO", static t => t.Step<SeeBefore>().Step<SeeAfter>()));
+        var reply = (await EchoAsync(scenario, "k1", requiresCode: true)).Value!;
+
+        var (before, after) = (scenario.Probe.Seen[0], scenario.Probe.Seen[1]);
+        Assert.Null(before.AuthorizationCode);
+        Assert.Equal(reply.AuthorizationCode, after.AuthorizationCode);
+        Assert.All(scenario.Probe.Seen, context => Assert.Equal(
+            ("sup", "pos-7", Correlation, 12), (context.ApproverId, context.DeviceId, context.CorrelationId, context.Custom!.To<JsonObject>()!["agency"]!.GetValue<int>())));
+    }
+
+    [Fact]
+    public async Task LogGravaOContextoFixoSemOEspacoDoCliente()
+    {
+        await using var scenario = await fixture.NewScenarioAsync();
+        var reply = (await EchoAsync(scenario, "k1")).Value!;
+        await using var session = await scenario.OpenAsync();
+        var log = (await session.FindTransactionAsync(BksTransactionLocator.ByKey("k1"), TestContext.Current.CancellationToken)).Value!;
+        var context = JsonNode.Parse(log.Context)!.AsObject();
+
+        Assert.Equal(reply.AuthorizationCode, log.AuthorizationCode);
+        Assert.Equal(("sup", "pos-7"), (Text(context, "approverId"), Text(context, "deviceId")));
+        Assert.False(context.ContainsKey("custom"));
+        Assert.DoesNotContain("agency", log.Context, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SemCorrelacaoOMotorGeraUma()
+    {
+        await using var scenario = await fixture.NewScenarioAsync();
+        await RegisterEchoAsync(scenario, requiresCode: false);
+        await using var session = await scenario.OpenAsync();
+        var reply = await session.ExecuteAsync(scenario.Code + ".ECHO", BksPayload.Parse("{}"), "k1", TestContext.Current.CancellationToken);
+
+        Assert.NotEqual(Guid.Empty, Guid.Parse(Text(reply.Value!.Output.To<JsonObject>()!["header"]!.AsObject(), "correlationId")!));
+    }
+
+    private async Task<BksResult<BksReply>> EchoAsync(Scenario scenario, string key, bool requiresCode = false)
+    {
+        await RegisterEchoAsync(scenario, requiresCode);
+        await using var session = await scenario.OpenAsync(new BksSessionRequest
+        {
+            TenantId = scenario.Tenant,
+            UserId = "ana",
+            Channel = "app",
+            ApproverId = "sup",
+            DeviceId = "pos-7",
+            ReferenceDate = new DateOnly(2026, 12, 28),
+            CorrelationId = Correlation,
+            Custom = BksPayload.Parse("""{"agency":12}"""),
+        });
+        return await session.ExecuteAsync(scenario.Code + ".ECHO", BksPayload.Parse("{}"), key, TestContext.Current.CancellationToken);
+    }
+
+    private Task RegisterEchoAsync(Scenario scenario, bool requiresCode) => fixture.RunAsync(
+        "CALL bks.spxCatalogRegister(@code, 1, 'SinglePhase', 'wallet.sptEcho', bks.fcnLayout('note text(10) optional'), bks.fcnLayout('balance decimal'), pRequiresCode => @requiresCode)",
+        new { code = scenario.Code + ".ECHO", requiresCode });
+
+    private static string? Text(JsonObject node, string name) => node[name]?.GetValue<string>();
+
+    private sealed class SeeBefore(StepProbe probe) : BksValidationStep
+    {
+        public override Task<IReadOnlyList<BksError>> RunAsync(BksStepContext context, CancellationToken ct)
+        {
+            probe.Hit(context.Transaction);
+            return Task.FromResult<IReadOnlyList<BksError>>([]);
+        }
+    }
+
+    private sealed class SeeAfter(StepProbe probe) : BksPostProcessingStep
+    {
+        public override Task RunAsync(BksPostProcessingContext context, CancellationToken ct)
+        {
+            probe.Hit(context.Call.Transaction);
+            return Task.CompletedTask;
+        }
+    }
+}

@@ -1,331 +1,109 @@
 @api = http://localhost:5080
 
-### Carteira: senha válida — 200 com valid
-POST {{api}}/wallet/password/validate
+### Depósito em fase única
+POST {{api}}/transactions/WALLET.DEPOSIT
+X-Tenant: banco1
+X-User: ana
+X-Channel: caixa
+X-Approver: sup
+X-Device: pos-7
+X-Agency: 12
+Idempotency-Key: dep-001
 Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
 
-{ "account_id": "acc-001", "password": "senha-001" }
+{"account":"001","amount":100}
 
-### Carteira: senha inválida — 422 com 62101
-POST {{api}}/wallet/password/validate
+### O mesmo depósito de novo: a primeira resposta, com isReplay
+POST {{api}}/transactions/WALLET.DEPOSIT
+X-Tenant: banco1
+X-User: ana
+X-Channel: caixa
+Idempotency-Key: dep-001
 Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
 
-{ "account_id": "acc-001", "password": "errada" }
+{"account":"001","amount":100}
 
-### Carteira: saldo — 200
-POST {{api}}/wallet/balance
+### Consulta de saldo
+POST {{api}}/queries/WALLET.BALANCE
+X-Tenant: banco1
+X-User: ana
 Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
 
-{ "account_id": "acc-002" }
+{"account":"001"}
 
-### Carteira: saldo de conta que não existe — 422 com 62102
-POST {{api}}/wallet/balance
+### Preparar o pagamento: bloqueia 40
+POST {{api}}/transactions/CARD.PAYMENT
+X-Tenant: banco1
+X-User: ana
+X-Channel: caixa
+Idempotency-Key: pay-001
 Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
 
-{ "account_id": "acc-999" }
+{"account":"001","amount":40,"acquirerCode":null,"reason":null}
 
-### Academia: cadastrar aluno — 200 com transaction_id
-POST {{api}}/gym/students
+### Preparadas abertas do tenant
+GET {{api}}/prepared
+X-Tenant: banco1
+X-User: worker
+
+### Confirmar pela chave, com o código da adquirente
+POST {{api}}/prepared/confirm?key=pay-001
+X-Tenant: banco1
+X-User: webhook
+X-Channel: caixa
 Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: {{$guid}}
 
-{ "name": "Ana Prado", "birth_date": "2000-05-10" }
+{"account":"001","amount":40,"acquirerCode":"A1B2","reason":null}
 
-### Academia: aluno abaixo de 14 anos — 422 com 62201, da regra no ApplyRuleAsync
-POST {{api}}/gym/students
+### Confirmar mudando o valor: conflito no campo amount
+POST {{api}}/prepared/confirm?key=pay-001
+X-Tenant: banco1
+X-User: webhook
+X-Channel: caixa
 Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: {{$guid}}
 
-{ "name": "Bia Prado", "birth_date": "2020-05-10" }
+{"account":"001","amount":4000,"acquirerCode":"A1B2","reason":null}
 
-### Academia: treino do dia — 200
-POST {{api}}/gym/workout
+### Outro pagamento, para desfazer
+POST {{api}}/transactions/CARD.PAYMENT
+X-Tenant: banco1
+X-User: ana
+X-Channel: caixa
+Idempotency-Key: pay-002
 Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
 
-{ "weekday": 3 }
+{"account":"001","amount":25,"acquirerCode":null,"reason":null}
 
-### Academia: dia sem treino — 422 com 62202
-POST {{api}}/gym/workout
+### Desfazer sem motivo: recusado pela validação em código
+POST {{api}}/prepared/undo?key=pay-002
+X-Tenant: banco1
+X-User: ana
+X-Channel: caixa
 Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
 
-{ "weekday": 7 }
+{"account":"001","amount":25,"acquirerCode":null,"reason":null}
 
-### Clínica: cadastrar médico — 200 com transaction_id
-POST {{api}}/clinic/doctors
+### Desfazer com motivo
+POST {{api}}/prepared/undo?key=pay-002
+X-Tenant: banco1
+X-User: ana
+X-Channel: caixa
 Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-X-Approver-Id: sup-1
-Idempotency-Key: {{$guid}}
 
-{ "registry": "CRM-SP-200001", "name": "Dra. Eva Ramos" }
+{"account":"001","amount":25,"acquirerCode":null,"reason":"SESSION_EXPIRED"}
 
-### Clínica: médico repetido — 422 com 62301, da regra na spt
-POST {{api}}/clinic/doctors
+### Estornar o depósito: troque 1 pelo authorizationCode devolvido no primeiro depósito
+POST {{api}}/reversals/WALLET.DEPOSIT.REVERSE/1
+X-Tenant: banco1
+X-User: ana
+X-Channel: caixa
+Idempotency-Key: rev-001
 Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-X-Approver-Id: sup-1
-Idempotency-Key: {{$guid}}
 
-{ "registry": "CRM-SP-100001", "name": "Dra. Beatriz Lima" }
+{"reason":"pedido do cliente"}
 
-### Clínica: agenda de todos os médicos — 200
-POST {{api}}/clinic/schedule
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-
-{ "registry": null }
-
-### Clínica: agenda de médico que não existe — 422 com 62302
-POST {{api}}/clinic/schedule
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-
-{ "registry": "CRM-SP-999999" }
-
-### Reenvio: cadastrar aluno — a primeira chamada com a chave fixa
-POST {{api}}/gym/students
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: reenvio-aluno-001
-
-{ "name": "Caio Prado", "birth_date": "1999-03-21" }
-
-### Reenvio: cadastrar aluno — a mesma chave devolve o mesmo transaction_id, sem gravar
-POST {{api}}/gym/students
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: reenvio-aluno-001
-
-{ "name": "Caio Prado", "birth_date": "1999-03-21" }
-
-### Reenvio: cadastrar médico — a primeira chamada com a chave fixa
-POST {{api}}/clinic/doctors
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-X-Approver-Id: sup-1
-Idempotency-Key: reenvio-medico-001
-
-{ "registry": "CRM-SP-300001", "name": "Dr. Rui Campos" }
-
-### Reenvio: cadastrar médico — a mesma chave devolve o mesmo transaction_id, sem gravar
-POST {{api}}/clinic/doctors
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-X-Approver-Id: sup-1
-Idempotency-Key: reenvio-medico-001
-
-{ "registry": "CRM-SP-300001", "name": "Dr. Rui Campos" }
-
-### Pagamento pendente: reserva 100,00 da acc-001 — 200 com transaction_id
-# @name pagamento
-POST {{api}}/wallet/payments
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: pag-001
-
-{ "account_id": "acc-001", "amount": 100.00 }
-
-### Pagamento pendente: a mesma chave devolve a mesma resposta, sem reservar de novo
-POST {{api}}/wallet/payments
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: pag-001
-
-{ "account_id": "acc-001", "amount": 100.00 }
-
-### Pagamento pendente: outro usuário tenta confirmar — 422 com 60700, UserId
-POST {{api}}/wallet/payments/{{pagamento.response.body.$.transaction_id}}/confirm
-X-User-Id: u-2
-X-Device-Id: dev-1
-Idempotency-Key: pag-001
-
-### Pagamento pendente: o mesmo usuário confirma — 200, debita 100,00
-POST {{api}}/wallet/payments/{{pagamento.response.body.$.transaction_id}}/confirm
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: pag-001
-
-### Pagamento pendente: confirmar de novo — 200 com a mesma resposta, sem debitar de novo
-POST {{api}}/wallet/payments/{{pagamento.response.body.$.transaction_id}}/confirm
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: pag-001
-
-### Pagamento pendente: outro pagamento, de 50,00, para cancelar
-# @name pagamentoCancelado
-POST {{api}}/wallet/payments
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: pag-002
-
-{ "account_id": "acc-001", "amount": 50.00 }
-
-### Pagamento pendente: cancelar — 200, libera a reserva sem tocar no saldo
-POST {{api}}/wallet/payments/{{pagamentoCancelado.response.body.$.transaction_id}}/cancel
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: pag-002
-
-### Carteira: saldo depois dos dois pagamentos — 1400,00
-POST {{api}}/wallet/balance
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-
-{ "account_id": "acc-001" }
-
-### Estorno: um pagamento de 100,00 fica pendente
-# @name pagamentoEstornado
-POST {{api}}/wallet/payments
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: pag-003
-
-{ "account_id": "acc-001", "amount": 100.00 }
-
-### Recuperação pelo NSU: a pendente aparece Executed, com as actions Confirm e Cancel
-GET {{api}}/wallet/payments/{{pagamentoEstornado.response.body.$.transaction_id}}
-X-User-Id: u-1
-X-Device-Id: dev-1
-
-### Recuperação pela chave: o mesmo estado, achado pela Idempotency-Key
-GET {{api}}/wallet/payments/by-key
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: pag-003
-
-### Recuperação de NSU que não existe — 422 com 60706
-GET {{api}}/wallet/payments/999999999
-X-User-Id: u-1
-X-Device-Id: dev-1
-
-### Estorno da pendente — 422 com 60602, a original ainda não foi confirmada
-POST {{api}}/wallet/payments/{{pagamentoEstornado.response.body.$.transaction_id}}/reverse
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: est-001
-
-{}
-
-### Estorno: confirmar o pagamento de 100,00
-POST {{api}}/wallet/payments/{{pagamentoEstornado.response.body.$.transaction_id}}/confirm
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: pag-003
-
-### Estorno do pagamento confirmado — 200, devolve 100,00 ao saldo
-# @name estorno
-POST {{api}}/wallet/payments/{{pagamentoEstornado.response.body.$.transaction_id}}/reverse
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: est-002
-
-{}
-
-### Segundo estorno do mesmo pagamento — 422 com 60603
-POST {{api}}/wallet/payments/{{pagamentoEstornado.response.body.$.transaction_id}}/reverse
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: est-003
-
-{}
-
-### Recuperação da original estornada — 200 com Reversed e o NSU do estorno em reversal_transaction_id
-GET {{api}}/wallet/payments/{{pagamentoEstornado.response.body.$.transaction_id}}
-X-User-Id: u-1
-X-Device-Id: dev-1
-
-### Encerramento da chave concluída — 422 com 60707, só a execução de desfecho desconhecido se encerra
-POST {{api}}/wallet/payments/close
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: pag-003
-
-### Avaliação recusada: valor zero — 422 com 62106, da validação, sem gravar nada
-POST {{api}}/wallet/payments/evaluate
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-
-{ "account_id": "acc-001", "amount": 0 }
-
-### Avaliação aceita: 100,00 — 200 com true, sem chave e sem gravar nada
-POST {{api}}/wallet/payments/evaluate
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-
-{ "account_id": "acc-001", "amount": 100.00 }
-
-### Pagamento com valor negativo — 422 com 62106, a validação recusa antes da chave e do banco
-POST {{api}}/wallet/payments
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: pag-neg-001
-
-{ "account_id": "acc-001", "amount": -5.00 }
-
-### Pagamento com recibo que falha — 422 com 62107 e 50205, o motor desfaz o pagamento
-POST {{api}}/wallet/receipt-payments
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: rec-001
-
-{ "account_id": "acc-001", "amount": 40.00, "fail_receipt": true }
-
-### Recuperação da desfeita pela chave — 200 com Reversed, sem reversal_of nem reversal_transaction_id
-GET {{api}}/wallet/receipt-payments/by-key
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: rec-001
-
-### Reenvio da mesma chave — 422 com os mesmos dois erros, 62107 e 50205, sem pagar de novo
-POST {{api}}/wallet/receipt-payments
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: rec-001
-
-{ "account_id": "acc-001", "amount": 40.00, "fail_receipt": true }
-
-### Pagamento com recibo que sai — 200, debita 40,00 de uma vez
-POST {{api}}/wallet/receipt-payments
-Content-Type: application/json
-X-User-Id: u-1
-X-Device-Id: dev-1
-Idempotency-Key: {{$guid}}
-
-{ "account_id": "acc-001", "amount": 40.00 }
+### Ler o log pela chave
+GET {{api}}/transactions?key=dep-001
+X-Tenant: banco1
+X-User: ana
+X-Channel: caixa

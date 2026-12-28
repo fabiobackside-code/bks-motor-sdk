@@ -1,0 +1,63 @@
+using System;
+using System.Diagnostics;
+
+namespace Bks.Engine.Domain.Core.Transactions;
+
+/// <summary>Quem chama e o que a sessão sabe, sem segredo.</summary>
+internal sealed record Caller(
+    string TenantId, string UserId, string Channel, string? ApproverId, string? DeviceId, DateOnly? ReferenceDate, Guid CorrelationId,
+    BksPayload? Custom, string SourceSystem, TimeProvider Clock)
+{
+    public BksTransactionContext Context(
+        string code, int version, BksPhase phase, string? idempotencyKey, long? authorizationCode = null, long? reversesAuthorizationCode = null) => new()
+    {
+        TenantId = TenantId,
+        UserId = UserId,
+        ApproverId = ApproverId,
+        Channel = Channel,
+        DeviceId = DeviceId,
+        SourceSystem = SourceSystem,
+        TransactionCode = code,
+        Version = version,
+        Phase = phase,
+        IdempotencyKey = idempotencyKey,
+        AuthorizationCode = authorizationCode,
+        ReversesAuthorizationCode = reversesAuthorizationCode,
+        ReferenceDate = ReferenceDate,
+        CorrelationId = CorrelationId,
+        TraceId = Activity.Current?.TraceId.ToString(),
+        SpanId = Activity.Current?.SpanId.ToString(),
+        StartedAt = Clock.GetUtcNow(),
+        Custom = Custom,
+    };
+}
+
+internal enum RegistrationOutcome
+{
+    Registered,
+    Stale,
+    Conflict,
+    Prepared,
+    Succeeded,
+    Refused,
+    Undone,
+    OriginalNotFound,
+    OriginalNotConfirmed,
+    AlreadyReversed,
+}
+
+/// <summary>O que o registro achou.</summary>
+internal sealed record Registration(RegistrationOutcome Outcome, long AuthorizationCode, string? Output, string? Refusal);
+
+/// <summary>A decisão sobre uma preparada.</summary>
+internal enum PreparedDecision
+{
+    Confirm,
+    Undo,
+}
+
+/// <summary>A linha travada para a decisão. <c>SameInput</c> diz se a decisão já gravada teve a mesma entrada.</summary>
+internal sealed record Locked(string? Status, string? Decision, bool SameInput, string? DecisionOutput);
+
+/// <summary>A procedure do catálogo, o contrato dela e o pedido.</summary>
+internal sealed record ProcedureCall(string ProcedureName, int TimeoutSeconds, BksTransactionContract Contract, BksProcedureRequest Request);

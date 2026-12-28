@@ -2,9 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <RootNamespace>Bks.Engine.Sample.Api</RootNamespace>
     <IsPackable>false</IsPackable>
-    <UserSecretsId>bks-engine-sample-api</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

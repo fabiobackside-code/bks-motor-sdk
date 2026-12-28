@@ -1,0 +1,156 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Bks.Engine.Domain.Core.Catalog;
+using Bks.Engine.Domain.Core.Ports.Outbound;
+using Bks.Engine.Domain.Core.Transactions;
+using Dapper;
+using Npgsql;
+
+namespace Bks.Engine.Adapters.Outbound.Database.PostgreSql;
+
+/// <summary>Um pool por conexão. A chave com o segredo fica só na memória do processo.</summary>
+internal sealed class PostgreSqlDatabaseFactory : IEngineDatabaseFactory, IAsyncDisposable
+{
+    private readonly ConcurrentDictionary<string, Lazy<PostgreSqlDatabase>> databases = new(StringComparer.Ordinal);
+
+    public IEngineDatabase For(BksSecret connectionString) => databases.GetOrAdd(
+        connectionString.Reveal(),
+        static text => new(() => new PostgreSqlDatabase(NpgsqlDataSource.Create(text)))).Value;
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var database in databases.Values)
+        {
+            await database.Value.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+}
+
+internal sealed class PostgreSqlDatabase(NpgsqlDataSource source) : IEngineDatabase, IAsyncDisposable
+{
+    private const string CatalogColumns = """
+        SELECT code, version, mode, contract, procedureName, inputLayout::text AS inputLayout, outputLayout::text AS outputLayout,
+               requiresCode, timeoutSeconds, reverses
+        FROM bks.transactionCatalog
+        """;
+
+    private const string CatalogSql = CatalogColumns + " WHERE code = @code AND isCurrent";
+
+    private const string CatalogVersionSql = CatalogColumns + " WHERE code = @code AND version = @version";
+
+    private const string PreparedSql = """
+        SELECT authorizationCode, transactionCode, channel, idempotencyKey, userId, createdAt FROM bks.transactionLog
+        WHERE tenantId = @tenantId AND status = 'Prepared'
+        ORDER BY createdAt, authorizationCode LIMIT @limit
+        """;
+
+    private const string LogSql = """
+        SELECT authorizationCode, transactionCode, version, status, channel, userId, idempotencyKey, context::text AS context,
+               input::text AS input, completedInput::text AS completedInput, output::text AS output, error::text AS error, createdAt, finishedAt,
+               decision, decidedBy, decidedAt, decisionContext::text AS decisionContext, decisionInput::text AS decisionInput,
+               decisionOutput::text AS decisionOutput, reversesAuthorizationCode
+        FROM bks.transactionLog
+        WHERE tenantId = @tenantId
+          AND (@code::bigint IS NULL OR authorizationCode = @code::bigint)
+          AND (@key::text IS NULL OR (channel = @channel AND idempotencyKey = @key::text))
+        """;
+
+    public string Name { get; } = Guid.CreateVersion7().ToString();
+
+    public Task<CatalogEntry?> ReadCatalogAsync(string code, CancellationToken ct) => ReadEntryAsync(CatalogSql, new { code }, ct);
+
+    public Task<CatalogEntry?> ReadCatalogVersionAsync(string code, int version, CancellationToken ct) =>
+        ReadEntryAsync(CatalogVersionSql, new { code, version }, ct);
+
+    public Task<IReadOnlyList<BksPreparedEntry>> ListPreparedAsync(string tenantId, int limit, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
+    {
+        var connection = await source.OpenConnectionAsync(ct).ConfigureAwait(false);
+        await using (connection.ConfigureAwait(false))
+        {
+            var rows = await connection.QueryAsync<BksPreparedEntry>(
+                new CommandDefinition(PreparedSql, new { tenantId, limit }, cancellationToken: ct)).ConfigureAwait(false);
+            return (IReadOnlyList<BksPreparedEntry>)[.. rows];
+        }
+    });
+
+    public Task<BksProcedureReply> QueryAsync(ProcedureCall call, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
+    {
+        var connection = await source.OpenConnectionAsync(ct).ConfigureAwait(false);
+        await using (connection.ConfigureAwait(false))
+        {
+            var batch = new NpgsqlBatch(connection) { Timeout = call.TimeoutSeconds };
+            await using (batch.ConfigureAwait(false))
+            {
+                batch.BatchCommands.Add(new("BEGIN READ ONLY"));
+                batch.BatchCommands.Add(PostgreSqlCommands.ToCommand(call));
+                batch.BatchCommands.Add(new("COMMIT"));
+                var reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    return await reader.ReadReplyAsync(call, ct).ConfigureAwait(false);
+                }
+            }
+        }
+    });
+
+    public Task<IEngineTransaction> BeginAsync(CancellationToken ct) => PostgreSqlFailures.GuardAsync<IEngineTransaction>(async () =>
+    {
+        var connection = await source.OpenConnectionAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return new PostgreSqlTransaction(connection, await connection.BeginTransactionAsync(ct).ConfigureAwait(false));
+        }
+        catch
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    });
+
+    public Task<BksLogEntry?> FindLogAsync(string tenantId, string channel, BksTransactionLocator target, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
+    {
+        var connection = await source.OpenConnectionAsync(ct).ConfigureAwait(false);
+        await using (connection.ConfigureAwait(false))
+        {
+            return await connection.QuerySingleOrDefaultAsync<BksLogEntry>(
+                new CommandDefinition(LogSql, new { tenantId, channel, code = target.AuthorizationCode, key = target.IdempotencyKey }, cancellationToken: ct)).ConfigureAwait(false);
+        }
+    });
+
+    public ValueTask DisposeAsync() => source.DisposeAsync();
+
+    private Task<CatalogEntry?> ReadEntryAsync(string sql, object values, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
+    {
+        var connection = await source.OpenConnectionAsync(ct).ConfigureAwait(false);
+        await using (connection.ConfigureAwait(false))
+        {
+            var row = await connection.QuerySingleOrDefaultAsync<CatalogRow>(
+                new CommandDefinition(sql, values, cancellationToken: ct)).ConfigureAwait(false);
+            return row is null ? null : await ToEntryAsync(row, ct).ConfigureAwait(false);
+        }
+    });
+
+    private static async Task<CatalogEntry> ToEntryAsync(CatalogRow row, CancellationToken ct)
+    {
+        try
+        {
+            return new(
+                row.Code, row.Version, Enum.Parse<TransactionMode>(row.Mode), row.Contract, row.ProcedureName,
+                await Layout.ReadAsync(row.InputLayout, ct).ConfigureAwait(false),
+                await Layout.ReadAsync(row.OutputLayout, ct).ConfigureAwait(false),
+                row.RequiresCode, row.TimeoutSeconds, row.Reverses);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            throw new EngineDatabaseException(
+                new(BksErrorKind.Infrastructure, BksErrorCodes.LayoutUnreadable, "O layout da transação não pode ser lido."), exception);
+        }
+    }
+
+    private sealed record CatalogRow(
+        string Code, int Version, string Mode, string Contract, string? ProcedureName,
+        string InputLayout, string OutputLayout, bool RequiresCode, int TimeoutSeconds, string? Reverses);
+}

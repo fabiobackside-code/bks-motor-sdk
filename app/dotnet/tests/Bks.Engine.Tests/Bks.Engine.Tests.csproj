@@ -13,17 +13,15 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.14" />
     <PackageReference Include="Testcontainers.PostgreSql" Version="4.16.0" />
-    <PackageReference Include="Npgsql" Version="10.0.3" />
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="PublicApi\Bks.Engine.publicapi.txt" CopyToOutputDirectory="PreserveNewest" LinkBase="PublicApi" />
-    <None Include="Sql\Scripts\bks_test.sql" CopyToOutputDirectory="PreserveNewest" LinkBase="Sql\Scripts" />
+    <None Include="..\..\..\sql\postgresql\*.sql" CopyToOutputDirectory="PreserveNewest" LinkBase="Sql\Engine" />
+    <None Include="Sql\*.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Bks.Engine\Bks.Engine.csproj" />
-    <ProjectReference Include="..\..\samples\Bks.Engine.Sample.Api\Bks.Engine.Sample.Api.csproj" />
   </ItemGroup>
 
 </Project>

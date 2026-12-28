@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using Bks.Engine.Adapters.Outbound.Telemetry;
+using Bks.Engine.Domain.Core.Pipeline;
+using Bks.Engine.Domain.Core.Ports.Outbound;
+using Bks.Engine.Domain.Core.Transactions;
+using Bks.Engine.Domain.UseCases;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Bks.Engine.Domain.Core.Sessions;
+
+internal sealed class BksSession(
+    AsyncServiceScope scope, IEngineDatabase database, BksIdentity identity, Caller caller, StepPlans plans, RunWrite write, DecidePrepared decide, RunQuery query) : IBksSession
+{
+
+    public Task<BksResult<BksReply>> ExecuteAsync(string transactionCode, BksPayload payload, string idempotencyKey, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        return string.IsNullOrWhiteSpace(idempotencyKey)
+            ? Task.FromResult(BksResult<BksReply>.Failure(
+                new BksError(BksErrorKind.Input, BksErrorCodes.KeyRequired, "A chave de idempotência é obrigatória.")))
+            : RunAsync("execute", transactionCode, steps => write.ExecuteAsync(database, caller, steps, transactionCode, payload, idempotencyKey, null, ct), ct);
+    }
+
+    public Task<BksResult<BksReply>> ReverseAsync(string reversalCode, long authorizationCode, BksPayload payload, string idempotencyKey, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        return string.IsNullOrWhiteSpace(idempotencyKey)
+            ? Task.FromResult(BksResult<BksReply>.Failure(
+                new BksError(BksErrorKind.Input, BksErrorCodes.KeyRequired, "A chave de idempotência é obrigatória.")))
+            : RunAsync("reverse", reversalCode, steps => write.ExecuteAsync(database, caller, steps, reversalCode, payload, idempotencyKey, authorizationCode, ct), ct);
+    }
+
+    public Task<BksResult<BksReply>> ConfirmAsync(BksTransactionLocator target, BksPayload payload, CancellationToken ct) =>
+        DecideAsync("confirm", target, PreparedDecision.Confirm, payload, ct);
+
+    public Task<BksResult<BksReply>> UndoAsync(BksTransactionLocator target, BksPayload payload, CancellationToken ct) =>
+        DecideAsync("undo", target, PreparedDecision.Undo, payload, ct);
+
+    public async Task<BksResult<IReadOnlyList<BksPreparedEntry>>> ListPreparedAsync(int limit, CancellationToken ct)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        try
+        {
+            var allowed = new List<BksPreparedEntry>();
+            var verdicts = new Dictionary<string, bool>(StringComparer.Ordinal);
+            foreach (var entry in await database.ListPreparedAsync(caller.TenantId, limit, ct).ConfigureAwait(false))
+            {
+                if (!verdicts.TryGetValue(entry.TransactionCode, out var open))
+                {
+                    open = verdicts[entry.TransactionCode] = await RefusalAsync(entry.TransactionCode, ct).ConfigureAwait(false) is null;
+                }
+
+                if (open)
+                {
+                    allowed.Add(entry);
+                }
+            }
+
+            return BksResult<IReadOnlyList<BksPreparedEntry>>.Success(allowed);
+        }
+        catch (EngineDatabaseException failure)
+        {
+            return BksResult<IReadOnlyList<BksPreparedEntry>>.Failure(failure.Error);
+        }
+    }
+
+    public async Task<BksResult<TResponse>> ExecuteAsync<TResponse>(BksTransaction<TResponse> transaction, string idempotencyKey, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(transaction);
+        var code = transaction.GetType().GetCustomAttribute<BksCodeAttribute>()?.Code
+            ?? throw new InvalidOperationException($"{transaction.GetType().Name} não tem o atributo BksCode.");
+        var result = await ExecuteAsync(code, BksPayload.From<object>(transaction), idempotencyKey, ct).ConfigureAwait(false);
+        return result.IsSuccess
+            ? BksResult<TResponse>.Success(result.Value!.Output.To<TResponse>()!)
+            : BksResult<TResponse>.Failure(result.Errors);
+    }
+
+    public Task<BksResult<BksReply>> QueryAsync(string transactionCode, BksPayload payload, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        return RunAsync("query", transactionCode, steps => query.ExecuteAsync(database, caller, steps, transactionCode, payload, ct), ct);
+    }
+
+    public async Task<BksResult<BksLogEntry?>> FindTransactionAsync(BksTransactionLocator target, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        try
+        {
+            return BksResult<BksLogEntry?>.Success(await database.FindLogAsync(caller.TenantId, caller.Channel, target, ct).ConfigureAwait(false));
+        }
+        catch (EngineDatabaseException failure)
+        {
+            return BksResult<BksLogEntry?>.Failure(failure.Error);
+        }
+    }
+
+    public ValueTask DisposeAsync() => scope.DisposeAsync();
+
+    private async Task<BksResult<BksReply>> DecideAsync(
+        string operation, BksTransactionLocator target, PreparedDecision decision, BksPayload payload, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(payload);
+        using var measure = EngineTelemetry.Start(operation, null, caller.Channel);
+        BksResult<BksReply> result;
+        try
+        {
+            result = await decide.DecideAsync(
+                database, caller, code => plans.Resolve(code, scope.ServiceProvider), target, decision, payload, RefusalAsync, ct).ConfigureAwait(false);
+        }
+        catch (EngineDatabaseException failure)
+        {
+            result = BksResult<BksReply>.Failure(failure.Error);
+        }
+
+        measure.Finish(result);
+        return result;
+    }
+
+    private async Task<BksResult<BksReply>> RunAsync(string operation, string code, Func<StepSet, Task<BksResult<BksReply>>> run, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        using var measure = EngineTelemetry.Start(operation, code, caller.Channel);
+        BksResult<BksReply> result;
+        try
+        {
+            var refusal = await RefusalAsync(code, ct).ConfigureAwait(false);
+            result = refusal is null ? await run(plans.Resolve(code, scope.ServiceProvider)).ConfigureAwait(false) : BksResult<BksReply>.Failure(refusal);
+        }
+        catch (EngineDatabaseException failure)
+        {
+            result = BksResult<BksReply>.Failure(failure.Error);
+        }
+
+        measure.Finish(result);
+        return result;
+    }
+
+    private async Task<IReadOnlyList<BksError>?> RefusalAsync(string code, CancellationToken ct)
+    {
+        var allowed = await scope.ServiceProvider.GetRequiredService<IBksAuthorizer>().AuthorizeAsync(identity, code, ct).ConfigureAwait(false);
+        if (!allowed.IsSuccess)
+        {
+            return allowed.Errors;
+        }
+
+        return allowed.Value ? null : [new(BksErrorKind.Access, BksErrorCodes.AccessDenied, "O usuário não pode chamar esta transação.")];
+    }
+}

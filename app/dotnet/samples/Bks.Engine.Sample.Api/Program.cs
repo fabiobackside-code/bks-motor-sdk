@@ -1,30 +1,20 @@
-using System;
-using Bks.Engine.Hosting;
-using Bks.Engine.Sample.Api.Clinic;
-using Bks.Engine.Sample.Api.Gym;
-using Bks.Engine.Sample.Api.Transactions;
-using Bks.Engine.Sample.Api.Wallet;
+using Bks.Engine;
+using Bks.Engine.Sample.Api;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var options = builder.Configuration.GetSection("Bks").Get<BksEngineOptions>()
-    ?? throw new InvalidOperationException("A seção Bks não está na configuração.");
-builder.Services.AddBksEngine(options);
-builder.Services.AddSampleTelemetry(builder.Configuration);
-builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddBksReferenceDateProvider<CalendarReferenceDate>();
-builder.Services.AddWallet();
-builder.Services.AddGym();
-builder.Services.AddClinic();
-builder.Services.AddSampleIdempotencyCache(builder.Configuration);
+builder.Services.AddBksEngine(engine => engine
+    .UsePostgreSql()
+    .SourceSystem("bks-engine-sample")
+    .Tenants<ConfiguredTenants>()
+    .Identity<DeclaredIdentity>()
+    .Authorization<AllowAll>()
+    .Transaction("CARD.PAYMENT", static payment => payment
+        .Step<UndoNeedsReason>()
+        .Step<PaymentLog>()));
 
 var app = builder.Build();
-
-app.MapWallet();
-app.MapGym();
-app.MapClinic();
-
+app.MapTransactions();
 app.Run();

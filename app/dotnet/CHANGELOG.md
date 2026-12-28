@@ -1,60 +1,34 @@
-# Changelog
+# Histórico do Bks.Engine
 
-O que entra, sai e quebra em cada versão do `Bks.Engine` e dos scripts SQL que o acompanham. O pacote e o
-arquivo de scripts saem da mesma tag, com a mesma versão.
+## 2.0.0-alpha.3 — 2026-12-28
 
-## 1.0.0
+Reescrita do motor. Quebra o contrato do 1.0.0 inteiro, na API pública, no esquema SQL e na assinatura da
+procedure. O caminho está em `MIGRATION.md`.
 
-Primeira versão publicada. Não há versão anterior, então nada sai nem quebra.
+### O que entra
 
-### O que entra no pacote
+- Sessão por tenant: tenant, banco e identidade são resolvidos na abertura, e um motor atende vários tenants.
+- Transação em fase única com 4 idas ao banco e 1 commit, contra 6 idas e 3 commits do 1.0.0.
+- Catálogo `bks.transactionCatalog` por código e versão. A transação nasce no banco; o C# registra só a que
+  tem etapa em código.
+- Conferência do JSON pelo layout do catálogo, com um erro por campo. O campo sensível não vai ao log.
+- Procedure de quatro parâmetros em JSON: cabeçalho, entrada, saída e recusa.
+- Contrato do cliente, para procedures que já existem com outra assinatura.
+- Cinco etapas fixas, as quatro em código opcionais, que rodam em toda fase.
+- Contexto da transação: um conjunto fixo do motor e um espaço do cliente.
+- Número de autorização (NSU) em toda transação gravada. Ele e a chave de idempotência localizam a transação.
+- Duas fases para a saga do cliente: preparar, e depois confirmar ou desfazer com entrada nova. O campo
+  preenchido na preparação fica fixo.
+- Estorno como código próprio do catálogo, um por original.
+- Consulta das preparadas abertas.
+- API de exemplo em `samples/Bks.Engine.Sample.Api`, para teste manual.
 
-- **Composição:** `AddBksEngine`, com `BksEngineOptions` e o banco escolhido por chave, e
-  `AddBksTransaction`, que registra cada código com envelope, executor, validação, pós-processamento e
-  ligação de estorno. A troca das portas é feita por `AddBksIdentityResolver`, `AddBksAuthorizer`,
-  `AddBksSecretProvider`, `AddBksReferenceDateProvider` e `AddBksIdempotencyCache`. O registro inválido
-  recusa com `BksCompositionException`.
-- **Sessão:** `IBksSessionFactory.OpenAsync`, com o `BksRequestHeader`, a identidade resolvida e a
-  autorização por transação. O texto do cabeçalho esconde a credencial.
-- **Operações da sessão:**
-  - `ExecuteAsync`, a execução completa;
-  - `ExecutePendingAsync`, `ConfirmPendingAsync` e `CancelPendingAsync`, para executar agora e decidir
-    depois;
-  - `EvaluateAsync`, a avaliação até a regra, sem gravar;
-  - `RecoverAsync` e `RecoverByKeyAsync`, que apuram o estado;
-  - `CloseUnknownAsync`, que encerra a execução de desfecho desconhecido;
-  - `ReverseAsync`, o estorno da confirmada.
-- **Transação:** `BksTransactionalExecutor` com `ValidateAsync`, `ApplyRuleAsync`, `ExecuteAsync`,
-  `ConfirmAsync` e `CancelAsync` sobre a `spt` do consumidor, e `BksTransactionEnvelope` com as mensagens de
-  cada ação. Etapas opcionais: `BksValidationStep` antes da chave e `BksPostProcessingStep`, crítico ou
-  não, depois do executor. O crítico que falha desfaz a transação sozinho.
-- **Idempotência:** a chave é consultada e registrada no banco, e o reenvio devolve a resposta da primeira
-  chamada. O cache do consumidor é opcional e nunca diverge do banco.
-- **Resultado:** `BksResult<T>` com a coleção de `BksError`, natureza e origem, sem exceção de negócio. Os
-  códigos do motor estão em `BksErrorCodes`. Só o cancelamento do token da própria chamada sobe como
-  exceção.
-- **Telemetria:** `AddBksEngineTelemetry` compõe traces, métricas e log pelo OpenTelemetry, com exportação pelo
-  protocolo do OpenTelemetry (OTLP) e o tenant no recurso. Há um span por operação pública, o span `CALL {spt}` e seis instrumentos.
-  Os nomes estão em `BksDiagnostics`. O host acrescenta fonte e medidor próprios por
-  `BksTelemetryOptions.Tracing` e `Metrics`.
+### O que sai
 
-### Dependências do pacote
-
-`Npgsql` 10.0.3, `Dapper` 2.1.89, `NJsonSchema` 11.6.1, `Microsoft.Extensions.DependencyInjection.Abstractions`
-10.0.14, `OpenTelemetry.Extensions.Hosting`, `OpenTelemetry.Exporter.OpenTelemetryProtocol` e
-`OpenTelemetry.Api.ProviderBuilderExtensions` 1.19.1.
-
-### O que entra nos scripts SQL
-
-O arquivo `bks-engine-sql-1.0.0.tar.gz` traz:
-
-- `tables/`: o schema `bks`, com `schema_version`, `transaction_catalog`, `business_log`, `idempotency` e
-  `idempotency_attempt`;
-- `functions/`: `bks.fcn_idempotency` e `bks.fcn_idempotency_attempt`;
-- `procedures/`: `bks.spx_idempotency`, `bks.spx_log_transaction`, `bks.spx_recover_transaction`,
-  `bks.spx_reverse_transaction` e `bks.spx_grant_runtime`, que separa o dono do papel de runtime;
-- `version/`: grava `1.0.0` em `bks.schema_version`;
-- `verify/verify.sql`: a conferência da instalação;
-- `templates/spt_template.sql`: o modelo de uma `spt`;
-- `samples/`: o schema `bks_sample` e as `spt` de demonstração;
-- `migrations/`: vazia, porque a instalação do 1.0.0 é nova.
+- `BksEngineOptions` com tenant fixo, `IBksSessionFactory` e `BksRequestHeader`.
+- Envelope, executor e as mensagens por ação.
+- `ExecutePendingAsync`, `EvaluateAsync`, `RecoverAsync`, `RecoverByKeyAsync` e `CloseUnknownAsync`.
+- A compensação automática dentro do motor: a perna externa é da saga do cliente.
+- Os códigos de erro numéricos, no lugar de códigos em texto como `INPUT.REQUIRED`.
+- O cache de idempotência do consumidor, o provedor de segredo e o de data de referência.
+- `AddBksEngineTelemetry`: o motor emite spans e medidas na fonte `Bks.Engine`, e o exportador é da aplicação.

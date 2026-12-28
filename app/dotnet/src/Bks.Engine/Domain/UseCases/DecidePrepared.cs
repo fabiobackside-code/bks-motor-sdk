@@ -1,0 +1,120 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Bks.Engine.Domain.Core.Pipeline;
+using Bks.Engine.Domain.Core.Ports.Outbound;
+using Bks.Engine.Domain.Core.Transactions;
+
+namespace Bks.Engine.Domain.UseCases;
+
+/// <summary>A recusa de acesso ao código, ou nula quando o autorizador libera.</summary>
+internal delegate Task<IReadOnlyList<BksError>?> CodeAuthorization(string code, CancellationToken ct);
+
+/// <summary>Confirma ou desfaz uma preparada pelas mesmas etapas da preparação. A linha fica travada da leitura ao commit.</summary>
+internal sealed class DecidePrepared(EntryLookup lookup)
+{
+    public async Task<BksResult<BksReply>> DecideAsync(
+        IEngineDatabase database, Caller caller, Func<string, StepSet> stepsOf, BksTransactionLocator target, PreparedDecision decision,
+        BksPayload payload, CodeAuthorization authorize, CancellationToken ct)
+    {
+        var log = await database.FindLogAsync(caller.TenantId, caller.Channel, target, ct).ConfigureAwait(false);
+        if (log is null)
+        {
+            return Refuse(BksErrorKind.Input, BksErrorCodes.TwoPhaseNotFound, "A transação não existe neste tenant.");
+        }
+
+        if (await authorize(log.TransactionCode, ct).ConfigureAwait(false) is { } refusal)
+        {
+            return BksResult<BksReply>.Failure(refusal);
+        }
+
+        if (Contrary(log.Status, log.Decision, decision) is { } contrary)
+        {
+            return contrary;
+        }
+
+        var steps = stepsOf(log.TransactionCode);
+        var found = await lookup.FindVersionAsync(database, log.TransactionCode, log.Version, steps, ct).ConfigureAwait(false);
+        if (!found.IsSuccess)
+        {
+            return BksResult<BksReply>.Failure(found.Errors);
+        }
+
+        var ready = found.Value!;
+        var safeInput = ready.Entry.Input.WithoutSensitive(payload.Json);
+        if (PreparedFields.Changed(log.Input, safeInput) is { } field)
+        {
+            return BksResult<BksReply>.Failure(new BksError(
+                BksErrorKind.Conflict, BksErrorCodes.TwoPhaseConflict, "O campo foi preenchido na preparação e não pode mudar na decisão.", field));
+        }
+
+        var phase = decision == PreparedDecision.Confirm ? BksPhase.Confirm : BksPhase.Undo;
+        var context = caller.Context(log.TransactionCode, log.Version, phase, log.IdempotencyKey, log.AuthorizationCode);
+        var input = await InputSteps.RunAsync(ready.Entry, context, steps, payload, ct).ConfigureAwait(false);
+        if (input.Errors.Count > 0)
+        {
+            return BksResult<BksReply>.Failure(input.Errors);
+        }
+
+        var (result, applied) = await ApplyAsync(database, ready, steps, input.Context, decision, safeInput, ct).ConfigureAwait(false);
+        return applied ? BksResult<BksReply>.Success(await PostProcessing.RunAsync(steps, input.Context, result.Value!, ct).ConfigureAwait(false)) : result;
+    }
+
+    /// <summary>O verdadeiro diz que esta chamada decidiu, e o pós-processamento roda.</summary>
+    private static async Task<(BksResult<BksReply> Result, bool Applied)> ApplyAsync(
+        IEngineDatabase database, ReadyEntry ready, StepSet steps, BksStepContext context, PreparedDecision decision, string safeInput, CancellationToken ct)
+    {
+        var code = context.Transaction.AuthorizationCode!.Value;
+        var transaction = await database.BeginAsync(ct).ConfigureAwait(false);
+        await using (transaction.ConfigureAwait(false))
+        {
+            var locked = await transaction.LockAsync(context.TenantId, code, safeInput, ct).ConfigureAwait(false);
+            if (Settled(locked, decision, code) is { } settled)
+            {
+                return (settled, false);
+            }
+
+            var output = await ProcessStep.RunAsync(transaction, ready, steps, context, ct).ConfigureAwait(false);
+            if (!output.IsSuccess)
+            {
+                return (BksResult<BksReply>.Failure(output.Errors), false);
+            }
+
+            var safeOutput = ready.Entry.Output.WithoutSensitive(output.Value!.Json);
+            await transaction.ConcludeAsync(context.Transaction, decision, safeInput, safeOutput, ct).ConfigureAwait(false);
+            await transaction.CommitAsync().ConfigureAwait(false);
+            return (BksResult<BksReply>.Success(new(output.Value, code, IsReplay: false, Status: StatusOf(decision))), true);
+        }
+    }
+
+    /// <summary>A recusa que não depende da entrada: a transação não é preparada, ou já teve a decisão contrária.</summary>
+    private static BksResult<BksReply>? Contrary(string? status, string? decided, PreparedDecision asked) => (status, decided) switch
+    {
+        ("Prepared", _) => null,
+        (_, null) => Refuse(BksErrorKind.Conflict, BksErrorCodes.TwoPhaseNotPrepared, "A transação não está preparada."),
+        (_, var taken) when taken == asked.ToString() => null,
+        ("Succeeded", _) => Refuse(BksErrorKind.Conflict, BksErrorCodes.TwoPhaseAlreadyConfirmed, "A transação já foi confirmada; use o estorno."),
+        _ => Refuse(BksErrorKind.Conflict, BksErrorCodes.TwoPhaseAlreadyUndone, "A transação já foi desfeita."),
+    };
+
+    /// <summary>Nulo quando a preparada ainda está aberta. Com a mesma decisão já tomada, o reenvio ou o conflito.</summary>
+    private static BksResult<BksReply>? Settled(Locked locked, PreparedDecision asked, long code)
+    {
+        var contrary = Contrary(locked.Status, locked.Decision, asked);
+        if (contrary is not null || locked.Status == "Prepared")
+        {
+            return contrary;
+        }
+
+        return locked.SameInput
+            ? BksResult<BksReply>.Success(new(BksPayload.Parse(locked.DecisionOutput ?? "{}"), code, IsReplay: true, Status: StatusOf(asked)))
+            : Refuse(BksErrorKind.Conflict, BksErrorCodes.TwoPhaseConflict, "A decisão já foi tomada com outra entrada.");
+    }
+
+    private static BksTransactionStatus StatusOf(PreparedDecision decision) =>
+        decision == PreparedDecision.Confirm ? BksTransactionStatus.Succeeded : BksTransactionStatus.Undone;
+
+    private static BksResult<BksReply> Refuse(BksErrorKind kind, string code, string message) =>
+        BksResult<BksReply>.Failure(new BksError(kind, code, message));
+}

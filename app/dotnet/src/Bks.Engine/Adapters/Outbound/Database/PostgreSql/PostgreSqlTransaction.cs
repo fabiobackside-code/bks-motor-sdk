@@ -1,0 +1,156 @@
+using System;
+using System.Data.Common;
+using System.Threading;
+using System.Threading.Tasks;
+using Bks.Engine.Domain.Core.Catalog;
+using Bks.Engine.Domain.Core.Contracts;
+using Bks.Engine.Domain.Core.Ports.Outbound;
+using Bks.Engine.Domain.Core.Transactions;
+using Npgsql;
+using NpgsqlTypes;
+
+namespace Bks.Engine.Adapters.Outbound.Database.PostgreSql;
+
+/// <summary>Quatro idas ao banco: registro ou decisão (com o BEGIN), procedure, conclusão do log e commit.</summary>
+internal sealed class PostgreSqlTransaction(NpgsqlConnection connection, NpgsqlTransaction transaction) : IEngineTransaction
+{
+    public DbConnection Connection => connection;
+
+    public Task<Registration> RegisterAsync(
+        CatalogEntry entry, BksTransactionContext context, string safeInput, string? safeCompletedInput, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
+    {
+        var batch = NewBatch(entry.TimeoutSeconds);
+        await using (batch.ConfigureAwait(false))
+        {
+            batch.BatchCommands.Add(new NpgsqlBatchCommand("CALL bks.spxTransactionRegister($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL, NULL, NULL, NULL)")
+                .With(NpgsqlDbType.Text, context.TenantId)
+                .With(NpgsqlDbType.Text, context.UserId)
+                .With(NpgsqlDbType.Text, context.Channel)
+                .With(NpgsqlDbType.Text, context.IdempotencyKey)
+                .With(NpgsqlDbType.Text, entry.Code)
+                .With(NpgsqlDbType.Integer, entry.Version)
+                .With(NpgsqlDbType.Jsonb, ContextJson.ForLog(context))
+                .With(NpgsqlDbType.Jsonb, safeInput)
+                .With(NpgsqlDbType.Jsonb, safeCompletedInput)
+                .With(NpgsqlDbType.Bigint, context.ReversesAuthorizationCode));
+            batch.BatchCommands.Add(new("SAVEPOINT bksProcess"));
+            var reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                await reader.ReadAsync(ct).ConfigureAwait(false);
+                return new Registration(
+                    Enum.Parse<RegistrationOutcome>(reader.GetString(0)),
+                    reader.IsDBNull(1) ? 0 : reader.GetInt64(1),
+                    reader.Text(2),
+                    reader.Text(3));
+            }
+        }
+    });
+
+    public Task<BksProcedureReply> CallAsync(ProcedureCall call, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
+    {
+        var batch = NewBatch(call.TimeoutSeconds);
+        await using (batch.ConfigureAwait(false))
+        {
+            batch.BatchCommands.Add(PostgreSqlCommands.ToCommand(call));
+            var reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                return await reader.ReadReplyAsync(call, ct).ConfigureAwait(false);
+            }
+        }
+    });
+
+    public Task<T> GuardAsync<T>(Func<Task<T>> run) => PostgreSqlFailures.GuardAsync(run);
+
+    public Task FinishAsync(string tenantId, long authorizationCode, string? safeOutput, string? refusal, bool prepare, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
+    {
+        var batch = NewBatch(timeoutSeconds: 30);
+        await using (batch.ConfigureAwait(false))
+        {
+            if (refusal is not null)
+            {
+                batch.BatchCommands.Add(new("ROLLBACK TO SAVEPOINT bksProcess"));
+            }
+
+            batch.BatchCommands.Add(new NpgsqlBatchCommand("CALL bks.spxTransactionFinish($1, $2, $3, $4, $5)")
+                .With(NpgsqlDbType.Text, tenantId)
+                .With(NpgsqlDbType.Bigint, authorizationCode)
+                .With(NpgsqlDbType.Jsonb, safeOutput)
+                .With(NpgsqlDbType.Jsonb, refusal)
+                .With(NpgsqlDbType.Boolean, prepare));
+            return await batch.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+    });
+
+    public Task<Locked> LockAsync(string tenantId, long authorizationCode, string safeInput, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
+    {
+        var batch = NewBatch(timeoutSeconds: 30);
+        await using (batch.ConfigureAwait(false))
+        {
+            batch.BatchCommands.Add(new NpgsqlBatchCommand("CALL bks.spxTransactionDecide($1, $2, $3, NULL, NULL, NULL, NULL)")
+                .With(NpgsqlDbType.Text, tenantId)
+                .With(NpgsqlDbType.Bigint, authorizationCode)
+                .With(NpgsqlDbType.Jsonb, safeInput));
+            var reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                await reader.ReadAsync(ct).ConfigureAwait(false);
+                return new Locked(reader.Text(0), reader.Text(1), !reader.IsDBNull(2) && reader.GetBoolean(2), reader.Text(3));
+            }
+        }
+    });
+
+    public Task ConcludeAsync(BksTransactionContext context, PreparedDecision decision, string safeInput, string? safeOutput, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
+    {
+        var batch = NewBatch(timeoutSeconds: 30);
+        await using (batch.ConfigureAwait(false))
+        {
+            batch.BatchCommands.Add(new NpgsqlBatchCommand("CALL bks.spxTransactionConclude($1, $2, $3, $4, $5, $6, $7)")
+                .With(NpgsqlDbType.Text, context.TenantId)
+                .With(NpgsqlDbType.Bigint, context.AuthorizationCode!.Value)
+                .With(NpgsqlDbType.Text, decision.ToString())
+                .With(NpgsqlDbType.Text, context.UserId)
+                .With(NpgsqlDbType.Jsonb, ContextJson.ForLog(context))
+                .With(NpgsqlDbType.Jsonb, safeInput)
+                .With(NpgsqlDbType.Jsonb, safeOutput));
+            return await batch.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+    });
+
+    public async Task CommitAsync()
+    {
+        try
+        {
+            await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (PostgresException exception) when (!exception.SqlState.StartsWith("57P", StringComparison.Ordinal))
+        {
+            throw new EngineDatabaseException(
+                new(BksErrorKind.Infrastructure, BksErrorCodes.DatabaseFailure, $"Falha do banco, SQLSTATE {exception.SqlState}."), exception);
+        }
+        catch (Exception exception) when (exception is NpgsqlException or TimeoutException)
+        {
+            throw new EngineDatabaseException(
+                new(BksErrorKind.Infrastructure, BksErrorCodes.OutcomeUnknown, "A conexão caiu no commit. Reenvie com a mesma chave."), exception);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await transaction.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is NpgsqlException or TimeoutException or InvalidOperationException)
+        {
+            System.Diagnostics.Activity.Current?.AddEvent(new("bks.rollback.failed"));
+        }
+        finally
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    private NpgsqlBatch NewBatch(int timeoutSeconds) => new(connection, transaction) { Timeout = timeoutSeconds };
+}
