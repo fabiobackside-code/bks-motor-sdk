@@ -1,20 +1,20 @@
-# Arquitetura do bks-motor-sdk 1.0.0
+# Arquitetura do bks-motor-sdk 2.0
 
-Esta é a visão de entrada da arquitetura: o que o motor é, com quem fala e por onde passa uma execução. O
-detalhe de cada peça, com a razão de cada decisão, está em `app/dotnet/ARCHITECTURE.md`. O uso está no
-`app/dotnet/README.md`, e a investigação de falha no `app/dotnet/DEBUG.md`.
+Esta é a visão de entrada da arquitetura: o que o motor é, com quem fala e por onde passa uma execução. As
+regras que o código garante, pasta a pasta, estão em `app/dotnet/ARCHITECTURE.md`. O uso está no
+`app/dotnet/README.md`, e a passagem do 1.0.0 para o 2.0 no `app/dotnet/MIGRATION.md`.
 
 ## Os diagramas
 
 | Diagrama | Pergunta que responde | Arquivo |
 |---|---|---|
 | Arquitetura | do que o motor é feito e com quem ele fala | `outputs/arquitetura/motor.html` |
-| Sequência | em que ordem uma execução completa acontece | `outputs/arquitetura/execucao.html` |
+| Sequência | em que ordem uma gravação acontece | `outputs/arquitetura/execucao.html` |
 
 Os dois são HTML autocontido: abrem direto no navegador, sem servidor, com tema claro e escuro e exportação
 para imagem. A entrada versionada de cada um é o JSON ao lado, `motor.architecture.json` e
-`execucao.sequence.json`. O HTML é saída do renderer `archify`; o `aplicar-paleta.py` passa a paleta de cores do kit, os
-rótulos em português e os rótulos de relação sempre visíveis. Para regerar, a partir da pasta da skill
+`execucao.sequence.json`. O HTML é saída do renderer `archify`. O `aplicar-paleta.py` aplica a paleta de cores,
+os rótulos em português e os rótulos de relação sempre visíveis. Para regerar, a partir da pasta da skill
 `archify`:
 
 ```
@@ -27,60 +27,64 @@ O de sequência segue o mesmo par de comandos, com `render sequence` e `execucao
 ## Contexto
 
 O motor é uma biblioteca .NET 10, o pacote `Bks.Engine`, sem host nem ponto de entrada. Ele roda dentro do
-processo de quem o usa, uma Minimal API ou um Worker, e fala com o PostgreSQL só por stored procedure. Fora
-do processo há duas coisas: o banco e, quando o host compõe a telemetria, um coletor que recebe traces e
-métricas pelo protocolo do OpenTelemetry (OTLP).
+processo de quem o usa, uma Minimal API ou um Worker, e fala com o PostgreSQL do tenant. Cada tenant tem o seu
+banco, resolvido na abertura da sessão. A telemetria sai pela fonte `Bks.Engine`, e quem liga o exportador é a
+aplicação.
 
 | Papel | O que é | De quem é |
 |---|---|---|
-| host | a aplicação que compõe o motor e abre sessões | consumidor |
-| `Bks.Engine` | sessão, pipeline, executor base e adaptador PostgreSQL | motor |
-| executor e `spt` | a regra e a gravação de cada código de transação | consumidor |
-| portas | identidade, autorização, segredo, data de referência e cache da chave | consumidor, com padrão do motor |
-| schema `bks` | log de negócio, chave, trilha, catálogo e as rotinas `spx` e `fcn` | motor, instalado pelos scripts |
+| host | a aplicação que compõe o motor e abre uma sessão por chamada | consumidor |
+| `Bks.Engine` | sessão, casos de uso, memória do catálogo, conferência do layout e adaptador PostgreSQL | motor |
+| linha do catálogo | código, versão, modo, procedure, layout de entrada e de saída | consumidor, gravada no banco |
+| procedure e etapas em código | o efeito e a regra de cada código de transação | consumidor |
+| portas | diretório de tenants, identidade e autorização; o contrato do cliente é registro opcional, só para procedure com outra assinatura | consumidor |
+| esquema `bks` | catálogo, log com chave e número de autorização, as rotinas `spx` e a `fcnLayout` | motor, instalado pelos scripts de `app/sql/postgresql` |
 
 ## Contêineres e componentes
 
-O diagrama de arquitetura mostra o processo do host com quatro peças do motor e duas do consumidor. A
-sessão abre por chamada, resolve a identidade e autoriza o código. O pipeline roda a validação, a chave de
-idempotência, o executor e o pós-processamento. O executor do consumidor chama a `spt` pelo `BksSptCall`.
-Toda chamada ao banco passa pelo adaptador PostgreSQL, que é interno ao motor.
+O diagrama de arquitetura mostra o processo do host e o banco do tenant. O host abre a sessão pelo
+`IBksEngine`, com o tenant, o usuário e o canal. A sessão confirma a identidade, acha o banco do tenant e
+autoriza cada código. Os casos de uso leem a linha do catálogo, conferem o JSON pelo layout e conduzem as etapas
+em código que o consumidor registrou. Toda ida ao banco passa pelo adaptador PostgreSQL, que é interno ao motor.
 
-No banco, a `spt` do consumidor grava o log de negócio chamando `bks.spx_log_transaction`, na mesma
-transação dela. É ali que a chave é concluída no `Confirm`.
+No banco, o motor grava o log com a chave, chama a procedure do consumidor e faz o commit. A procedure recebe
+quatro parâmetros em JSON e não confirma nada: um gatilho adiado recusa o commit feito com a transação em
+andamento.
 
-## O caminho de uma execução
+## O caminho de uma gravação
 
-O diagrama de sequência segue um `ExecuteAsync` de um código que grava:
+O diagrama de sequência segue um `ExecuteAsync` de um código em fase única:
 
-1. **Admissão:** autorização, leitura do catálogo e validação da entrada. A recusa aqui não grava nada.
-2. **Chave:** a chave abre em 1, pela `bks.spx_idempotency`. O reenvio de uma chave concluída devolve a
-   resposta da primeira chamada sem chegar ao executor.
-3. **Execução:** `Validate`, regra, `Execute` e `Confirm` sobre a `spt`. O `Execute` grava o log em `P`; o
-   `Confirm` o passa a `C` e conclui a chave em 2.
-4. **Resposta:** o pós-processamento roda, e a sessão devolve o `BksResult`.
+1. **Admissão:** a autorização libera o código, a linha existe no catálogo do tenant, o modo bate com a chamada
+   e o JSON bate com o layout. A recusa aqui não grava nada.
+2. **Entrada:** o pré-processamento completa a entrada, o layout confere de novo e a validação devolve os
+   erros. As duas etapas rodam também no reenvio.
+3. **Registro:** o log recebe a linha com a chave e o número de autorização. A chave repetida espera a primeira
+   chamada no índice único e devolve a resposta gravada.
+4. **Efeito:** o processamento roda a procedure, a etapa em código, ou as duas. A recusa de negócio volta ao
+   savepoint e fica no log; a falha técnica desfaz tudo, chave incluída.
+5. **Commit e resposta:** o motor confirma, o pós-processamento roda uma vez, e a sessão devolve o `BksResult`.
 
-Na falha depois do `Execute`, o motor chama o `Cancel` da `spt` e conclui a chave em 3 com o erro. O salto a
-salto do código, com o teto de métodos entre a sessão e o runner, está na seção 3 do `ARCHITECTURE.md`.
+As duas fases seguem o mesmo caminho na preparação. A decisão trava a linha preparada, confere os campos fixos e
+roda as mesmas etapas com a fase `Confirm` ou `Undo`.
 
 ## As decisões que dão a forma
 
-> *Decisão: um pacote e um assembly, só .NET 10.*
+> *Decisão: um pacote e um assembly, só .NET 10 e PostgreSQL.*
 
-> *Decisão: PostgreSQL por padrão, escolhido por chave nas options, com o adaptador interno.*
+> *Decisão: a transação nasce numa linha do catálogo no banco; o C# registra só as etapas em código.*
 
-> *Decisão: identidade na sessão e autorização por transação.*
+> *Decisão: um commit por gravação, feito pelo motor, com log, chave e efeito juntos.*
 
-> *Decisão: modos completo, avaliação e pendente com decisão posterior.*
+> *Decisão: a entrada é JSON conferido pelo layout; a procedure com regra é testada contra banco real.*
 
-> *Decisão: sem journal: log, chave e trilha no schema `bks`.*
+> *Decisão: duas fases como apoio à saga da aplicação, sem prazo no motor.*
 
-> *Decisão: pacote no GitHub Packages e scripts num arquivo da mesma release do GitHub.*
-
-> *Decisão: pacote documental como item de entrega do release.*
+> *Decisão: um span por operação, e o log guarda contexto, entrada, saída e decisão.*
 
 ## O que ainda não fecha
 
-- A pipeline de publicação no repositório é do GitLab e ficou sem uso; a próxima versão precisa de uma do GitHub
-  Actions.
-- Cinco comportamentos achados pelo guia de debug ficaram para uma 1.0.x.
+- A pipeline de publicação no repositório é do GitLab e ficou sem uso; a publicação do 2.0 precisa de uma do
+  GitHub Actions.
+- O número de autorização sai de uma sequence e tem lacunas: o reenvio e a falha técnica consomem um número sem
+  gravar linha.

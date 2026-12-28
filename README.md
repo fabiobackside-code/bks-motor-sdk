@@ -86,7 +86,7 @@ autorização; ela não é modelo de segurança.
 | aprender a usar, módulo a módulo | `outputs/treinamento/index.html` |
 | apresentar o motor | `outputs/apresentacoes/` |
 
-A arquitetura em diagrama, o treinamento e as apresentações ainda descrevem o 1.0.0.
+O material do 1.0.0 está na tag `v1.0.0` e no branch `dev-1.0.0`.
 
 ## Estrutura
 

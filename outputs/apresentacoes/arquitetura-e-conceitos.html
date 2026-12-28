@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bks.Engine 1.0.0 — arquitetura e conceitos</title>
+<title>Bks.Engine 2.0 — arquitetura e conceitos</title>
 <style>
 :root{
   --bg:#FFFFFF; --bg-group:#F4F6F8; --line:#D5DBE1; --text:#1A1A1A; --muted:#5A6472;
@@ -111,35 +111,36 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
 
 <section class="slide capa" data-depth="essencial" data-parte="Abertura">
   <div class="marca"></div>
-  <div class="kicker">Bks.Engine 1.0.0 · arquitetura e conceitos</div>
-  <h1>O motor conduz, a aplicação decide o negócio, a procedure garante a transação</h1>
-  <p class="lead">Como o motor de transações sobre PostgreSQL está organizado, o que ele garante, o que ele deixa de propósito para quem o usa e onde cada decisão mora.</p>
-  <p class="lead">A <code>spt</code> (stored procedure de transação) faz o ACID (atomicidade, consistência, isolamento e durabilidade). O motor fala com o banco só por procedure.</p>
+  <div class="kicker">Bks.Engine 2.0 · arquitetura e conceitos</div>
+  <h1>O catálogo descreve, o motor conduz, a procedure faz o efeito e a aplicação decide a saga</h1>
+  <p class="lead">Como o motor de transações sobre PostgreSQL está organizado na versão 2.0, o que ele garante, o que deixa de propósito para quem o usa e quanto custa o modelo.</p>
+  <p class="lead">Versão <code>2.0.0-alpha.3</code>, .NET 10, um assembly e um pacote.</p>
   <p><span class="tag">para quem vai manter, avaliar ou estender o motor</span></p>
 </section>
 
 <section class="slide" data-depth="essencial" data-parte="Abertura">
   <div class="kicker">Roteiro</div>
-  <h2>A apresentação segue o caminho de uma transação, do problema à entrega</h2>
+  <h2>A apresentação segue o caminho de uma transação, da linha do catálogo ao span</h2>
   <div class="corpo">
     <div class="cols">
       <ul>
-        <li>O problema e a divisão de papéis</li>
-        <li>Visão geral: biblioteca, componentes, áreas</li>
-        <li>O pipeline: admissão, executor, etapas opcionais</li>
-        <li>A <code>spt</code>, as actions e o catálogo</li>
-        <li>Registro: log de negócio, chave e trilha</li>
-        <li>Erros: dois eixos, coleção e par reportável</li>
+        <li>O problema e a virada do 2.0</li>
+        <li>Visão geral: biblioteca, papéis e camadas</li>
+        <li>Sessão, portas e autorização</li>
+        <li>As cinco etapas e a admissão</li>
+        <li>O catálogo e o layout</li>
+        <li>O contrato com a procedure e o commit</li>
       </ul>
       <ul>
-        <li>Sessão, portas e segurança</li>
-        <li>Telemetria composta pelo motor</li>
-        <li>Uma execução inteira, mensagem a mensagem</li>
-        <li>O que o motor não garante e como ele é construído</li>
-        <li>Entrega, qualidade medida e fundamentação</li>
+        <li>O log como máquina de estados e a idempotência</li>
+        <li>Falhas: o que fica e o que some</li>
+        <li>Duas fases e estorno</li>
+        <li>Telemetria</li>
+        <li>Os dois custos declarados do modelo</li>
+        <li>Testes, guardas e limites</li>
       </ul>
     </div>
-    <div class="callout">Duas trilhas no mesmo arquivo. A essencial tem 30 slides. A completa tem 50 e acrescenta os slides marcados como aprofundamento. A tecla <code>E</code> alterna; a <code>O</code> abre a visão geral.</div>
+    <div class="callout">Duas trilhas no mesmo arquivo. A essencial tem 28 slides. A completa tem 40 e acrescenta os marcados como aprofundamento. A tecla <code>E</code> alterna; a <code>O</code> abre a visão geral.</div>
   </div>
 </section>
 
@@ -147,52 +148,63 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
   <div class="kicker">O problema</div>
   <h2>Todo sistema transacional reescreve o mesmo esqueleto, e cada projeto o reescreve de um jeito</h2>
   <div class="corpo">
-    <p class="lead">Sobre banco relacional, cada API ou worker volta a resolver as mesmas cinco coisas:</p>
+    <p class="lead">Sobre banco relacional, cada API ou Worker volta a resolver as mesmas coisas:</p>
     <ul>
-      <li><strong>A ordem das etapas</strong> e o ponto em que a regra de negócio entra.</li>
-      <li><strong>A assinatura de acesso ao banco</strong>, diferente em cada transação.</li>
-      <li><strong>O estado durável</strong> da transação, com recuperação e compensação.</li>
+      <li><strong>A conferência da entrada</strong>, campo a campo, antes de tocar no banco.</li>
+      <li><strong>O log de negócio</strong> gravado junto com o efeito, na mesma transação.</li>
       <li><strong>A idempotência</strong>, para o reenvio não gravar duas vezes.</li>
+      <li><strong>O tenant</strong>: qual banco, qual identidade, o que ela pode chamar.</li>
+      <li><strong>A decisão tardia</strong>: preparar agora, confirmar ou desfazer depois, e estornar.</li>
       <li><strong>O trace e as métricas</strong>, montados à mão em cada fluxo.</li>
     </ul>
-    <div class="callout">O motor entrega isso uma vez, de forma reusável e verificável: cada regra estrutural tem um teste que falha quando alguém a quebra.</div>
+    <div class="callout">O motor resolve isso uma vez, e as garantias dele são testadas contra PostgreSQL de verdade.</div>
   </div>
 </section>
 
 <section class="slide" data-depth="essencial" data-parte="O problema">
-  <div class="kicker">A divisão de papéis</div>
-  <h2>Três papéis separados: o motor conduz, a aplicação decide o negócio, a <code>spt</code> faz o ACID</h2>
+  <div class="kicker">A virada do 2.0</div>
+  <h2>O 2.0 tira a transação do C# e a põe numa linha do banco</h2>
   <div class="corpo">
-    <div class="cols c3">
+    <div class="cols">
       <div class="card">
-        <h3>Motor</h3>
+        <h3>No 1.0.0, uma transação era</h3>
         <ul>
-          <li>ordem fixa das etapas</li>
-          <li>chave de idempotência</li>
-          <li>compensação quando algo falha depois do <code>Execute</code></li>
-          <li>erro tipado e telemetria</li>
+          <li>um envelope tipado e um executor C#</li>
+          <li>um registro no DI por código</li>
+          <li>uma procedure de vinte parâmetros, com o próprio <code>COMMIT</code></li>
+          <li>colunas no catálogo que ligavam log, chave e regra no banco</li>
+          <li>seis idas ao banco e três commits numa transação comum</li>
         </ul>
       </div>
       <div class="card">
-        <h3>Aplicação</h3>
+        <h3>No 2.0, ela é</h3>
         <ul>
-          <li>a regra, no <code>ApplyRuleAsync</code></li>
-          <li>a validação pura da entrada</li>
-          <li>a chamada a sistema externo, antes ou depois da <code>spt</code></li>
-          <li>o destino de uma transação recuperada</li>
-        </ul>
-      </div>
-      <div class="card">
-        <h3><code>spt</code></h3>
-        <ul>
-          <li>abre a transação de banco e persiste</li>
-          <li>grava o log na mesma transação</li>
-          <li>confirma ou desfaz no fim</li>
-          <li>pode ter regra, quando precisa do dado sob lock</li>
+          <li>uma linha do catálogo: código, versão, modo, procedure e layouts</li>
+          <li>uma procedure de quatro <code>jsonb</code>, sem commit</li>
+          <li>etapas em C# só quando a regra pede</li>
+          <li>log e chave sempre, na mesma linha, em toda gravação</li>
+          <li>quatro idas ao banco e um commit</li>
         </ul>
       </div>
     </div>
-    <div class="callout">No modelo de origem, a procedure validava e decidia tudo. Aqui a regra vai à aplicação por padrão, mas a regra na <code>spt</code> é prevista: o catálogo pode declarar que um código inteiro tem a regra no banco.</div>
+    <div class="callout alerta">O 2.0 quebra o contrato do 1.0.0 inteiro: API pública, esquema SQL e assinatura da procedure. A migração é por transação.</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="profundo" data-parte="O problema">
+  <div class="kicker">O que saiu</div>
+  <h2>O que saiu do 1.0.0 saiu porque o 2.0 resolve de outro jeito ou entrega à aplicação</h2>
+  <div class="corpo">
+    <table>
+      <tr><th>Saiu</th><th>No lugar</th></tr>
+      <tr><td>tenant fixo nas opções do motor</td><td>tenant resolvido na abertura da sessão; um motor, vários tenants</td></tr>
+      <tr><td>envelope, executor e mensagens por ação</td><td>JSON conferido pelo layout e etapas em código opcionais</td></tr>
+      <tr><td>modo de avaliação, recuperação, fechamento de desconhecida</td><td>validação em código; leitura do log pelo localizador; reenvio com a mesma chave</td></tr>
+      <tr><td>compensação automática dentro do motor</td><td>duas fases para a saga da aplicação</td></tr>
+      <tr><td>códigos numéricos</td><td>códigos em texto, como <code>INPUT.REQUIRED</code></td></tr>
+      <tr><td>cache da chave, provedor de segredo e de data de referência</td><td>chave no log; conexão pelo diretório de tenant; data no pedido de sessão</td></tr>
+      <tr><td>registro de telemetria do motor</td><td>a fonte <code>Bks.Engine</code>; o exportador é da aplicação</td></tr>
+    </table>
   </div>
 </section>
 
@@ -201,967 +213,742 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
   <h2>O motor roda dentro do processo de quem o usa, sem host e sem ponto de entrada próprio</h2>
   <div class="corpo">
     <table>
-      <tr><th>Papel</th><th>O que é</th><th>De quem é</th></tr>
-      <tr><td>host</td><td>a Minimal API ou o worker que compõe o motor e abre sessões</td><td>consumidor</td></tr>
-      <tr><td><code>Bks.Engine</code></td><td>sessão, pipeline, executor base e adaptador PostgreSQL</td><td>motor</td></tr>
-      <tr><td>executor e <code>spt</code></td><td>a regra e a gravação de cada código de transação</td><td>consumidor</td></tr>
-      <tr><td>portas</td><td>identidade, autorização, segredo, data de referência, cache da chave</td><td>consumidor, com padrão do motor</td></tr>
-      <tr><td>schema <code>bks</code></td><td>log de negócio, chave, trilha, catálogo e as rotinas do motor</td><td>motor, instalado por scripts</td></tr>
+      <tr><th>Peça</th><th>O que é</th><th>De quem é</th></tr>
+      <tr><td>host</td><td>a API ou o Worker que registra o motor e abre sessões</td><td>aplicação</td></tr>
+      <tr><td><code>Bks.Engine</code></td><td>sessão, etapas, casos de uso, adaptador PostgreSQL e telemetria</td><td>motor</td></tr>
+      <tr><td>portas</td><td>diretório de tenant, identidade e autorização</td><td>aplicação, obrigatórias</td></tr>
+      <tr><td>etapas e contratos</td><td>regra em C# e procedures de outra assinatura</td><td>aplicação, opcionais</td></tr>
+      <tr><td>esquema <code>bks</code></td><td>catálogo, log, gatilho e as procedures do motor</td><td>motor, instalado por scripts</td></tr>
+      <tr><td>procedures de negócio</td><td>o efeito de cada transação</td><td>aplicação</td></tr>
     </table>
-    <div class="callout">Um projeto, um assembly, um pacote, só .NET 10. Fora do processo ficam o banco e, quando o host compõe a telemetria, um coletor que recebe pelo OTLP (OpenTelemetry Protocol).</div>
+    <div class="callout">Um projeto, um assembly, um pacote. Dependências: <code>Npgsql</code>, <code>Dapper</code>, <code>NJsonSchema</code> e as abstrações de DI.</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="essencial" data-parte="Visão geral">
+  <div class="kicker">Quatro papéis</div>
+  <h2>Cada papel tem uma pergunta, e nenhum responde a do outro</h2>
+  <div class="corpo">
+    <div class="cols" style="grid-template-columns:1fr 1fr 1fr 1fr">
+      <div class="card">
+        <h3>Catálogo</h3>
+        <ul>
+          <li>que transação é esta</li>
+          <li>modo, versão e procedure</li>
+          <li>o formato da entrada e da saída</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Motor</h3>
+        <ul>
+          <li>a ordem das etapas</li>
+          <li>log, chave e número de autorização</li>
+          <li>o commit</li>
+          <li>erro tipado e telemetria</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Procedure</h3>
+        <ul>
+          <li>o efeito de negócio</li>
+          <li>a regra que precisa do dado travado</li>
+          <li>a recusa em <code>pError</code></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Aplicação</h3>
+        <ul>
+          <li>tenant, identidade e acesso</li>
+          <li>regra em C#, se houver</li>
+          <li>a perna externa, o prazo e a conciliação</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout">A regra pode morar na procedure ou numa etapa em código. O motor não escolhe por você; ele garante que as duas rodam na mesma transação do log.</div>
   </div>
 </section>
 
 <section class="slide" data-depth="essencial" data-parte="Visão geral">
   <div class="kicker">Visão de componentes</div>
-  <h2>O processo do host carrega quatro peças do motor e duas do consumidor</h2>
+  <h2>A aplicação fala com a sessão, e só o adaptador fala com o banco</h2>
   <div class="corpo">
-    <iframe class="diagrama" src="../arquitetura/motor.html?embed=1" title="Diagrama de componentes do motor"></iframe>
+    <svg class="diagrama" viewBox="0 0 1136 470" role="img" aria-label="Componentes do motor">
+      <defs><marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker></defs>
+      <g font-family="Segoe UI, system-ui, sans-serif" font-size="15">
+        <rect x="16" y="14" width="1104" height="86" rx="8" style="fill:#B39038"/>
+        <text x="32" y="38" font-size="16" font-weight="600" fill="#1A1A1A">Aplicação (API ou Worker)</text>
+        <text x="32" y="64" fill="#1A1A1A">portas: IBksTenantDirectory · IBksIdentityResolver · IBksAuthorizer</text>
+        <text x="32" y="86" fill="#1A1A1A">etapas: BksPreProcessingStep · BksValidationStep · BksProcessingStep · BksPostProcessingStep · contrato do cliente</text>
+
+        <rect x="16" y="124" width="1104" height="196" rx="8" style="fill:var(--bg-group);stroke:#336698;stroke-width:2"/>
+        <text x="32" y="148" font-size="16" font-weight="600" style="fill:var(--text)">Bks.Engine</text>
+        <rect x="32" y="160" width="250" height="70" rx="6" fill="#336698"/>
+        <text x="44" y="186" fill="#fff" font-weight="600">Configurations</text>
+        <text x="44" y="210" fill="#fff" font-size="13">AddBksEngine e o builder</text>
+        <rect x="300" y="160" width="250" height="70" rx="6" fill="#336698"/>
+        <text x="312" y="186" fill="#fff" font-weight="600">Sessions</text>
+        <text x="312" y="210" fill="#fff" font-size="13">BksEngine abre; BksSession autoriza</text>
+        <rect x="568" y="160" width="270" height="70" rx="6" fill="#336698"/>
+        <text x="580" y="186" fill="#fff" font-weight="600">UseCases</text>
+        <text x="580" y="210" fill="#fff" font-size="13">RunWrite · DecidePrepared · RunQuery</text>
+        <rect x="856" y="160" width="248" height="70" rx="6" fill="#336698"/>
+        <text x="868" y="186" fill="#fff" font-weight="600">Core</text>
+        <text x="868" y="210" fill="#fff" font-size="13">catálogo, layout, etapas, log</text>
+        <rect x="300" y="244" width="390" height="62" rx="6" fill="#1F4266"/>
+        <text x="312" y="268" fill="#fff" font-weight="600">Adapters/Outbound/Database/PostgreSql</text>
+        <text x="312" y="290" fill="#fff" font-size="13">todo SQL e todo driver: Npgsql e Dapper</text>
+        <rect x="714" y="244" width="390" height="62" rx="6" fill="#1F4266"/>
+        <text x="726" y="268" fill="#fff" font-weight="600">Adapters/Outbound/Telemetry</text>
+        <text x="726" y="290" fill="#fff" font-size="13">ActivitySource e Meter "Bks.Engine"</text>
+
+        <rect x="16" y="352" width="740" height="104" rx="8" fill="#4A7C63"/>
+        <text x="32" y="378" font-size="16" font-weight="600" fill="#fff">PostgreSQL do tenant</text>
+        <text x="32" y="404" fill="#fff">esquema bks: transactionCatalog · transactionLog · gatilho do commit</text>
+        <text x="32" y="428" fill="#fff">spxCatalogRegister · spxCatalogActivate · spxTransaction*</text>
+        <text x="32" y="448" fill="#fff" font-size="13">procedures de negócio da aplicação, como wallet.sptDeposit</text>
+        <rect x="780" y="352" width="340" height="104" rx="8" fill="#6B7280"/>
+        <text x="796" y="378" font-size="16" font-weight="600" fill="#fff">Exportador OpenTelemetry</text>
+        <text x="796" y="404" fill="#fff">ligado pela aplicação</text>
+        <text x="796" y="428" fill="#fff" font-size="13">o motor só emite</text>
+
+        <line x1="425" y1="100" x2="425" y2="158" style="stroke:var(--muted);stroke-width:2" marker-end="url(#seta)"/>
+        <line x1="495" y1="306" x2="495" y2="350" style="stroke:var(--muted);stroke-width:2" marker-end="url(#seta)"/>
+        <line x1="950" y1="306" x2="950" y2="350" style="stroke:var(--muted);stroke-width:2;stroke-dasharray:6 5" marker-end="url(#seta)"/>
+      </g>
+    </svg>
   </div>
 </section>
 
-<section class="slide" data-depth="essencial" data-parte="Visão geral">
-  <div class="kicker">As peças</div>
-  <h2>Cada peça responde uma pergunta, e só o adaptador PostgreSQL enxerga o driver</h2>
+<section class="slide" data-depth="profundo" data-parte="Visão geral">
+  <div class="kicker">As pastas</div>
+  <h2>Cada pasta responde uma pergunta, e o driver só aparece no adaptador</h2>
   <div class="corpo">
     <table>
-      <tr><th>Peça</th><th>Responde</th><th>Onde</th></tr>
-      <tr><td>sessão</td><td>quem chama, com que identidade e com que conexão</td><td><code>Internal/Session/</code></td></tr>
-      <tr><td>pipeline</td><td>o que roda em cada etapa, em que ordem</td><td><code>Internal/Pipeline/</code></td></tr>
-      <tr><td>executor base</td><td>a ordem das actions e a compensação</td><td><code>BksTransactionalExecutor</code></td></tr>
-      <tr><td>contrato</td><td>se a mensagem bate com o JSON Schema do catálogo</td><td><code>Internal/Contract/</code></td></tr>
-      <tr><td>adaptador</td><td>todo SQL e todo driver</td><td><code>Internal/Database/PostgreSql/</code></td></tr>
-      <tr><td>consumidor</td><td>a regra do negócio e a gravação dele</td><td>executor derivado e <code>spt</code></td></tr>
+      <tr><th>Pasta</th><th>Responsabilidade</th></tr>
+      <tr><td><code>Configurations</code></td><td><code>AddBksEngine</code> e o builder da infraestrutura</td></tr>
+      <tr><td><code>Domain/Core/Sessions</code></td><td><code>BksEngine</code> abre a sessão; <code>BksSession</code> autoriza, mede e chama o caso de uso</td></tr>
+      <tr><td><code>Domain/Core/Catalog</code></td><td><code>CatalogMemory</code> guarda a linha por banco; <code>Layout</code> confere o JSON e tira o campo sensível</td></tr>
+      <tr><td><code>Domain/Core/Contracts</code></td><td>o contrato BKS, o do cliente e o contexto em JSON</td></tr>
+      <tr><td><code>Domain/Core/Pipeline</code></td><td>as bases das etapas e a execução de [10], [20] e [50]</td></tr>
+      <tr><td><code>Domain/Core/Transactions</code></td><td>a resposta, o log, o contexto da transação e o localizador</td></tr>
+      <tr><td><code>Domain/UseCases</code></td><td><code>RunWrite</code>, <code>DecidePrepared</code>, <code>ProcessStep</code>, <code>RunQuery</code> e <code>EntryLookup</code></td></tr>
+      <tr><td><code>Domain/Core/Ports/Outbound</code></td><td>as portas públicas da aplicação e a porta interna do banco</td></tr>
+      <tr><td><code>Adapters/Outbound</code></td><td>PostgreSQL e telemetria</td></tr>
     </table>
-    <div class="callout"><code>Npgsql</code> e <code>Dapper</code> só aparecem na pasta do adaptador. Uma guarda de arquitetura recusa o <code>using</code> deles em qualquer outra pasta.</div>
+    <div class="callout"><code>Npgsql</code> e <code>Dapper</code> só aparecem no adaptador PostgreSQL; o <code>NJsonSchema</code>, no <code>Layout</code>.</div>
   </div>
 </section>
 
-<section class="slide" data-depth="profundo" data-parte="Visão geral">
-  <div class="kicker">Layout e namespaces</div>
-  <h2>Seis áreas públicas, pelo papel do consumidor; o resto mora em <code>Internal/</code>, uma pergunta por pasta</h2>
-  <div class="corpo">
-    <div class="cols">
-      <table>
-        <tr><th>Área pública</th><th>O que vive ali</th></tr>
-        <tr><td><code>Hosting</code></td><td>composição, options, registro</td></tr>
-        <tr><td><code>Diagnostics</code></td><td>nomes de spans e métricas</td></tr>
-        <tr><td><code>Sessions</code></td><td>sessão, cabeçalho, identidade</td></tr>
-        <tr><td><code>Sessions.Results</code></td><td>resultado, erro, códigos</td></tr>
-        <tr><td><code>Sessions.Transactions</code></td><td>executor, envelope, estados</td></tr>
-        <tr><td><code>Extensibility</code></td><td>as portas que o consumidor troca</td></tr>
-      </table>
-      <table>
-        <tr><th>Pasta interna</th><th>Pergunta</th></tr>
-        <tr><td><code>Session/</code></td><td>como a sessão abre</td></tr>
-        <tr><td><code>Pipeline/</code></td><td>o que roda em cada etapa</td></tr>
-        <tr><td><code>Contract/</code></td><td>o que o catálogo confere</td></tr>
-        <tr><td><code>Ports/</code></td><td>o que a suíte dubla</td></tr>
-        <tr><td><code>Domain/</code></td><td>o que é puro</td></tr>
-        <tr><td><code>Database/PostgreSql/</code></td><td>todo SQL e todo driver</td></tr>
-      </table>
-    </div>
-    <div class="callout">Código em <code>app/dotnet/</code>, scripts em <code>app/sql/postgresql/</code>. A árvore de testes espelha a de <code>src/</code>, e uma guarda recusa pasta de teste sem par. Nenhum banco tem área pública: o banco só aparece na chave <code>BksDatabase</code>.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="profundo" data-parte="Visão geral">
-  <div class="kicker">Origem</div>
-  <h2>A essência veio do motor NQuantic; o vocabulário bancário e a segurança em dois componentes ficaram para trás</h2>
-  <div class="corpo">
-    <div class="cols">
-      <div class="card">
-        <h3>Herdado</h3>
-        <ul>
-          <li>pipeline em etapas numeradas e executor com uma forma só</li>
-          <li>sistema apoiado em procedure transacional e rotinas auxiliares</li>
-          <li>estado em log, chave e trilha, sem journal à parte</li>
-          <li>par técnico + reportável, com o <code>60999</code></li>
-          <li>decisão repetida respondida como reenvio</li>
-          <li>a régua: um desenvolvedor pleno deduz onde está cada coisa</li>
-        </ul>
-      </div>
-      <div class="card">
-        <h3>Diverge de propósito</h3>
-        <ul>
-          <li>identidade e autorização entram por porta no motor; lá a API resolvia antes</li>
-          <li>regra na <code>spt</code> é prevista; lá era proibida</li>
-          <li>a resposta distingue <code>Cancelled</code> de <code>Reversed</code></li>
-          <li>sem vocabulário bancário, cofre de credencial ou hierarquia de agência</li>
-          <li>genérico: qualquer sistema apoiado em transações</li>
-        </ul>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="slide" data-depth="essencial" data-parte="O pipeline">
-  <div class="kicker">O pipeline</div>
-  <h2>Uma execução passa por passos de ordem fixa; o consumidor só escolhe as etapas opcionais</h2>
+<section class="slide" data-depth="essencial" data-parte="Sessão e portas">
+  <div class="kicker">Sessão</div>
+  <h2>Um motor singleton atende vários tenants; a sessão resolve identidade e banco na abertura</h2>
   <div class="corpo">
     <div class="fluxo">
-      <div class="passo papel-acesso">Autorização<small>antes do banco</small></div><div class="seta">→</div>
-      <div class="passo papel-storage">Catálogo<small>a linha ativa</small></div><div class="seta">→</div>
-      <div class="passo papel-backend">Contrato<small>esquema da entrada</small></div><div class="seta">→</div>
-      <div class="passo papel-componente">[10] Validação<small>opcional</small></div><div class="seta">→</div>
-      <div class="passo papel-backend">[20] Chave<small>se o código usa</small></div><div class="seta">→</div>
-      <div class="passo papel-componente">[40] Executor<small>obrigatório</small></div><div class="seta">→</div>
-      <div class="passo papel-componente">[50] Pós<small>opcional</small></div>
+      <div class="passo papel-componente">IBksIdentityResolver<small>quem age</small></div><div class="seta">→</div>
+      <div class="passo papel-acesso">Mesmo tenant?<small>senão ACCESS.IDENTITYMISMATCH</small></div><div class="seta">→</div>
+      <div class="passo papel-componente">IBksTenantDirectory<small>a conexão do tenant</small></div><div class="seta">→</div>
+      <div class="passo papel-backend">IBksSession<small>identidade, canal, contexto</small></div>
+    </div>
+    <ul>
+      <li><code>IBksEngine</code> não guarda tenant. A sessão guarda a identidade confirmada e o que o pedido trouxe.</li>
+      <li>A sessão abre um escopo de DI: as portas e as etapas vivem nele e somem no <code>DisposeAsync</code>.</li>
+      <li>Cada execução usa a própria conexão do pool, do banco que o diretório devolveu.</li>
+      <li><code>AddBksEngine</code> falha na subida se faltar banco, tenant, identidade ou autorização. Não há padrão que confie no host.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide" data-depth="profundo" data-parte="Sessão e portas">
+  <div class="kicker">Autorização</div>
+  <h2>A autorização é por código e acontece a cada chamada, antes de ler o catálogo</h2>
+  <div class="corpo">
+    <ul>
+      <li><code>IBksAuthorizer.AuthorizeAsync(identity, transactionCode)</code>: só <code>Success(true)</code> libera.</li>
+      <li>Não há ação por chamada: quem pode chamar o código pode prepará-lo e decidi-lo. O estorno se autoriza pelo código de estorno.</li>
+      <li>Na decisão, o motor lê a linha do log primeiro e autoriza o código dela.</li>
+      <li><code>ListPreparedAsync</code> filtra pelo autorizador: só volta o que o usuário pode chamar.</li>
+    </ul>
+    <div class="callout">Decide qualquer identidade do tenant que o autorizador libere. O log separa quem preparou (<code>userId</code>) de quem decidiu (<code>decidedBy</code>).</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="essencial" data-parte="As etapas">
+  <div class="kicker">As cinco etapas</div>
+  <h2>Cinco etapas de ordem fixa: a aplicação preenche quatro, o motor é dono da [30]</h2>
+  <div class="corpo">
+    <div class="fluxo">
+      <div class="passo papel-componente">[10] Pré<small>completa a entrada</small></div><div class="seta">→</div>
+      <div class="passo papel-componente">[20] Validação<small>só a entrada</small></div><div class="seta">→</div>
+      <div class="passo papel-backend">[30] Registro<small>log, chave e número</small></div><div class="seta">→</div>
+      <div class="passo papel-storage">[40] Processamento<small>procedure e/ou código</small></div><div class="seta">→</div>
+      <div class="passo papel-backend">commit<small>do motor</small></div><div class="seta">→</div>
+      <div class="passo papel-componente">[50] Pós<small>sem desfazer</small></div>
     </div>
     <div class="cols">
       <div class="card">
-        <p>Azul é do motor, amarelo é código do consumidor, verde é o banco, vermelho é controle de acesso.</p>
-        <p>Os números nomeiam os spans <code>step.10</code>, <code>step.20</code>, <code>step.40</code> e <code>step.50</code>.</p>
+        <p>Amarelo é código da aplicação, azul é do motor, verde é a procedure no banco.</p>
+        <p>O layout confere a entrada entre [10] e [20]. Antes do pré, ele já recusa campo estranho e tipo errado.</p>
       </div>
       <div class="card">
-        <p>A etapa 30 saiu: o enriquecimento por leitura vai no <code>ValidateAsync</code> do executor. Os números não mudaram porque são nomes de span.</p>
-        <p>A autorização é pré-condição fixa, não etapa: o consumidor não a reordena nem a desliga.</p>
+        <p>A ordem do registro em C# não importa: quem ordena é o motor. Uma etapa de cada tipo por código.</p>
+        <p>Toda etapa roda em toda fase: <code>Single</code>, <code>Query</code>, <code>Prepare</code>, <code>Confirm</code>, <code>Undo</code>.</p>
       </div>
     </div>
   </div>
 </section>
 
-<section class="slide" data-depth="essencial" data-parte="O pipeline">
+<section class="slide" data-depth="essencial" data-parte="As etapas">
   <div class="kicker">Admissão</div>
-  <h2>Tudo o que pode recusar sem tocar no negócio recusa antes do executor</h2>
+  <h2>Tudo o que pode recusar sem tocar no negócio recusa antes de abrir a transação</h2>
   <div class="corpo">
     <table>
       <tr><th>Passo, nesta ordem</th><th>Recusa</th></tr>
-      <tr><td>o código tem registro, com os mesmos <code>TIn</code> e <code>TOut</code></td><td><code>40002</code>, <code>40003</code></td></tr>
-      <tr><td>a sessão não está em uso por outra chamada</td><td><code>40009</code></td></tr>
-      <tr><td>a porta de autorização aceita o código com a máscara do modo</td><td><code>70002</code></td></tr>
-      <tr><td>há linha ativa no catálogo, legível</td><td><code>50101</code>, <code>50102</code></td></tr>
-      <tr><td>a chave veio, se o código usa idempotência</td><td><code>40007</code></td></tr>
-      <tr><td>o corpo e o valor batem com o <code>input_schema</code></td><td><code>40004</code>, <code>40005</code></td></tr>
-      <tr><td>a validação <code>[10]</code> do consumidor</td><td>os erros dela, origem <code>Application</code></td></tr>
-      <tr><td>a etapa <code>[20]</code> pede a chave</td><td><code>40008</code>, <code>40010</code> ou o reenvio</td></tr>
+      <tr><td>a chave veio, na gravação</td><td><code>KEY.REQUIRED</code></td></tr>
+      <tr><td>o autorizador libera o código</td><td><code>ACCESS.DENIED</code></td></tr>
+      <tr><td>o código tem versão corrente</td><td><code>CATALOG.CODENOTFOUND</code></td></tr>
+      <tr><td>o método combina com o modo da linha</td><td><code>CATALOG.MODEMISMATCH</code></td></tr>
+      <tr><td>a aplicação tem o que a linha pede: etapa, marca e contrato</td><td><code>CATALOG.NOTSUPPORTED</code></td></tr>
+      <tr><td>[10] pré-processamento, com a conferência prévia do layout</td><td>os erros dele, ou <code>INPUT.*</code></td></tr>
+      <tr><td>o layout confere a entrada completa</td><td><code>INPUT.*</code>, um por campo</td></tr>
+      <tr><td>[20] validação</td><td>os erros dela</td></tr>
     </table>
-    <div class="callout ok">Nenhuma dessas recusas grava log, chave ou trilha. A chave vem depois do catálogo porque é a linha do catálogo que diz se o código usa idempotência.</div>
+    <div class="callout ok">Nenhuma dessas recusas grava log nem prende a chave. O banco só é tocado para ler o catálogo, quando ele não está na memória.</div>
   </div>
 </section>
 
-<section class="slide" data-depth="profundo" data-parte="O pipeline">
-  <div class="kicker">O contrato da mensagem</div>
-  <h2>O JSON Schema do catálogo é conferido em dois tempos: o tipo uma vez, o valor a cada execução</h2>
-  <div class="corpo">
-    <div class="cols">
-      <div class="card">
-        <h3>Entrada</h3>
-        <ul>
-          <li><strong>Batimento:</strong> cada propriedade do schema existe no tipo do corpo, com tipo compatível, e não sobra nenhuma. Divergência é um <code>40004</code>.</li>
-          <li>Memorizado por código, versão e tipo: o tipo não muda entre execuções.</li>
-          <li><strong>Instância:</strong> cada violação do valor é um <code>40005</code>.</li>
-        </ul>
-      </div>
-      <div class="card">
-        <h3>Saída</h3>
-        <ul>
-          <li>A saída da <code>spt</code> no <code>Execute</code> e no <code>Confirm</code> passa pelo <code>output_schema</code>. A violação é um <code>50107</code> só.</li>
-          <li>Schema que não se lê recusa com <code>50102</code>.</li>
-          <li>A mensagem é serializada uma vez e serve ao contrato, ao <code>Validate</code> e ao <code>Execute</code>.</li>
-        </ul>
-      </div>
-    </div>
-    <div class="callout"><code>NJsonSchema</code>, no draft-07, só dentro de <code>Internal/Contract/</code>. Os nomes comparados são os que o <code>JsonSerializerDefaults.Web</code> escreve, numa instância única de opções, <code>EngineJson.Web</code>; um teste recusa uma segunda.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="essencial" data-parte="O pipeline">
-  <div class="kicker">O executor</div>
-  <h2>O consumidor escreve um método; a base conduz <code>Validate</code>, regra, <code>Execute</code>, <code>Confirm</code> e <code>Cancel</code></h2>
-  <div class="corpo">
-    <div class="cols c31">
-<pre class="code pequeno"><span class="c">// membros protegidos da base</span>
-<span class="k">abstract class</span> <span class="t">BksTransactionalExecutor</span>&lt;TEnvelope, TValidation, TOut&gt;
-  <span class="k">virtual</span>  ValidateAsync(envelope, <span class="t">BksSptCall</span>&lt;TValidation&gt; query, ct)
-  <span class="k">abstract</span> ApplyRuleAsync(envelope, TValidation validation, ct)
-  <span class="k">virtual</span>  ExecuteAsync(envelope, <span class="t">BksSptCall</span>&lt;TOut&gt; persist, ct)
-  <span class="k">virtual</span>  ConfirmAsync(envelope, TOut output, <span class="t">BksSptCall</span>&lt;TOut&gt; persist, ct)
-  <span class="k">virtual</span>  CancelAsync(envelope, <span class="t">BksError</span> cause, <span class="t">BksSptCall</span>&lt;TOut&gt; persist, ct)
-
-<span class="c">// executor real da API de exemplo</span>
-<span class="k">public sealed class</span> <span class="t">PaymentExecutor</span>
-    : <span class="t">BksTransactionalExecutor</span>&lt;PaymentEnvelope, PaymentReserved, PaymentReserved&gt;
-{
-    <span class="k">protected override</span> Task&lt;BksResult&lt;PaymentReserved&gt;&gt; ApplyRuleAsync(
-        PaymentEnvelope envelope, PaymentReserved validation,
-        CancellationToken ct) =&gt;
-        Task.FromResult(BksResult&lt;PaymentReserved&gt;.Success(validation));
-}</pre>
-      <ul>
-        <li>Só <code>ApplyRuleAsync</code> é abstrato. As outras actions chamam, por padrão, a <code>spt</code> pelo <code>BksSptCall&lt;T&gt;</code> que recebem.</li>
-        <li>Cada action chama a <code>spt</code> uma vez. A segunda chamada é <code>50202</code>; a transicionadora com sucesso sem chamar é <code>50201</code>.</li>
-        <li>Com <code>rule_in_spt</code> no catálogo, a base não chama a regra: a <code>spt</code> a aplica.</li>
-        <li>A mesma base serve gravação e consulta. O <code>try</code>/<code>catch</code> de compensação saiu do código do consumidor.</li>
-      </ul>
-    </div>
-  </div>
-</section>
-
-<section class="slide" data-depth="essencial" data-parte="O pipeline">
-  <div class="kicker">Registro por código</div>
-  <h2>Cada código se registra uma vez, tipado, e o que não fecha recusa na subida, não na execução</h2>
-  <div class="corpo">
-<pre class="code"><span class="t">builder</span>.Services.AddBksEngine(options);
-
-services.AddBksTransaction&lt;PaymentInput, PaymentEnvelope, PaymentReserved&gt;(
-    Payment, transaction =&gt; transaction
-        .Envelope((seed, input) =&gt; <span class="k">new</span> PaymentEnvelope(seed, PaymentOrder.From(input)),
-                  PaymentEnvelope.Rehydrate)
-        .Executor&lt;PaymentExecutor&gt;()
-        .Validation&lt;PaymentValidation&gt;()
-        .PostProcessing&lt;PaymentNotification&gt;(critical: <span class="k">false</span>));</pre>
-    <div class="cols">
-      <ul>
-        <li>Envelope ou executor ausente e código repetido recusam com <code>BksCompositionException</code>.</li>
-        <li><code>.Executor&lt;T&gt;()</code> exige um executor do mesmo envelope e da mesma saída: o errado não compila.</li>
-      </ul>
-      <ul>
-        <li>O registro não abre conexão nem lê o catálogo. A composição não faz I/O.</li>
-        <li>As options chegam prontas, como <code>record</code> imutável, e o host as liga da configuração dele.</li>
-      </ul>
-    </div>
-  </div>
-</section>
-
-<section class="slide" data-depth="essencial" data-parte="O pipeline">
-  <div class="kicker">As etapas opcionais</div>
-  <h2>A validação é pura e vem antes da chave; o pós-processamento é crítico ou não, e o consumidor declara qual</h2>
-  <div class="corpo">
-    <div class="cols">
-      <div class="card">
-        <h3><code>[10]</code> <code>BksValidationStep&lt;TIn&gt;</code></h3>
-        <ul>
-          <li>implementa <code>ValidateAsync(input, ct)</code></li>
-          <li>não lê o banco nem chama sistema externo, porque roda também na avaliação</li>
-          <li>a recusa não grava chave, log nem trilha</li>
-        </ul>
-      </div>
-      <div class="card">
-        <h3><code>[50]</code> <code>BksPostProcessingStep&lt;TEnvelope, TOut&gt;</code></h3>
-        <ul>
-          <li>implementa <code>ProcessAsync(envelope, outcome, decision, ct)</code></li>
-          <li>roda sempre que o executor foi chamado, também em falha; não roda no reenvio</li>
-          <li><code>.PostProcessing&lt;T&gt;(critical)</code> sem valor padrão</li>
-        </ul>
-      </div>
-    </div>
-    <table>
-      <tr><th><code>[50]</code></th><th>Como roda</th><th>Quando falha</th></tr>
-      <tr><td>não crítica</td><td>em segundo plano, num escopo de DI próprio; a resposta sai no fim do executor</td><td>a falha fica só no span</td></tr>
-      <tr><td>crítica</td><td>na mesma sessão; a resposta espera por ela</td><td>depois do <code>Confirm</code>, o motor estorna e devolve <code>50205</code></td></tr>
-    </table>
-  </div>
-</section>
-
-<section class="slide" data-depth="profundo" data-parte="O pipeline">
-  <div class="kicker">O pós crítico</div>
-  <h2>A falha do pós crítico tem um destino para cada estado do executor</h2>
+<section class="slide" data-depth="essencial" data-parte="As etapas">
+  <div class="kicker">Uma gravação inteira</div>
+  <h2>Uma gravação comum faz quatro idas ao banco, e a última é o único commit</h2>
   <div class="corpo">
     <table>
-      <tr><th>Executor</th><th>O pós crítico falha</th></tr>
-      <tr><td>em falha</td><td>nada a desfazer: a resposta é a coleção do executor seguida da do pós</td></tr>
-      <tr><td>sucesso no modo completo, no estorno e na confirmação da pendente</td><td>estorno automático da confirmada, com <code>50205</code></td></tr>
-      <tr><td>sucesso no modo pendente</td><td>cancelamento comum, e a transação termina <code>Cancelled</code></td></tr>
-      <tr><td>cancelamento da pendente</td><td>nada a desfazer: <code>60705</code> seguido do erro do pós</td></tr>
+      <tr><th>Ida</th><th>O que vai</th><th>Procedure do motor</th></tr>
+      <tr><td>1</td><td><code>BEGIN</code>, grava log e chave em <code>Running</code>, abre o savepoint</td><td><code>bks.spxTransactionRegister</code></td></tr>
+      <tr><td>2</td><td>a procedure de negócio, ou a etapa [40] em código</td><td>a da aplicação</td></tr>
+      <tr><td>3</td><td>volta ao savepoint se houve recusa; conclui o log</td><td><code>bks.spxTransactionFinish</code></td></tr>
+      <tr><td>4</td><td><code>COMMIT</code></td><td>o gatilho adiado confere que a linha saiu de <code>Running</code></td></tr>
     </table>
+    <div class="callout">O registro devolve o desfecho: <code>Registered</code>, o estado gravado no reenvio, <code>Conflict</code>, <code>Stale</code> quando o catálogo mudou, e as recusas do estorno. Só <code>Registered</code> segue para a [40].</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="profundo" data-parte="As etapas">
+  <div class="kicker">Catálogo que muda no meio</div>
+  <h2>O registro insere a chave antes de conferir a versão, e a chamada recomeça uma vez se ela mudou</h2>
+  <div class="corpo">
+    <ul>
+      <li>A linha do catálogo fica em memória, por banco. A gravação não relê a cada chamada.</li>
+      <li>No registro, a procedure do motor confere se a versão em memória ainda é a corrente. Se não for, devolve <code>Stale</code>.</li>
+      <li>O motor desfaz a transação, relê o catálogo e recomeça uma vez. Se mudar de novo, volta <code>CATALOG.CHANGED</code>.</li>
+      <li>Se o layout em memória recusou a entrada, o motor também relê uma vez: o layout pode estar velho.</li>
+      <li>A chave é inserida antes da conferência: a segunda chamada com a mesma chave espera no índice único.</li>
+    </ul>
+    <div class="callout">A consulta não tem registro onde conferir a versão. Por isso a linha de consulta em memória vale um minuto.</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="essencial" data-parte="Catálogo e layout">
+  <div class="kicker">O catálogo</div>
+  <h2>A linha do catálogo é a fonte da transação, e versão publicada não muda</h2>
+  <div class="corpo">
+    <table>
+      <tr><th>Coluna de <code>bks.transactionCatalog</code></th><th>O que guarda</th></tr>
+      <tr><td><code>code</code>, <code>version</code></td><td>a chave primária; uma versão corrente por código, por índice único parcial</td></tr>
+      <tr><td><code>mode</code></td><td><code>SinglePhase</code>, <code>TwoPhase</code> ou <code>Query</code></td></tr>
+      <tr><td><code>contract</code>, <code>procedureName</code></td><td>o contrato (<code>BKS</code> ou do cliente) e a procedure, que pode ser nula</td></tr>
+      <tr><td><code>inputLayout</code>, <code>outputLayout</code></td><td>JSON Schema, gerado por <code>bks.fcnLayout</code></td></tr>
+      <tr><td><code>requiresCode</code>, <code>timeoutSeconds</code>, <code>reverses</code></td><td>etapa em código, tempo limite, código que estorna</td></tr>
+      <tr><td><code>isCurrent</code></td><td>a versão que vale; muda por <code>bks.spxCatalogActivate</code></td></tr>
+    </table>
+    <div class="callout">Registrar de novo a mesma versão igual não falha; com outra definição, falha. Voltar atrás é ativar a versão antiga. O registro confere a assinatura da procedure no <code>pg_proc</code>.</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="essencial" data-parte="Catálogo e layout">
+  <div class="kicker">O layout</div>
+  <h2>O layout confere o JSON, devolve um erro por campo e tira o campo sensível</h2>
+  <div class="corpo">
     <div class="cols">
       <div class="card">
-        <p><code>BksPendingDecision&lt;TOut&gt;</code> deixa o pós crítico decidir a pendente na mesma requisição: <code>ConfirmAsync</code> ou <code>CancelAsync</code>, uma vez. É o commit em duas fases da arquitetura por eventos.</p>
+        <h3>Conferir</h3>
+        <ul>
+          <li>JSON Schema, lido pelo <code>NJsonSchema</code></li>
+          <li>objeto fechado: campo fora do layout é recusado</li>
+          <li>um <code>BksError</code> por campo, com o nome em <code>Field</code></li>
+          <li>a mensagem não leva o valor recebido</li>
+          <li>o opcional que chega nulo conta como ausente</li>
+        </ul>
       </div>
       <div class="card">
-        <p>Fora do crítico do <code>ExecutePendingAsync</code> com o executor em sucesso, ou numa segunda chamada, a decisão recusa com <code>40014</code> sem chamar a <code>spt</code>.</p>
+        <h3>Tirar o sensível</h3>
+        <ul>
+          <li>a marca <code>sensitive</code> vira <code>x-sensitive</code> no esquema</li>
+          <li>a entrada e a saída vão ao log sem esses campos</li>
+          <li>a resposta do reenvio vem do log, então também sem eles</li>
+          <li>a procedure recebe a entrada inteira</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout">O nulo que conta como ausente existe para as duas fases: o campo que só ganha valor na decisão vai nulo na preparação.</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="essencial" data-parte="O contrato">
+  <div class="kicker">O contrato BKS</div>
+  <h2>A procedure recebe cabeçalho e entrada, e devolve saída ou recusa, tudo em <code>jsonb</code></h2>
+  <div class="corpo">
+<pre class="code"><span class="k">CREATE PROCEDURE</span> wallet.sptCardPayment(pHeader <span class="t">jsonb</span>, pPayload <span class="t">jsonb</span>, <span class="k">INOUT</span> pOutput <span class="t">jsonb</span>, <span class="k">INOUT</span> pError <span class="t">jsonb</span>)</pre>
+    <table>
+      <tr><th>Parâmetro</th><th>Conteúdo</th></tr>
+      <tr><td><code>pHeader</code></td><td>o <code>BksTransactionContext</code>: tenant, usuário, canal, fase, versão, chave, número de autorização, trace, <code>custom</code></td></tr>
+      <tr><td><code>pPayload</code></td><td>a entrada conferida pelo layout, completada pelo pré-processamento</td></tr>
+      <tr><td><code>pOutput</code></td><td>a saída; precisa ser um objeto JSON</td></tr>
+      <tr><td><code>pError</code></td><td>a recusa de negócio: <code>code</code>, <code>message</code> e <code>field</code></td></tr>
+    </table>
+    <div class="callout">O cabeçalho é o mesmo JSON que o log grava em <code>context</code>, menos o <code>custom</code>. A procedure lê a fase em <code>pHeader-&gt;&gt;'phase'</code> e atende todas com o mesmo corpo.</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="essencial" data-parte="O contrato">
+  <div class="kicker">O commit</div>
+  <h2>O commit é do motor, e um gatilho adiado barra qualquer outro</h2>
+  <div class="corpo">
+<pre class="code pequeno"><span class="k">CREATE CONSTRAINT TRIGGER</span> tgTransactionLogGuard
+    <span class="k">AFTER INSERT ON</span> bks.transactionLog
+    <span class="k">DEFERRABLE INITIALLY DEFERRED</span>
+    <span class="k">FOR EACH ROW EXECUTE FUNCTION</span> bks.fcnTransactionLogGuard();
+<span class="c">-- recusa o commit enquanto a linha inserida ainda está em Running (SQLSTATE 25000)</span></pre>
+    <div class="cols">
+      <div class="card">
+        <h3>Por que um gatilho</h3>
+        <p>Uma procedure que faz <code>COMMIT</code> fecharia a transação com o log em <code>Running</code>. O gatilho adiado roda no commit, e esse commit é recusado.</p>
+      </div>
+      <div class="card">
+        <h3>O que ele cobre</h3>
+        <p>A procedure de negócio, a de um contrato do cliente e o commit que uma etapa em C# tentar na conexão da transação.</p>
+      </div>
+    </div>
+    <div class="callout ok">A recusa de negócio volta ao savepoint aberto no registro: o efeito da procedure some, e o log fica com <code>Refused</code>.</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="profundo" data-parte="O contrato">
+  <div class="kicker">O contrato do cliente</div>
+  <h2>A procedure de outra assinatura entra por um contrato do cliente, e o motor não a confere</h2>
+  <div class="corpo">
+    <ul>
+      <li><code>BksTransactionContract</code> tem um nome, <code>Write</code> e <code>Read</code>.</li>
+      <li><code>Write(BksProcedureRequest)</code> monta os parâmetros a partir do contexto e da entrada.</li>
+      <li><code>Read(outputs)</code> transforma os parâmetros de saída em sucesso ou recusa.</li>
+      <li>O contrato do motor, <code>BKS</code>, é uma implementação interna dessa mesma base.</li>
+      <li>A linha escolhe o contrato pelo nome, em <code>pContract</code>. Contrato sem registro na aplicação dá <code>CATALOG.NOTSUPPORTED</code>.</li>
+    </ul>
+    <div class="callout alerta">A assinatura dessas procedures não é conferida no catálogo. A que faz o próprio commit é barrada pelo mesmo gatilho.</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="essencial" data-parte="Log e idempotência">
+  <div class="kicker">Uma linha só</div>
+  <h2>Log de negócio e chave de idempotência moram na mesma linha</h2>
+  <div class="corpo">
+    <div class="cols">
+      <table>
+        <tr><th>Coluna de <code>bks.transactionLog</code></th><th>Papel</th></tr>
+        <tr><td><code>authorizationCode</code></td><td>chave primária, o NSU</td></tr>
+        <tr><td><code>tenantId</code>, <code>channel</code>, <code>idempotencyKey</code></td><td>únicos juntos</td></tr>
+        <tr><td><code>userId</code>, <code>transactionCode</code>, <code>version</code></td><td>quem e o quê</td></tr>
+        <tr><td><code>status</code></td><td>a máquina de estados</td></tr>
+        <tr><td><code>context</code>, <code>input</code>, <code>completedInput</code></td><td>o pedido, sem sensível</td></tr>
+        <tr><td><code>output</code>, <code>error</code></td><td>a resposta</td></tr>
+      </table>
+      <table>
+        <tr><th>Colunas das duas fases e do estorno</th><th>Papel</th></tr>
+        <tr><td><code>decision</code></td><td><code>Confirm</code> ou <code>Undo</code></td></tr>
+        <tr><td><code>decidedBy</code>, <code>decidedAt</code></td><td>quem decidiu e quando</td></tr>
+        <tr><td><code>decisionContext</code>, <code>decisionInput</code>, <code>decisionOutput</code></td><td>a decisão inteira</td></tr>
+        <tr><td><code>reversesAuthorizationCode</code></td><td>a original, no estorno</td></tr>
+      </table>
+    </div>
+    <div class="callout ok">Não há tabela de chave à parte. A resposta do reenvio sai da mesma linha que prova a transação.</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="essencial" data-parte="Log e idempotência">
+  <div class="kicker">Estados</div>
+  <h2>O log é a máquina de estados, com cinco estados</h2>
+  <div class="corpo">
+    <svg class="diagrama" viewBox="0 0 1136 380" role="img" aria-label="Estados do log">
+      <defs><marker id="seta2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker></defs>
+      <g font-family="Segoe UI, system-ui, sans-serif" font-size="17" text-anchor="middle">
+        <rect x="60" y="150" width="180" height="64" rx="32" fill="#336698"/><text x="150" y="188" fill="#fff" font-weight="600">Running</text>
+        <rect x="470" y="30" width="200" height="64" rx="32" fill="#4A7C63"/><text x="570" y="68" fill="#fff" font-weight="600">Succeeded</text>
+        <rect x="470" y="150" width="200" height="64" rx="32" fill="#9E4B4B"/><text x="570" y="188" fill="#fff" font-weight="600">Refused</text>
+        <rect x="470" y="270" width="200" height="64" rx="32" fill="#B39038"/><text x="570" y="308" fill="#1A1A1A" font-weight="600">Prepared</text>
+        <rect x="880" y="200" width="200" height="64" rx="32" fill="#4A7C63"/><text x="980" y="238" fill="#fff" font-weight="600">Succeeded</text>
+        <rect x="880" y="300" width="200" height="64" rx="32" fill="#6B7280"/><text x="980" y="338" fill="#fff" font-weight="600">Undone</text>
+        <g style="stroke:var(--muted);stroke-width:2;fill:none">
+          <path d="M240,170 C340,120 380,70 466,62" marker-end="url(#seta2)"/>
+          <path d="M240,182 L466,182" marker-end="url(#seta2)"/>
+          <path d="M240,196 C340,250 380,300 466,302" marker-end="url(#seta2)"/>
+          <path d="M670,296 C760,270 800,236 876,232" marker-end="url(#seta2)"/>
+          <path d="M670,310 C760,320 800,332 876,332" marker-end="url(#seta2)"/>
+        </g>
+        <g font-size="14" style="fill:var(--muted)">
+          <text x="262" y="104">fase única ou estorno</text>
+          <text x="350" y="172">recusa de negócio</text>
+          <text x="290" y="268">duas fases</text>
+          <text x="780" y="236">Confirm</text>
+          <text x="780" y="348">Undo</text>
+        </g>
+      </g>
+    </svg>
+    <div class="callout">A falha técnica não tem estado: ela desfaz a linha inteira. A recusa na decisão também não vai ao log: a preparada fica como estava.</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="essencial" data-parte="Log e idempotência">
+  <div class="kicker">Idempotência</div>
+  <h2>A chave em andamento faz a segunda chamada esperar no índice único</h2>
+  <div class="corpo">
+    <ul>
+      <li>O registro insere a linha com <code>ON CONFLICT ... DO NOTHING</code> sobre <code>(tenantId, channel, idempotencyKey)</code>.</li>
+      <li>Se a primeira ainda não fez commit, a segunda espera no índice. Quando a primeira termina, a segunda lê a linha gravada.</li>
+      <li>Mesmo usuário, código e entrada recebida: devolve a resposta gravada, com <code>IsReplay</code>.</li>
+      <li>Qualquer diferença: <code>KEY.CONFLICT</code>.</li>
+      <li>Se a primeira falhou e desfez tudo, a segunda insere e roda.</li>
+    </ul>
+    <div class="callout ok">Garantido por teste: quarenta chamadas simultâneas com a mesma chave dão um efeito só.</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="profundo" data-parte="Log e idempotência">
+  <div class="kicker">O que o reenvio compara</div>
+  <h2>O reenvio compara a entrada recebida, e não a completada nem o contexto</h2>
+  <div class="corpo">
+    <ul>
+      <li>A coluna <code>input</code> guarda a entrada como chegou; <code>completedInput</code>, a que saiu do pré-processamento.</li>
+      <li>Um pré que gera valor novo a cada chamada não quebra a chave, porque o reenvio olha <code>input</code>.</li>
+      <li>O contexto não entra na comparação: o trace e o momento mudam a cada chamada.</li>
+      <li>O campo sensível fica fora da comparação, porque o log não o guarda.</li>
+      <li>A coluna <code>context</code> guarda o contexto do momento do registro, antes de o número existir; o número é a própria chave da linha.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide" data-depth="profundo" data-parte="Log e idempotência">
+  <div class="kicker">Número de autorização</div>
+  <h2>O número de autorização sai de uma sequence, e por isso tem lacunas</h2>
+  <div class="corpo">
+    <ul>
+      <li><code>authorizationCode</code> é uma coluna <code>GENERATED ALWAYS AS IDENTITY</code>, com a sequence <code>bks.sqTransactionLog</code>.</li>
+      <li>O reenvio que bate na chave existente consome um número e não grava linha.</li>
+      <li>A transação desfeita por falha técnica também consome um número.</li>
+      <li>O número entra no contexto depois do registro: a validação e o pré-processamento da gravação o veem nulo; o processamento e o pós, preenchido. Na decisão, ele já vem do log.</li>
+    </ul>
+    <div class="callout">Quem precisa de numeração sem buraco precisa gerar outra, na procedure. O número do motor identifica; ele não conta.</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="essencial" data-parte="Falhas">
+  <div class="kicker">O que fica e o que some</div>
+  <h2>Recusa de negócio fica no log; falha técnica desfaz tudo e libera a chave</h2>
+  <div class="corpo">
+    <table>
+      <tr><th>Desfecho</th><th>Efeito</th><th>Log</th><th>Chave</th><th>Tipo do erro</th></tr>
+      <tr><td>sucesso</td><td>gravado</td><td><code>Succeeded</code> ou <code>Prepared</code></td><td>presa</td><td>—</td></tr>
+      <tr><td>recusa de negócio</td><td>desfeito até o savepoint</td><td><code>Refused</code></td><td>presa</td><td><code>Business</code></td></tr>
+      <tr><td>recusa antes do banco</td><td>nenhum</td><td>nenhum</td><td>livre</td><td><code>Input</code>, <code>Access</code>, ...</td></tr>
+      <tr><td>falha técnica ou exceção</td><td>desfeito</td><td>nenhum</td><td>livre</td><td><code>Infrastructure</code></td></tr>
+      <tr><td>queda no commit</td><td>desconhecido</td><td>desconhecido</td><td>reenvie</td><td><code>DATABASE.OUTCOMEUNKNOWN</code></td></tr>
+      <tr><td>falha no pós-processamento</td><td>gravado</td><td>como estava</td><td>presa</td><td>sucesso com <code>PostProcessingFailed</code></td></tr>
+    </table>
+    <div class="callout">A exceção de uma etapa que não vem do banco desfaz tudo e chega a quem chamou. A do banco vira <code>BksError</code>, sem a mensagem do banco.</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="essencial" data-parte="Falhas">
+  <div class="kicker">O erro</div>
+  <h2>Cinco tipos de erro, código em texto e mensagem sem dado do usuário</h2>
+  <div class="corpo">
+<pre class="code"><span class="k">public sealed record</span> <span class="t">BksError</span>(<span class="t">BksErrorKind</span> Kind, <span class="k">string</span> Code, <span class="k">string</span> Message, <span class="k">string</span>? Field = <span class="k">null</span>);</pre>
+    <div class="cols">
+      <table>
+        <tr><th><code>Kind</code></th><th>Para a aplicação</th></tr>
+        <tr><td><code>Input</code></td><td>corrija o pedido</td></tr>
+        <tr><td><code>Access</code></td><td>não é permitido</td></tr>
+        <tr><td><code>Conflict</code></td><td>já foi feito de outro jeito</td></tr>
+        <tr><td><code>Business</code></td><td>a regra recusou</td></tr>
+        <tr><td><code>Infrastructure</code></td><td>tente de novo, ou corrija a instalação</td></tr>
+      </table>
+      <div class="card">
+        <ul>
+          <li><code>Code</code> estável, em <code>BksErrorCodes</code>: <code>INPUT.*</code>, <code>KEY.*</code>, <code>ACCESS.*</code>, <code>CATALOG.*</code>, <code>DATABASE.*</code>, <code>TWOPHASE.*</code>, <code>REVERSAL.*</code></li>
+          <li>Os de negócio são os que a procedure e as etapas definem</li>
+          <li><code>BksResult&lt;T&gt;</code> leva a lista inteira: o layout devolve um por campo</li>
+        </ul>
       </div>
     </div>
   </div>
 </section>
 
-<section class="slide" data-depth="profundo" data-parte="O pipeline">
-  <div class="kicker">Cancelamento</div>
-  <h2>Só o cancelamento do token da chamada propaga; o que nasce dentro de uma porta é exceção como as outras</h2>
-  <div class="corpo">
-    <table>
-      <tr><th>Situação</th><th>O que o motor faz</th></tr>
-      <tr><td>token já cancelado na entrada</td><td>lança <code>OperationCanceledException</code> antes do primeiro passo</td></tr>
-      <tr><td>tempo limite interno de uma porta, como o de um <code>HttpClient</code></td><td><code>50002</code> no pipeline, <code>50001</code> na abertura da sessão</td></tr>
-      <tr><td>token cancelado entre o <code>Execute</code> e o <code>Confirm</code></td><td>chama o <code>Cancel</code> com um token vivo, causa <code>50203</code>, chave em 3, e relança</td></tr>
-      <tr><td>token cancelado durante o pós crítico</td><td>desfaz com <code>CancellationToken.None</code>; a coleção leva <code>50203</code> e <code>50205</code></td></tr>
-      <tr><td>falha no corpo do <code>ConfirmAsync</code> depois de a <code>spt</code> confirmar</td><td>nada compensa: a falha vai ao span, e a resposta é sucesso</td></tr>
-    </table>
-    <div class="callout">Assim a desistência de quem chamou não se confunde com a falha de uma dependência. A transação executada e não confirmada nunca fica sem compensação por causa de um cancelamento.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="essencial" data-parte="A spt e o catálogo">
-  <div class="kicker">O template da <code>spt</code></div>
-  <h2>Toda <code>spt</code> tem a mesma assinatura e os mesmos blocos, e por isso o motor chama qualquer uma do mesmo jeito</h2>
+<section class="slide" data-depth="essencial" data-parte="Duas fases e estorno">
+  <div class="kicker">Duas fases</div>
+  <h2>As duas fases servem à saga da aplicação, e o motor não tem prazo</h2>
   <div class="corpo">
     <div class="fluxo">
-      <div class="passo papel-storage">Validate<small>só consulta</small></div><div class="seta">→</div>
-      <div class="passo papel-acesso">Guarda<small>do registro</small></div><div class="seta">→</div>
-      <div class="passo papel-backend">Registro 1<small>antes do negócio</small></div><div class="seta">→</div>
-      <div class="passo papel-storage">Execute<small>bit 2</small></div><div class="seta">→</div>
-      <div class="passo papel-storage">Confirm<small>bit 4</small></div><div class="seta">→</div>
-      <div class="passo papel-storage">Cancel<small>bit 8</small></div><div class="seta">→</div>
-      <div class="passo papel-backend">Registro 2<small>depois do negócio</small></div><div class="seta">→</div>
-      <div class="passo papel-storage">Commit<small>um só, no fim</small></div>
+      <div class="passo papel-backend">Preparar<small>a escrita da fase única, fase Prepare</small></div><div class="seta">→</div>
+      <div class="passo papel-externo">Saga da aplicação<small>perna externa, prazo, conciliação</small></div><div class="seta">→</div>
+      <div class="passo papel-backend">Decidir<small>Confirm ou Undo, com entrada nova</small></div>
     </div>
-    <div class="cols">
-      <div class="card">
-        <h3>A assinatura</h3>
-        <p>Vinte parâmetros fixos: tenant, usuário, aprovador, canal, dispositivo, código, chave, <code>p_action</code>, estado esperado e alvo, data de referência, <code>p_transaction_id</code>, correlação e trace, <code>p_context</code> e <code>p_payload</code>. Voltam <code>p_payload_out</code>, <code>p_error</code> e <code>p_status</code>.</p>
-      </div>
-      <div class="card">
-        <h3>Um bloco protegido</h3>
-        <p>Do registro 1 ao registro 2, tudo roda num bloco com tratamento de exceção: a falha desfaz o negócio e o log juntos. O commit fica fora, porque o PostgreSQL não o aceita dentro de bloco com tratamento de exceção.</p>
-      </div>
-    </div>
-    <p><span class="tag">app/sql/postgresql/templates/spt_template.sql</span> <span class="tag">não é aplicado na base</span></p>
-  </div>
-</section>
-
-<section class="slide" data-depth="profundo" data-parte="A spt e o catálogo">
-  <div class="kicker">Erros dentro da <code>spt</code></div>
-  <h2>A recusa de negócio desfaz o bloco e chega intacta; a falha inesperada vira <code>50500</code>, sem a mensagem do banco</h2>
-  <div class="corpo">
-    <table>
-      <tr><th>Caso</th><th>O que a <code>spt</code> devolve</th></tr>
-      <tr><td>recusa de negócio</td><td>preenche <code>p_status</code> e <code>p_error</code> e lança a exceção que desfaz o bloco; a recusa sobrevive porque variável e parâmetro (PL/pgSQL, a linguagem de procedure do PostgreSQL) não voltam no desfazer, só os dados</td></tr>
-      <tr><td>falha sem <code>p_status</code></td><td><code>50500</code>, com o <code>sqlstate</code> e a rotina; a mensagem do banco pode carregar dado da transação e fica de fora</td></tr>
-      <tr><td>transicionadora sem o bit de registro, numa <code>spt</code> que persiste</td><td><code>50600</code>, sem gravar nada</td></tr>
-      <tr><td>etapa 1 do registro sem linha a tocar</td><td>termina sem erro e sem gravar: é a chamada repetida</td></tr>
-      <tr><td>action sem bloco na <code>spt</code></td><td>sucesso: action não implementada não é erro</td></tr>
-    </table>
-    <div class="callout">O erro é montado em <code>jsonb</code> por <code>jsonb_build_object</code> em cada ponto, sem função própria: a montagem já é uma linha, e uma função seria mais um objeto a instalar e versionar.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="essencial" data-parte="A spt e o catálogo">
-  <div class="kicker">Actions como bitmask</div>
-  <h2>Cada action é um bit; o motor soma o bit de registro, e a <code>spt</code> executa só o bloco que existe</h2>
-  <div class="corpo">
-    <table>
-      <tr><th>Action</th><th>Bit</th><th>Máscara com log</th><th>Sem log</th><th>Estado esperado</th><th>Estado alvo</th></tr>
-      <tr><td><code>Validate</code></td><td>1</td><td>1</td><td>1</td><td>—</td><td>—</td></tr>
-      <tr><td><code>Execute</code></td><td>2</td><td>18</td><td>2</td><td>—</td><td><code>Executed</code></td></tr>
-      <tr><td><code>Confirm</code></td><td>4</td><td>20</td><td>4</td><td><code>Executed</code></td><td><code>Confirmed</code></td></tr>
-      <tr><td><code>Cancel</code></td><td>8</td><td>24</td><td>8</td><td><code>Executed</code></td><td><code>Cancelled</code></td></tr>
-    </table>
-    <div class="cols">
-      <ul>
-        <li><code>Execute</code>, <code>Confirm</code> e <code>Cancel</code> são transicionadoras: duas na mesma máscara recusam com <code>40006</code>.</li>
-        <li>O motor é sempre de duas fases: <code>Execute</code> deixa em <code>Executed</code>, <code>Confirm</code> leva a <code>Confirmed</code>.</li>
-      </ul>
-      <ul>
-        <li>O bit 16 de registro não está no <code>BksAction</code> público: vem do <code>writes_log</code> do catálogo e nunca acompanha o <code>Validate</code>.</li>
-        <li>Máscara, estados e <code>p_context</code> saem de um ponto só, <code>ActionMask.Compose</code>.</li>
-      </ul>
-    </div>
-  </div>
-</section>
-
-<section class="slide" data-depth="essencial" data-parte="A spt e o catálogo">
-  <div class="kicker">O catálogo</div>
-  <h2>Log, idempotência e lugar da regra são do código, e mudam numa linha do catálogo, sem recompilar</h2>
-  <div class="corpo">
-    <table>
-      <tr><th>Coluna de <code>bks.transaction_catalog</code></th><th>O que decide</th></tr>
-      <tr><td><code>transaction_code</code>, <code>version</code>, <code>active</code></td><td>uma linha ativa por código</td></tr>
-      <tr><td><code>spt_name</code></td><td>a <code>spt</code>, na forma <code>schema.nome</code>, conferida antes da chamada</td></tr>
-      <tr><td><code>input_schema</code>, <code>output_schema</code></td><td>o contrato da entrada e da saída</td></tr>
-      <tr><td><code>timeout_seconds</code></td><td>o tempo limite da <code>spt</code>; zero é sem limite</td></tr>
-      <tr><td><code>writes_log</code></td><td>o bit de registro e a linha no log de negócio</td></tr>
-      <tr><td><code>uses_idempotency</code></td><td>se há etapa <code>[20]</code>; exige log, por restrição da tabela</td></tr>
-      <tr><td><code>rule_in_spt</code></td><td>se a regra é da <code>spt</code>, e o motor deixa de chamar o <code>ApplyRuleAsync</code></td></tr>
-    </table>
-    <div class="callout">As três declarações são <code>boolean</code> sem valor padrão: quem cadastra a transação diz as três. O motor lê a linha a cada execução, sem cache. Um teste de paridade confere que a regra na aplicação e a regra na <code>spt</code> chegam ao mesmo desfecho.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="profundo" data-parte="A spt e o catálogo">
-  <div class="kicker">Compensação</div>
-  <h2>Compensar é uma nova alteração que neutraliza a anterior, não o desfazer de algo já confirmado no banco</h2>
-  <div class="corpo">
-    <p class="lead">O débito de 100 commitado não se desfaz. Sabendo que foi débito e que o valor é 100, o <code>Cancel</code> credita 100.</p>
-    <table>
-      <tr><th>Onde falhou</th><th>Estado do banco</th><th>Quem desfaz</th></tr>
-      <tr><td>dentro do <code>Execute</code>, com erro declarado</td><td>a <code>spt</code> já desfez</td><td>ninguém: não há o que compensar</td></tr>
-      <tr><td>depois do <code>Execute</code>, antes do <code>Confirm</code></td><td>executado</td><td>a base chama o <code>CancelAsync</code></td></tr>
-      <tr><td>exceção do executor nesse intervalo</td><td>executado</td><td>a base, com a causa <code>50002</code></td></tr>
-      <tr><td>no corpo do <code>ConfirmAsync</code>, depois de confirmar</td><td>confirmado</td><td>ninguém: só um estorno desfaz</td></tr>
-      <tr><td>no pós crítico, depois do <code>Confirm</code></td><td>confirmado</td><td>o motor, pelo estorno automático</td></tr>
-    </table>
-    <div class="callout">A base dispara; como compensar fica no bloco <code>Cancel</code> da <code>spt</code> ou no <code>CancelAsync</code> do executor. O erro da causa vai no payload do <code>Cancel</code>, e a <code>spt</code> o grava para o reenvio devolver o mesmo erro.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="essencial" data-parte="Registro e estado">
-  <div class="kicker">Registro</div>
-  <h2>O log de negócio é a fonte de verdade do desfecho, porque é gravado na mesma transação do negócio</h2>
-  <div class="corpo">
-    <table>
-      <tr><th>Tabela</th><th>O que guarda</th><th>Quem escreve</th></tr>
-      <tr><td><code>bks.business_log</code></td><td>o fato: id, cabeçalho, status <code>P</code> ou <code>C</code>, marca de estorno, entrada e saída por action</td><td><code>bks.spx_log_transaction</code>, de dentro da <code>spt</code></td></tr>
-      <tr><td><code>bks.idempotency</code></td><td>o estado corrente da chave e os dados brutos do desfecho</td><td><code>bks.spx_idempotency</code></td></tr>
-      <tr><td><code>bks.idempotency_attempt</code></td><td>a trilha: uma linha por chamada que mudou o estado da chave</td><td><code>bks.spx_idempotency</code></td></tr>
-    </table>
-    <div class="cols">
-      <div class="card">
-        <p><strong>Duas etapas por action.</strong> A etapa 1 roda antes do negócio: no <code>Execute</code>, gera o id e insere a linha <code>P</code>. A etapa 2 roda depois: grava a saída e, no <code>Confirm</code> e no <code>Cancel</code>, conclui a chave.</p>
-      </div>
-      <div class="card">
-        <p><strong>Sem journal à parte.</strong> Ele duplicaria o que o log e a chave já guardam. Cancelada e estornada não são status: a linha guarda o que tinha e ganha a marca <code>reversed_at</code>.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="slide" data-depth="essencial" data-parte="Registro e estado">
-  <div class="kicker">Os estados da chave</div>
-  <h2>A chave tem quatro estados, e o reenvio é resolvido só por ela, sem ler o log</h2>
-  <div class="corpo">
-    <table>
-      <tr><th>Estado da chave</th><th>Significado</th><th>O que o motor faz</th></tr>
-      <tr><td>ausente</td><td>primeira chamada</td><td>pede o estado 1 e segue para o executor</td></tr>
-      <tr><td><code>1</code></td><td>em andamento</td><td>recusa com <code>40010</code></td></tr>
-      <tr><td><code>2</code></td><td>concluída</td><td>devolve o sucesso da primeira chamada</td></tr>
-      <tr><td><code>3</code></td><td>falha</td><td>devolve o erro gravado, com a origem gravada</td></tr>
-      <tr><td><code>4</code></td><td>aguardando decisão</td><td>devolve a saída do <code>Execute</code> e o NSU (número sequencial único) da transação</td></tr>
-    </table>
-    <div class="callout">A chave e o log respondem perguntas diferentes. O log diz em que ponto a transação está. A chave diz o que a chamada com aquela chave devolveu. O reenvio não chama executor nem <code>spt</code> e não grava nada.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="profundo" data-parte="Registro e estado">
-  <div class="kicker">Idempotência e reenvio</div>
-  <h2>A chave nasce antes do <code>Execute</code>, e por isso duas chamadas com a mesma chave chegam à <code>spt</code> uma vez só</h2>
-  <div class="corpo">
-    <div class="cols">
-      <div class="card">
-        <h3>No banco</h3>
-        <ul>
-          <li>Duas sessões que acham a chave ausente tentam inserir; a segunda recebe <code>p_rows = 0</code> e recusa com <code>40008</code>, sem violação de chave primária.</li>
-          <li>Chave já usada por outro código também é <code>40008</code>.</li>
-          <li>Quem conclui a chave é a etapa 2 do log, atômica com o negócio. Falha antes de o <code>Execute</code> responder: o motor a conclui em 3.</li>
-          <li>Tempo esgotado ou exceção do runner no <code>Execute</code>: a chave fica em 1, porque o motor não sabe se a <code>spt</code> confirmou.</li>
-        </ul>
-      </div>
-      <div class="card">
-        <h3>O cache opcional</h3>
-        <ul>
-          <li><code>IBksIdempotencyCache</code> tem uma operação, <code>FindAsync</code>. O motor só lê; quem aquece é o consumidor.</li>
-          <li>Responde só desfecho final. Pode esquecer uma chave, nunca divergir do banco.</li>
-          <li>Não crítico que falha: segue pelo banco. Crítico que falha: <code>50301</code>, antes de tocar a chave.</li>
-        </ul>
-      </div>
-    </div>
-    <div class="callout">A chave é de quem a gera: ela deve ser imprevisível e própria de quem a usa. O reenvio da mesma chave por outro usuário do mesmo canal, já autorizado no código, recebe a primeira resposta.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="profundo" data-parte="Registro e estado">
-  <div class="kicker">Modos de execução</div>
-  <h2>Seis modos passam pelos mesmos núcleos; o que muda é onde o executor para</h2>
-  <div class="corpo">
-    <table>
-      <tr><th>Rota</th><th>Modo</th><th>O que acontece</th></tr>
-      <tr><td><code>ExecuteAsync</code></td><td><code>Complete</code></td><td><code>Validate</code>, regra, <code>Execute</code> e <code>Confirm</code></td></tr>
-      <tr><td><code>ExecutePendingAsync</code></td><td><code>Pending</code></td><td>para depois do <code>Execute</code> e grava a chave em 4</td></tr>
-      <tr><td><code>ConfirmPendingAsync</code></td><td><code>ConfirmPending</code></td><td>decisão posterior: o <code>Confirm</code> da pendente</td></tr>
-      <tr><td><code>CancelPendingAsync</code></td><td><code>CancelPending</code></td><td>decisão posterior: o <code>Cancel</code> da pendente</td></tr>
-      <tr><td><code>ReverseAsync</code></td><td><code>Reverse</code></td><td>transação nova de estorno sobre uma confirmada</td></tr>
-      <tr><td><code>EvaluateAsync</code></td><td><code>Evaluate</code></td><td>só <code>Validate</code> e regra, sem chave nem bit 16; devolve <code>true</code> ou os erros</td></tr>
-    </table>
-    <div class="callout">Pendente, decisão, recuperação, encerramento e estorno exigem <code>writes_log</code>; sem ele, recusam com <code>40011</code>. A decisão tem núcleo próprio, <code>DecisionExecution</code>; a recuperação também, <code>RecoveryExecution</code>; o resto passa pelo <code>CompleteExecution</code>.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="profundo" data-parte="Registro e estado">
-  <div class="kicker">A decisão da pendente</div>
-  <h2>Quem decide usa o cabeçalho da execução, e a decisão repetida devolve o desfecho sem chamar a <code>spt</code></h2>
-  <div class="corpo">
     <ul>
-      <li>A decisão confere <code>UserId</code>, <code>DeviceId</code>, <code>Channel</code>, a chave e, quando a execução gravou um, o <code>ApproverId</code>. A diferença recusa com <code>60700</code>, nomeando o campo sem mostrar os valores.</li>
-      <li>A regra veio de um defeito do motor de origem: com outra chave na decisão, a chave da execução nunca concluía.</li>
+      <li>A preparação roda as cinco etapas e grava <code>Prepared</code>, com o número de autorização.</li>
+      <li>As três fases usam o mesmo layout. O campo preenchido na preparação fica fixo; só o que veio nulo ganha valor.</li>
+      <li>O desfazimento passa por todas as etapas, e cada uma desfaz o que fez na preparação.</li>
+      <li>O pós-processamento roda depois do commit de cada fase.</li>
     </ul>
+    <div class="callout">Para achar preparadas esquecidas, a aplicação lista as abertas e aplica a sua regra de idade.</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="essencial" data-parte="Duas fases e estorno">
+  <div class="kicker">A decisão</div>
+  <h2>A decisão trava a linha até o commit, e decisões simultâneas dão um desfecho só</h2>
+  <div class="corpo">
     <table>
-      <tr><th>Pedido</th><th>Estado</th><th>Resposta</th></tr>
-      <tr><td><code>Confirm</code></td><td><code>Confirmed</code></td><td>a saída do <code>Confirm</code>, ou a do <code>Execute</code></td></tr>
-      <tr><td><code>Cancel</code></td><td><code>Cancelled</code></td><td>a saída do cancelamento; sem saída, sucesso nulo se o consumidor pediu, <code>60999</code> se veio da compensação</td></tr>
-      <tr><td><code>Confirm</code></td><td><code>Cancelled</code></td><td><code>60702</code></td></tr>
-      <tr><td><code>Cancel</code></td><td><code>Confirmed</code></td><td><code>60701</code>: desfazer a confirmada é estorno</td></tr>
-      <tr><td><code>Cancel</code></td><td><code>Reversed</code></td><td><code>60703</code>, com o estorno na mensagem</td></tr>
+      <tr><th>Ida</th><th>O que faz</th></tr>
+      <tr><td>1</td><td>lê a linha do log pelo localizador, no tenant da sessão</td></tr>
+      <tr><td>2</td><td><code>BEGIN</code> e <code>bks.spxTransactionDecide</code>: <code>SELECT ... FOR UPDATE</code> e o estado atual</td></tr>
+      <tr><td>3</td><td>a procedure, da versão que preparou</td></tr>
+      <tr><td>4</td><td><code>bks.spxTransactionConclude</code>: <code>Succeeded</code> ou <code>Undone</code>, quem decidiu, entrada e saída</td></tr>
+      <tr><td>5</td><td><code>COMMIT</code></td></tr>
     </table>
+    <div class="callout ok">A segunda decisão espera a trava e lê o estado que a primeira gravou. Com a mesma entrada, é reenvio; com outra, conflito. Garantido por teste com dezesseis decisões simultâneas.</div>
   </div>
 </section>
 
-<section class="slide" data-depth="profundo" data-parte="Registro e estado">
-  <div class="kicker">Máquina de estados</div>
-  <h2>Oito estados apurados pelo motor, e as actions permitidas derivam só do estado</h2>
+<section class="slide" data-depth="profundo" data-parte="Duas fases e estorno">
+  <div class="kicker">Recusar cedo</div>
+  <h2>A decisão recusa antes do banco tudo o que não depende da entrada</h2>
   <div class="corpo">
-    <div class="cols">
-<pre class="code pequeno">Pending -&gt; Executing -&gt; Executed -&gt; Confirmed -&gt; Reversed
-   |           |            |
-   +-----------+------------+--&gt; Cancelled
-               |
-               +--&gt; ExecutionUnknown
-                    sem linha no log, além do
-                    timeout_seconds do código
-
-compensação que falha -&gt; CompensationFailed</pre>
-      <table>
-        <tr><th><code>BksStatus</code></th><th>Log</th><th>Permite</th></tr>
-        <tr><td><code>Executing</code></td><td>sem linha</td><td>nada</td></tr>
-        <tr><td><code>ExecutionUnknown</code></td><td>sem linha</td><td><code>Close</code></td></tr>
-        <tr><td><code>Executed</code></td><td><code>P</code></td><td><code>Confirm</code>, <code>Cancel</code></td></tr>
-        <tr><td><code>Confirmed</code></td><td><code>C</code></td><td><code>Reverse</code></td></tr>
-        <tr><td><code>Cancelled</code></td><td><code>P</code> marcada</td><td>nada</td></tr>
-        <tr><td><code>Reversed</code></td><td><code>C</code> marcada</td><td>nada</td></tr>
-        <tr><td><code>CompensationFailed</code></td><td>trilha</td><td>nada</td></tr>
-      </table>
-    </div>
-    <div class="callout">Os estados operacionais não viram coluna: o motor os apura pela chave, pela trilha e pelo log. A transição é validada no próprio comando de atualização, com guarda de status: em dois <code>Confirm</code> simultâneos, só um acha o estado esperado.</div>
+    <ol style="margin:0;padding-left:28px">
+      <li>Acha a linha pelo localizador. Outro tenant, ou número e chave de transações diferentes: <code>TWOPHASE.NOTFOUND</code>.</li>
+      <li>Autoriza o código da linha.</li>
+      <li>Recusa a que não é preparada (<code>NOTPREPARED</code>) e a decisão contrária à já tomada (<code>ALREADYCONFIRMED</code>, <code>ALREADYUNDONE</code>).</li>
+      <li>Acha a versão que preparou. Versão publicada não muda, então a memória a guarda sem prazo.</li>
+      <li>Compara a entrada nova com a da preparação. Campo preenchido mudado ou tirado: <code>TWOPHASE.CONFLICT</code>, com o nome do campo. O número vale pelo valor.</li>
+      <li>Roda o pré-processamento, o layout e a validação.</li>
+      <li>Só então abre a transação e trava a linha.</li>
+    </ol>
+    <div class="callout">Qualquer recusa depois da trava desfaz a transação inteira: a preparada fica como estava, e a recusa não vai ao log.</div>
   </div>
 </section>
 
-<section class="slide" data-depth="profundo" data-parte="Registro e estado">
-  <div class="kicker">Recuperação</div>
-  <h2>A recuperação só lê, e diz quando não sabe: <code>ExecutionUnknown</code> no lugar de um palpite</h2>
-  <div class="corpo">
-    <div class="cols">
-      <div class="card">
-        <h3>Ler</h3>
-        <ul>
-          <li><code>RecoverAsync</code>, pelo NSU, e <code>RecoverByKeyAsync</code>, pela chave, devolvem <code>BksTransactionState</code>.</li>
-          <li>Com linha no log: status, marca e último passo da trilha.</li>
-          <li>Sem linha: estado e idade da chave contra o <code>timeout_seconds</code>. Tempo limite zero nunca vira desconhecido.</li>
-        </ul>
-      </div>
-      <div class="card">
-        <h3>Encerrar a chave presa</h3>
-        <ul>
-          <li><code>CloseUnknownAsync</code> só aceita <code>ExecutionUnknown</code>; outro estado é <code>60707</code>.</li>
-          <li>Confere usuário e dispositivo gravados na chave (<code>60700</code>).</li>
-          <li>Conclui a chave em 3 com a causa <code>60708</code>, sem chamar a <code>spt</code>.</li>
-          <li>A <code>spt</code> atrasada que chegar depois recusa com o mesmo <code>60708</code>.</li>
-        </ul>
-      </div>
-    </div>
-    <div class="callout alerta">O tempo esgotado no <code>Execute</code> não chama o <code>Cancel</code> às cegas. Cancelar o que talvez não tenha executado é pior do que assumir o estado desconhecido; quem decide é o consumidor.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="profundo" data-parte="Registro e estado">
+<section class="slide" data-depth="essencial" data-parte="Duas fases e estorno">
   <div class="kicker">Estorno</div>
-  <h2>Estorno é transação nova que marca a original; o estorno automático reaproveita o <code>Cancel</code> da própria transação</h2>
+  <h2>O estorno é linha própria do catálogo, e um índice parcial deixa um por original</h2>
   <div class="corpo">
-    <div class="cols">
-      <div class="card">
-        <h3><code>ReverseAsync</code></h3>
-        <ul>
-          <li>O código de estorno se liga ao original por <code>.Reverses(code)</code> no registro.</li>
-          <li>Só estorna a confirmada, que não é estorno e ainda não foi estornada: <code>60600</code> a <code>60603</code>, antes da chave.</li>
-          <li><code>bks.spx_reverse_transaction</code> grava <code>reversed_at</code> e <code>reversal_transaction_id</code> na original.</li>
-          <li>Código errado: <code>40012</code>; rota errada: <code>40013</code>.</li>
-        </ul>
-      </div>
-      <div class="card">
-        <h3>Estorno automático</h3>
-        <ul>
-          <li>Dispara quando o pós crítico falha depois do <code>Confirm</code>.</li>
-          <li>Chama o <code>CancelAsync</code> com estado esperado <code>Confirmed</code> e alvo <code>Reversed</code>, causa <code>50205</code>.</li>
-          <li>A linha fica marcada sem referência, e a chave passa de concluída a erro.</li>
-          <li>Se o desfazer falha, entra <code>50204</code> e o estado é <code>CompensationFailed</code>.</li>
-        </ul>
-      </div>
-    </div>
-    <div class="callout">O cancelamento também deixa <code>reversed_at</code>, mas sem <code>reversal_transaction_id</code>. É assim que o log distingue o estorno feito por outra transação do desfazer da própria.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="essencial" data-parte="Erros">
-  <div class="kicker">Erros em dois eixos</div>
-  <h2>Todo erro tem dois eixos: a natureza, para o cliente, e a origem, para o diagnóstico</h2>
-  <div class="corpo">
-    <div class="cols">
-      <table>
-        <tr><th><code>BksErrorType</code></th><th>Quando</th></tr>
-        <tr><td><code>Contract</code></td><td>a chamada não cumpre o contrato</td></tr>
-        <tr><td><code>Infrastructure</code></td><td>falha de funcionamento, toda exceção</td></tr>
-        <tr><td><code>Business</code></td><td>recusa de negócio declarada</td></tr>
-        <tr><td><code>Security</code></td><td>identidade ou autorização</td></tr>
-      </table>
-      <table>
-        <tr><th><code>BksErrorOrigin</code></th><th>Quem gerou</th></tr>
-        <tr><td><code>Engine</code></td><td>o próprio motor</td></tr>
-        <tr><td><code>SqlRuntime</code></td><td>o banco, fora do envelope</td></tr>
-        <tr><td><code>SqlTransaction</code>, <code>SqlBusiness</code></td><td>a <code>spt</code>, no envelope</td></tr>
-        <tr><td><code>Network</code></td><td>a conexão</td></tr>
-        <tr><td><code>Application</code></td><td>o código do consumidor</td></tr>
-      </table>
-    </div>
-    <div class="callout">O motor classifica só o que ele produz. O tipo que a <code>spt</code> declara manda, e o motor repassa sem reclassificar. Erro de negócio só existe quando veio declarado: o motor nunca infere negócio de uma exceção.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="essencial" data-parte="Erros">
-  <div class="kicker">Resultado, coleção e par reportável</div>
-  <h2>Falha de negócio é resultado, não exceção: a resposta traz o erro técnico e um reportável para o usuário</h2>
-  <div class="corpo">
-    <div class="cols">
-<pre class="code pequeno"><span class="k">public sealed record</span> <span class="t">BksResult</span>&lt;T&gt;
-{
-    <span class="k">public bool</span> IsSuccess =&gt; Errors.Count == 0;
-    <span class="k">public</span> T? Value { <span class="k">get</span>; }
-    <span class="k">public</span> IReadOnlyList&lt;BksError&gt; Errors { <span class="k">get</span>; }
-    <span class="k">public</span> BksError? Error =&gt; IsSuccess ? <span class="k">null</span> : Errors[0];
-    <span class="k">public long</span>? TransactionSeqLogId { <span class="k">get</span>; <span class="k">init</span>; }
-
-    <span class="k">public static</span> BksResult&lt;T&gt; Success(T value);
-    <span class="k">public static</span> BksResult&lt;T&gt; Failure(BksError error);
-    <span class="c">// e Failure(IReadOnlyList&lt;BksError&gt; errors)</span>
-}</pre>
-      <ul>
-        <li><strong>Coleção</strong>, porque quem produz mais de um erro é o pipeline: um <code>40005</code> por violação do schema.</li>
-        <li><strong>Par:</strong> o erro técnico vai ao span; o <code>Business</code> reportável, "Transação não concluída", <code>60999</code>, vai ao cliente. Código e mensagem mudam pelas options.</li>
-        <li>A falha que já traz um <code>Business</code> não ganha o padrão.</li>
-        <li>Exceção fica para erro de programação, como a <code>BksCompositionException</code>. Nada de HTTP no motor: quem expõe decide o status pelo tipo.</li>
-      </ul>
-    </div>
-  </div>
-</section>
-
-<section class="slide" data-depth="profundo" data-parte="Erros">
-  <div class="kicker">Faixas de código</div>
-  <h2>A faixa do código diz quem o gerou, e cada código diz onde procurar a causa</h2>
-  <div class="corpo">
-    <table>
-      <tr><th>Faixa</th><th>Natureza</th><th>Quem gera</th><th>Exemplos</th></tr>
-      <tr><td>40000–49999</td><td><code>Contract</code></td><td>o motor, antes de tocar o banco</td><td><code>40007</code> chave ausente; <code>40010</code> em andamento</td></tr>
-      <tr><td>50000–59999</td><td><code>Infrastructure</code></td><td>o motor e as rotinas do schema</td><td><code>50104</code> tempo da <code>spt</code>; <code>50204</code> compensação falhou; <code>52001</code> segredo ausente</td></tr>
-      <tr><td>60000–69999</td><td><code>Business</code></td><td>a <code>spt</code>; o motor na decisão, na recuperação e no estorno</td><td><code>60700</code> cabeçalho diferente; <code>60708</code> execução encerrada</td></tr>
-      <tr><td>70000–79999</td><td><code>Security</code></td><td>o motor</td><td><code>70001</code> identidade; <code>70002</code> autorização</td></tr>
-    </table>
-    <div class="callout">São 51 constantes em <code>BksErrorCodes</code>, pelo significado: <code>IdempotencyKeyAlreadyRegistered</code> é o <code>40008</code>. O consumidor trata pelo nome, e um teste recusa código escrito como número no motor. Mudar o valor de uma constante sobe a major; acrescentar uma sobe a minor.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="essencial" data-parte="Sessão, portas e segurança">
-  <div class="kicker">A sessão</div>
-  <h2>Uma sessão por unidade de trabalho: abre em cascata, sem I/O, e usa uma conexão só</h2>
-  <div class="corpo">
-    <div class="cols">
-      <table>
-        <tr><th>Abertura, nesta ordem</th><th>Recusa</th></tr>
-        <tr><td><code>DeviceId</code> preenchido</td><td><code>40001</code></td></tr>
-        <tr><td>identidade pela porta, no tenant das options</td><td><code>70001</code></td></tr>
-        <tr><td>string de conexão pela porta de segredo</td><td><code>52001</code></td></tr>
-        <tr><td>política de conexão do banco</td><td><code>52002</code></td></tr>
-        <tr><td>data de referência, se há provedor</td><td><code>52003</code></td></tr>
-        <tr><td>o motor gera o <code>CorrelationId</code></td><td>—</td></tr>
-      </table>
-      <ul>
-        <li><code>IBksSessionFactory.OpenAsync(header, ct)</code> devolve <code>BksResult&lt;IBksSession&gt;</code>; a sessão sai com <code>await using</code>.</li>
-        <li>A conexão abre no primeiro pedido e volta ao pool no descarte. Sessão sem <code>spt</code> não abre conexão.</li>
-        <li>Duas chamadas ao mesmo tempo na mesma sessão: a segunda recusa com <code>40009</code>.</li>
-      </ul>
-    </div>
-    <div class="callout">O contexto da transação, <code>BksTransactionContext</code>, é um <code>record</code> imutável montado uma vez e passado por parâmetro. O que a <code>spt</code> devolve volta no resultado, nunca no contexto.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="essencial" data-parte="Sessão, portas e segurança">
-  <div class="kicker">As portas</div>
-  <h2>O consumidor troca cinco portas públicas, e cada uma tem um padrão que funciona sem configuração</h2>
-  <div class="corpo">
-    <table>
-      <tr><th>Porta</th><th>Decide</th><th>Padrão</th><th>Troca</th></tr>
-      <tr><td><code>IBksIdentityResolver</code></td><td>quem chama</td><td>host confiável: aceita o <code>UserId</code> do host</td><td><code>AddBksIdentityResolver&lt;T&gt;()</code></td></tr>
-      <tr><td><code>IBksAuthorizer</code></td><td>se pode executar o código</td><td>host confiável: autoriza tudo</td><td><code>AddBksAuthorizer&lt;T&gt;()</code></td></tr>
-      <tr><td><code>IBksSecretProvider</code></td><td>a string de conexão</td><td>em memória, com os <code>Secrets</code> das options</td><td><code>AddBksSecretProvider&lt;T&gt;()</code></td></tr>
-      <tr><td><code>IBksReferenceDateProvider</code></td><td>a data de referência</td><td>nenhum: a data fica nula</td><td><code>AddBksReferenceDateProvider&lt;T&gt;()</code></td></tr>
-      <tr><td><code>IBksIdempotencyCache</code></td><td>atalho de leitura da chave</td><td>nenhum</td><td><code>AddBksIdempotencyCache&lt;TCache&gt;(critical)</code></td></tr>
-    </table>
-    <div class="callout">Toda porta é assíncrona e não expõe tipo de transporte; uma guarda confere. Por dentro, quatro portas internas separam o pipeline do banco e são o que a suíte dubla: <code>ICatalogReader</code>, <code>ISptRunner</code>, <code>IIdempotencyStore</code> e <code>ITransactionLogReader</code>.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="essencial" data-parte="Sessão, portas e segurança">
-  <div class="kicker">Segurança</div>
-  <h2>Identidade na sessão, autorização por transação e um papel de banco que não escreve direto</h2>
-  <div class="corpo">
-    <div class="cols c3">
-      <div class="card">
-        <h3>Identidade</h3>
-        <p>Usuário ausente, credencial recusada e tenant divergente dão o mesmo <code>70001</code>, com a mesma mensagem: a resposta não diz qual verificação falhou.</p>
-      </div>
-      <div class="card">
-        <h3>Autorização</h3>
-        <p>Antes do catálogo, sem tocar no banco. Recebe identidade, código e máscara. A recusa é <code>70002</code>; o motivo vai só ao span, com usuário e dispositivo trocados por <code>***</code>.</p>
-      </div>
-      <div class="card">
-        <h3>Banco</h3>
-        <p>SSL (Secure Sockets Layer) exigido, salvo host local. A string de conexão vem só da porta de segredo, e <code>BksSecret</code> devolve <code>***</code> no <code>ToString()</code>.</p>
-      </div>
-    </div>
-    <div class="callout alerta">Payload, saída, senha e mensagem de erro não vão a span nem a métrica. A chave de idempotência entra crua no span da chave: quem lê os traces pode reenviá-la, e por isso o acesso ao backend de traces é controle de segurança.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="profundo" data-parte="Sessão, portas e segurança">
-  <div class="kicker">O papel de runtime</div>
-  <h2>O banco separa o dono do papel que roda: a aplicação só lê as tabelas do motor e executa as rotinas dele</h2>
-  <div class="corpo">
-<!-- bks-escrita: ignorar -->
-<pre class="code"><span class="c">-- o dono roda depois da instalação</span>
-<span class="k">CALL</span> bks.spx_grant_runtime(<span class="s">'app_runtime'</span>);</pre>
-<!-- /bks-escrita -->
+<pre class="code pequeno"><span class="k">CREATE UNIQUE INDEX</span> uxTransactionLogReversal
+    <span class="k">ON</span> bks.transactionLog (reversesAuthorizationCode) <span class="k">WHERE</span> status <span class="k">IN</span> (<span class="s">'Running'</span>, <span class="s">'Succeeded'</span>);</pre>
     <ul>
-      <li>As rotinas do motor passam a rodar como o dono (<code>SECURITY DEFINER</code>), com caminho de busca fixo em <code>pg_catalog, bks, pg_temp</code>.</li>
-      <li>Sai toda permissão do papel de runtime e do pseudo-papel de todos, e entram só o uso do schema, a leitura das tabelas e a execução das rotinas.</li>
-      <li>O esquema temporário vai no fim do caminho: antes, uma tabela temporária do papel de runtime tomaria o lugar de uma tabela do motor.</li>
+      <li>A linha de estorno é de fase única e declara o código que estorna em <code>reverses</code>.</li>
+      <li>O registro confere a original antes de inserir: existe no tenant, é do código declarado e está <code>Succeeded</code>.</li>
+      <li>O índice só cobre estorno em andamento ou concluído. O segundo espera o primeiro e recebe <code>REVERSAL.ALREADYREVERSED</code>; o estorno recusado por negócio não conta.</li>
+      <li>A procedure recebe <code>reversesAuthorizationCode</code> no cabeçalho e lê a original no log.</li>
     </ul>
-    <div class="callout">Sem essa separação, quem escreve direto na chave forja o reenvio, e quem apaga <code>reversed_at</code> libera um estorno em dobro. Com ela, a escrita direta recusa com <code>42501</code>. Reaplicar os scripts desfaz parte da concessão; a procedure roda de novo.</div>
+    <div class="callout">Desfazer uma preparada confirmada não é desfazimento: é estorno. A decisão recusa com <code>TWOPHASE.ALREADYCONFIRMED</code>.</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="profundo" data-parte="Contexto">
+  <div class="kicker">Contexto da transação</div>
+  <h2>O contexto é montado a cada chamada, com um conjunto fixo do motor e um espaço do cliente</h2>
+  <div class="corpo">
+    <div class="cols">
+      <div class="card">
+        <h3>Conjunto fixo</h3>
+        <ul>
+          <li>da sessão: tenant, usuário, aprovador, canal, dispositivo, data de referência, correlação</li>
+          <li>do registro: <code>sourceSystem</code></li>
+          <li>da chamada: código, versão, fase, chave, número, original do estorno</li>
+          <li>do momento: trace, span e <code>startedAt</code>, pelo <code>TimeProvider</code></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Espaço do cliente</h3>
+        <ul>
+          <li><code>Custom</code>, um <code>BksPayload</code> do pedido de sessão</li>
+          <li>vai à procedure em <code>pHeader</code> e às etapas, sem interpretação</li>
+          <li>não vai ao log</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout">Sem correlação no pedido, o motor gera uma (GUID versão 7) na abertura da sessão.</div>
   </div>
 </section>
 
 <section class="slide" data-depth="essencial" data-parte="Telemetria">
   <div class="kicker">Telemetria</div>
-  <h2>A telemetria nasce no motor: quem escreve a transação não monta span nem mede à mão</h2>
+  <h2>Um span por operação e duas métricas, sem nenhum valor de campo</h2>
   <div class="corpo">
     <div class="cols">
-      <ul>
-        <li>Fonte e medidor de nome <code>Bks.Engine</code>; sem ouvinte, nenhum span é criado.</li>
-        <li>Um span por operação pública, <code>bks.transaction.{operação}</code>, e um por etapa, de <code>step.10</code> a <code>step.50</code>.</li>
-        <li>Cada chamada de <code>spt</code> é um span de cliente, na convenção de banco do OpenTelemetry.</li>
-        <li>Um evento <code>bks.error</code> por erro, com natureza, código e fonte, sem a mensagem.</li>
-      </ul>
-<pre class="code pequeno">builder.Services
-    .AddBksEngine(options)
-    .AddBksEngineTelemetry(telemetry =&gt;
-    {
-        telemetry.ServiceName = <span class="s">"minha-api"</span>;
-        telemetry.Tracing = tracing =&gt;
-            tracing.AddSource(<span class="s">"Minha.Api"</span>);
-    });</pre>
+      <table>
+        <tr><th>No span <code>bks.transaction.{operação}</code></th><th>Quando</th></tr>
+        <tr><td><code>bks.transaction.code</code>, <code>bks.channel</code></td><td>sempre</td></tr>
+        <tr><td><code>bks.authorization.code</code>, <code>bks.idempotency.replay</code>, <code>bks.transaction.status</code></td><td>no sucesso</td></tr>
+        <tr><td>evento <code>bks.error</code>, com código e campo</td><td>na falha</td></tr>
+        <tr><td><code>bks.outcome</code></td><td><code>Success</code> ou <code>Failure</code></td></tr>
+      </table>
+      <table>
+        <tr><th>Métrica</th><th>Dimensões</th></tr>
+        <tr><td><code>bks.transaction.duration</code> (s)</td><td><code>bks.operation</code>, <code>bks.outcome</code></td></tr>
+        <tr><td><code>bks.postprocessing.failures</code></td><td>com o evento <code>bks.postprocessing.failed</code> e o tipo da exceção</td></tr>
+      </table>
     </div>
-    <div class="callout"><code>AddBksEngineTelemetry</code> é o único ponto que toca o SDK e o exportador, dentro de <code>Hosting/</code>. O núcleo usa só a API: <code>ActivitySource</code> e <code>Meter</code>. Sem ela, o host liga a fonte e o medidor no provider dele.</div>
+    <div class="callout">As operações são <code>execute</code>, <code>query</code>, <code>confirm</code>, <code>undo</code> e <code>reverse</code>. A fonte é <code>BksDiagnostics.SourceName</code>, <code>"Bks.Engine"</code>; a aplicação liga o exportador.</div>
   </div>
 </section>
 
 <section class="slide" data-depth="profundo" data-parte="Telemetria">
-  <div class="kicker">Spans e métricas</div>
-  <h2>Seis métricas com atributos de conjunto fechado; identificadores ficam no span, nunca na métrica</h2>
-  <div class="corpo">
-    <table>
-      <tr><th>Métrica</th><th>Tipo</th><th>Mede</th></tr>
-      <tr><td><code>bks.transaction.duration</code></td><td>histograma, segundos</td><td>cada operação pública, com <code>bks.operation</code></td></tr>
-      <tr><td><code>bks.session.open.duration</code></td><td>histograma, segundos</td><td>a abertura da sessão</td></tr>
-      <tr><td><code>db.client.operation.duration</code></td><td>histograma, segundos</td><td>cada chamada de <code>spt</code></td></tr>
-      <tr><td><code>bks.idempotency.outcomes</code></td><td>contador</td><td><code>registered</code>, <code>replayed</code>, <code>in_progress</code>, <code>key_conflict</code></td></tr>
-      <tr><td><code>bks.idempotency.cache.failures</code></td><td>contador</td><td>a falha do cache</td></tr>
-      <tr><td><code>bks.postprocessing.reversals</code></td><td>contador</td><td>o estorno automático</td></tr>
-    </table>
-    <ul>
-      <li><code>error.type</code> é a natureza, nunca o código. Código sem registro entra na métrica como <code>unregistered</code>, para a cardinalidade não crescer sem limite.</li>
-      <li>Toda constante de <code>BksDiagnostics</code> está na lista do <code>ARCHITECTURE.md</code>, e todo nome da lista é constante: uma guarda confere os dois sentidos.</li>
-    </ul>
-  </div>
-</section>
-
-<section class="slide" data-depth="essencial" data-parte="Uma execução inteira">
-  <div class="kicker">Sequência</div>
-  <h2>Uma execução completa de um código que grava, mensagem a mensagem</h2>
-  <div class="corpo">
-    <iframe class="diagrama" src="../arquitetura/execucao.html?embed=1" title="Diagrama de sequência de uma execução"></iframe>
-  </div>
-</section>
-
-<section class="slide" data-depth="essencial" data-parte="Uma execução inteira">
-  <div class="kicker">As quatro fases</div>
-  <h2>Uma execução tem quatro fases, e cada falha tem um destino conhecido</h2>
-  <div class="corpo">
-    <div class="fluxo">
-      <div class="passo papel-acesso">Admissão<small>autorização, catálogo, entrada</small></div><div class="seta">→</div>
-      <div class="passo papel-backend">Chave<small>abre em 1</small></div><div class="seta">→</div>
-      <div class="passo papel-storage">Execução<small>Validate, regra, Execute, Confirm</small></div><div class="seta">→</div>
-      <div class="passo papel-componente">Resposta<small>pós e <code>BksResult</code></small></div>
-    </div>
-    <table>
-      <tr><th>Falha</th><th>Destino</th></tr>
-      <tr><td>na admissão</td><td>nada gravado</td></tr>
-      <tr><td>no <code>Execute</code>, com erro declarado</td><td>a <code>spt</code> desfaz; o motor conclui a chave em 3</td></tr>
-      <tr><td>depois do <code>Execute</code> confirmado no banco</td><td><code>Cancel</code> da <code>spt</code>; a etapa 2 do log conclui a chave em 3</td></tr>
-      <tr><td>tempo esgotado da <code>spt</code></td><td><code>50104</code>; a chave fica em 1 para a apuração</td></tr>
-      <tr><td>pós crítico, depois do <code>Confirm</code></td><td>estorno automático, <code>50205</code></td></tr>
-    </table>
-    <div class="callout ok">No sucesso, o <code>Execute</code> grava o log em <code>P</code>, e o <code>Confirm</code> o passa a <code>C</code> e conclui a chave em 2, na mesma transação.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="profundo" data-parte="Uma execução inteira">
-  <div class="kicker">O caminho salto a salto</div>
-  <h2>Da sessão ao runner são seis métodos do motor, e um teste mede esse caminho</h2>
-  <div class="corpo">
-    <table>
-      <tr><th>Salto</th><th>Método</th><th>O que acrescenta</th></tr>
-      <tr><td>1</td><td><code>BksSession.ExecuteAsync</code></td><td>resolve portas e executor do escopo</td></tr>
-      <tr><td>2</td><td><code>CompleteExecution.ExecuteAsync</code></td><td>span, registro, marca de uso, preparação</td></tr>
-      <tr><td>3</td><td><code>CompleteExecution.RunExecutorAsync</code></td><td><code>step.40</code>, gateway, chave em 3, NSU no resultado</td></tr>
-      <tr><td>4</td><td><code>TransactionRegistration.RunAsync</code></td><td>os tipos que o núcleo não conhece</td></tr>
-      <tr><td>5</td><td><code>BksTransactionalExecutor.RunAsync</code></td><td>a ordem das actions e a compensação</td></tr>
-      <tr><td>6</td><td><code>BksTransactionalExecutor.ExecuteAsync</code></td><td>o <code>Execute</code> do consumidor</td></tr>
-      <tr><td>7</td><td><code>ActionGateway.Bind</code></td><td>uso único, máscara, span da <code>spt</code>, resposta conferida</td></tr>
-      <tr><td>8</td><td><code>PostgreSqlSptRunner.RunAsync</code></td><td>a conexão da sessão e o driver</td></tr>
-    </table>
-    <div class="callout"><code>ExecutionPathTests</code> troca o runner por um dublê, captura a pilha e exige no máximo seis métodos entre a sessão e o runner; sete nas rotas mais novas. As etapas anteriores rodam em sequência, não aninhadas, e por isso não entram na pilha.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="essencial" data-parte="Limites e construção">
-  <div class="kicker">Limites</div>
-  <h2>O que o motor deliberadamente não garante está escrito como decisão, não como defeito a corrigir</h2>
+  <div class="kicker">Status do span</div>
+  <h2>Só a falha técnica marca o span como erro; recusa é desfecho, não defeito</h2>
   <div class="corpo">
     <ul>
-      <li><strong>Commit é irreversível.</strong> O motor garante que dá para compensar; a lógica de compensação é da <code>spt</code> de cada negócio.</li>
-      <li><strong>A compensação pode falhar.</strong> O estado vira <code>CompensationFailed</code> e pede intervenção humana; não há saída automática.</li>
-      <li><strong>A compensação não restaura o estado anterior</strong> se outra transação leu e alterou o dado no intervalo.</li>
-      <li><strong>Action não implementada é sucesso vazio</strong>, não erro: o bitmask só roda o bloco que existe.</li>
-      <li><strong>O pós não crítico pode não terminar.</strong> Se o processo para, ele se perde; fila ou serviço que o garanta é do host.</li>
-      <li><strong>O motor não apaga nada.</strong> A retenção da chave e da trilha é de um serviço do consumidor, e as duas saem juntas.</li>
+      <li>Erro do tipo <code>Infrastructure</code>: o span recebe o status <code>Error</code>.</li>
+      <li>Recusa de entrada, de acesso, de conflito ou de negócio: o status fica sem marca, e o evento <code>bks.error</code> diz o código.</li>
+      <li>A mensagem da exceção do pós-processamento não entra: só o tipo dela, porque a mensagem pode ter dado do usuário.</li>
+      <li>A falha ao desfazer a transação vira o evento <code>bks.rollback.failed</code>.</li>
+      <li><code>ListPreparedAsync</code> e <code>FindTransactionAsync</code> não abrem span.</li>
     </ul>
+    <div class="callout">Sem ouvinte, o motor não cria span, e <code>traceId</code> e <code>spanId</code> vão nulos no cabeçalho.</div>
   </div>
 </section>
 
-<section class="slide" data-depth="essencial" data-parte="Limites e construção">
-  <div class="kicker">Critérios de construção</div>
-  <h2>A régua: um desenvolvedor pleno deduz onde cada coisa está e o que acontece em cada etapa</h2>
-  <div class="corpo">
-    <table>
-      <tr><th>Critério</th><th>Por quê</th></tr>
-      <tr><td>no máximo sete métodos entre a sessão e o driver, nenhum só repassando</td><td>o caminho se lê de uma vez</td></tr>
-      <tr><td>método com no máximo 30 linhas</td><td>cada passo cabe numa tela</td></tr>
-      <tr><td>nenhum <code>bool</code> de modo nas assinaturas: valor nomeado</td><td>a chamada diz o que faz</td></tr>
-      <tr><td>o runner devolve o estado da <code>spt</code>; o contexto é só leitura</td><td>o envelope e o executor leem o mesmo estado</td></tr>
-      <tr><td>nenhum ramo de produção só para teste</td><td>o que roda é o que foi testado</td></tr>
-      <tr><td>todo adaptador e toda rotina testados num PostgreSQL real</td><td>o SQL não é dublado</td></tr>
-      <tr><td>superfície pública numa lista aprovada, com documentação</td><td>mudança de contrato aparece na revisão</td></tr>
-    </table>
-    <div class="callout">Build com aviso é build quebrado. Todo <code>await</code> do motor leva <code>ConfigureAwait(false)</code>, porque a biblioteca não sabe em que contexto o consumidor roda.</div>
-  </div>
-</section>
-
-<section class="slide" data-depth="essencial" data-parte="Limites e construção">
-  <div class="kicker">Guardas de arquitetura</div>
-  <h2>Treze guardas executáveis conferem a estrutura, porque regra sem teste não sobrevive à pressa</h2>
+<section class="slide" data-depth="essencial" data-parte="Os custos">
+  <div class="kicker">Primeiro custo</div>
+  <h2>A regra pode morar no banco, e por isso se testa contra banco real</h2>
   <div class="corpo">
     <div class="cols">
-      <table>
-        <tr><th>Guarda</th><th>Recusa</th></tr>
-        <tr><td>pureza de domínio</td><td><code>using</code> fora do papel da pasta</td></tr>
-        <tr><td>fronteira de transporte</td><td>driver fora do adaptador; HTTP em qualquer pasta</td></tr>
-        <tr><td>pureza de porta</td><td>porta síncrona ou com transporte</td></tr>
-        <tr><td>superfície pública</td><td>tipo fora das seis áreas ou sem prefixo</td></tr>
-        <tr><td>baseline de pacotes</td><td>pacote ou versão fora da lista</td></tr>
-        <tr><td>orçamento de comentário</td><td>bloco longo, ponteiro, código de spec</td></tr>
-        <tr><td>vocabulário</td><td>tipo fora do dicionário</td></tr>
-      </table>
-      <table>
-        <tr><th>Guarda</th><th>Recusa</th></tr>
-        <tr><td>superfície aprovada</td><td>membro fora da lista ou sem documentação</td></tr>
-        <tr><td>tipo interno no lugar</td><td>tipo interno fora de <code>Internal/</code></td></tr>
-        <tr><td>espelho da suíte</td><td>pasta de teste sem par</td></tr>
-        <tr><td>código de erro</td><td>código escrito como número</td></tr>
-        <tr><td><code>ConfigureAwait</code></td><td><code>await</code> sem ele</td></tr>
-        <tr><td>nomes de telemetria</td><td>nome fora da lista documentada</td></tr>
-      </table>
+      <div class="card">
+        <h3>O custo</h3>
+        <ul>
+          <li>a procedure é código de produção em PL/pgSQL</li>
+          <li>não há dublê de banco que reproduza trava, savepoint, gatilho adiado e índice único</li>
+          <li>o teste precisa de Docker</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Como o motor paga</h3>
+        <ul>
+          <li><code>dotnet test</code> sobe um PostgreSQL 18 pelo Testcontainers</li>
+          <li>99 testes: 78 contra o PostgreSQL em contêiner, 21 de arquitetura</li>
+          <li>concorrência testada de verdade: 40 chamadas com a mesma chave, 16 decisões simultâneas</li>
+        </ul>
+      </div>
     </div>
-    <div class="callout">Cada guarda tem três testes: o código real passa, a violação plantada é recusada, o legítimo parecido passa. Sem o segundo, a guarda quebrada fica verde para sempre; sem o terceiro, vira ruído e é desligada.</div>
+    <div class="callout">A variável <code>BKSENGINETESTDB</code> troca o contêiner por um banco existente, com um usuário que possa criar bancos.</div>
   </div>
 </section>
 
-<section class="slide" data-depth="profundo" data-parte="Entrega e qualidade">
-  <div class="kicker">Publicação</div>
-  <h2>Pacote e scripts saem na mesma versão, e script publicado nunca muda</h2>
+<section class="slide" data-depth="essencial" data-parte="Os custos">
+  <div class="kicker">Segundo custo</div>
+  <h2>Entre as etapas, a entrada é JSON conferido pelo layout, e o tipo vem na fronteira</h2>
   <div class="corpo">
     <div class="cols">
-      <ul>
-        <li>A versão mora só na <code>Version</code> do <code>Bks.Engine.csproj</code>. Testes conferem que o assembly, a linha em <code>bks.schema_version</code> e o <code>verify.sql</code> têm a mesma.</li>
-        <li>O 1.0.0 saiu em 2026-12-15 numa release do GitHub: pacote, símbolos e os scripts compactados; o pacote também no GitHub Packages.</li>
-        <li>A próxima versão precisa de uma pipeline no GitHub Actions; a do GitLab ficou sem uso.</li>
+      <div class="card">
+        <h3>O custo</h3>
+        <ul>
+          <li>a etapa recebe <code>BksPayload</code>, não um record</li>
+          <li>o compilador não vê o nome do campo: <code>Payload.To&lt;JsonObject&gt;()?["reason"]</code></li>
+          <li>o layout garante tipo e presença, mas mora no banco</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>O que compensa</h3>
+        <ul>
+          <li>transação nova sem recompilar a aplicação</li>
+          <li>o mesmo JSON serve à procedure, ao log e à etapa</li>
+          <li><code>[BksCode]</code> sobre <code>BksTransaction&lt;T&gt;</code> dá tipo a quem chama</li>
+          <li><code>Payload.To&lt;T&gt;()</code> dá tipo dentro da etapa</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-depth="profundo" data-parte="Qualidade">
+  <div class="kicker">Os testes</div>
+  <h2>Os nomes dos testes dizem a garantia que cada um prende</h2>
+  <div class="corpo">
+    <div class="cols">
+      <ul style="font-size:17px">
+        <li><code>DepositoGravaEfeitoELogNumCommitSo</code></li>
+        <li><code>QuarentaChamadasJuntasComAMesmaChaveDaoUmEfeito</code></li>
+        <li><code>RecusaDeNegocioDesfazAProcedureMasFicaNoLogENoReenvio</code></li>
+        <li><code>FalhaTecnicaDesfazTudoELiberaAChave</code></li>
+        <li><code>JsonErradoVoltaComUmErroPorCampoSemLogESemPrenderAChave</code></li>
+        <li><code>CampoSensivelNaoVaiParaOLog</code></li>
+        <li><code>ConsultaNaoGravaLogENaoConsegueEscrever</code></li>
+        <li><code>ProcedureAntigaQueFazCommitEBarradaPeloBanco</code></li>
       </ul>
-      <ul>
-        <li>Instalação: <code>tables/</code>, <code>functions/</code>, <code>procedures/</code> e <code>version/</code>. Rodar de novo não falha. Depois, o <code>verify.sql</code>.</li>
-        <li><code>migrations/</code> está vazia no 1.0.0. Correção vira script novo, que só acrescenta e grava a versão.</li>
-        <li>O motor não migra a base nem confere a versão ao subir: a composição continua sem I/O.</li>
+      <ul style="font-size:17px">
+        <li><code>DezesseisDecisoesJuntasDaoUmDesfechoSo</code></li>
+        <li><code>DecisaoQueMudaOuTiraCampoPreenchidoNaPreparacaoERecusada</code></li>
+        <li><code>RecusaNaConfirmacaoMantemAPreparada</code></li>
+        <li><code>SegundoEstornoComOutraChaveERecusado</code></li>
+        <li><code>PosQueFalhaNaoDesfazEAvisa</code></li>
+        <li><code>DoisTenantsComAMesmaChaveNaoSeMisturam</code></li>
+        <li><code>VersaoUmEntraAtivaEADoisEsperaAAtivacao</code></li>
+        <li><code>RegistroIncompletoFalhaNaSubida</code></li>
       </ul>
     </div>
-    <div class="callout">Depois do 1.0.0, quebra de contrato público sobe a major, sem exceção. A lista aprovada da superfície muda no mesmo commit que muda a superfície.</div>
+    <div class="callout">Sete arquivos de comportamento: fase única, etapas, duas fases, estorno, contexto, contrato, sessão e catálogo.</div>
   </div>
 </section>
 
-<section class="slide" data-depth="profundo" data-parte="Entrega e qualidade">
-  <div class="kicker">Qualidade medida</div>
-  <h2>No 1.0.0 as três notas ficaram na faixa Bom, abaixo da meta de 85, e o resto foi para a 1.0.x</h2>
+<section class="slide" data-depth="profundo" data-parte="Qualidade">
+  <div class="kicker">Guardas</div>
+  <h2>As regras de forma também têm teste, e o teste prova que pega o defeito plantado</h2>
   <div class="corpo">
     <table>
-      <tr><th>Aplicação</th><th>2026-12-01</th><th>2026-12-14</th><th>Para a 1.0.x</th></tr>
-      <tr><td>motor</td><td>58,5</td><td><strong>82,0</strong></td><td>estado da transação em cinco marcas soltas no <code>ActionGateway</code>; <code>CompleteExecution</code> virou centro dos outros núcleos; esqueleto de operação copiado em três núcleos</td></tr>
-      <tr><td>API de exemplo</td><td>65,0</td><td><strong>74,5</strong></td><td>cache em memória sem expiração; testes que provam cópias dos tipos; README sem a <code>spt</code> de cada código</td></tr>
-      <tr><td>SQL</td><td>64,5</td><td><strong>77,0</strong></td><td><code>spx_idempotency</code> troca de modo por três <code>boolean</code>; <code>spx_log_transaction</code> com 99 linhas; <code>verify.sql</code> confere rotina só pelo nome</td></tr>
+      <tr><th>Guarda</th><th>O que recusa</th></tr>
+      <tr><td>orçamento de comentário, no código do motor, no exemplo e nos scripts SQL</td><td>bloco de comentário acima de cinco linhas, marca de severidade e ponteiro para documento</td></tr>
+      <tr><td>testes que plantam o defeito no comentário</td><td>a guarda de comentário que deixou de enxergar o que devia</td></tr>
+      <tr><td><code>NenhumNomeDoEsquemaDoMotorTemSublinhado</code></td><td>nome com sublinhado no esquema <code>bks</code></td></tr>
+      <tr><td><code>ProcedureForaDaAssinaturaNaoEntraNoCatalogo</code></td><td>procedure BKS sem os quatro <code>jsonb</code></td></tr>
+      <tr><td><code>RegistroRepetidoFalhaNaSubida</code>, <code>ContratoRepetidoFalhaAoCriarOMotor</code></td><td>etapa ou contrato registrados duas vezes</td></tr>
     </table>
-    <div class="callout">Nenhuma premissa da rubrica violada. O autor aceitou fechar corrigindo só o cancelamento na abertura da sessão. No commit da tag, build sem aviso e 1095 testes, nenhuma falha.</div>
+    <div class="callout">Os 21 testes de arquitetura leem os arquivos do repositório e rodam sem banco.</div>
   </div>
 </section>
 
-<section class="slide" data-depth="profundo" data-parte="Entrega e qualidade">
-  <div class="kicker">Fundamentação</div>
-  <h2>Os conceitos vêm de literatura conhecida, aplicada com uma restrição: o controle transacional fica no banco</h2>
+<section class="slide" data-depth="essencial" data-parte="Limites">
+  <div class="kicker">O que o motor não garante</div>
+  <h2>O motor deixa de propósito com a aplicação o que só ela sabe decidir</h2>
   <div class="corpo">
-    <table>
-      <tr><th>Conceito</th><th>No motor</th><th>Referência</th></tr>
-      <tr><td>compensação por ação inversa, TCC (Try-Confirm/Cancel)</td><td><code>Execute</code>, <code>Confirm</code>, <code>Cancel</code></td><td>Garcia-Molina e Salem, "Sagas"; Pardon e Pautasso</td></tr>
-      <tr><td>operação provisória e chave de idempotência</td><td>modo pendente, etapa <code>[20]</code></td><td>Helland, "Life beyond Distributed Transactions"</td></tr>
-      <tr><td>log como fonte de verdade</td><td><code>bks.business_log</code></td><td>Kleppmann, cap. 7; Kreps, "The Log"</td></tr>
-      <tr><td>portas e adaptadores</td><td>portas e adaptador PostgreSQL</td><td>Cockburn; Martin, Clean Architecture</td></tr>
-      <tr><td>Template Method, Builder, Adapter</td><td>executor base, registro, adaptador</td><td>Gamma e outros, Design Patterns</td></tr>
-      <tr><td>Registry, Unit of Work, Parameter Object</td><td>registro, sessão, contexto imutável</td><td>Fowler, PoEAA e Refactoring</td></tr>
-      <tr><td>fitness functions</td><td>guardas de arquitetura</td><td>Ford, Parsons e Kua</td></tr>
-    </table>
-    <div class="callout">A fundamentação, versão 3, cataloga 78 conceitos e 33 decisões técnicas, com a bibliografia conferida na fonte.</div>
+    <ul>
+      <li><strong>Sistema externo.</strong> A perna externa da saga, o prazo da preparada e a conciliação são da aplicação.</li>
+      <li><strong>Entrega do pós-processamento.</strong> Se o processo cair entre o commit e a etapa [50], ela não roda, nem no reenvio.</li>
+      <li><strong>Instância de etapa.</strong> Duas chamadas ao mesmo tempo na mesma sessão dividem a mesma instância.</li>
+      <li><strong>Exportar telemetria.</strong> O motor emite; o exportador é da aplicação.</li>
+      <li><strong>Numeração sem buraco.</strong> O número de autorização tem lacunas.</li>
+      <li><strong>Log do 1.0.0.</strong> Não migra; o estorno no 2.0 só alcança transação gravada no 2.0.</li>
+    </ul>
+    <div class="callout alerta">A API de exemplo confia nos cabeçalhos para identidade e autorização. Ela serve para teste manual, não como modelo de segurança.</div>
   </div>
 </section>
 
 <section class="slide" data-depth="essencial" data-parte="Fechamento">
-  <div class="kicker">Por onde começar</div>
-  <h2>Para mexer no motor, cada pergunta tem um documento e um teste que a responde</h2>
+  <div class="kicker">Em cinco frases</div>
+  <h2>O que fica desta apresentação</h2>
   <div class="corpo">
-    <table>
-      <tr><th>Pergunta</th><th>Onde</th></tr>
-      <tr><td>como usar cada recurso</td><td><code>app/dotnet/README.md</code></td></tr>
-      <tr><td>por que está assim</td><td><code>app/dotnet/ARCHITECTURE.md</code></td></tr>
-<!-- bks-escrita: ignorar -->
-      <tr><td>uma transação falhou</td><td><code>app/dotnet/DEBUG.md</code>: código, causa, onde olhar</td></tr>
-<!-- /bks-escrita -->
-      <tr><td>o que mudou entre versões</td><td><code>app/dotnet/CHANGELOG.md</code></td></tr>
-      <tr><td>instalar e dar papéis no banco</td><td><code>app/sql/README.md</code></td></tr>
-      <tr><td>escrever uma <code>spt</code></td><td><code>spt_template.sql</code> e as três <code>spt</code> de <code>bks_sample</code></td></tr>
-      <tr><td>a regra estrutural</td><td><code>tests/Bks.Engine.Tests/Architecture/</code></td></tr>
-    </table>
-    <div class="callout">A API de exemplo usa só a superfície pública. O que ela não consegue fazer com o público é lacuna da superfície, não motivo para abrir um tipo interno.</div>
+    <ol style="margin:0;padding-left:28px">
+      <li>A transação nasce numa linha do catálogo; o C# entra só quando a regra pede.</li>
+      <li>O motor confere o JSON pelo layout, grava log e chave na mesma linha e faz o único commit.</li>
+      <li>Recusa de negócio fica no log; falha técnica desfaz tudo e libera a chave.</li>
+      <li>Duas fases e estorno servem à saga da aplicação, que guarda o prazo e a perna externa.</li>
+      <li>O modelo custa teste contra banco real e JSON entre etapas, e paga com transação nova sem recompilar.</li>
+    </ol>
+    <div class="callout ok">Para usar o motor, o manual de uso desta mesma pasta. Para testar à mão, <code>app/dotnet/samples/Bks.Engine.Sample.Api</code>.</div>
   </div>
-</section>
-
-<section class="slide capa" data-depth="essencial" data-parte="Fechamento">
-  <div class="marca"></div>
-  <div class="kicker">Bks.Engine 1.0.0</div>
-  <h1>Pequeno no que decide, rígido no que conduz</h1>
-  <ul>
-    <li>A regra é do consumidor; a ordem, a chave e a compensação são do motor.</li>
-    <li>O banco faz o ACID, grava o log na mesma transação e é a fonte de verdade.</li>
-    <li>Toda falha volta tipada, e toda execução sai instrumentada.</li>
-    <li>Cada regra estrutural tem uma guarda que a confere.</li>
-  </ul>
 </section>
 
 </main>

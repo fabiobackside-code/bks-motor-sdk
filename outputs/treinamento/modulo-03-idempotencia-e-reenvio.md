@@ -1,0 +1,179 @@
+# Módulo 3 — Idempotência: o reenvio pela chave
+
+**Objetivo:** prever a resposta de um reenvio pela mesma `Idempotency-Key`, no sucesso, na recusa e no
+conflito, e ver que a falha técnica libera a chave.
+
+**Duração estimada:** 55 minutos.
+
+| Bloco | Minutos |
+|---|---|
+| Conceito | 15 |
+| Demonstração | 8 |
+| Exercícios | 32 |
+
+**Pré-requisito:** módulos 1 e 2.
+
+## Conceito
+
+**Toda gravação tem chave.** `ExecuteAsync` e `ReverseAsync` recebem a chave de idempotência, e a chave
+vazia volta `KEY.REQUIRED` antes de qualquer ida ao banco. A consulta não tem chave nem log.
+
+**A chave e o log moram na mesma linha.** O registro insere a linha de `bks.transactionLog` em `Running`
+antes de chamar a procedure. O índice único `uxTransactionLogKey`, sobre tenant, canal e chave, decide quem
+chegou primeiro.
+
+| Situação | Resposta |
+|---|---|
+| chave nova | a transação roda |
+| a mesma chave, concluída com sucesso | a primeira saída, o mesmo `authorizationCode` e `isReplay` verdadeiro |
+| a mesma chave, recusada por negócio | o mesmo erro, sem rodar a procedure de novo |
+| a mesma chave com outro código, outro usuário ou outra entrada | `KEY.CONFLICT`, tipo `Conflict` |
+| a mesma chave ainda em andamento | a segunda chamada espera no índice e depois recebe a primeira resposta |
+
+**O reenvio compara a entrada recebida.** A entrada vai ao log como chegou, depois de tirar o campo
+sensível, e o banco compara os dois JSON. `100` e `100.0` são o mesmo número. O campo sensível fica fora da
+comparação, porque o log não o guarda. O reenvio não compara o contexto: o trace e o momento mudam a cada
+chamada.
+
+**A chave é do canal e do tenant.** A mesma chave em outro canal ou em outro tenant é outra chave. Dentro do
+canal, ela pertence a um código e a um usuário: quem reenvia com outro usuário recebe `KEY.CONFLICT`. Gere
+a chave do lado do cliente, uma por operação, como um GUID (identificador global único).
+
+**A falha técnica desfaz tudo, inclusive a chave.** Exceção do banco, tempo esgotado ou erro de tipo
+`Infrastructure` devolvem o erro e desfazem a transação inteira. Nenhuma linha fica no log, e o reenvio com
+a mesma chave roda como chamada nova, com qualquer entrada. Não há estado "desconhecido" para encerrar
+depois.
+
+**`DATABASE.OUTCOMEUNKNOWN` é a exceção que pede reenvio.** Se a conexão cai durante o commit, o motor não
+sabe se o banco gravou. A resposta é reenviar com a mesma chave. Se o commit passou, volta a primeira
+resposta com `isReplay`; se não passou, a transação roda.
+
+**O número de autorização tem lacunas.** Ele sai de uma sequence. O reenvio que bate na chave existente e a
+transação desfeita por falha técnica consomem um número sem gravar linha.
+
+## Demonstração
+
+Rode no `Bks.Engine.Sample.Api.http` as duas primeiras chamadas: "Depósito em fase única" e "O mesmo
+depósito de novo". A segunda devolve o mesmo `authorizationCode`, com `isReplay` verdadeiro, e o saldo
+sobe uma vez só.
+
+Mostre `bks.spxTransactionRegister` em `app/sql/postgresql/210-spxTransaction.sql`. Leia o
+`INSERT ... ON CONFLICT DO NOTHING`, a leitura da linha existente e a comparação de código, usuário e entrada.
+
+## Exercícios
+
+```http
+@api = http://localhost:5080
+@s = a1
+```
+
+Todas as chamadas levam `X-Tenant: banco1`, `X-User: ana`, `X-Channel: caixa` e
+`Content-Type: application/json`, salvo quando o exercício diz outro valor.
+
+Os exercícios 6 e 7 usam uma procedure de laboratório. Ela falha quando o valor é 13 e espera 3 segundos
+quando o valor é 7. Crie e registre no `psql`:
+
+```sql
+CREATE OR REPLACE PROCEDURE wallet.sptDepositLab(pHeader jsonb, pPayload jsonb, INOUT pOutput jsonb, INOUT pError jsonb)
+LANGUAGE plpgsql AS $$
+DECLARE
+    vBalance numeric;
+BEGIN
+    UPDATE wallet.account SET balance = balance + (pPayload->>'amount')::numeric
+    WHERE tenantId = pHeader->>'tenantId' AND number = pPayload->>'account'
+    RETURNING balance INTO vBalance;
+    IF (pPayload->>'amount')::numeric = 13 THEN
+        RAISE EXCEPTION 'falha simulada';
+    END IF;
+    IF (pPayload->>'amount')::numeric = 7 THEN
+        PERFORM pg_sleep(3);
+    END IF;
+    pOutput := jsonb_build_object('balance', vBalance);
+END $$;
+
+CALL bks.spxCatalogRegister('LAB.DEPOSIT', 1, 'SinglePhase', 'wallet.sptDepositLab',
+    bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal'));
+```
+
+**Exercício 1 — o mesmo depósito duas vezes.** Deposite `{"account":"001","amount":100}` duas vezes com a
+chave `m03-{{s}}-dep`. Na segunda, escreva o valor como `100.0`. Compare os dois `authorizationCode` e os
+dois `isReplay`, e conte as linhas:
+
+```sql
+SELECT count(*) FROM bks.transactionLog WHERE idempotencyKey = 'm03-a1-dep';
+```
+
+**Exercício 2 — outro corpo, outro usuário.** Reenvie a chave `m03-{{s}}-dep` com o valor 200. Depois
+reenvie com o valor 100 e `X-User: bia`. Anote os dois resultados e o saldo da `001`.
+
+**Exercício 3 — a mesma chave em outro canal e em outro tenant.** Reenvie o depósito de 100 com a chave
+`m03-{{s}}-dep` e `X-Channel: web`. Depois reenvie com `X-Channel: caixa` e `X-Tenant: banco2`. Anote os
+dois `authorizationCode`.
+
+**Exercício 4 — o reenvio da recusa.** Deposite 20000 com a chave `m03-{{s}}-alto`. Reenvie a mesma
+chave, com o mesmo corpo. Anote os dois resultados e o estado da linha:
+
+```sql
+SELECT status, error ->> 'code' AS code FROM bks.transactionLog WHERE idempotencyKey = 'm03-a1-alto';
+```
+
+**Exercício 5 — sem chave.** Deposite 10 sem o cabeçalho `Idempotency-Key`. Anote o status e o código.
+
+**Exercício 6 — a falha técnica libera a chave.** Deposite 13 em `LAB.DEPOSIT`, conta `002`, com a chave
+`m03-{{s}}-falha`. Anote o resultado, o saldo da `002` e a contagem de linhas da chave. Depois mande a
+mesma chave com o valor 5.
+
+**Exercício 7 — duas chamadas ao mesmo tempo.** Em dois terminais, mande quase juntas duas chamadas
+iguais a `LAB.DEPOSIT`, com `{"account":"002","amount":7}` e a chave `m03-{{s}}-junto`. Com `curl`:
+
+```bash
+curl -s -X POST localhost:5080/transactions/LAB.DEPOSIT -H "X-Tenant: banco1" -H "X-User: ana" \
+  -H "X-Channel: caixa" -H "Content-Type: application/json" -H "Idempotency-Key: m03-a1-junto" \
+  -d '{"account":"002","amount":7}'
+```
+
+Enquanto a primeira espera, rode no `psql`:
+
+```sql
+SELECT pid, wait_event_type, wait_event, left(query, 50) FROM pg_stat_activity
+ WHERE datname = 'bks' AND state <> 'idle' AND pid <> pg_backend_pid();
+```
+
+Anote os dois `isReplay` e quanto o saldo da `002` subiu.
+
+**Exercício 8 — as lacunas.** Liste os números de autorização gravados até aqui:
+
+```sql
+SELECT authorizationCode, idempotencyKey, status FROM bks.transactionLog ORDER BY authorizationCode;
+```
+
+Explique por que a sequência pula números.
+
+## Gabarito
+
+**Exercício 1.** Os dois `200` trazem o mesmo `authorizationCode`. O primeiro tem `isReplay` falso e o
+segundo, verdadeiro. A contagem dá `1`: `100` e `100.0` são a mesma entrada, e a procedure não rodou de
+novo.
+
+**Exercício 2.** As duas chamadas voltam `409` com `KEY.CONFLICT`. A chave já pertence a outro pedido: o
+valor mudou na primeira, e o usuário mudou na segunda. O saldo da `001` subiu só 100 neste módulo.
+
+**Exercício 3.** As duas voltam `200` com `authorizationCode` novo e `isReplay` falso. A chave é única por
+tenant e canal, e as duas combinações são novas: cada uma é outra transação e outro depósito.
+
+**Exercício 4.** As duas chamadas voltam `422` com `AMOUNT.LIMIT`. A linha tem `status` igual a `Refused` e
+`code` igual a `AMOUNT.LIMIT`. O reenvio devolveu o erro gravado, sem chamar a procedure.
+
+**Exercício 5.** `400` com `KEY.REQUIRED`, tipo `Input`. Nada vai ao banco.
+
+**Exercício 6.** `503` com `DATABASE.FAILURE` e `SQLSTATE P0001` na mensagem, o código do `RAISE EXCEPTION`. O saldo
+da `002` não muda e a contagem dá `0`. A mesma chave com o valor 5 volta `200` e um número novo, sem
+`KEY.CONFLICT`: a falha desfez a chave junto com o resto.
+
+**Exercício 7.** A consulta mostra a primeira chamada parada em `PgSleep`. As duas respostas trazem o mesmo
+`authorizationCode`; uma tem `isReplay` falso e a outra, verdadeiro. O saldo sobe 7 uma vez só: a segunda
+esperou no índice único e leu a linha que a primeira concluiu.
+
+**Exercício 8.** Faltam números entre os gravados. Cada reenvio dos exercícios 1, 2, 4 e 7 e a falha do
+exercício 6 tiraram um número da sequence sem deixar linha. O commit barrado do módulo 2 fez o mesmo. O número identifica a transação; não serve
+para contar transações.

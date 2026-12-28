@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Treinamento Bks.Engine</title>
+<title>Treinamento Bks.Engine 2.0</title>
 <style>
   :root {
     --bg: #f7f7f5;
@@ -61,74 +61,63 @@
 </head>
 <body>
 <main>
-  <h1>Treinamento do motor Bks.Engine</h1>
+  <h1>Treinamento do motor Bks.Engine 2.0</h1>
   <p class="lead">
-    Nove módulos de até uma hora para o desenvolvedor .NET que vai usar o motor. Cada módulo tem conceito,
-    demonstração com uma rota da API de exemplo, exercícios com resultado verificável e gabarito. Os exercícios
-    usam os três domínios da API de exemplo: carteira (<code>/wallet</code>), academia (<code>/gym</code>) e
-    clínica (<code>/clinic</code>).
+    Sete módulos de até uma hora para o desenvolvedor .NET que vai usar o motor. Cada módulo tem conceito,
+    demonstração com a API de exemplo, exercícios com resultado verificável e gabarito. Os exercícios usam a
+    carteira da API de exemplo: depósito (<code>WALLET.DEPOSIT</code>), consulta de saldo
+    (<code>WALLET.BALANCE</code>), pagamento com cartão em duas fases (<code>CARD.PAYMENT</code>) e estorno do
+    depósito (<code>WALLET.DEPOSIT.REVERSE</code>).
   </p>
   <ul class="facts">
-    <li><strong>9</strong> módulos</li>
-    <li><strong>8 h 15 min</strong> no total</li>
-    <li><strong>58</strong> exercícios</li>
-    <li>Pré-requisito: .NET 10, PostgreSQL e <code>psql</code></li>
+    <li><strong>7</strong> módulos</li>
+    <li><strong>6 h 45 min</strong> no total</li>
+    <li><strong>57</strong> exercícios</li>
+    <li>Pré-requisito: .NET 10 e Docker com <code>docker compose</code></li>
   </ul>
 
   <ol class="modules">
     <li>
       <span class="num">01</span>
-      <span class="title"><a href="modulo-01-ambiente-e-anatomia.md">O ambiente e a anatomia de uma transação</a></span>
+      <span class="title"><a href="modulo-01-ambiente-e-anatomia.md">O ambiente e a anatomia de uma chamada</a></span>
       <span class="dur">60 min</span>
-      <p class="goal">Subir a API de exemplo contra um PostgreSQL local, chamar as quatro consultas e ler a resposta de recusa do motor.</p>
+      <p class="goal">Subir o PostgreSQL e a API de exemplo, reconhecer o esquema <code>bks</code> e o catálogo e ler a resposta do motor no sucesso e na recusa.</p>
     </li>
     <li>
       <span class="num">02</span>
-      <span class="title"><a href="modulo-02-gravar-com-regra.md">Gravar com regra: na aplicação ou na spt</a></span>
-      <span class="dur">55 min</span>
-      <p class="goal">Cadastrar aluno e médico, ler o que o motor grava no log e decidir onde mora a regra de negócio.</p>
+      <span class="title"><a href="modulo-02-transacao-no-catalogo.md">A transação nasce no catálogo</a></span>
+      <span class="dur">60 min</span>
+      <p class="goal">Escrever a procedure de quatro parâmetros, registrá-la com o layout, publicar uma versão nova e ver por que o commit é do motor.</p>
     </li>
     <li>
       <span class="num">03</span>
-      <span class="title"><a href="modulo-03-idempotencia.md">Idempotência: o reenvio pela chave</a></span>
-      <span class="dur">50 min</span>
-      <p class="goal">Prever a resposta de um reenvio pela mesma chave, no sucesso, na recusa e no conflito de código.</p>
+      <span class="title"><a href="modulo-03-idempotencia-e-reenvio.md">Idempotência: o reenvio pela chave</a></span>
+      <span class="dur">55 min</span>
+      <p class="goal">Prever o reenvio pela mesma chave no sucesso, na recusa e no conflito, e ver que a falha técnica desfaz tudo e libera a chave.</p>
     </li>
     <li>
       <span class="num">04</span>
-      <span class="title"><a href="modulo-04-validacao-e-avaliacao.md">Validação da entrada e avaliação sem gravar</a></span>
-      <span class="dur">45 min</span>
-      <p class="goal">Recusar a entrada antes do banco e perguntar se uma transação passaria, sabendo até onde a avaliação vai.</p>
+      <span class="title"><a href="modulo-04-entrada-e-etapas-em-codigo.md">A conferência da entrada e as etapas em código</a></span>
+      <span class="dur">60 min</span>
+      <p class="goal">Ler os erros do layout, esconder o campo sensível do log e escrever as etapas [10], [20], [40] e [50] de uma transação.</p>
     </li>
     <li>
       <span class="num">05</span>
-      <span class="title"><a href="modulo-05-pendente-e-decisao.md">Execução pendente e decisão posterior</a></span>
+      <span class="title"><a href="modulo-05-duas-fases.md">Duas fases: preparar, confirmar ou desfazer</a></span>
       <span class="dur">60 min</span>
-      <p class="goal">Deixar um pagamento pendente, confirmar ou cancelar depois e prever a recusa de cada decisão fora de hora.</p>
+      <p class="goal">Preparar um pagamento com cartão, decidir depois, prever cada recusa da decisão e listar as preparadas abertas.</p>
     </li>
     <li>
       <span class="num">06</span>
-      <span class="title"><a href="modulo-06-recuperacao-e-encerramento.md">Recuperação de estado e encerramento da execução desconhecida</a></span>
-      <span class="dur">55 min</span>
-      <p class="goal">Apurar o estado pelo número da transação ou pela chave e encerrar a chave presa de uma execução sem desfecho.</p>
+      <span class="title"><a href="modulo-06-estorno.md">Estorno de uma transação confirmada</a></span>
+      <span class="dur">50 min</span>
+      <p class="goal">Estornar um depósito e um pagamento confirmado, prever as recusas do estorno e conferir o vínculo com a original no log.</p>
     </li>
     <li>
       <span class="num">07</span>
-      <span class="title"><a href="modulo-07-estorno.md">Estorno de uma transação confirmada</a></span>
-      <span class="dur">50 min</span>
-      <p class="goal">Estornar um pagamento confirmado, prever as recusas do estorno fora de hora e conferir a marca no log.</p>
-    </li>
-    <li>
-      <span class="num">08</span>
-      <span class="title"><a href="modulo-08-pos-processamento-e-compensacao.md">Pós-processamento e compensação</a></span>
+      <span class="title"><a href="modulo-07-erros-telemetria-e-log.md">Erros, telemetria e o log como rastro</a></span>
       <span class="dur">60 min</span>
-      <p class="goal">Escolher entre pós-processamento crítico e não crítico, ver o desfazer automático e provocar uma compensação.</p>
-    </li>
-    <li>
-      <span class="num">09</span>
-      <span class="title"><a href="modulo-09-telemetria-e-cache.md">Telemetria e cache de idempotência</a></span>
-      <span class="dur">60 min</span>
-      <p class="goal">Ler o trace de uma transação no painel do .NET Aspire e ver quem respondeu um reenvio: o cache ou o banco.</p>
+      <p class="goal">Classificar os erros pelo tipo, ler o span e as medidas de cada operação e seguir uma transação pelo log.</p>
     </li>
   </ol>
 

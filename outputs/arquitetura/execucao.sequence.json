@@ -2,13 +2,48 @@
   "schema_version": 1,
   "diagram_type": "sequence",
   "meta": {
-    "title": "Uma execução completa",
-    "subtitle": "ExecuteAsync de um código que grava, do host à conclusão da chave",
+    "title": "Bks.Engine 2.0 — uma gravação em fase única",
+    "subtitle": "ExecuteAsync do host ao pós-processamento, com um commit só",
     "output": "execucao.html",
     "quality_profile": "standard",
     "viewBox": [
       920,
-      800
+      920
+    ],
+    "views": [
+      {
+        "id": "admissao",
+        "label": "Admissão",
+        "focus": [
+          "host",
+          "session",
+          "write",
+          "catalog",
+          "bks"
+        ],
+        "note": "Autorização do código e linha corrente do catálogo do tenant."
+      },
+      {
+        "id": "entrada",
+        "label": "Entrada",
+        "focus": [
+          "write",
+          "catalog",
+          "steps"
+        ],
+        "note": "Layout, pré-processamento, layout de novo e validação, sem banco."
+      },
+      {
+        "id": "transacao",
+        "label": "Transação",
+        "focus": [
+          "write",
+          "bks",
+          "steps",
+          "proc"
+        ],
+        "note": "Registro com a chave, processamento e commit do motor."
+      }
     ]
   },
   "participants": [
@@ -25,49 +60,55 @@
       "sublabel": "motor"
     },
     {
-      "id": "pipeline",
+      "id": "write",
       "type": "cloud",
-      "label": "Pipeline",
-      "sublabel": "motor"
+      "label": "RunWrite",
+      "sublabel": "caso de uso"
     },
     {
-      "id": "executor",
+      "id": "catalog",
+      "type": "cloud",
+      "label": "Catálogo",
+      "sublabel": "memória e Layout"
+    },
+    {
+      "id": "steps",
       "type": "backend",
-      "label": "Executor",
-      "sublabel": "consumidor"
-    },
-    {
-      "id": "spt",
-      "type": "database",
-      "label": "spt",
+      "label": "Etapas",
       "sublabel": "consumidor"
     },
     {
       "id": "bks",
       "type": "database",
-      "label": "schema bks",
-      "sublabel": "rotinas do motor"
+      "label": "Esquema bks",
+      "sublabel": "catálogo e log"
+    },
+    {
+      "id": "proc",
+      "type": "database",
+      "label": "Procedure",
+      "sublabel": "consumidor"
     }
   ],
   "segments": [
     {
       "from": 165,
-      "to": 300,
+      "to": 365,
       "label": "01 / ADMISSÃO"
     },
     {
-      "from": 310,
-      "to": 380,
-      "label": "02 / CHAVE"
+      "from": 380,
+      "to": 505,
+      "label": "02 / ENTRADA"
     },
     {
-      "from": 390,
-      "to": 640,
-      "label": "03 / EXECUÇÃO"
+      "from": 520,
+      "to": 715,
+      "label": "03 / TRANSAÇÃO"
     },
     {
-      "from": 650,
-      "to": 720,
+      "from": 730,
+      "to": 830,
       "label": "04 / RESPOSTA"
     }
   ],
@@ -76,113 +117,163 @@
       "id": "execute",
       "from": "host",
       "to": "session",
-      "y": 205,
+      "y": 212,
       "label": "ExecuteAsync",
-      "variant": "emphasis"
+      "variant": "emphasis",
+      "note": "código, entrada e chave de idempotência"
+    },
+    {
+      "id": "authorize",
+      "from": "session",
+      "to": "host",
+      "y": 240,
+      "label": "IBksAuthorizer",
+      "variant": "security"
     },
     {
       "id": "run",
       "from": "session",
-      "to": "pipeline",
-      "y": 235,
-      "label": "autoriza e valida"
+      "to": "write",
+      "y": 268,
+      "label": "grava"
     },
     {
-      "id": "catalog",
-      "from": "pipeline",
+      "id": "find",
+      "from": "write",
+      "to": "catalog",
+      "y": 296,
+      "label": "código"
+    },
+    {
+      "id": "read-catalog",
+      "from": "catalog",
       "to": "bks",
-      "y": 265,
-      "label": "lê o catálogo"
+      "y": 324,
+      "label": "lê se faltar"
     },
     {
-      "id": "claim",
-      "from": "pipeline",
+      "id": "entry",
+      "from": "catalog",
+      "to": "write",
+      "y": 352,
+      "label": "linha",
+      "variant": "return",
+      "note": "confere modo, etapas e contrato"
+    },
+    {
+      "id": "layout-early",
+      "from": "write",
+      "to": "catalog",
+      "y": 395,
+      "label": "layout",
+      "note": "sem os obrigatórios; só com a [10]"
+    },
+    {
+      "id": "pre",
+      "from": "write",
+      "to": "steps",
+      "y": 425,
+      "label": "[10] pré"
+    },
+    {
+      "id": "layout",
+      "from": "write",
+      "to": "catalog",
+      "y": 455,
+      "label": "layout"
+    },
+    {
+      "id": "validate",
+      "from": "write",
+      "to": "steps",
+      "y": 485,
+      "label": "[20] validação"
+    },
+    {
+      "id": "register",
+      "from": "write",
       "to": "bks",
-      "y": 340,
-      "label": "spx_idempotency: 1",
-      "variant": "emphasis"
+      "y": 540,
+      "label": "BEGIN · spxTransactionRegister",
+      "variant": "emphasis",
+      "note": "grava a chave no log"
     },
     {
-      "id": "actions",
-      "from": "pipeline",
-      "to": "executor",
-      "y": 410,
-      "label": "Validate e regra"
+      "id": "registered",
+      "from": "bks",
+      "to": "write",
+      "y": 570,
+      "label": "número de autorização",
+      "variant": "return",
+      "note": "no reenvio, a resposta gravada"
     },
     {
-      "id": "execute-spt",
-      "from": "executor",
-      "to": "spt",
-      "y": 450,
-      "label": "Execute",
-      "variant": "emphasis"
+      "id": "process",
+      "from": "write",
+      "to": "steps",
+      "y": 600,
+      "label": "[40] processamento"
     },
     {
-      "id": "log-p",
-      "from": "spt",
-      "to": "bks",
-      "y": 480,
-      "label": "log P"
+      "id": "call",
+      "from": "steps",
+      "to": "proc",
+      "y": 630,
+      "label": "CALL procedure",
+      "variant": "emphasis",
+      "note": "sem a [40], o motor chama direto"
     },
     {
-      "id": "execute-out",
-      "from": "spt",
-      "to": "executor",
-      "y": 510,
-      "label": "p_payload_out",
-      "variant": "return"
-    },
-    {
-      "id": "confirm-spt",
-      "from": "executor",
-      "to": "spt",
-      "y": 560,
-      "label": "Confirm",
-      "variant": "emphasis"
-    },
-    {
-      "id": "conclude",
-      "from": "spt",
-      "to": "bks",
-      "y": 590,
-      "label": "log C, chave 2"
-    },
-    {
-      "id": "confirm-out",
-      "from": "executor",
-      "to": "pipeline",
-      "y": 620,
+      "id": "output",
+      "from": "proc",
+      "to": "steps",
+      "y": 660,
       "label": "saída",
       "variant": "return"
     },
     {
+      "id": "finish",
+      "from": "write",
+      "to": "bks",
+      "y": 695,
+      "label": "spxTransactionFinish · COMMIT",
+      "variant": "emphasis"
+    },
+    {
       "id": "post",
-      "from": "pipeline",
+      "from": "write",
+      "to": "steps",
+      "y": 750,
+      "label": "[50] pós"
+    },
+    {
+      "id": "reply",
+      "from": "write",
       "to": "session",
-      "y": 670,
-      "label": "pós",
+      "y": 780,
+      "label": "BksReply",
       "variant": "return"
     },
     {
       "id": "result",
       "from": "session",
       "to": "host",
-      "y": 700,
+      "y": 810,
       "label": "BksResult",
       "variant": "return"
     }
   ],
   "activations": [
     {
-      "participant": "pipeline",
-      "from": 215,
-      "to": 680,
+      "participant": "write",
+      "from": 263,
+      "to": 785,
       "type": "cloud"
     },
     {
-      "participant": "executor",
-      "from": 405,
-      "to": 625,
+      "participant": "steps",
+      "from": 595,
+      "to": 665,
       "type": "backend"
     }
   ],
@@ -191,31 +282,32 @@
       "dot": "amber",
       "title": "Admissão",
       "items": [
-        "Autorização, catálogo e validação da entrada antes da chave",
-        "A validação recusa sem gravar nada"
+        "A sessão autoriza antes de ler o catálogo",
+        "Código sem versão corrente ou de outro modo recusa sem gravar"
       ]
     },
     {
       "dot": "emerald",
       "title": "Chave e log",
       "items": [
-        "A chave abre em 1 antes do Execute",
-        "A spt conclui a chave em 2 na mesma transação do Confirm"
+        "O registro insere a chave antes de conferir a versão",
+        "Versão mudou: desfaz e recomeça uma vez com o catálogo relido"
       ]
     },
     {
       "dot": "rose",
       "title": "Falha",
       "items": [
-        "Falha depois do Execute: o motor chama o Cancel da spt",
-        "A chave conclui em 3 com o erro"
+        "Recusa de negócio volta ao savepoint e fica no log",
+        "Falha técnica desfaz tudo, inclusive a chave"
       ]
     },
     {
       "dot": "cyan",
-      "title": "Banco",
+      "title": "Duas fases",
       "items": [
-        "Toda chamada ao banco passa pelo adaptador PostgreSQL do motor"
+        "A preparação segue este fluxo e grava Prepared",
+        "A decisão trava a linha, roda as etapas na versão que preparou e conclui"
       ]
     }
   ]

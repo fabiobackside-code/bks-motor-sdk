@@ -2,48 +2,53 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "Bks.Engine 1.0.0",
-    "subtitle": "O motor dentro do processo do host e o que ele chama no PostgreSQL",
+    "title": "Bks.Engine 2.0",
+    "subtitle": "O motor dentro do processo do host e o que ele chama no banco do tenant",
     "output": "motor.html",
     "quality_profile": "standard",
     "views": [
-      { "id": "execucao", "label": "Uma execução", "focus": ["host", "session", "pipeline", "executor", "adapter", "spt", "bks"], "note": "A chamada do host até a spt e as rotinas do motor." },
-      { "id": "portas", "label": "O que o host troca", "focus": ["session", "ports", "pipeline", "cache"], "note": "As portas que o host pode substituir na composição." },
-      { "id": "telemetria", "label": "Telemetria", "focus": ["session", "otlp"], "note": "Spans e métricas saem por OTLP." }
+      { "id": "sessao", "label": "Abertura da sessão", "focus": ["host", "engine", "ports", "session"], "note": "O host abre a sessão; o motor resolve identidade e tenant pelas portas do host." },
+      { "id": "gravacao", "label": "Uma gravação", "focus": ["session", "usecases", "catalog", "steps", "adapter", "bks", "proc"], "note": "Do caso de uso ao banco do tenant: catálogo, etapas, log e procedure." },
+      { "id": "telemetria", "label": "Telemetria", "focus": ["session", "telemetry", "exporter"], "note": "Um span e uma medida de duração por operação; quem exporta é a aplicação." }
     ]
   },
   "components": [
-    { "id": "host", "type": "frontend", "label": "Host", "sublabel": "Minimal API ou Worker", "pos": [40, 300], "size": [130, 60] },
-    { "id": "session", "type": "cloud", "label": "IBksSession", "sublabel": "sessão por chamada", "pos": [250, 300], "size": [130, 60] },
-    { "id": "ports", "type": "backend", "label": "Portas do host", "sublabel": "identidade, autorização, segredo", "pos": [215, 140], "size": [200, 64] },
-    { "id": "pipeline", "type": "cloud", "label": "Pipeline", "sublabel": "validação, chave, pós", "pos": [460, 300], "size": [130, 60] },
-    { "id": "cache", "type": "database", "label": "Cache da chave", "sublabel": "opcional", "pos": [460, 150], "size": [130, 60] },
-    { "id": "executor", "type": "backend", "label": "Executor", "sublabel": "código do consumidor", "pos": [670, 300], "size": [130, 60] },
-    { "id": "adapter", "type": "cloud", "label": "Adaptador PostgreSQL", "sublabel": "Npgsql + Dapper", "pos": [880, 300], "size": [150, 60] },
-    { "id": "spt", "type": "database", "label": "spt do consumidor", "sublabel": "schema do domínio", "pos": [1130, 300], "size": [180, 60] },
-    { "id": "bks", "type": "database", "label": "schema bks", "sublabel": "log, chave, trilha, catálogo", "pos": [1130, 460], "size": [180, 60] },
-    { "id": "otlp", "type": "external", "label": "Coletor OTLP", "sublabel": "traces e métricas", "pos": [250, 480], "size": [130, 60] }
+    { "id": "host", "type": "frontend", "label": "Host", "sublabel": "Minimal API ou Worker", "pos": [40, 300], "size": [140, 60] },
+    { "id": "ports", "type": "backend", "label": "Portas do host", "sublabel": "tenants, identidade, autorização", "pos": [240, 140], "size": [320, 64] },
+    { "id": "engine", "type": "cloud", "label": "IBksEngine", "sublabel": "OpenSessionAsync", "pos": [240, 300], "size": [130, 60] },
+    { "id": "session", "type": "cloud", "label": "IBksSession", "sublabel": "autoriza e mede", "pos": [430, 300], "size": [130, 60] },
+    { "id": "usecases", "type": "cloud", "label": "Casos de uso", "sublabel": "RunWrite, DecidePrepared, RunQuery", "pos": [630, 300], "size": [220, 60] },
+    { "id": "catalog", "type": "cloud", "label": "CatalogMemory", "sublabel": "linha por banco; Layout confere o JSON", "pos": [630, 140], "size": [220, 64] },
+    { "id": "steps", "type": "backend", "label": "Etapas do consumidor", "sublabel": "[10] [20] [40] [50] em código", "pos": [630, 470], "size": [220, 60] },
+    { "id": "adapter", "type": "cloud", "label": "Adaptador PostgreSQL", "sublabel": "Npgsql + Dapper", "pos": [930, 300], "size": [160, 60] },
+    { "id": "proc", "type": "database", "label": "Procedure do consumidor", "sublabel": "esquema do domínio", "pos": [1190, 300], "size": [200, 60] },
+    { "id": "bks", "type": "database", "label": "Esquema bks", "sublabel": "catálogo, log, spxCatalog*, spxTransaction*", "pos": [1190, 470], "size": [250, 64] },
+    { "id": "telemetry", "type": "cloud", "label": "Fonte Bks.Engine", "sublabel": "ActivitySource e Meter", "pos": [420, 470], "size": [150, 60] },
+    { "id": "exporter", "type": "external", "label": "Exportador", "sublabel": "da aplicação", "pos": [240, 470], "size": [130, 60] }
   ],
   "boundaries": [
-    { "kind": "region", "label": "Processo do host", "wraps": ["host", "session", "ports", "pipeline", "cache", "executor", "adapter"] },
-    { "kind": "region", "label": "PostgreSQL", "wraps": ["spt", "bks"] }
+    { "kind": "region", "label": "Processo do host", "wraps": ["host", "ports", "engine", "session", "usecases", "catalog", "steps", "adapter", "telemetry", "exporter"] },
+    { "kind": "region", "label": "Banco do tenant (PostgreSQL)", "wraps": ["proc", "bks"] }
   ],
   "connections": [
-    { "id": "host-session", "from": "host", "to": "session", "label": "OpenAsync", "variant": "emphasis" },
-    { "id": "session-ports", "from": "session", "to": "ports", "label": "resolve", "fromSide": "top", "toSide": "bottom" },
-    { "id": "session-pipeline", "from": "session", "to": "pipeline", "label": "ExecuteAsync", "variant": "emphasis" },
-    { "id": "pipeline-cache", "from": "pipeline", "to": "cache", "label": "consulta", "fromSide": "top", "toSide": "bottom" },
-    { "id": "pipeline-executor", "from": "pipeline", "to": "executor", "label": "ações", "variant": "emphasis" },
-    { "id": "executor-adapter", "from": "executor", "to": "adapter", "label": "BksSptCall", "variant": "emphasis" },
-    { "id": "pipeline-adapter", "from": "pipeline", "to": "adapter", "label": "chave e log", "fromSide": "bottom", "toSide": "bottom", "via": [[525, 410], [955, 410]] },
-    { "id": "adapter-spt", "from": "adapter", "to": "spt", "label": "CALL {spt}", "variant": "emphasis" },
-    { "id": "adapter-bks", "from": "adapter", "to": "bks", "label": "CALL bks.spx_*", "fromSide": "right", "toSide": "left", "via": [[1070, 330], [1070, 490]] },
-    { "id": "spt-bks", "from": "spt", "to": "bks", "label": "spx_log_transaction", "fromSide": "bottom", "toSide": "top", "labelAt": [1220, 412] },
-    { "id": "session-otlp", "from": "session", "to": "otlp", "label": "OTLP", "variant": "dashed", "fromSide": "bottom", "toSide": "top", "labelAt": [315, 422] }
+    { "id": "host-engine", "from": "host", "to": "engine", "label": "abre", "variant": "emphasis" },
+    { "id": "engine-ports", "from": "engine", "to": "ports", "label": "resolve", "fromSide": "top", "toSide": "bottom" },
+    { "id": "engine-session", "from": "engine", "to": "session", "variant": "emphasis" },
+    { "id": "session-ports", "from": "session", "to": "ports", "label": "autoriza", "fromSide": "top", "toSide": "bottom" },
+    { "id": "session-usecases", "from": "session", "to": "usecases", "label": "chama", "variant": "emphasis" },
+    { "id": "usecases-catalog", "from": "usecases", "to": "catalog", "label": "linha e layout", "fromSide": "top", "toSide": "bottom" },
+    { "id": "usecases-steps", "from": "usecases", "to": "steps", "label": "etapas", "fromSide": "bottom", "toSide": "top", "labelAt": [775, 418] },
+    { "id": "usecases-adapter", "from": "usecases", "to": "adapter", "label": "log e commit", "variant": "emphasis" },
+    { "id": "catalog-adapter", "from": "catalog", "to": "adapter", "label": "lê o catálogo", "fromSide": "right", "toSide": "top", "route": "orthogonal-h" },
+    { "id": "steps-adapter", "from": "steps", "to": "adapter", "label": "conexão da transação", "fromSide": "right", "toSide": "bottom", "route": "orthogonal-h" },
+    { "id": "adapter-proc", "from": "adapter", "to": "proc", "label": "CALL", "variant": "emphasis" },
+    { "id": "adapter-bks", "from": "adapter", "to": "bks", "label": "spxTransaction*", "fromSide": "bottom", "toSide": "left", "route": "orthogonal-v" },
+    { "id": "session-telemetry", "from": "session", "to": "telemetry", "label": "span", "variant": "dashed", "fromSide": "bottom", "toSide": "top", "labelAt": [522, 418] },
+    { "id": "telemetry-exporter", "from": "telemetry", "to": "exporter", "variant": "dashed" }
   ],
   "cards": [
-    { "dot": "amber", "title": "Bks.Engine", "items": ["Um pacote, um assembly, sem host", "Sessão, pipeline e adaptador são do motor"] },
-    { "dot": "cyan", "title": "Consumidor", "items": ["Escreve o executor e a spt de cada código", "Troca as portas na composição"] },
-    { "dot": "emerald", "title": "Banco", "items": ["Só stored procedure; o catálogo é a única leitura inline", "Papel de runtime sem escrita direta"] }
+    { "dot": "amber", "title": "Bks.Engine", "items": ["Um pacote, sem host nem Program.cs", "Chave de idempotência e número de autorização no log, na transação do efeito"] },
+    { "dot": "cyan", "title": "Consumidor", "items": ["Implementa as portas de tenant, identidade e autorização", "Registra etapas em código só na transação marcada requiresCode", "Contrato próprio só para procedure com outra assinatura"] },
+    { "dot": "emerald", "title": "Banco do tenant", "items": ["fcnLayout gera o layout em JSON Schema", "Gatilho adiado recusa commit com a transação em andamento", "O motor dá o commit; a procedure não"] }
   ]
 }

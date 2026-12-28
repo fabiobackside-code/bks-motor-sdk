@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="generator" content="archify 2.11.0">
-  <title>Bks.Engine 1.0.0 Diagram</title>
+  <title>Bks.Engine 2.0 Diagram</title>
   <script>
     // Resolve the theme before first paint so light-preference users don't
     // see a dark flash. The toolbar script below re-applies with UI state.
@@ -3767,12 +3767,12 @@
     <div class="header">
       <div class="header-row">
         <div class="pulse-dot"></div>
-        <h1>Bks.Engine 1.0.0</h1>
+        <h1>Bks.Engine 2.0</h1>
       </div>
-      <p class="subtitle">O motor dentro do processo do host e o que ele chama no PostgreSQL</p>
+      <p class="subtitle">O motor dentro do processo do host e o que ele chama no banco do tenant</p>
     </div>
 
-    <script id="archify-guided-views-data" type="application/json">[{"id":"execucao","label":"Uma execução","focus":["host","session","pipeline","executor","adapter","spt","bks"],"note":"A chamada do host até a spt e as rotinas do motor."},{"id":"portas","label":"O que o host troca","focus":["session","ports","pipeline","cache"],"note":"As portas que o host pode substituir na composição."},{"id":"telemetria","label":"Telemetria","focus":["session","otlp"],"note":"Spans e métricas saem por OTLP."}]</script>
+    <script id="archify-guided-views-data" type="application/json">[{"id":"sessao","label":"Abertura da sessão","focus":["host","engine","ports","session"],"note":"O host abre a sessão; o motor resolve identidade e tenant pelas portas do host."},{"id":"gravacao","label":"Uma gravação","focus":["session","usecases","catalog","steps","adapter","bks","proc"],"note":"Do caso de uso ao banco do tenant: catálogo, etapas, log e procedure."},{"id":"telemetria","label":"Telemetria","focus":["session","telemetry","exporter"],"note":"Um span e uma medida de duração por operação; quem exporta é a aplicação."}]</script>
     <div class="guided-views no-print" id="guided-views" hidden aria-label="Guided diagram views">
       <button id="guided-view-prev" type="button" aria-label="Previous guided view" title="Previous guided view ([)">&#8592;</button>
       <div class="guided-view-copy">
@@ -3814,9 +3814,9 @@
 
     <!-- Main Diagram -->
     <div class="diagram-container" data-detail-level="map">
-      <svg viewBox="0 0 1380 608" role="img" aria-labelledby="archify-diagram-title archify-diagram-description" data-preset="classic" data-quality-profile="standard">
-        <title id="archify-diagram-title">Bks.Engine 1.0.0</title>
-        <desc id="archify-diagram-description">O motor dentro do processo do host e o que ele chama no PostgreSQL</desc>
+      <svg viewBox="0 0 1510 622" role="img" aria-labelledby="archify-diagram-title archify-diagram-description" data-preset="classic" data-quality-profile="standard">
+        <title id="archify-diagram-title">Bks.Engine 2.0</title>
+        <desc id="archify-diagram-description">O motor dentro do processo do host e o que ele chama no banco do tenant</desc>
         <!-- Definitions -->
         <defs>
           <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
@@ -3840,211 +3840,241 @@
         <rect width="100%" height="100%" fill="url(#grid)" />
 
         <!-- Boundaries (behind everything) -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" x="10" y="110" width="1050" height="270" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" x="10" y="110" width="1110" height="440" rx="12" class="c-region" stroke-width="1"/>
         <text x="18" y="128" class="t-cloud" font-size="9" font-weight="600">Processo do host</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="1" x="1100" y="270" width="240" height="270" rx="12" class="c-region" stroke-width="1"/>
-        <text x="1108" y="288" class="t-cloud" font-size="9" font-weight="600">PostgreSQL</text>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="1" x="1160" y="270" width="310" height="284" rx="12" class="c-region" stroke-width="1"/>
+        <text x="1168" y="288" class="t-cloud" font-size="9" font-weight="600">Banco do tenant (PostgreSQL)</text>
 
         <!-- Connection paths (before components for correct z-order) -->
-        <path data-edge-from="host" data-edge-to="session" data-edge-label="OpenAsync" data-edge-key="0" data-edge-id="host-session" data-composition-points="170,330;250,330" d="M 170 330 L 250 330" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="session" data-edge-to="ports" data-edge-label="resolve" data-edge-key="1" data-edge-id="session-ports" data-composition-points="315,300;315,204" d="M 315 300 L 315 204" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="session" data-edge-to="pipeline" data-edge-label="ExecuteAsync" data-edge-key="2" data-edge-id="session-pipeline" data-composition-points="380,330;460,330" d="M 380 330 L 460 330" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="pipeline" data-edge-to="cache" data-edge-label="consulta" data-edge-key="3" data-edge-id="pipeline-cache" data-composition-points="525,300;525,210" d="M 525 300 L 525 210" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="pipeline" data-edge-to="executor" data-edge-label="ações" data-edge-key="4" data-edge-id="pipeline-executor" data-composition-points="590,330;670,330" d="M 590 330 L 670 330" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="executor" data-edge-to="adapter" data-edge-label="BksSptCall" data-edge-key="5" data-edge-id="executor-adapter" data-composition-points="800,330;880,330" d="M 800 330 L 880 330" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="pipeline" data-edge-to="adapter" data-edge-label="chave e log" data-edge-key="6" data-edge-id="pipeline-adapter" data-composition-points="525,360;525,410;955,410;955,360" d="M 525 360 L 525 402 Q 525 410 533 410 L 947 410 Q 955 410 955 402 L 955 360" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="adapter" data-edge-to="spt" data-edge-label="CALL {spt}" data-edge-key="7" data-edge-id="adapter-spt" data-composition-points="1030,330;1130,330" d="M 1030 330 L 1130 330" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="adapter" data-edge-to="bks" data-edge-label="CALL bks.spx_*" data-edge-key="8" data-edge-id="adapter-bks" data-composition-points="1030,330;1070,330;1070,490;1130,490" d="M 1030 330 L 1062 330 Q 1070 330 1070 338 L 1070 482 Q 1070 490 1078 490 L 1130 490" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="spt" data-edge-to="bks" data-edge-label="spx_log_transaction" data-edge-key="9" data-edge-id="spt-bks" data-composition-points="1220,360;1220,460" d="M 1220 360 L 1220 460" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="session" data-edge-to="otlp" data-edge-label="OTLP" data-edge-key="10" data-edge-id="session-otlp" data-composition-points="315,360;315,480" d="M 315 360 L 315 480" class="a-dashed" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+        <path data-edge-from="host" data-edge-to="engine" data-edge-label="abre" data-edge-key="0" data-edge-id="host-engine" data-composition-points="180,330;240,330" d="M 180 330 L 240 330" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="engine" data-edge-to="ports" data-edge-label="resolve" data-edge-key="1" data-edge-id="engine-ports" data-composition-points="305,300;352.5,300;352.5,204;400,204" d="M 305 300 L 344.5 300 Q 352.5 300 352.5 292 L 352.5 212 Q 352.5 204 360.5 204 L 400 204" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="engine" data-edge-to="session" data-edge-key="2" data-edge-id="engine-session" data-composition-points="370,330;430,330" d="M 370 330 L 430 330" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="session" data-edge-to="ports" data-edge-label="autoriza" data-edge-key="3" data-edge-id="session-ports" data-composition-points="495,300;447.5,300;447.5,204;400,204" d="M 495 300 L 455.5 300 Q 447.5 300 447.5 292 L 447.5 212 Q 447.5 204 439.5 204 L 400 204" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="session" data-edge-to="usecases" data-edge-label="chama" data-edge-key="4" data-edge-id="session-usecases" data-composition-points="560,330;630,330" d="M 560 330 L 630 330" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="usecases" data-edge-to="catalog" data-edge-label="linha e layout" data-edge-key="5" data-edge-id="usecases-catalog" data-composition-points="740,300;740,204" d="M 740 300 L 740 204" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="usecases" data-edge-to="steps" data-edge-label="etapas" data-edge-key="6" data-edge-id="usecases-steps" data-composition-points="740,360;740,470" d="M 740 360 L 740 470" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="usecases" data-edge-to="adapter" data-edge-label="log e commit" data-edge-key="7" data-edge-id="usecases-adapter" data-composition-points="850,330;930,330" d="M 850 330 L 930 330" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="catalog" data-edge-to="adapter" data-edge-label="lê o catálogo" data-edge-key="8" data-edge-id="catalog-adapter" data-composition-points="850,172;930,172;930,300;1010,300" d="M 850 172 L 922 172 Q 930 172 930 180 L 930 292 Q 930 300 938 300 L 1010 300" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="steps" data-edge-to="adapter" data-edge-label="conexão da transação" data-edge-key="9" data-edge-id="steps-adapter" data-composition-points="850,500;930,500;930,360;1010,360" d="M 850 500 L 922 500 Q 930 500 930 492 L 930 368 Q 930 360 938 360 L 1010 360" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="adapter" data-edge-to="proc" data-edge-label="CALL" data-edge-key="10" data-edge-id="adapter-proc" data-composition-points="1090,330;1190,330" d="M 1090 330 L 1190 330" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="adapter" data-edge-to="bks" data-edge-label="spxTransaction*" data-edge-key="11" data-edge-id="adapter-bks" data-composition-points="1010,360;1010,431;1190,431;1190,502" d="M 1010 360 L 1010 423 Q 1010 431 1018 431 L 1182 431 Q 1190 431 1190 439 L 1190 502" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="session" data-edge-to="telemetry" data-edge-label="span" data-edge-key="12" data-edge-id="session-telemetry" data-composition-points="495,360;495,470" d="M 495 360 L 495 470" class="a-dashed" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+        <path data-edge-from="telemetry" data-edge-to="exporter" data-edge-key="13" data-edge-id="telemetry-exporter" data-composition-points="420,500;370,500" d="M 420 500 L 370 500" class="a-dashed" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
 
         <!-- Components -->
         <g id="node-host" data-node-id="host" data-node-label="Host" tabindex="0" role="button" aria-label="Focus Host, Minimal API ou Worker, Processo do host" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Minimal API ou Worker" data-node-context="Processo do host">
           <title>Host · Minimal API ou Worker · Processo do host</title>
-          <rect x="40" y="300" width="130" height="60" rx="6" class="c-mask"/>
-          <rect x="40" y="300" width="130" height="60" rx="6" class="c-frontend" stroke-width="1.5"/>
+          <rect x="40" y="300" width="140" height="60" rx="6" class="c-mask"/>
+          <rect x="40" y="300" width="140" height="60" rx="6" class="c-frontend" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(46 306) scale(0.6875)">
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-detail-anchor x="105" y="328" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Host</text>
-        <text data-detail="context" x="105" y="344" class="t-muted" font-size="9" text-anchor="middle">Minimal API ou Worker</text>
+          <text data-detail-anchor x="110" y="328" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Host</text>
+        <text data-detail="context" x="110" y="344" class="t-muted" font-size="9" text-anchor="middle">Minimal API ou Worker</text>
         </g>
 
-        <g id="node-session" data-node-id="session" data-node-label="IBksSession" tabindex="0" role="button" aria-label="Focus IBksSession, sessão por chamada, Processo do host" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="sessão por chamada" data-node-context="Processo do host">
-          <title>IBksSession · sessão por chamada · Processo do host</title>
-          <rect x="250" y="300" width="130" height="60" rx="6" class="c-mask"/>
-          <rect x="250" y="300" width="130" height="60" rx="6" class="c-cloud" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(256 306) scale(0.6875)">
-            <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
-          </g>
-          <text data-detail-anchor x="315" y="328" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">IBksSession</text>
-        <text data-detail="context" x="315" y="344" class="t-muted" font-size="9" text-anchor="middle">sessão por chamada</text>
-        </g>
-
-        <g id="node-ports" data-node-id="ports" data-node-label="Portas do host" tabindex="0" role="button" aria-label="Focus Portas do host, identidade, autorização, segredo, Processo do host" aria-pressed="false" data-node-kind="backend" data-node-sublabel="identidade, autorização, segredo" data-node-context="Processo do host">
-          <title>Portas do host · identidade, autorização, segredo · Processo do host</title>
-          <rect x="215" y="140" width="200" height="64" rx="6" class="c-mask"/>
-          <rect x="215" y="140" width="200" height="64" rx="6" class="c-backend" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(221 146) scale(0.6875)">
+        <g id="node-ports" data-node-id="ports" data-node-label="Portas do host" tabindex="0" role="button" aria-label="Focus Portas do host, tenants, identidade, autorização, Processo do host" aria-pressed="false" data-node-kind="backend" data-node-sublabel="tenants, identidade, autorização" data-node-context="Processo do host">
+          <title>Portas do host · tenants, identidade, autorização · Processo do host</title>
+          <rect x="240" y="140" width="320" height="64" rx="6" class="c-mask"/>
+          <rect x="240" y="140" width="320" height="64" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(246 146) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-detail-anchor x="315" y="170" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Portas do host</text>
-        <text data-detail="context" x="315" y="186" class="t-muted" font-size="9" text-anchor="middle">identidade, autorização, segredo</text>
+          <text data-detail-anchor x="400" y="170" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Portas do host</text>
+        <text data-detail="context" x="400" y="186" class="t-muted" font-size="9" text-anchor="middle">tenants, identidade, autorização</text>
         </g>
 
-        <g id="node-pipeline" data-node-id="pipeline" data-node-label="Pipeline" tabindex="0" role="button" aria-label="Focus Pipeline, validação, chave, pós, Processo do host" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="validação, chave, pós" data-node-context="Processo do host">
-          <title>Pipeline · validação, chave, pós · Processo do host</title>
-          <rect x="460" y="300" width="130" height="60" rx="6" class="c-mask"/>
-          <rect x="460" y="300" width="130" height="60" rx="6" class="c-cloud" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(466 306) scale(0.6875)">
+        <g id="node-engine" data-node-id="engine" data-node-label="IBksEngine" tabindex="0" role="button" aria-label="Focus IBksEngine, OpenSessionAsync, Processo do host" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="OpenSessionAsync" data-node-context="Processo do host">
+          <title>IBksEngine · OpenSessionAsync · Processo do host</title>
+          <rect x="240" y="300" width="130" height="60" rx="6" class="c-mask"/>
+          <rect x="240" y="300" width="130" height="60" rx="6" class="c-cloud" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(246 306) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-detail-anchor x="525" y="328" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Pipeline</text>
-        <text data-detail="context" x="525" y="344" class="t-muted" font-size="9" text-anchor="middle">validação, chave, pós</text>
+          <text data-detail-anchor x="305" y="328" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">IBksEngine</text>
+        <text data-detail="context" x="305" y="344" class="t-muted" font-size="9" text-anchor="middle">OpenSessionAsync</text>
         </g>
 
-        <g id="node-cache" data-node-id="cache" data-node-label="Cache da chave" tabindex="0" role="button" aria-label="Focus Cache da chave, opcional, Processo do host" aria-pressed="false" data-node-kind="database" data-node-sublabel="opcional" data-node-context="Processo do host">
-          <title>Cache da chave · opcional · Processo do host</title>
-          <rect x="460" y="150" width="130" height="60" rx="6" class="c-mask"/>
-          <rect x="460" y="150" width="130" height="60" rx="6" class="c-database" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(466 156) scale(0.6875)">
-            <ellipse cx="8" cy="4" rx="5" ry="2"/>
-            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
+        <g id="node-session" data-node-id="session" data-node-label="IBksSession" tabindex="0" role="button" aria-label="Focus IBksSession, autoriza e mede, Processo do host" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="autoriza e mede" data-node-context="Processo do host">
+          <title>IBksSession · autoriza e mede · Processo do host</title>
+          <rect x="430" y="300" width="130" height="60" rx="6" class="c-mask"/>
+          <rect x="430" y="300" width="130" height="60" rx="6" class="c-cloud" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(436 306) scale(0.6875)">
+            <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-detail-anchor x="525" y="178" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Cache da chave</text>
-        <text data-detail="context" x="525" y="194" class="t-muted" font-size="9" text-anchor="middle">opcional</text>
+          <text data-detail-anchor x="495" y="328" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">IBksSession</text>
+        <text data-detail="context" x="495" y="344" class="t-muted" font-size="9" text-anchor="middle">autoriza e mede</text>
         </g>
 
-        <g id="node-executor" data-node-id="executor" data-node-label="Executor" tabindex="0" role="button" aria-label="Focus Executor, código do consumidor, Processo do host" aria-pressed="false" data-node-kind="backend" data-node-sublabel="código do consumidor" data-node-context="Processo do host">
-          <title>Executor · código do consumidor · Processo do host</title>
-          <rect x="670" y="300" width="130" height="60" rx="6" class="c-mask"/>
-          <rect x="670" y="300" width="130" height="60" rx="6" class="c-backend" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(676 306) scale(0.6875)">
+        <g id="node-usecases" data-node-id="usecases" data-node-label="Casos de uso" tabindex="0" role="button" aria-label="Focus Casos de uso, RunWrite, DecidePrepared, RunQuery, Processo do host" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="RunWrite, DecidePrepared, RunQuery" data-node-context="Processo do host">
+          <title>Casos de uso · RunWrite, DecidePrepared, RunQuery · Processo do host</title>
+          <rect x="630" y="300" width="220" height="60" rx="6" class="c-mask"/>
+          <rect x="630" y="300" width="220" height="60" rx="6" class="c-cloud" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(636 306) scale(0.6875)">
+            <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
+          </g>
+          <text data-detail-anchor x="740" y="328" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Casos de uso</text>
+        <text data-detail="context" x="740" y="344" class="t-muted" font-size="9" text-anchor="middle">RunWrite, DecidePrepared, RunQuery</text>
+        </g>
+
+        <g id="node-catalog" data-node-id="catalog" data-node-label="CatalogMemory" tabindex="0" role="button" aria-label="Focus CatalogMemory, linha por banco; Layout confere o JSON, Processo do host" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="linha por banco; Layout confere o JSON" data-node-context="Processo do host">
+          <title>CatalogMemory · linha por banco; Layout confere o JSON · Processo do host</title>
+          <rect x="630" y="140" width="220" height="64" rx="6" class="c-mask"/>
+          <rect x="630" y="140" width="220" height="64" rx="6" class="c-cloud" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(636 146) scale(0.6875)">
+            <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
+          </g>
+          <text data-detail-anchor x="740" y="170" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">CatalogMemory</text>
+        <text data-detail="context" x="740" y="186" class="t-muted" font-size="9" text-anchor="middle">linha por banco; Layout confere o JSON</text>
+        </g>
+
+        <g id="node-steps" data-node-id="steps" data-node-label="Etapas do consumidor" tabindex="0" role="button" aria-label="Focus Etapas do consumidor, [10] [20] [40] [50] em código, Processo do host" aria-pressed="false" data-node-kind="backend" data-node-sublabel="[10] [20] [40] [50] em código" data-node-context="Processo do host">
+          <title>Etapas do consumidor · [10] [20] [40] [50] em código · Processo do host</title>
+          <rect x="630" y="470" width="220" height="60" rx="6" class="c-mask"/>
+          <rect x="630" y="470" width="220" height="60" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(636 476) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-detail-anchor x="735" y="328" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Executor</text>
-        <text data-detail="context" x="735" y="344" class="t-muted" font-size="9" text-anchor="middle">código do consumidor</text>
+          <text data-detail-anchor x="740" y="498" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Etapas do consumidor</text>
+        <text data-detail="context" x="740" y="514" class="t-muted" font-size="9" text-anchor="middle">[10] [20] [40] [50] em código</text>
         </g>
 
         <g id="node-adapter" data-node-id="adapter" data-node-label="Adaptador PostgreSQL" tabindex="0" role="button" aria-label="Focus Adaptador PostgreSQL, Npgsql + Dapper, Processo do host" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="Npgsql + Dapper" data-node-context="Processo do host">
           <title>Adaptador PostgreSQL · Npgsql + Dapper · Processo do host</title>
-          <rect x="880" y="300" width="150" height="60" rx="6" class="c-mask"/>
-          <rect x="880" y="300" width="150" height="60" rx="6" class="c-cloud" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(886 306) scale(0.6875)">
+          <rect x="930" y="300" width="160" height="60" rx="6" class="c-mask"/>
+          <rect x="930" y="300" width="160" height="60" rx="6" class="c-cloud" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(936 306) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-detail-anchor x="955" y="328" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Adaptador PostgreSQL</text>
-        <text data-detail="context" x="955" y="344" class="t-muted" font-size="9" text-anchor="middle">Npgsql + Dapper</text>
+          <text data-detail-anchor x="1010" y="328" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Adaptador PostgreSQL</text>
+        <text data-detail="context" x="1010" y="344" class="t-muted" font-size="9" text-anchor="middle">Npgsql + Dapper</text>
         </g>
 
-        <g id="node-spt" data-node-id="spt" data-node-label="spt do consumidor" tabindex="0" role="button" aria-label="Focus spt do consumidor, schema do domínio, PostgreSQL" aria-pressed="false" data-node-kind="database" data-node-sublabel="schema do domínio" data-node-context="PostgreSQL">
-          <title>spt do consumidor · schema do domínio · PostgreSQL</title>
-          <rect x="1130" y="300" width="180" height="60" rx="6" class="c-mask"/>
-          <rect x="1130" y="300" width="180" height="60" rx="6" class="c-database" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1136 306) scale(0.6875)">
+        <g id="node-proc" data-node-id="proc" data-node-label="Procedure do consumidor" tabindex="0" role="button" aria-label="Focus Procedure do consumidor, esquema do domínio, Banco do tenant (PostgreSQL)" aria-pressed="false" data-node-kind="database" data-node-sublabel="esquema do domínio" data-node-context="Banco do tenant (PostgreSQL)">
+          <title>Procedure do consumidor · esquema do domínio · Banco do tenant (PostgreSQL)</title>
+          <rect x="1190" y="300" width="200" height="60" rx="6" class="c-mask"/>
+          <rect x="1190" y="300" width="200" height="60" rx="6" class="c-database" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1196 306) scale(0.6875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-detail-anchor x="1220" y="328" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">spt do consumidor</text>
-        <text data-detail="context" x="1220" y="344" class="t-muted" font-size="9" text-anchor="middle">schema do domínio</text>
+          <text data-detail-anchor x="1290" y="328" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Procedure do consumidor</text>
+        <text data-detail="context" x="1290" y="344" class="t-muted" font-size="9" text-anchor="middle">esquema do domínio</text>
         </g>
 
-        <g id="node-bks" data-node-id="bks" data-node-label="schema bks" tabindex="0" role="button" aria-label="Focus schema bks, log, chave, trilha, catálogo, PostgreSQL" aria-pressed="false" data-node-kind="database" data-node-sublabel="log, chave, trilha, catálogo" data-node-context="PostgreSQL">
-          <title>schema bks · log, chave, trilha, catálogo · PostgreSQL</title>
-          <rect x="1130" y="460" width="180" height="60" rx="6" class="c-mask"/>
-          <rect x="1130" y="460" width="180" height="60" rx="6" class="c-database" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1136 466) scale(0.6875)">
+        <g id="node-bks" data-node-id="bks" data-node-label="Esquema bks" tabindex="0" role="button" aria-label="Focus Esquema bks, catálogo, log, spxCatalog*, spxTransaction*, Banco do tenant (PostgreSQL)" aria-pressed="false" data-node-kind="database" data-node-sublabel="catálogo, log, spxCatalog*, spxTransaction*" data-node-context="Banco do tenant (PostgreSQL)">
+          <title>Esquema bks · catálogo, log, spxCatalog*, spxTransaction* · Banco do tenant (PostgreSQL)</title>
+          <rect x="1190" y="470" width="250" height="64" rx="6" class="c-mask"/>
+          <rect x="1190" y="470" width="250" height="64" rx="6" class="c-database" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1196 476) scale(0.6875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-detail-anchor x="1220" y="488" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">schema bks</text>
-        <text data-detail="context" x="1220" y="504" class="t-muted" font-size="9" text-anchor="middle">log, chave, trilha, catálogo</text>
+          <text data-detail-anchor x="1315" y="500" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Esquema bks</text>
+        <text data-detail="context" x="1315" y="516" class="t-muted" font-size="9" text-anchor="middle">catálogo, log, spxCatalog*, spxTransaction*</text>
         </g>
 
-        <g id="node-otlp" data-node-id="otlp" data-node-label="Coletor OTLP" tabindex="0" role="button" aria-label="Focus Coletor OTLP, traces e métricas, Architecture component" aria-pressed="false" data-node-kind="external" data-node-sublabel="traces e métricas" data-node-context="Architecture component">
-          <title>Coletor OTLP · traces e métricas · Architecture component</title>
-          <rect x="250" y="480" width="130" height="60" rx="6" class="c-mask"/>
-          <rect x="250" y="480" width="130" height="60" rx="6" class="c-external" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(256 486) scale(0.6875)">
+        <g id="node-telemetry" data-node-id="telemetry" data-node-label="Fonte Bks.Engine" tabindex="0" role="button" aria-label="Focus Fonte Bks.Engine, ActivitySource e Meter, Processo do host" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="ActivitySource e Meter" data-node-context="Processo do host">
+          <title>Fonte Bks.Engine · ActivitySource e Meter · Processo do host</title>
+          <rect x="420" y="470" width="150" height="60" rx="6" class="c-mask"/>
+          <rect x="420" y="470" width="150" height="60" rx="6" class="c-cloud" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(426 476) scale(0.6875)">
+            <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
+          </g>
+          <text data-detail-anchor x="495" y="498" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Fonte Bks.Engine</text>
+        <text data-detail="context" x="495" y="514" class="t-muted" font-size="9" text-anchor="middle">ActivitySource e Meter</text>
+        </g>
+
+        <g id="node-exporter" data-node-id="exporter" data-node-label="Exportador" tabindex="0" role="button" aria-label="Focus Exportador, da aplicação, Processo do host" aria-pressed="false" data-node-kind="external" data-node-sublabel="da aplicação" data-node-context="Processo do host">
+          <title>Exportador · da aplicação · Processo do host</title>
+          <rect x="240" y="470" width="130" height="60" rx="6" class="c-mask"/>
+          <rect x="240" y="470" width="130" height="60" rx="6" class="c-external" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(246 476) scale(0.6875)">
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-detail-anchor x="315" y="508" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Coletor OTLP</text>
-        <text data-detail="context" x="315" y="524" class="t-muted" font-size="9" text-anchor="middle">traces e métricas</text>
+          <text data-detail-anchor x="305" y="498" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Exportador</text>
+        <text data-detail="context" x="305" y="514" class="t-muted" font-size="9" text-anchor="middle">da aplicação</text>
         </g>
 
         <!-- Connection labels -->
-        <g data-detail="context" data-edge-from="host" data-edge-to="session" data-edge-label="OpenAsync" data-edge-key="0" data-edge-id="host-session">
-          <rect x="183.4" y="310" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
-          <text x="210" y="320" class="t-backend" font-size="8" text-anchor="middle">OpenAsync</text>
+        <g data-detail="context" data-edge-from="host" data-edge-to="engine" data-edge-label="abre" data-edge-key="0" data-edge-id="host-engine">
+          <rect x="195" y="310" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="210" y="320" class="t-backend" font-size="8" text-anchor="middle">abre</text>
         </g>
-        <g data-detail="context" data-edge-from="session" data-edge-to="ports" data-edge-label="resolve" data-edge-key="1" data-edge-id="session-ports">
-          <rect x="293.2" y="280" width="43.6" height="14" rx="3" class="c-mask"/>
-          <text x="315" y="290" class="t-muted" font-size="8" text-anchor="middle">resolve</text>
+        <g data-detail="context" data-edge-from="engine" data-edge-to="ports" data-edge-label="resolve" data-edge-key="1" data-edge-id="engine-ports">
+          <rect x="330.7" y="232" width="43.6" height="14" rx="3" class="c-mask"/>
+          <text x="352.5" y="242" class="t-muted" font-size="8" text-anchor="middle">resolve</text>
         </g>
-        <g data-detail="context" data-edge-from="session" data-edge-to="pipeline" data-edge-label="ExecuteAsync" data-edge-key="2" data-edge-id="session-pipeline">
-          <rect x="386.2" y="310" width="67.6" height="14" rx="3" class="c-mask"/>
-          <text x="420" y="320" class="t-backend" font-size="8" text-anchor="middle">ExecuteAsync</text>
+
+        <g data-detail="context" data-edge-from="session" data-edge-to="ports" data-edge-label="autoriza" data-edge-key="3" data-edge-id="session-ports">
+          <rect x="423.3" y="232" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="447.5" y="242" class="t-muted" font-size="8" text-anchor="middle">autoriza</text>
         </g>
-        <g data-detail="context" data-edge-from="pipeline" data-edge-to="cache" data-edge-label="consulta" data-edge-key="3" data-edge-id="pipeline-cache">
-          <rect x="500.8" y="280" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="525" y="290" class="t-muted" font-size="8" text-anchor="middle">consulta</text>
+        <g data-detail="context" data-edge-from="session" data-edge-to="usecases" data-edge-label="chama" data-edge-key="4" data-edge-id="session-usecases">
+          <rect x="578" y="310" width="34" height="14" rx="3" class="c-mask"/>
+          <text x="595" y="320" class="t-backend" font-size="8" text-anchor="middle">chama</text>
         </g>
-        <g data-detail="context" data-edge-from="pipeline" data-edge-to="executor" data-edge-label="ações" data-edge-key="4" data-edge-id="pipeline-executor">
-          <rect x="613" y="310" width="34" height="14" rx="3" class="c-mask"/>
-          <text x="630" y="320" class="t-backend" font-size="8" text-anchor="middle">ações</text>
+        <g data-detail="context" data-edge-from="usecases" data-edge-to="catalog" data-edge-label="linha e layout" data-edge-key="5" data-edge-id="usecases-catalog">
+          <rect x="701.4" y="280" width="77.2" height="14" rx="3" class="c-mask"/>
+          <text x="740" y="290" class="t-muted" font-size="8" text-anchor="middle">linha e layout</text>
         </g>
-        <g data-detail="context" data-edge-from="executor" data-edge-to="adapter" data-edge-label="BksSptCall" data-edge-key="5" data-edge-id="executor-adapter">
-          <rect x="811" y="310" width="58" height="14" rx="3" class="c-mask"/>
-          <text x="840" y="320" class="t-backend" font-size="8" text-anchor="middle">BksSptCall</text>
+        <g data-detail="context" data-edge-from="usecases" data-edge-to="steps" data-edge-label="etapas" data-edge-key="6" data-edge-id="usecases-steps">
+          <rect x="755.6" y="408" width="38.8" height="14" rx="3" class="c-mask"/>
+          <text x="775" y="418" class="t-muted" font-size="8" text-anchor="middle">etapas</text>
         </g>
-        <g data-detail="context" data-edge-from="pipeline" data-edge-to="adapter" data-edge-label="chave e log" data-edge-key="6" data-edge-id="pipeline-adapter">
-          <rect x="708.6" y="390" width="62.8" height="14" rx="3" class="c-mask"/>
-          <text x="740" y="400" class="t-muted" font-size="8" text-anchor="middle">chave e log</text>
+        <g data-detail="context" data-edge-from="usecases" data-edge-to="adapter" data-edge-label="log e commit" data-edge-key="7" data-edge-id="usecases-adapter">
+          <rect x="856.2" y="310" width="67.6" height="14" rx="3" class="c-mask"/>
+          <text x="890" y="320" class="t-backend" font-size="8" text-anchor="middle">log e commit</text>
         </g>
-        <g data-detail="context" data-edge-from="adapter" data-edge-to="spt" data-edge-label="CALL {spt}" data-edge-key="7" data-edge-id="adapter-spt">
-          <rect x="1051" y="310" width="58" height="14" rx="3" class="c-mask"/>
-          <text x="1080" y="320" class="t-backend" font-size="8" text-anchor="middle">CALL {spt}</text>
+        <g data-detail="context" data-edge-from="catalog" data-edge-to="adapter" data-edge-label="lê o catálogo" data-edge-key="8" data-edge-id="catalog-adapter">
+          <rect x="893.8" y="216" width="72.4" height="14" rx="3" class="c-mask"/>
+          <text x="930" y="226" class="t-muted" font-size="8" text-anchor="middle">lê o catálogo</text>
         </g>
-        <g data-detail="context" data-edge-from="adapter" data-edge-to="bks" data-edge-label="CALL bks.spx_*" data-edge-key="8" data-edge-id="adapter-bks">
-          <rect x="1031.4" y="390" width="77.2" height="14" rx="3" class="c-mask"/>
-          <text x="1070" y="400" class="t-muted" font-size="8" text-anchor="middle">CALL bks.spx_*</text>
+        <g data-detail="context" data-edge-from="steps" data-edge-to="adapter" data-edge-label="conexão da transação" data-edge-key="9" data-edge-id="steps-adapter">
+          <rect x="877" y="410" width="106" height="14" rx="3" class="c-mask"/>
+          <text x="930" y="420" class="t-muted" font-size="8" text-anchor="middle">conexão da transação</text>
         </g>
-        <g data-detail="context" data-edge-from="spt" data-edge-to="bks" data-edge-label="spx_log_transaction" data-edge-key="9" data-edge-id="spt-bks">
-          <rect x="1169.4" y="402" width="101.2" height="14" rx="3" class="c-mask"/>
-          <text x="1220" y="412" class="t-muted" font-size="8" text-anchor="middle">spx_log_transaction</text>
+        <g data-detail="context" data-edge-from="adapter" data-edge-to="proc" data-edge-label="CALL" data-edge-key="10" data-edge-id="adapter-proc">
+          <rect x="1125" y="310" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="1140" y="320" class="t-backend" font-size="8" text-anchor="middle">CALL</text>
         </g>
-        <g data-detail="context" data-edge-from="session" data-edge-to="otlp" data-edge-label="OTLP" data-edge-key="10" data-edge-id="session-otlp">
-          <rect x="300" y="412" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="315" y="422" class="t-messagebus" font-size="8" text-anchor="middle">OTLP</text>
+        <g data-detail="context" data-edge-from="adapter" data-edge-to="bks" data-edge-label="spxTransaction*" data-edge-key="11" data-edge-id="adapter-bks">
+          <rect x="1059" y="411" width="82" height="14" rx="3" class="c-mask"/>
+          <text x="1100" y="421" class="t-muted" font-size="8" text-anchor="middle">spxTransaction*</text>
         </g>
+        <g data-detail="context" data-edge-from="session" data-edge-to="telemetry" data-edge-label="span" data-edge-key="12" data-edge-id="session-telemetry">
+          <rect x="507" y="408" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="522" y="418" class="t-messagebus" font-size="8" text-anchor="middle">span</text>
+        </g>
+
 
         <!-- Legend -->
         <g data-legend-bridge>
-          <text x="40" y="579" class="t-primary" font-size="9" font-weight="600">Papéis</text>
+          <text x="40" y="593" class="t-primary" font-size="9" font-weight="600">Papéis</text>
           <g data-legend-kind="frontend">
-            <rect x="40" y="584" width="14" height="9" rx="2" class="c-frontend" stroke-width="1"/>
-            <text x="60" y="592" class="t-muted" font-size="8">Acesso</text>
-          </g>
-          <g data-legend-kind="cloud">
-            <rect x="144" y="584" width="14" height="9" rx="2" class="c-cloud" stroke-width="1"/>
-            <text x="164" y="592" class="t-muted" font-size="8">Componente</text>
+            <rect x="40" y="598" width="14" height="9" rx="2" class="c-frontend" stroke-width="1"/>
+            <text x="60" y="606" class="t-muted" font-size="8">Acesso</text>
           </g>
           <g data-legend-kind="backend">
-            <rect x="233" y="584" width="14" height="9" rx="2" class="c-backend" stroke-width="1"/>
-            <text x="253" y="592" class="t-muted" font-size="8">Serviço</text>
+            <rect x="144" y="598" width="14" height="9" rx="2" class="c-backend" stroke-width="1"/>
+            <text x="164" y="606" class="t-muted" font-size="8">Serviço</text>
+          </g>
+          <g data-legend-kind="cloud">
+            <rect x="243" y="598" width="14" height="9" rx="2" class="c-cloud" stroke-width="1"/>
+            <text x="263" y="606" class="t-muted" font-size="8">Componente</text>
           </g>
           <g data-legend-kind="database">
-            <rect x="332" y="584" width="14" height="9" rx="2" class="c-database" stroke-width="1"/>
-            <text x="352" y="592" class="t-muted" font-size="8">Dados</text>
+            <rect x="332" y="598" width="14" height="9" rx="2" class="c-database" stroke-width="1"/>
+            <text x="352" y="606" class="t-muted" font-size="8">Dados</text>
           </g>
           <g data-legend-kind="external">
-            <rect x="436" y="584" width="14" height="9" rx="2" class="c-external" stroke-width="1"/>
-            <text x="456" y="592" class="t-muted" font-size="8">Externo</text>
+            <rect x="436" y="598" width="14" height="9" rx="2" class="c-external" stroke-width="1"/>
+            <text x="456" y="606" class="t-muted" font-size="8">Externo</text>
           </g>
         </g>
       </svg>
@@ -4217,8 +4247,8 @@
           <h3>Bks.Engine</h3>
         </div>
         <ul>
-          <li>&bull; Um pacote, um assembly, sem host</li>
-          <li>&bull; Sessão, pipeline e adaptador são do motor</li>
+          <li>&bull; Um pacote, sem host nem Program.cs</li>
+          <li>&bull; Chave de idempotência e número de autorização no log, na transação do efeito</li>
         </ul>
       </div>
 
@@ -4228,19 +4258,21 @@
           <h3>Consumidor</h3>
         </div>
         <ul>
-          <li>&bull; Escreve o executor e a spt de cada código</li>
-          <li>&bull; Troca as portas na composição</li>
+          <li>&bull; Implementa as portas de tenant, identidade e autorização</li>
+          <li>&bull; Registra etapas em código só na transação marcada requiresCode</li>
+          <li>&bull; Contrato próprio só para procedure com outra assinatura</li>
         </ul>
       </div>
 
       <div class="card">
         <div class="card-header">
           <div class="card-dot emerald"></div>
-          <h3>Banco</h3>
+          <h3>Banco do tenant</h3>
         </div>
         <ul>
-          <li>&bull; Só stored procedure; o catálogo é a única leitura inline</li>
-          <li>&bull; Papel de runtime sem escrita direta</li>
+          <li>&bull; fcnLayout gera o layout em JSON Schema</li>
+          <li>&bull; Gatilho adiado recusa commit com a transação em andamento</li>
+          <li>&bull; O motor dá o commit; a procedure não</li>
         </ul>
       </div>
     </div>

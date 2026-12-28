@@ -1,0 +1,194 @@
+# Módulo 5 — Duas fases: preparar, confirmar ou desfazer
+
+**Objetivo:** preparar um pagamento com cartão, confirmá-lo ou desfazê-lo depois, prever cada recusa da
+decisão e achar as preparadas que ficaram abertas.
+
+**Duração estimada:** 60 minutos.
+
+| Bloco | Minutos |
+|---|---|
+| Conceito | 15 |
+| Demonstração | 8 |
+| Exercícios | 37 |
+
+**Pré-requisito:** módulos 1 a 4.
+
+## Conceito
+
+**Duas fases servem à saga da aplicação.** A aplicação prepara o efeito interno, faz o que precisa fora,
+como falar com a adquirente, e depois confirma ou desfaz. O motor não chama sistema externo e não controla
+prazo. Quando a sessão do canal vence, é o canal que pede o desfazimento.
+
+**A linha do catálogo tem o modo `TwoPhase`.** Na API de exemplo, `CARD.PAYMENT` tem etapas em código e um
+layout com dois campos opcionais:
+
+```sql
+CALL bks.spxCatalogRegister('CARD.PAYMENT', 1, 'TwoPhase', 'wallet.sptCardPayment',
+    bks.fcnLayout('account text(20), amount decimal, acquirerCode text(20) optional, reason text(40) optional'),
+    bks.fcnLayout('balance decimal, blocked decimal, phase text'), pRequiresCode => true);
+```
+
+**A preparação é a mesma chamada da fase única.** `ExecuteAsync` grava o log em `Prepared`, e não em
+`Succeeded`, e devolve o número de autorização. A decisão vem depois, por `ConfirmAsync` ou `UndoAsync`,
+com um `BksTransactionLocator` e uma entrada nova.
+
+```csharp
+var prepared = await session.ExecuteAsync("CARD.PAYMENT", BksPayload.Parse(json), idempotencyKey, ct);
+var target = BksTransactionLocator.ByCode(prepared.Value!.AuthorizationCode!.Value);
+var decided = approved
+    ? await session.ConfirmAsync(target, BksPayload.Parse(confirmJson), ct)
+    : await session.UndoAsync(target, BksPayload.Parse(undoJson), ct);
+```
+
+O localizador acha a preparada pelo número, pela chave ou pelos dois. A chave vale no canal da sessão.
+Com os dois, eles precisam ser da mesma transação.
+
+**As três fases usam o mesmo layout.** Quem chama passa o conjunto inteiro toda vez, e o campo que só ganha
+valor depois vai nulo na preparação. O campo preenchido na preparação fica fixo: a decisão que o muda ou o
+tira volta `TWOPHASE.CONFLICT`, com o nome do campo, antes de qualquer etapa. O número vale pelo valor, não
+pela grafia. O campo sensível fica fora dessa comparação, e conferi-lo é da procedure.
+
+**A mesma procedure atende as três fases.** Ela lê a fase em `pHeader->>'phase'`: `Prepare`, `Confirm` ou
+`Undo`. Na decisão, `pPayload` é a entrada nova; a da preparação a procedure lê no log, pelo
+`authorizationCode` do cabeçalho. A `wallet.sptCardPayment` bloqueia o valor na preparação, debita na
+confirmação e libera no desfazimento.
+
+**Toda etapa em código roda em toda fase.** Cada uma lê a fase em `context.Phase`. No exemplo, a [20]
+`UndoNeedsReason` só recusa no desfazimento sem `reason`. A [50] `PaymentLog` roda depois do commit de
+cada fase.
+
+**A decisão segue uma ordem.** Ela lê a linha pelo localizador, autoriza o código e recusa o que não
+depende da entrada. Compara os campos fixos e roda a [10], o layout e a [20], tudo antes de abrir a
+transação de banco. Depois trava a linha com `bks.spxTransactionDecide` até o commit.
+
+| Situação | Resposta |
+|---|---|
+| a mesma decisão de novo, com a mesma entrada | a saída da primeira decisão, com `isReplay` |
+| a mesma decisão de novo, com outra entrada | `TWOPHASE.CONFLICT`, sem campo |
+| decisão que muda ou tira um campo preenchido na preparação | `TWOPHASE.CONFLICT`, com o campo |
+| desfazer a confirmada | `TWOPHASE.ALREADYCONFIRMED`; o caminho é o estorno |
+| confirmar a desfeita | `TWOPHASE.ALREADYUNDONE` |
+| decidir a fase única, a recusada ou o estorno | `TWOPHASE.NOTPREPARED` |
+| localizador de outro tenant, ou número e chave de transações diferentes | `TWOPHASE.NOTFOUND` |
+| recusa de negócio ou de validação na decisão | o erro volta, e a preparada continua preparada |
+| reenvio da preparação | a primeira resposta, com o estado atual |
+
+A recusa na decisão desfaz a transação inteira, então não vai ao log. Decisões simultâneas sobre a mesma
+preparada dão um desfecho só: a segunda lê o estado que a primeira gravou.
+
+**Decide quem o autorizador liberar.** Qualquer identidade do tenant que possa chamar o código decide, como
+o webhook da adquirente ou um Worker com conta de serviço. O log grava quem preparou em `userId` e quem
+decidiu em `decidedBy`, com `decision`, `decidedAt`, `decisionInput`, `decisionOutput` e
+`decisionContext`.
+
+**As preparadas abertas se listam.** `ListPreparedAsync(limit, ct)` devolve as preparadas do tenant, da
+mais antiga para a mais nova, só dos códigos que o autorizador libera. A regra de idade é da aplicação.
+
+## Demonstração
+
+Leia a `wallet.sptCardPayment` em `Sql/900-sample.sql`: a leitura do valor no log fora da preparação, os
+três ramos por fase e a recusa `ACQUIRER.REQUIRED` na confirmação sem código da adquirente.
+
+Rode no `Bks.Engine.Sample.Api.http` a sequência "Preparar o pagamento", "Preparadas abertas do tenant" e
+"Confirmar pela chave, com o código da adquirente".
+
+## Exercícios
+
+```http
+@api = http://localhost:5080
+@s = a1
+```
+
+Todas as chamadas levam `X-Tenant: banco1`, `X-User: ana`, `X-Channel: caixa` e
+`Content-Type: application/json`, salvo quando o exercício diz outro valor. A decisão não leva
+`Idempotency-Key`: ela localiza a preparada pela chave da preparação.
+
+**Exercício 1 — preparar.** Consulte o saldo da `001`. Mande `POST {{api}}/transactions/CARD.PAYMENT` com a
+chave `m05-{{s}}-p1` e `{"account":"001","amount":40,"acquirerCode":null,"reason":null}`. Anote o
+`status`, o `output` e o número. Consulte o saldo de novo.
+
+**Exercício 2 — as abertas.** Mande `GET {{api}}/prepared` com `X-User: worker`. Depois repita com
+`X-User: blocked`.
+
+**Exercício 3 — a recusa na confirmação.** Mande `POST {{api}}/prepared/confirm?key=m05-{{s}}-p1` com
+`X-User: webhook` e o mesmo corpo da preparação. Anote o resultado e confira o estado:
+
+```sql
+SELECT status, decision FROM bks.transactionLog WHERE idempotencyKey = 'm05-a1-p1';
+```
+
+**Exercício 4 — o campo fixo.** Confirme pela mesma chave com `"amount":4000` e `"acquirerCode":"A1B2"`.
+Depois confirme sem o campo `account`, com `{"amount":40,"acquirerCode":"A1B2","reason":null}`.
+
+**Exercício 5 — confirmar.** Confirme pela mesma chave, com `X-User: webhook` e
+`{"account":"001","amount":40.00,"acquirerCode":"A1B2","reason":null}`. Anote o `status` e o `output` e
+confira o log:
+
+```sql
+SELECT userId, decision, decidedBy, decisionInput FROM bks.transactionLog WHERE idempotencyKey = 'm05-a1-p1';
+```
+
+**Exercício 6 — depois de confirmar.** Repita a confirmação do exercício 5, igual. Depois confirme com
+`"acquirerCode":"ZZ"`. Depois mande `POST {{api}}/prepared/undo?key=m05-{{s}}-p1` com
+`{"account":"001","amount":40,"acquirerCode":null,"reason":"SESSION_EXPIRED"}`.
+
+**Exercício 7 — reenviar a preparação.** Reenvie a preparação do exercício 1, igual, com a mesma chave.
+Anote o `status`, o `isReplay` e o `output`.
+
+**Exercício 8 — desfazer.** Prepare 25 na `001` com a chave `m05-{{s}}-p2`. Mande
+`POST {{api}}/prepared/undo?key=m05-{{s}}-p2` com o mesmo corpo da preparação. Depois desfaça com
+`{"account":"001","amount":25,"acquirerCode":null,"reason":"SESSION_EXPIRED"}`. Por fim, confirme pela
+mesma chave com `{"account":"001","amount":25,"acquirerCode":"A9","reason":"SESSION_EXPIRED"}`.
+
+**Exercício 9 — o localizador.** Tente confirmar, sempre com `{}`:
+
+- o depósito do módulo 1, por `?authorizationCode=` com o número dele;
+- `?key=m05-{{s}}-p2` com `X-Channel: web`;
+- `?authorizationCode=` com o número do depósito e `&key=m05-{{s}}-p2`;
+- `?key=m05-{{s}}-p2` com `X-Tenant: banco2`.
+
+**Exercício 10 — a preparação recusada.** Prepare 5000 na conta `002` com a chave `m05-{{s}}-p3`. Depois
+tente confirmar pela chave, com `"acquirerCode":"A1"`.
+
+**Exercício 11 — o pós-processamento por fase.** No console da API, procure as linhas "Pagamento ...
+concluído" deste módulo e anote a fase de cada uma.
+
+## Gabarito
+
+**Exercício 1.** `200` com `status` igual a `Prepared` e `output` com `phase` igual a `Prepare`, o
+saldo e o bloqueado. O saldo não muda; só o `blocked` sobe 40.
+
+**Exercício 2.** Com `worker`, a lista traz a preparada com o número, o código, o canal, a chave, o usuário
+que preparou e o momento. Com `blocked`, a lista vem vazia: o autorizador não libera o código.
+
+**Exercício 3.** `422` com `ACQUIRER.REQUIRED` no campo `acquirerCode`, devolvido pela procedure. A linha
+continua `Prepared` e `decision` nulo: a recusa desfez a decisão inteira e não foi ao log.
+
+**Exercício 4.** As duas chamadas voltam `409` com `TWOPHASE.CONFLICT`. O `field` é `amount` na primeira e
+`account` na segunda. Nenhuma etapa rodou.
+
+**Exercício 5.** `200` com `status` igual a `Succeeded` e `output` com `phase` igual a `Confirm`. O saldo
+cai 40 e o bloqueado volta. A linha mostra `userId` igual a `ana`, `decision` igual a `Confirm`,
+`decidedBy` igual a `webhook` e a entrada da confirmação. O `40.00` não deu conflito: o número vale pelo
+valor.
+
+**Exercício 6.** A repetição igual volta `200` com `isReplay` verdadeiro e a mesma saída, sem debitar de
+novo. Com outro `acquirerCode`, `409` com `TWOPHASE.CONFLICT`, sem campo: a mesma decisão veio com outra
+entrada. O desfazimento volta `409` com `TWOPHASE.ALREADYCONFIRMED`; o caminho é o estorno.
+
+**Exercício 7.** `200` com `isReplay` verdadeiro, o mesmo número e `status` igual a `Succeeded`: o estado
+de agora. O `output` é o da preparação, com `phase` igual a `Prepare`.
+
+**Exercício 8.** O desfazimento sem motivo volta `400` com `REASON.REQUIRED`, da [20] `UndoNeedsReason`. A
+preparada continua aberta. Com motivo, `200` com `status` igual a `Undone`, e o bloqueado volta. A
+confirmação depois volta `409` com `TWOPHASE.ALREADYUNDONE`.
+
+**Exercício 9.** O depósito volta `409` com `TWOPHASE.NOTPREPARED`. Os outros três voltam `400` com
+`TWOPHASE.NOTFOUND`. A chave vale no canal da sessão, número e chave de transações diferentes não acham
+nada, e outro tenant não enxerga a preparada.
+
+**Exercício 10.** A preparação volta `422` com `BALANCE.INSUFFICIENT`, e a linha fica `Refused`. A
+confirmação volta `409` com `TWOPHASE.NOTPREPARED`: a recusada não é uma preparada.
+
+**Exercício 11.** `Prepare` e `Confirm` para `m05-a1-p1`, e `Prepare` e `Undo` para `m05-a1-p2`. As
+recusas e os reenvios não geram linha.

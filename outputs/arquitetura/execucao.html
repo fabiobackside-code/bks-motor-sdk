@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="generator" content="archify 2.11.0">
-  <title>Uma execução completa Diagram</title>
+  <title>Bks.Engine 2.0 — uma gravação em fase única Diagram</title>
   <script>
     // Resolve the theme before first paint so light-preference users don't
     // see a dark flash. The toolbar script below re-applies with UI state.
@@ -3767,12 +3767,12 @@
     <div class="header">
       <div class="header-row">
         <div class="pulse-dot"></div>
-        <h1>Uma execução completa</h1>
+        <h1>Bks.Engine 2.0 — uma gravação em fase única</h1>
       </div>
-      <p class="subtitle">ExecuteAsync de um código que grava, do host à conclusão da chave</p>
+      <p class="subtitle">ExecuteAsync do host ao pós-processamento, com um commit só</p>
     </div>
 
-    <script id="archify-guided-views-data" type="application/json">[]</script>
+    <script id="archify-guided-views-data" type="application/json">[{"id":"admissao","label":"Admissão","focus":["host","session","write","catalog","bks"],"note":"Autorização do código e linha corrente do catálogo do tenant."},{"id":"entrada","label":"Entrada","focus":["write","catalog","steps"],"note":"Layout, pré-processamento, layout de novo e validação, sem banco."},{"id":"transacao","label":"Transação","focus":["write","bks","steps","proc"],"note":"Registro com a chave, processamento e commit do motor."}]</script>
     <div class="guided-views no-print" id="guided-views" hidden aria-label="Guided diagram views">
       <button id="guided-view-prev" type="button" aria-label="Previous guided view" title="Previous guided view ([)">&#8592;</button>
       <div class="guided-view-copy">
@@ -3814,9 +3814,9 @@
 
     <!-- Main Diagram -->
     <div class="diagram-container" data-detail-level="map">
-      <svg viewBox="0 0 920 800" role="img" aria-labelledby="archify-diagram-title archify-diagram-description" data-preset="classic" data-quality-profile="standard">
-        <title id="archify-diagram-title">Uma execução completa</title>
-        <desc id="archify-diagram-description">ExecuteAsync de um código que grava, do host à conclusão da chave</desc>
+      <svg viewBox="0 0 920 920" role="img" aria-labelledby="archify-diagram-title archify-diagram-description" data-preset="classic" data-quality-profile="standard">
+        <title id="archify-diagram-title">Bks.Engine 2.0 — uma gravação em fase única</title>
+        <desc id="archify-diagram-description">ExecuteAsync do host ao pós-processamento, com um commit só</desc>
         <!-- Definitions -->
         <defs>
           <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
@@ -3840,136 +3840,191 @@
         <rect width="100%" height="100%" fill="url(#grid)" />
 
         <!-- Time Segments -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="segment" data-composition-frame-id="0" x="48" y="165" width="824" height="135" rx="10" class="c-lane" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="segment" data-composition-frame-id="0" x="48" y="165" width="824" height="200" rx="10" class="c-lane" stroke-width="1"/>
         <text x="62" y="183" class="t-dim" font-size="9" font-weight="600">01 / ADMISSÃO</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="segment" data-composition-frame-id="1" x="48" y="310" width="824" height="70" rx="10" class="c-lane" stroke-width="1"/>
-        <text x="62" y="328" class="t-dim" font-size="9" font-weight="600">02 / CHAVE</text>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="segment" data-composition-frame-id="1" x="48" y="380" width="824" height="125" rx="10" class="c-lane" stroke-width="1"/>
+        <text x="62" y="398" class="t-dim" font-size="9" font-weight="600">02 / ENTRADA</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="segment" data-composition-frame-id="2" x="48" y="390" width="824" height="250" rx="10" class="c-lane" stroke-width="1"/>
-        <text x="62" y="408" class="t-dim" font-size="9" font-weight="600">03 / EXECUÇÃO</text>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="segment" data-composition-frame-id="2" x="48" y="520" width="824" height="195" rx="10" class="c-lane" stroke-width="1"/>
+        <text x="62" y="538" class="t-dim" font-size="9" font-weight="600">03 / TRANSAÇÃO</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="segment" data-composition-frame-id="3" x="48" y="650" width="824" height="70" rx="10" class="c-lane" stroke-width="1"/>
-        <text x="62" y="668" class="t-dim" font-size="9" font-weight="600">04 / RESPOSTA</text>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="segment" data-composition-frame-id="3" x="48" y="730" width="824" height="100" rx="10" class="c-lane" stroke-width="1"/>
+        <text x="62" y="748" class="t-dim" font-size="9" font-weight="600">04 / RESPOSTA</text>
 
         <!-- Lifelines -->
-        <path d="M 62 142 L 62 735" class="a-default" stroke-width="0.8" stroke-dasharray="3,7"/>
-        <path d="M 170 142 L 170 735" class="a-default" stroke-width="0.8" stroke-dasharray="3,7"/>
-        <path d="M 278 142 L 278 735" class="a-default" stroke-width="0.8" stroke-dasharray="3,7"/>
-        <path d="M 386 142 L 386 735" class="a-default" stroke-width="0.8" stroke-dasharray="3,7"/>
-        <path d="M 494 142 L 494 735" class="a-default" stroke-width="0.8" stroke-dasharray="3,7"/>
-        <path d="M 602 142 L 602 735" class="a-default" stroke-width="0.8" stroke-dasharray="3,7"/>
+        <path d="M 62 142 L 62 855" class="a-default" stroke-width="0.8" stroke-dasharray="3,7"/>
+        <path d="M 170 142 L 170 855" class="a-default" stroke-width="0.8" stroke-dasharray="3,7"/>
+        <path d="M 278 142 L 278 855" class="a-default" stroke-width="0.8" stroke-dasharray="3,7"/>
+        <path d="M 386 142 L 386 855" class="a-default" stroke-width="0.8" stroke-dasharray="3,7"/>
+        <path d="M 494 142 L 494 855" class="a-default" stroke-width="0.8" stroke-dasharray="3,7"/>
+        <path d="M 602 142 L 602 855" class="a-default" stroke-width="0.8" stroke-dasharray="3,7"/>
+        <path d="M 710 142 L 710 855" class="a-default" stroke-width="0.8" stroke-dasharray="3,7"/>
 
         <!-- Messages -->
         <g data-edge-from="host" data-edge-to="session" data-edge-label="ExecuteAsync" data-edge-key="0" data-edge-id="execute">
-          <path data-composition-edge-from="host" data-composition-edge-to="session" data-composition-edge-id="execute" data-composition-points="69,205;163,205" d="M 69 205 L 163 205" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-composition-edge-from="host" data-composition-edge-to="session" data-composition-edge-id="execute" data-composition-points="69,212;163,212" d="M 69 212 L 163 212" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         <g data-detail="context">
-          <rect x="78.8" y="185" width="74.4" height="16" rx="3" class="c-mask"/>
-          <text x="116" y="195" class="t-backend" font-size="9" text-anchor="middle">ExecuteAsync</text>
+          <rect x="78.8" y="192" width="74.4" height="16" rx="3" class="c-mask"/>
+          <text x="116" y="202" class="t-backend" font-size="9" text-anchor="middle">ExecuteAsync</text>
+        </g>
+        <text data-detail="fine" x="81" y="230" class="t-dim" font-size="7">código, entrada e chave de idempotência</text>
+        </g>
+
+        <g data-edge-from="session" data-edge-to="host" data-edge-label="IBksAuthorizer" data-edge-key="1" data-edge-id="authorize">
+          <path data-composition-edge-from="session" data-composition-edge-to="host" data-composition-edge-id="authorize" data-composition-points="163,240;69,240" d="M 163 240 L 69 240" class="a-security" stroke-width="1.4" marker-end="url(#arrowhead-security)"/>
+        <g data-detail="context">
+          <rect x="73.6" y="220" width="84.8" height="16" rx="3" class="c-mask"/>
+          <text x="116" y="230" class="t-security" font-size="9" text-anchor="middle">IBksAuthorizer</text>
         </g>
         </g>
 
-        <g data-edge-from="session" data-edge-to="pipeline" data-edge-label="autoriza e valida" data-edge-key="1" data-edge-id="run">
-          <path data-composition-edge-from="session" data-composition-edge-to="pipeline" data-composition-edge-id="run" data-composition-points="177,235;271,235" d="M 177 235 L 271 235" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+        <g data-edge-from="session" data-edge-to="write" data-edge-label="grava" data-edge-key="2" data-edge-id="run">
+          <path data-composition-edge-from="session" data-composition-edge-to="write" data-composition-edge-id="run" data-composition-points="177,268;271,268" d="M 177 268 L 271 268" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
         <g data-detail="context">
-          <rect x="173.8" y="215" width="100.4" height="16" rx="3" class="c-mask"/>
-          <text x="224" y="225" class="t-backend" font-size="9" text-anchor="middle">autoriza e valida</text>
+          <rect x="205" y="248" width="38" height="16" rx="3" class="c-mask"/>
+          <text x="224" y="258" class="t-backend" font-size="9" text-anchor="middle">grava</text>
         </g>
         </g>
 
-        <g data-edge-from="pipeline" data-edge-to="bks" data-edge-label="lê o catálogo" data-edge-key="2" data-edge-id="catalog">
-          <path data-composition-edge-from="pipeline" data-composition-edge-to="bks" data-composition-edge-id="catalog" data-composition-points="285,265;595,265" d="M 285 265 L 595 265" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+        <g data-edge-from="write" data-edge-to="catalog" data-edge-label="código" data-edge-key="3" data-edge-id="find">
+          <path data-composition-edge-from="write" data-composition-edge-to="catalog" data-composition-edge-id="find" data-composition-points="285,296;379,296" d="M 285 296 L 379 296" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
         <g data-detail="context">
-          <rect x="400.2" y="245" width="79.60000000000001" height="16" rx="3" class="c-mask"/>
-          <text x="440" y="255" class="t-backend" font-size="9" text-anchor="middle">lê o catálogo</text>
+          <rect x="310.4" y="276" width="43.2" height="16" rx="3" class="c-mask"/>
+          <text x="332" y="286" class="t-backend" font-size="9" text-anchor="middle">código</text>
         </g>
         </g>
 
-        <g data-edge-from="pipeline" data-edge-to="bks" data-edge-label="spx_idempotency: 1" data-edge-key="3" data-edge-id="claim">
-          <path data-composition-edge-from="pipeline" data-composition-edge-to="bks" data-composition-edge-id="claim" data-composition-points="285,340;595,340" d="M 285 340 L 595 340" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <g data-edge-from="catalog" data-edge-to="bks" data-edge-label="lê se faltar" data-edge-key="4" data-edge-id="read-catalog">
+          <path data-composition-edge-from="catalog" data-composition-edge-to="bks" data-composition-edge-id="read-catalog" data-composition-points="393,324;595,324" d="M 393 324 L 595 324" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
         <g data-detail="context">
-          <rect x="387.2" y="320" width="105.60000000000001" height="16" rx="3" class="c-mask"/>
-          <text x="440" y="330" class="t-backend" font-size="9" text-anchor="middle">spx_idempotency: 1</text>
+          <rect x="456.8" y="304" width="74.4" height="16" rx="3" class="c-mask"/>
+          <text x="494" y="314" class="t-backend" font-size="9" text-anchor="middle">lê se faltar</text>
         </g>
         </g>
 
-        <g data-edge-from="pipeline" data-edge-to="executor" data-edge-label="Validate e regra" data-edge-key="4" data-edge-id="actions">
-          <path data-composition-edge-from="pipeline" data-composition-edge-to="executor" data-composition-edge-id="actions" data-composition-points="285,410;379,410" d="M 285 410 L 379 410" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+        <g data-edge-from="catalog" data-edge-to="write" data-edge-label="linha" data-edge-key="5" data-edge-id="entry">
+          <path data-composition-edge-from="catalog" data-composition-edge-to="write" data-composition-edge-id="entry" data-composition-points="379,352;285,352" d="M 379 352 L 285 352" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
         <g data-detail="context">
-          <rect x="284.4" y="390" width="95.2" height="16" rx="3" class="c-mask"/>
-          <text x="332" y="400" class="t-backend" font-size="9" text-anchor="middle">Validate e regra</text>
+          <rect x="313" y="332" width="38" height="16" rx="3" class="c-mask"/>
+          <text x="332" y="342" class="t-muted" font-size="9" text-anchor="middle">linha</text>
+        </g>
+        <text data-detail="fine" x="297" y="370" class="t-dim" font-size="7">confere modo, etapas e contrato</text>
+        </g>
+
+        <g data-edge-from="write" data-edge-to="catalog" data-edge-label="layout" data-edge-key="6" data-edge-id="layout-early">
+          <path data-composition-edge-from="write" data-composition-edge-to="catalog" data-composition-edge-id="layout-early" data-composition-points="285,395;379,395" d="M 285 395 L 379 395" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+        <g data-detail="context">
+          <rect x="310.4" y="375" width="43.2" height="16" rx="3" class="c-mask"/>
+          <text x="332" y="385" class="t-backend" font-size="9" text-anchor="middle">layout</text>
+        </g>
+        <text data-detail="fine" x="297" y="413" class="t-dim" font-size="7">sem os obrigatórios; só com a [10]</text>
+        </g>
+
+        <g data-edge-from="write" data-edge-to="steps" data-edge-label="[10] pré" data-edge-key="7" data-edge-id="pre">
+          <path data-composition-edge-from="write" data-composition-edge-to="steps" data-composition-edge-id="pre" data-composition-points="285,425;487,425" d="M 285 425 L 487 425" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+        <g data-detail="context">
+          <rect x="359.2" y="405" width="53.6" height="16" rx="3" class="c-mask"/>
+          <text x="386" y="415" class="t-backend" font-size="9" text-anchor="middle">[10] pré</text>
         </g>
         </g>
 
-        <g data-edge-from="executor" data-edge-to="spt" data-edge-label="Execute" data-edge-key="5" data-edge-id="execute-spt">
-          <path data-composition-edge-from="executor" data-composition-edge-to="spt" data-composition-edge-id="execute-spt" data-composition-points="393,450;487,450" d="M 393 450 L 487 450" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <g data-edge-from="write" data-edge-to="catalog" data-edge-label="layout" data-edge-key="8" data-edge-id="layout">
+          <path data-composition-edge-from="write" data-composition-edge-to="catalog" data-composition-edge-id="layout" data-composition-points="285,455;379,455" d="M 285 455 L 379 455" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
         <g data-detail="context">
-          <rect x="415.8" y="430" width="48.4" height="16" rx="3" class="c-mask"/>
-          <text x="440" y="440" class="t-backend" font-size="9" text-anchor="middle">Execute</text>
+          <rect x="310.4" y="435" width="43.2" height="16" rx="3" class="c-mask"/>
+          <text x="332" y="445" class="t-backend" font-size="9" text-anchor="middle">layout</text>
         </g>
         </g>
 
-        <g data-edge-from="spt" data-edge-to="bks" data-edge-label="log P" data-edge-key="6" data-edge-id="log-p">
-          <path data-composition-edge-from="spt" data-composition-edge-to="bks" data-composition-edge-id="log-p" data-composition-points="501,480;595,480" d="M 501 480 L 595 480" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+        <g data-edge-from="write" data-edge-to="steps" data-edge-label="[20] validação" data-edge-key="9" data-edge-id="validate">
+          <path data-composition-edge-from="write" data-composition-edge-to="steps" data-composition-edge-id="validate" data-composition-points="285,485;487,485" d="M 285 485 L 487 485" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
         <g data-detail="context">
-          <rect x="529" y="460" width="38" height="16" rx="3" class="c-mask"/>
-          <text x="548" y="470" class="t-backend" font-size="9" text-anchor="middle">log P</text>
+          <rect x="343.6" y="465" width="84.8" height="16" rx="3" class="c-mask"/>
+          <text x="386" y="475" class="t-backend" font-size="9" text-anchor="middle">[20] validação</text>
         </g>
         </g>
 
-        <g data-edge-from="spt" data-edge-to="executor" data-edge-label="p_payload_out" data-edge-key="7" data-edge-id="execute-out">
-          <path data-composition-edge-from="spt" data-composition-edge-to="executor" data-composition-edge-id="execute-out" data-composition-points="487,510;393,510" d="M 487 510 L 393 510" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
+        <g data-edge-from="write" data-edge-to="bks" data-edge-label="BEGIN · spxTransactionRegister" data-edge-key="10" data-edge-id="register">
+          <path data-composition-edge-from="write" data-composition-edge-to="bks" data-composition-edge-id="register" data-composition-points="285,540;595,540" d="M 285 540 L 595 540" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         <g data-detail="context">
-          <rect x="400.2" y="490" width="79.60000000000001" height="16" rx="3" class="c-mask"/>
-          <text x="440" y="500" class="t-muted" font-size="9" text-anchor="middle">p_payload_out</text>
+          <rect x="356" y="520" width="168" height="16" rx="3" class="c-mask"/>
+          <text x="440" y="530" class="t-backend" font-size="9" text-anchor="middle">BEGIN · spxTransactionRegister</text>
+        </g>
+        <text data-detail="fine" x="297" y="558" class="t-dim" font-size="7">grava a chave no log</text>
+        </g>
+
+        <g data-edge-from="bks" data-edge-to="write" data-edge-label="número de autorização" data-edge-key="11" data-edge-id="registered">
+          <path data-composition-edge-from="bks" data-composition-edge-to="write" data-composition-edge-id="registered" data-composition-points="595,570;285,570" d="M 595 570 L 285 570" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
+        <g data-detail="context">
+          <rect x="379.4" y="550" width="121.2" height="16" rx="3" class="c-mask"/>
+          <text x="440" y="560" class="t-muted" font-size="9" text-anchor="middle">número de autorização</text>
+        </g>
+        <text data-detail="fine" x="297" y="588" class="t-dim" font-size="7">no reenvio, a resposta gravada</text>
+        </g>
+
+        <g data-edge-from="write" data-edge-to="steps" data-edge-label="[40] processamento" data-edge-key="12" data-edge-id="process">
+          <path data-composition-edge-from="write" data-composition-edge-to="steps" data-composition-edge-id="process" data-composition-points="285,600;487,600" d="M 285 600 L 487 600" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+        <g data-detail="context">
+          <rect x="333.2" y="580" width="105.60000000000001" height="16" rx="3" class="c-mask"/>
+          <text x="386" y="590" class="t-backend" font-size="9" text-anchor="middle">[40] processamento</text>
         </g>
         </g>
 
-        <g data-edge-from="executor" data-edge-to="spt" data-edge-label="Confirm" data-edge-key="8" data-edge-id="confirm-spt">
-          <path data-composition-edge-from="executor" data-composition-edge-to="spt" data-composition-edge-id="confirm-spt" data-composition-points="393,560;487,560" d="M 393 560 L 487 560" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <g data-edge-from="steps" data-edge-to="proc" data-edge-label="CALL procedure" data-edge-key="13" data-edge-id="call">
+          <path data-composition-edge-from="steps" data-composition-edge-to="proc" data-composition-edge-id="call" data-composition-points="501,630;703,630" d="M 501 630 L 703 630" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         <g data-detail="context">
-          <rect x="415.8" y="540" width="48.4" height="16" rx="3" class="c-mask"/>
-          <text x="440" y="550" class="t-backend" font-size="9" text-anchor="middle">Confirm</text>
+          <rect x="559.6" y="610" width="84.8" height="16" rx="3" class="c-mask"/>
+          <text x="602" y="620" class="t-backend" font-size="9" text-anchor="middle">CALL procedure</text>
+        </g>
+        <text data-detail="fine" x="513" y="648" class="t-dim" font-size="7">sem a [40], o motor chama direto</text>
+        </g>
+
+        <g data-edge-from="proc" data-edge-to="steps" data-edge-label="saída" data-edge-key="14" data-edge-id="output">
+          <path data-composition-edge-from="proc" data-composition-edge-to="steps" data-composition-edge-id="output" data-composition-points="703,660;501,660" d="M 703 660 L 501 660" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
+        <g data-detail="context">
+          <rect x="583" y="640" width="38" height="16" rx="3" class="c-mask"/>
+          <text x="602" y="650" class="t-muted" font-size="9" text-anchor="middle">saída</text>
         </g>
         </g>
 
-        <g data-edge-from="spt" data-edge-to="bks" data-edge-label="log C, chave 2" data-edge-key="9" data-edge-id="conclude">
-          <path data-composition-edge-from="spt" data-composition-edge-to="bks" data-composition-edge-id="conclude" data-composition-points="501,590;595,590" d="M 501 590 L 595 590" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+        <g data-edge-from="write" data-edge-to="bks" data-edge-label="spxTransactionFinish · COMMIT" data-edge-key="15" data-edge-id="finish">
+          <path data-composition-edge-from="write" data-composition-edge-to="bks" data-composition-edge-id="finish" data-composition-points="285,695;595,695" d="M 285 695 L 595 695" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         <g data-detail="context">
-          <rect x="505.6" y="570" width="84.8" height="16" rx="3" class="c-mask"/>
-          <text x="548" y="580" class="t-backend" font-size="9" text-anchor="middle">log C, chave 2</text>
+          <rect x="358.6" y="675" width="162.8" height="16" rx="3" class="c-mask"/>
+          <text x="440" y="685" class="t-backend" font-size="9" text-anchor="middle">spxTransactionFinish · COMMIT</text>
         </g>
         </g>
 
-        <g data-edge-from="executor" data-edge-to="pipeline" data-edge-label="saída" data-edge-key="10" data-edge-id="confirm-out">
-          <path data-composition-edge-from="executor" data-composition-edge-to="pipeline" data-composition-edge-id="confirm-out" data-composition-points="379,620;285,620" d="M 379 620 L 285 620" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
+        <g data-edge-from="write" data-edge-to="steps" data-edge-label="[50] pós" data-edge-key="16" data-edge-id="post">
+          <path data-composition-edge-from="write" data-composition-edge-to="steps" data-composition-edge-id="post" data-composition-points="285,750;487,750" d="M 285 750 L 487 750" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
         <g data-detail="context">
-          <rect x="313" y="600" width="38" height="16" rx="3" class="c-mask"/>
-          <text x="332" y="610" class="t-muted" font-size="9" text-anchor="middle">saída</text>
+          <rect x="359.2" y="730" width="53.6" height="16" rx="3" class="c-mask"/>
+          <text x="386" y="740" class="t-backend" font-size="9" text-anchor="middle">[50] pós</text>
         </g>
         </g>
 
-        <g data-edge-from="pipeline" data-edge-to="session" data-edge-label="pós" data-edge-key="11" data-edge-id="post">
-          <path data-composition-edge-from="pipeline" data-composition-edge-to="session" data-composition-edge-id="post" data-composition-points="271,670;177,670" d="M 271 670 L 177 670" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
+        <g data-edge-from="write" data-edge-to="session" data-edge-label="BksReply" data-edge-key="17" data-edge-id="reply">
+          <path data-composition-edge-from="write" data-composition-edge-to="session" data-composition-edge-id="reply" data-composition-points="271,780;177,780" d="M 271 780 L 177 780" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
         <g data-detail="context">
-          <rect x="207" y="650" width="34" height="16" rx="3" class="c-mask"/>
-          <text x="224" y="660" class="t-muted" font-size="9" text-anchor="middle">pós</text>
+          <rect x="197.2" y="760" width="53.6" height="16" rx="3" class="c-mask"/>
+          <text x="224" y="770" class="t-muted" font-size="9" text-anchor="middle">BksReply</text>
         </g>
         </g>
 
-        <g data-edge-from="session" data-edge-to="host" data-edge-label="BksResult" data-edge-key="12" data-edge-id="result">
-          <path data-composition-edge-from="session" data-composition-edge-to="host" data-composition-edge-id="result" data-composition-points="163,700;69,700" d="M 163 700 L 69 700" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
+        <g data-edge-from="session" data-edge-to="host" data-edge-label="BksResult" data-edge-key="18" data-edge-id="result">
+          <path data-composition-edge-from="session" data-composition-edge-to="host" data-composition-edge-id="result" data-composition-points="163,810;69,810" d="M 163 810 L 69 810" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
         <g data-detail="context">
-          <rect x="86.6" y="680" width="58.800000000000004" height="16" rx="3" class="c-mask"/>
-          <text x="116" y="690" class="t-muted" font-size="9" text-anchor="middle">BksResult</text>
+          <rect x="86.6" y="790" width="58.800000000000004" height="16" rx="3" class="c-mask"/>
+          <text x="116" y="800" class="t-muted" font-size="9" text-anchor="middle">BksResult</text>
         </g>
         </g>
 
         <!-- Activations -->
-        <rect x="273" y="215" width="10" height="465" rx="3" class="c-mask"/>
-        <rect x="273" y="215" width="10" height="465" rx="3" class="c-cloud" stroke-width="1"/>
-        <rect x="381" y="405" width="10" height="220" rx="3" class="c-mask"/>
-        <rect x="381" y="405" width="10" height="220" rx="3" class="c-backend" stroke-width="1"/>
+        <rect x="273" y="263" width="10" height="522" rx="3" class="c-mask"/>
+        <rect x="273" y="263" width="10" height="522" rx="3" class="c-cloud" stroke-width="1"/>
+        <rect x="489" y="595" width="10" height="70" rx="3" class="c-mask"/>
+        <rect x="489" y="595" width="10" height="70" rx="3" class="c-backend" stroke-width="1"/>
 
         <!-- Participants -->
         <g id="node-host" data-node-id="host" data-node-label="Host" tabindex="0" role="button" aria-label="Focus Host, API ou Worker, Sequence participant" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="API ou Worker" data-node-context="Sequence participant">
@@ -3997,62 +4052,73 @@
           <text data-detail="context" x="170" y="111" class="t-muted" font-size="7" text-anchor="middle">motor</text>
         </g>
 
-        <g id="node-pipeline" data-node-id="pipeline" data-node-label="Pipeline" tabindex="0" role="button" aria-label="Focus Pipeline, motor, Sequence participant" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="motor" data-node-context="Sequence participant">
-          <title>Pipeline · motor · Sequence participant</title>
+        <g id="node-write" data-node-id="write" data-node-label="RunWrite" tabindex="0" role="button" aria-label="Focus RunWrite, caso de uso, Sequence participant" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="caso de uso" data-node-context="Sequence participant">
+          <title>RunWrite · caso de uso · Sequence participant</title>
           <rect x="235" y="72" width="86" height="54" rx="6" class="c-mask"/>
           <rect x="235" y="72" width="86" height="54" rx="6" class="c-cloud" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(241 78) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-detail-anchor x="278" y="94" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Pipeline</text>
-          <text data-detail="context" x="278" y="111" class="t-muted" font-size="7" text-anchor="middle">motor</text>
+          <text data-detail-anchor x="278" y="94" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">RunWrite</text>
+          <text data-detail="context" x="278" y="111" class="t-muted" font-size="7" text-anchor="middle">caso de uso</text>
         </g>
 
-        <g id="node-executor" data-node-id="executor" data-node-label="Executor" tabindex="0" role="button" aria-label="Focus Executor, consumidor, Sequence participant" aria-pressed="false" data-node-kind="backend" data-node-sublabel="consumidor" data-node-context="Sequence participant">
-          <title>Executor · consumidor · Sequence participant</title>
+        <g id="node-catalog" data-node-id="catalog" data-node-label="Catálogo" tabindex="0" role="button" aria-label="Focus Catálogo, memória e Layout, Sequence participant" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="memória e Layout" data-node-context="Sequence participant">
+          <title>Catálogo · memória e Layout · Sequence participant</title>
           <rect x="343" y="72" width="86" height="54" rx="6" class="c-mask"/>
-          <rect x="343" y="72" width="86" height="54" rx="6" class="c-backend" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(349 78) scale(0.6875)">
+          <rect x="343" y="72" width="86" height="54" rx="6" class="c-cloud" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(349 78) scale(0.6875)">
+            <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
+          </g>
+          <text data-detail-anchor x="386" y="94" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Catálogo</text>
+          <text data-detail="context" x="386" y="111" class="t-muted" font-size="7" text-anchor="middle">memória e Layout</text>
+        </g>
+
+        <g id="node-steps" data-node-id="steps" data-node-label="Etapas" tabindex="0" role="button" aria-label="Focus Etapas, consumidor, Sequence participant" aria-pressed="false" data-node-kind="backend" data-node-sublabel="consumidor" data-node-context="Sequence participant">
+          <title>Etapas · consumidor · Sequence participant</title>
+          <rect x="451" y="72" width="86" height="54" rx="6" class="c-mask"/>
+          <rect x="451" y="72" width="86" height="54" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(457 78) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-detail-anchor x="386" y="94" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Executor</text>
-          <text data-detail="context" x="386" y="111" class="t-muted" font-size="7" text-anchor="middle">consumidor</text>
-        </g>
-
-        <g id="node-spt" data-node-id="spt" data-node-label="spt" tabindex="0" role="button" aria-label="Focus spt, consumidor, Sequence participant" aria-pressed="false" data-node-kind="database" data-node-sublabel="consumidor" data-node-context="Sequence participant">
-          <title>spt · consumidor · Sequence participant</title>
-          <rect x="451" y="72" width="86" height="54" rx="6" class="c-mask"/>
-          <rect x="451" y="72" width="86" height="54" rx="6" class="c-database" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(457 78) scale(0.6875)">
-            <ellipse cx="8" cy="4" rx="5" ry="2"/>
-            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
-          </g>
-          <text data-detail-anchor x="494" y="94" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">spt</text>
+          <text data-detail-anchor x="494" y="94" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Etapas</text>
           <text data-detail="context" x="494" y="111" class="t-muted" font-size="7" text-anchor="middle">consumidor</text>
         </g>
 
-        <g id="node-bks" data-node-id="bks" data-node-label="schema bks" tabindex="0" role="button" aria-label="Focus schema bks, rotinas do motor, Sequence participant" aria-pressed="false" data-node-kind="database" data-node-sublabel="rotinas do motor" data-node-context="Sequence participant">
-          <title>schema bks · rotinas do motor · Sequence participant</title>
+        <g id="node-bks" data-node-id="bks" data-node-label="Esquema bks" tabindex="0" role="button" aria-label="Focus Esquema bks, catálogo e log, Sequence participant" aria-pressed="false" data-node-kind="database" data-node-sublabel="catálogo e log" data-node-context="Sequence participant">
+          <title>Esquema bks · catálogo e log · Sequence participant</title>
           <rect x="559" y="72" width="86" height="54" rx="6" class="c-mask"/>
           <rect x="559" y="72" width="86" height="54" rx="6" class="c-database" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(565 78) scale(0.6875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-detail-anchor x="602" y="94" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">schema bks</text>
-          <text data-detail="context" x="602" y="111" class="t-muted" font-size="7" text-anchor="middle">rotinas do motor</text>
+          <text data-detail-anchor x="602" y="94" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Esquema bks</text>
+          <text data-detail="context" x="602" y="111" class="t-muted" font-size="7" text-anchor="middle">catálogo e log</text>
+        </g>
+
+        <g id="node-proc" data-node-id="proc" data-node-label="Procedure" tabindex="0" role="button" aria-label="Focus Procedure, consumidor, Sequence participant" aria-pressed="false" data-node-kind="database" data-node-sublabel="consumidor" data-node-context="Sequence participant">
+          <title>Procedure · consumidor · Sequence participant</title>
+          <rect x="667" y="72" width="86" height="54" rx="6" class="c-mask"/>
+          <rect x="667" y="72" width="86" height="54" rx="6" class="c-database" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(673 78) scale(0.6875)">
+            <ellipse cx="8" cy="4" rx="5" ry="2"/>
+            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
+          </g>
+          <text data-detail-anchor x="710" y="94" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Procedure</text>
+          <text data-detail="context" x="710" y="111" class="t-muted" font-size="7" text-anchor="middle">consumidor</text>
         </g>
 
         <!-- Legend -->
-        <text x="150" y="726" class="t-primary" font-size="10" font-weight="600">Papéis</text>
-        <path d="M 150 746 L 184 746" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        <text x="193" y="749" class="t-muted" font-size="8">chamada</text>
-        <path d="M 270 746 L 304 746" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
-        <text x="313" y="749" class="t-muted" font-size="8">retorno</text>
-        <path d="M 385 746 L 419 746" class="a-security" stroke-width="1.4" marker-end="url(#arrowhead-security)"/>
-        <text x="428" y="749" class="t-muted" font-size="8">segurança</text>
-        <path d="M 530 746 L 564 746" class="a-dashed" stroke-width="1.4" marker-end="url(#arrowhead-dashed)"/>
-        <text x="573" y="749" class="t-muted" font-size="8">assíncrono</text>
+        <text x="150" y="846" class="t-primary" font-size="10" font-weight="600">Papéis</text>
+        <path d="M 150 866 L 184 866" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <text x="193" y="869" class="t-muted" font-size="8">chamada</text>
+        <path d="M 270 866 L 304 866" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
+        <text x="313" y="869" class="t-muted" font-size="8">retorno</text>
+        <path d="M 385 866 L 419 866" class="a-security" stroke-width="1.4" marker-end="url(#arrowhead-security)"/>
+        <text x="428" y="869" class="t-muted" font-size="8">segurança</text>
+        <path d="M 530 866 L 564 866" class="a-dashed" stroke-width="1.4" marker-end="url(#arrowhead-dashed)"/>
+        <text x="573" y="869" class="t-muted" font-size="8">assíncrono</text>
       </svg>
       <p class="intent-trace-status no-print" id="intent-trace-status" role="status" aria-live="polite" aria-atomic="true"></p>
       <div class="share-chapter-cue no-print" id="share-chapter-cue" hidden role="status" aria-live="polite">
@@ -4223,8 +4289,8 @@
           <h3>Admissão</h3>
         </div>
         <ul>
-          <li>&bull; Autorização, catálogo e validação da entrada antes da chave</li>
-          <li>&bull; A validação recusa sem gravar nada</li>
+          <li>&bull; A sessão autoriza antes de ler o catálogo</li>
+          <li>&bull; Código sem versão corrente ou de outro modo recusa sem gravar</li>
         </ul>
       </div>
 
@@ -4234,8 +4300,8 @@
           <h3>Chave e log</h3>
         </div>
         <ul>
-          <li>&bull; A chave abre em 1 antes do Execute</li>
-          <li>&bull; A spt conclui a chave em 2 na mesma transação do Confirm</li>
+          <li>&bull; O registro insere a chave antes de conferir a versão</li>
+          <li>&bull; Versão mudou: desfaz e recomeça uma vez com o catálogo relido</li>
         </ul>
       </div>
 
@@ -4245,25 +4311,26 @@
           <h3>Falha</h3>
         </div>
         <ul>
-          <li>&bull; Falha depois do Execute: o motor chama o Cancel da spt</li>
-          <li>&bull; A chave conclui em 3 com o erro</li>
+          <li>&bull; Recusa de negócio volta ao savepoint e fica no log</li>
+          <li>&bull; Falha técnica desfaz tudo, inclusive a chave</li>
         </ul>
       </div>
 
       <div class="card">
         <div class="card-header">
           <div class="card-dot cyan"></div>
-          <h3>Banco</h3>
+          <h3>Duas fases</h3>
         </div>
         <ul>
-          <li>&bull; Toda chamada ao banco passa pelo adaptador PostgreSQL do motor</li>
+          <li>&bull; A preparação segue este fluxo e grava Prepared</li>
+          <li>&bull; A decisão trava a linha, roda as etapas na versão que preparou e conclui</li>
         </ul>
       </div>
     </div>
 
     <!-- Footer -->
     <p class="footer">
-      Sequence diagram &bull; Built with Archify<span class="no-print"> &bull; Hover to trace &bull; <kbd>R</kbd> route &bull; Click to focus &bull; <kbd>+</kbd>/<kbd>&minus;</kbd> zoom &bull; <kbd>M</kbd> radar &bull; <kbd>T</kbd> theme &bull; <kbd>E</kbd> export</span>
+      Sequence diagram &bull; Built with Archify<span class="no-print"> &bull; Hover to trace &bull; <kbd>R</kbd> route &bull; Click to focus &bull; <kbd>+</kbd>/<kbd>&minus;</kbd> zoom &bull; <kbd>M</kbd> radar &bull; <kbd>[</kbd>/<kbd>]</kbd> views &bull; <kbd>P</kbd> play story &bull; <kbd>T</kbd> theme &bull; <kbd>E</kbd> export</span>
     </p>
   </div>
 
