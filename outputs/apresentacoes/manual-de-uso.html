@@ -114,7 +114,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
   <div class="kicker">Bks.Engine 2.0 · Manual de uso em aplicações</div>
   <h1>Uma transação nasce numa linha do catálogo e roda por uma sessão</h1>
   <p class="lead">Como pôr o motor numa API ou num Worker: instalar o banco, registrar a transação, escrever a procedure, abrir a sessão, tratar o resultado e, quando precisar, acrescentar etapas em código, duas fases e estorno.</p>
-  <p class="lead">Versão <code>2.0.0-rc.3</code>, .NET 10 e PostgreSQL.</p>
+  <p class="lead">Versão <code>2.0.0-rc.4</code>, .NET 10 e PostgreSQL.</p>
   <p><span class="tag">treinamento para quem vai usar o motor numa aplicação</span></p>
 </section>
 
@@ -459,8 +459,8 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
 {   <span class="t">Task</span>&lt;<span class="t">BksResult</span>&lt;<span class="k">bool</span>&gt;&gt; AuthorizeAsync(<span class="t">BksIdentity</span> identity, <span class="k">int</span> transactionCode, <span class="t">CancellationToken</span> ct); }</pre>
     <table>
       <tr><th>Porta</th><th>Devolve</th></tr>
-      <tr><td>tenant</td><td><code>BksTenant(TenantId, BksSecret ConnectionString)</code>: a conexão do banco daquele tenant</td></tr>
-      <tr><td>identidade</td><td><code>BksIdentity(TenantId, UserId)</code>, confirmada pela aplicação</td></tr>
+      <tr><td>tenant</td><td><code>new BksTenant { TenantId, ConnectionString, SensitiveKey }</code>: a conexão do banco daquele tenant e a chave do HMAC</td></tr>
+      <tr><td>identidade</td><td><code>new BksIdentity { TenantId, UserId }</code>, confirmada pela aplicação</td></tr>
       <tr><td>autorização</td><td><code>Success(true)</code> libera; <code>Success(false)</code> recusa com <code>ACCESS.DENIED</code>; a falha da porta volta com os erros dela</td></tr>
     </table>
     <div class="callout alerta">A leitura do log e a lista de preparadas não passam pelo autorizador: o motor filtra só pelo tenant. A aplicação que as expõe controla o acesso.</div>
@@ -530,8 +530,8 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
     <span class="k">var</span> nsu = result.Value.AuthorizationCode;         <span class="c">// o número de autorização</span>
 }</pre>
     <ul>
-      <li>A chave vem de quem chama e marca a mensagem. Chave vazia volta <code>KEY.REQUIRED</code>, sem tocar no banco.</li>
-      <li><code>BksPayload.Parse</code> não lança: o texto que não é objeto JSON volta como <code>INPUT.NOTJSON</code> na execução e na decisão.</li>
+      <li>A chave vem de quem chama e marca a mensagem. Chave vazia volta <code>KEY.REQUIRED</code>, e acima de 200 caracteres, <code>40203</code> <code>KEY.TOOLONG</code>, sem tocar no banco.</li>
+      <li><code>BksPayload.Parse</code> não lança: o texto que não é objeto JSON, ou que repete uma chave, volta como <code>INPUT.NOTJSON</code> na execução e na decisão.</li>
       <li><code>BksPayload.From(objeto)</code> serializa em camelCase e tira os nulos.</li>
     </ul>
   </div>
@@ -557,7 +557,7 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
         <tr><td><code>Errors</code></td><td>a lista de <code>BksError</code>, na falha</td></tr>
       </table>
     </div>
-    <div class="callout">No reenvio, a saída vem sem os campos sensíveis, porque o log não os guarda.</div>
+    <div class="callout">No reenvio, a saída vem sem os campos sensíveis, porque o log não os guarda. <code>BksReply</code> é criado só pelo motor: as propriedades são <code>init</code>, e a cópia se faz com <code>with</code>.</div>
   </div>
 </section>
 
@@ -575,7 +575,7 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
 40103 INPUT.UNKNOWNFIELD  field: obs</pre>
       <table>
         <tr><th>Código</th><th>Quando</th></tr>
-        <tr><td><code>40101</code> <code>INPUT.NOTJSON</code></td><td>o corpo não é objeto JSON</td></tr>
+        <tr><td><code>40101</code> <code>INPUT.NOTJSON</code></td><td>o corpo não é objeto JSON ou repete uma chave</td></tr>
         <tr><td><code>40102</code> <code>INPUT.REQUIRED</code></td><td>falta campo obrigatório</td></tr>
         <tr><td><code>40103</code> <code>INPUT.UNKNOWNFIELD</code></td><td>o layout não tem o campo</td></tr>
         <tr><td><code>40104</code> <code>INPUT.TOOLONG</code></td><td>texto acima do tamanho</td></tr>
@@ -618,6 +618,7 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
     <ul>
       <li>O motor lê o código no atributo, serializa em camelCase e confere pelo layout, como faz com o JSON.</li>
       <li>A saída é convertida para <code>DepositResponse</code>. O número de autorização não vem nessa forma: leia o log pela chave com <code>FindTransactionAsync</code>.</li>
+      <li>A saída que não converte para o tipo volta <code>40410</code> <code>CATALOG.OUTPUTINVALID</code>, sem exceção. A conversão é depois do commit: a transação já está gravada, e o log diz como ela terminou.</li>
     </ul>
   </div>
 </section>
@@ -645,10 +646,10 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
     <table style="font-size:15px">
       <tr><th>Grupo</th><th>Códigos em <code>BksErrorCodes</code></th></tr>
       <tr><td>entrada</td><td><code>40101</code> <code>INPUT.NOTJSON</code> · <code>40102</code> <code>REQUIRED</code> · <code>40103</code> <code>UNKNOWNFIELD</code> · <code>40104</code> <code>TOOLONG</code> · <code>40105</code> <code>WRONGTYPE</code> · <code>40106</code> <code>INVALID</code></td></tr>
-      <tr><td>chave</td><td><code>40201</code> <code>KEY.REQUIRED</code> · <code>40202</code> <code>KEY.CONFLICT</code></td></tr>
+      <tr><td>chave</td><td><code>40201</code> <code>KEY.REQUIRED</code> · <code>40202</code> <code>KEY.CONFLICT</code> · <code>40203</code> <code>KEY.TOOLONG</code></td></tr>
       <tr><td>acesso</td><td><code>40301</code> <code>ACCESS.IDENTITYMISMATCH</code> · <code>40302</code> <code>ACCESS.DENIED</code></td></tr>
       <tr><td>catálogo</td><td><code>40401</code> <code>CATALOG.CODENOTFOUND</code> · <code>40402</code> <code>MODEMISMATCH</code> · <code>40403</code> <code>NOTSUPPORTED</code> · <code>40404</code> <code>LAYOUTUNREADABLE</code> · <code>40405</code> <code>CHANGED</code> · <code>40406</code> <code>SENSITIVEKEYMISSING</code> · <code>40407</code> <code>REFUSALINVALID</code> · <code>40410</code> <code>OUTPUTINVALID</code></td></tr>
-      <tr><td>erro do banco</td><td><code>40408</code> <code>PROCEDURE.FAILURE</code> · <code>40409</code> <code>DATABASE.ERROR</code></td></tr>
+      <tr><td>erro do banco e etapa</td><td><code>40408</code> <code>PROCEDURE.FAILURE</code> · <code>40409</code> <code>DATABASE.ERROR</code> · <code>40411</code> <code>STEP.TRANSACTIONENDED</code></td></tr>
       <tr><td>duas fases</td><td><code>40501</code> <code>TWOPHASE.NOTFOUND</code> · <code>40502</code> <code>NOTPREPARED</code> · <code>40503</code> <code>ALREADYCONFIRMED</code> · <code>40504</code> <code>ALREADYUNDONE</code> · <code>40505</code> <code>CONFLICT</code></td></tr>
       <tr><td>estorno</td><td><code>40601</code> <code>REVERSAL.ORIGINALNOTFOUND</code> · <code>40602</code> <code>ORIGINALNOTCONFIRMED</code> · <code>40603</code> <code>ALREADYREVERSED</code></td></tr>
       <tr><td>infraestrutura</td><td><code>50101</code> <code>DATABASE.FAILURE</code> · <code>50102</code> <code>TIMEOUT</code> · <code>50103</code> <code>OUTCOMEUNKNOWN</code></td></tr>
@@ -717,12 +718,16 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
   <h2>O reenvio confere o campo sensível pelo HMAC, sem guardar o valor</h2>
   <div class="corpo">
 <pre class="code pequeno"><span class="c">// o diretório de tenants entrega a chave do HMAC junto com a conexão</span>
-<span class="k">return</span> <span class="t">BksResult</span>&lt;<span class="t">BksTenant</span>&gt;.Success(<span class="k">new</span> <span class="t">BksTenant</span>(tenantId, <span class="k">new</span> <span class="t">BksSecret</span>(connection), <span class="k">new</span> <span class="t">BksSecret</span>(hmacKey)));</pre>
+<span class="k">return</span> <span class="t">BksResult</span>&lt;<span class="t">BksTenant</span>&gt;.Success(<span class="k">new</span> <span class="t">BksTenant</span>
+{
+    TenantId = tenantId, ConnectionString = <span class="k">new</span> <span class="t">BksSecret</span>(connection), SensitiveKey = <span class="k">new</span> <span class="t">BksSecret</span>(hmacKey),
+});</pre>
     <ul>
       <li>O motor grava em <code>sensitiveDigest</code> o HMAC-SHA256 dos campos sensíveis da entrada, em ordem de nome. O valor nunca vai ao log.</li>
       <li>No reenvio, compara o HMAC além de usuário, código e entrada: o mesmo PIN devolve a primeira resposta; outro PIN dá <code>40202</code> <code>KEY.CONFLICT</code>.</li>
       <li>A chave é do tenant, em <code>BksTenant.SensitiveKey</code>, e só se revela na hora do cálculo. Tenants diferentes dão HMAC diferentes para o mesmo valor.</li>
-      <li>Sem a chave, a gravação com campo sensível é <code>40406</code> <code>CATALOG.SENSITIVEKEYMISSING</code>, antes de abrir a transação. Sem campo sensível, a chave não é exigida.</li>
+      <li>Sem a chave, a gravação e a decisão com campo sensível são <code>40406</code> <code>CATALOG.SENSITIVEKEYMISSING</code>, antes de abrir a transação. Sem campo sensível, a chave não é exigida.</li>
+      <li>Na decisão, o HMAC vai a <code>decisionSensitiveDigest</code>: a confirmação repetida com outro PIN é <code>40505</code> <code>TWOPHASE.CONFLICT</code>.</li>
     </ul>
     <div class="callout">HMAC é o Hash-based Message Authentication Code: sem a chave do tenant, o valor guardado não permite testar senhas por força bruta.</div>
   </div>
@@ -861,6 +866,7 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
       <tr><th>A etapa devolve</th><th>Efeito</th></tr>
       <tr><td>sucesso, com um objeto JSON</td><td>conclui o log e faz o commit</td></tr>
       <tr><td>sucesso, com saída que não é objeto JSON</td><td><code>40410</code> <code>CATALOG.OUTPUTINVALID</code>; desfaz tudo</td></tr>
+      <tr><td>resultado depois de <code>COMMIT</code> ou <code>ROLLBACK</code> pela conexão</td><td><code>40411</code> <code>STEP.TRANSACTIONENDED</code> e o evento <code>bks.transaction.ended</code>; o log não é gravado, e o que a etapa gravou depois pode ter ficado fora dele</td></tr>
       <tr><td>erro <code>Business</code></td><td>desfaz o efeito; o log fica <code>Refused</code> com todos os erros</td></tr>
       <tr><td>erro <code>System</code> ou <code>Infrastructure</code>, ou exceção</td><td>desfaz tudo e libera a chave; a exceção que não é do banco chega a quem chamou</td></tr>
     </table>
@@ -948,8 +954,8 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
   <div class="corpo">
     <table>
       <tr><th>Situação</th><th>Resposta</th></tr>
-      <tr><td>a mesma decisão de novo, com a mesma entrada</td><td>a saída da primeira decisão, com <code>IsReplay</code></td></tr>
-      <tr><td>a mesma decisão de novo, com outra entrada</td><td><code>40505</code> <code>TWOPHASE.CONFLICT</code></td></tr>
+      <tr><td>a mesma decisão de novo, igual e pelo mesmo usuário</td><td>a saída da primeira decisão, com <code>IsReplay</code></td></tr>
+      <tr><td>a mesma decisão, com outra entrada, outro PIN ou outro usuário</td><td><code>40505</code> <code>TWOPHASE.CONFLICT</code></td></tr>
       <tr><td>desfazer a confirmada</td><td><code>40503</code> <code>TWOPHASE.ALREADYCONFIRMED</code>; o caminho é o estorno</td></tr>
       <tr><td>confirmar a desfeita</td><td><code>40504</code> <code>TWOPHASE.ALREADYUNDONE</code></td></tr>
       <tr><td>decidir uma transação de fase única</td><td><code>40502</code> <code>TWOPHASE.NOTPREPARED</code></td></tr>
@@ -1050,7 +1056,7 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
       <tr><td><code>bks.error.code</code></td><td>o código numérico, como <code>61001</code></td></tr>
       <tr><td><code>bks.error.tag</code></td><td>a tag, como <code>AMOUNT.LIMIT</code></td></tr>
       <tr><td><code>bks.error.kind</code></td><td><code>Business</code>, <code>System</code> ou <code>Infrastructure</code></td></tr>
-      <tr><td><code>bks.error.field</code></td><td>o campo, quando o erro é de um campo</td></tr>
+      <tr><td><code>bks.error.field</code></td><td>o campo, quando o erro é de um campo; o <code>40103</code> vai sem ele</td></tr>
     </table>
     <ul>
       <li>O span fica com status <code>Error</code> só no erro <code>Infrastructure</code> e no erro nascido de exceção, como o <code>PROCEDURE.FAILURE</code>.</li>
@@ -1069,9 +1075,9 @@ docker compose -p bkssample up -d                    <span class="c"># PostgreSQ
 dotnet run --launch-profile Bks.Engine.Sample.Api   <span class="c"># http://localhost:5080</span></pre>
     <table>
       <tr><th>Código e tag</th><th>Modo</th><th>O que mostra</th></tr>
-      <tr><td><code>1001</code> <code>WALLET.DEPOSIT</code></td><td>fase única</td><td>reenvio pela chave; recusa de negócio acima de 10000</td></tr>
+      <tr><td><code>1001</code> <code>WALLET.DEPOSIT</code></td><td>fase única</td><td>reenvio pela chave; recusa de negócio acima de 10000 e, com <code>61006</code> <code>AMOUNT.INVALID</code>, menor ou igual a zero</td></tr>
       <tr><td><code>1002</code> <code>WALLET.BALANCE</code></td><td>consulta</td><td>sem log e sem chave</td></tr>
-      <tr><td><code>1003</code> <code>CARD.PAYMENT</code></td><td>duas fases, com etapa</td><td>bloqueia; confirma com <code>acquirerCode</code>; desfaz com <code>reason</code>, pela validação em C#; o pós registra cada fase</td></tr>
+      <tr><td><code>1003</code> <code>CARD.PAYMENT</code></td><td>duas fases, com etapa</td><td>bloqueia e recusa valor menor ou igual a zero; confirma com <code>acquirerCode</code>; desfaz com <code>reason</code>, pela validação em C#; o pós registra cada fase</td></tr>
       <tr><td><code>1004</code> <code>WALLET.DEPOSIT.REVERSE</code></td><td>estorno</td><td>lê a original no log pelo número de autorização</td></tr>
     </table>
   </div>

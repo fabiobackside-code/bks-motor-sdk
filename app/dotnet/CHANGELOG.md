@@ -1,5 +1,33 @@
 # Histórico do Bks.Engine
 
+## 2.0.0-rc.4 — 2026-12-29
+
+Fecha a revisão da `2.0.0-rc.3`. Quebra o contrato da rc.3 em cinco tipos públicos e na decisão repetida.
+
+**O banco criado por uma prévia anterior precisa ser recriado.** O log ganha a coluna `decisionSensitiveDigest` e
+não há migração de dados.
+
+### O que muda
+
+- A decisão repetida só é reenvio com a mesma entrada, o mesmo valor nos campos sensíveis e o mesmo usuário. Fora
+  disso, é `40505` `TWOPHASE.CONFLICT`.
+- A decisão de linha com campo sensível pede a chave de HMAC (Hash-based Message Authentication Code) do tenant.
+- `BksReply`, `BksLogEntry` e `BksPreparedEntry` têm propriedades `init` e nenhum construtor público.
+- `BksIdentity` e `BksTenant` passam a ser criados com inicializador de objeto, com propriedades `required init`.
+- Erros novos: `40203` `KEY.TOOLONG`, para a chave acima de 200 caracteres, e `40411` `STEP.TRANSACTIONENDED`, para a
+  etapa que encerra a transação do motor, com o evento `bks.transaction.ended` no span.
+
+### Correções
+
+- A etapa que engole o erro do `COMMIT`, ou faz `ROLLBACK`, deixa de passar como falha comum do banco.
+- O JSON com chave repetida volta como `INPUT.NOTJSON`, sem exceção.
+- O nome do campo desconhecido deixa de ir à telemetria.
+- A trava e a conclusão da decisão usam o tempo limite da linha do catálogo.
+- A procedure sem `pOutput` ou `pError` na resposta volta como `CATALOG.OUTPUTINVALID`, sem exceção.
+- A saída que não converte para o tipo da chamada tipada volta como `CATALOG.OUTPUTINVALID`, sem exceção.
+- O contêiner pode ser descartado de forma síncrona.
+- A API de exemplo recusa depósito e pagamento com valor menor ou igual a zero.
+
 ## 2.0.0-rc.3 — 2026-12-29
 
 O código da transação passa a ser numérico, e três defeitos são corrigidos. Quebra o contrato da `2.0.0-rc.2`.

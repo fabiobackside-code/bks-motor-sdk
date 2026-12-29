@@ -12,12 +12,16 @@ CREATE TABLE IF NOT EXISTS wallet.account (
 INSERT INTO wallet.account (tenantId, number, balance) VALUES ('banco1', '001', 1000), ('banco1', '002', 50), ('banco2', '001', 300)
 ON CONFLICT ON CONSTRAINT pkAccount DO NOTHING;
 
--- Depósito em fase única. Acima de 10000 é recusa de negócio.
+-- Depósito em fase única. Valor menor ou igual a zero, ou acima de 10000, é recusa de negócio.
 CREATE OR REPLACE PROCEDURE wallet.sptDeposit(pHeader jsonb, pPayload jsonb, INOUT pOutput jsonb, INOUT pError jsonb)
 LANGUAGE plpgsql AS $$
 DECLARE
     vBalance numeric;
 BEGIN
+    IF (pPayload->>'amount')::numeric <= 0 THEN
+        pError := '{"code":61006,"tag":"AMOUNT.INVALID","description":"O valor precisa ser maior que zero.","field":"amount"}';
+        RETURN;
+    END IF;
     IF (pPayload->>'amount')::numeric > 10000 THEN
         pError := '{"code":61001,"tag":"AMOUNT.LIMIT","description":"Valor acima do limite do depósito."}';
         RETURN;
@@ -58,6 +62,10 @@ BEGIN
     END IF;
 
     IF vPhase = 'Prepare' THEN
+        IF vAmount <= 0 THEN
+            pError := '{"code":61006,"tag":"AMOUNT.INVALID","description":"O valor precisa ser maior que zero.","field":"amount"}';
+            RETURN;
+        END IF;
         UPDATE wallet.account SET blocked = blocked + vAmount
         WHERE tenantId = pHeader->>'tenantId' AND number = pPayload->>'account' AND balance - blocked >= vAmount
         RETURNING * INTO vAccount;

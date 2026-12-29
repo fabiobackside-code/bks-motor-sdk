@@ -37,6 +37,8 @@ internal sealed class EngineTelemetry : IDisposable
         }
     }
 
+    public static void TransactionEnded() => Activity.Current?.AddEvent(new ActivityEvent("bks.transaction.ended"));
+
     /// <summary>Só o tipo da exceção; a mensagem pode ter dado do usuário.</summary>
     public static void PostProcessingFailed(Exception exception)
     {
@@ -58,7 +60,7 @@ internal sealed class EngineTelemetry : IDisposable
         {
             activity?.AddEvent(new ActivityEvent("bks.error", tags: new ActivityTagsCollection(
                 [new("bks.error.code", error.Code), new("bks.error.tag", error.Tag), new("bks.error.kind", error.Kind.ToString()),
-                    new("bks.error.field", error.Field)])));
+                    new("bks.error.field", error.Code == BksErrorCodes.InputUnknownField ? null : error.Field)])));
         }
 
         activity?.SetStatus(result.Errors[0].Kind == BksErrorKind.Infrastructure || result.Errors[0].StackTrace is not null

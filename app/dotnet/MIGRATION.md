@@ -18,6 +18,9 @@ enquanto ela acontece. O 1.0.0 segue na tag `v1.0.0` e no branch `dev-1.0.0`.
 | `AddBksEngineTelemetry(...)` | não existe: a fonte `Bks.Engine` emite spans e medidas, e a aplicação liga o exportador dela |
 | `AddBksTransaction<TIn, TEnvelope, TOut>(code, ...)` | só para a transação com etapa em código: `.Transaction(code, t => t.Step<...>())` |
 
+`BksIdentity` e `BksTenant` são criados com inicializador de objeto:
+`new BksIdentity { TenantId = tenantId, UserId = userId }`.
+
 Os padrões que confiavam no host, como `TrustedHostIdentityResolver` e `TrustedHostAuthorizer`, não existem:
 `AddBksEngine` falha na subida se faltar banco, tenant, identidade ou autorização.
 
@@ -69,6 +72,7 @@ chave de idempotência, ou pelos dois. O código da transação não entra mais 
 | 1.0.0 | 2.0 |
 |---|---|
 | `BksResult<T>.TransactionSeqLogId` | `BksReply.AuthorizationCode` |
+| chave de idempotência sem limite declarado | até 200 caracteres; acima disso, `40203` `KEY.TOOLONG` |
 | `BksError(Type, Origin, int Code, Message, Source)` | `BksError(int Code, string Tag, Kind, Description, Field, Source, StackTrace)` |
 | `BksErrorType`: Contract, Infrastructure, Business, Security | `BksErrorKind`: Business, System, Infrastructure |
 | códigos numéricos, como `40007` e `60701` | códigos numéricos novos, com a tag ao lado, em `BksErrorCodes`: `40201` `KEY.REQUIRED`, `40502` `TWOPHASE.NOTPREPARED` |
@@ -95,7 +99,7 @@ CREATE PROCEDURE wallet.sptPayment(pHeader jsonb, pPayload jsonb, INOUT pOutput 
 | `p_context->>'reversal_of'` | `pHeader->>'reversesAuthorizationCode'` |
 | `p_payload` e `p_payload_out` | `pPayload` e `pOutput` |
 | `p_error` e `p_status` | `pError`, com `code` de 61000 a 69999, `tag`, `description` e `field` |
-| `CALL bks.spx_log_transaction` e `COMMIT` | nada: o motor grava o log e faz o commit; a procedure que faz commit é barrada |
+| `CALL bks.spx_log_transaction` e `COMMIT` | nada: o motor grava o log e faz o commit; a procedure que faz commit é barrada, e a etapa em código que encerra a transação recebe `40411` |
 | o ramo de Cancel que desfazia a confirmada | o estorno, como outra linha do catálogo |
 
 A procedure que não pode mudar de assinatura continua atendida por um `BksTransactionContract` do cliente,

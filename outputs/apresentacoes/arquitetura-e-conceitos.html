@@ -114,7 +114,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
   <div class="kicker">Bks.Engine 2.0 · arquitetura e conceitos</div>
   <h1>O catálogo descreve, o motor conduz, a procedure faz o efeito e a aplicação decide a saga</h1>
   <p class="lead">Como o motor de transações sobre PostgreSQL está organizado na versão 2.0, o que ele garante, o que deixa de propósito para quem o usa e quanto custa o modelo.</p>
-  <p class="lead">Versão <code>2.0.0-rc.3</code>, .NET 10, um assembly e um pacote.</p>
+  <p class="lead">Versão <code>2.0.0-rc.4</code>, .NET 10, um assembly e um pacote.</p>
   <p><span class="tag">para quem vai manter, avaliar ou estender o motor</span></p>
 </section>
 
@@ -403,7 +403,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
   <div class="corpo">
     <table style="font-size:16px">
       <tr><th>Passo, nesta ordem</th><th>Recusa</th></tr>
-      <tr><td>a chave veio, na gravação</td><td><code>40201</code> <code>KEY.REQUIRED</code></td></tr>
+      <tr><td>a chave veio, na gravação, com até 200 caracteres</td><td><code>40201</code> <code>KEY.REQUIRED</code> · <code>40203</code> <code>KEY.TOOLONG</code></td></tr>
       <tr><td>o autorizador libera o código</td><td><code>40302</code> <code>ACCESS.DENIED</code></td></tr>
       <tr><td>o código tem versão corrente</td><td><code>40401</code> <code>CATALOG.CODENOTFOUND</code></td></tr>
       <tr><td>o método combina com o modo da linha</td><td><code>40402</code> <code>CATALOG.MODEMISMATCH</code></td></tr>
@@ -411,7 +411,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
       <tr><td>[10] pré-processamento, com a conferência prévia do layout</td><td>os erros dele, ou <code>401xx</code> <code>INPUT.*</code></td></tr>
       <tr><td>o layout confere a entrada completa</td><td><code>401xx</code> <code>INPUT.*</code>, um por campo</td></tr>
       <tr><td>[20] validação</td><td>os erros dela</td></tr>
-      <tr><td>a linha com campo sensível tem a chave de HMAC do tenant, na gravação</td><td><code>40406</code> <code>CATALOG.SENSITIVEKEYMISSING</code></td></tr>
+      <tr><td>a linha com campo sensível tem a chave de HMAC do tenant, na gravação e na decisão</td><td><code>40406</code> <code>CATALOG.SENSITIVEKEYMISSING</code></td></tr>
     </table>
     <div class="callout ok">Nenhuma dessas recusas grava log nem prende a chave. O banco só é tocado para ler o catálogo, quando ele não está na memória.</div>
   </div>
@@ -503,7 +503,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
       <tr><th>Parâmetro</th><th>Conteúdo</th></tr>
       <tr><td><code>pHeader</code></td><td>o <code>BksTransactionContext</code>: tenant, usuário, canal, fase, código, tag, versão, chave, número de autorização, trace, <code>custom</code></td></tr>
       <tr><td><code>pPayload</code></td><td>a entrada conferida pelo layout, completada pelo pré-processamento</td></tr>
-      <tr><td><code>pOutput</code></td><td>a saída; fora de um objeto JSON, <code>40410</code> <code>CATALOG.OUTPUTINVALID</code> desfaz tudo</td></tr>
+      <tr><td><code>pOutput</code></td><td>a saída; fora de um objeto JSON, ou fora da resposta, <code>40410</code> <code>CATALOG.OUTPUTINVALID</code> desfaz tudo</td></tr>
       <tr><td><code>pError</code></td><td>a recusa de negócio: <code>code</code> de 61000 a 69999, <code>tag</code>, <code>description</code> e <code>field</code>; fora disso, <code>40407</code> <code>CATALOG.REFUSALINVALID</code> desfaz tudo</td></tr>
     </table>
     <div class="callout">O cabeçalho é o mesmo JSON que o log grava em <code>context</code>, menos o <code>custom</code>. A procedure lê a fase em <code>pHeader-&gt;&gt;'phase'</code> e atende todas com o mesmo corpo.</div>
@@ -526,7 +526,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
       </div>
       <div class="card">
         <h3>O que ele cobre</h3>
-        <p>A procedure de negócio, a de um contrato do cliente e o commit que uma etapa em C# tentar na conexão da transação. Na decisão, uma marca com o mesmo gatilho barra o commit, e a preparada fica.</p>
+        <p>A procedure de negócio, a de um contrato do cliente e o commit que uma etapa em C# tentar na conexão da transação. Na decisão, uma marca com o mesmo gatilho barra o commit, e a preparada fica. A etapa que engole esse erro, ou faz <code>ROLLBACK</code>, e segue recebe <code>40411</code> <code>STEP.TRANSACTIONENDED</code>.</p>
       </div>
     </div>
     <div class="callout ok">A recusa de negócio volta ao savepoint aberto no registro: o efeito da procedure some, e o log fica com <code>Refused</code>.</div>
@@ -568,6 +568,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
         <tr><td><code>decision</code></td><td><code>Confirm</code> ou <code>Undo</code></td></tr>
         <tr><td><code>decidedBy</code>, <code>decidedAt</code></td><td>quem decidiu e quando</td></tr>
         <tr><td><code>decisionContext</code>, <code>decisionInput</code>, <code>decisionOutput</code></td><td>a decisão inteira</td></tr>
+        <tr><td><code>decisionSensitiveDigest</code></td><td>o HMAC dos campos sensíveis da decisão</td></tr>
         <tr><td><code>reversesAuthorizationCode</code></td><td>a original, no estorno</td></tr>
       </table>
     </div>
@@ -744,7 +745,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
       <tr><td>4</td><td><code>bks.spxTransactionConclude</code>: <code>Succeeded</code> ou <code>Undone</code>, quem decidiu, entrada e saída</td></tr>
       <tr><td>5</td><td><code>COMMIT</code></td></tr>
     </table>
-    <div class="callout ok">A segunda decisão espera a trava e lê o estado que a primeira gravou. Com a mesma entrada, é reenvio; com outra, conflito. Garantido por teste com dezesseis decisões simultâneas.</div>
+    <div class="callout ok">A segunda decisão espera a trava e lê o estado que a primeira gravou. Com a mesma entrada, o mesmo HMAC dos campos sensíveis e o mesmo usuário, é reenvio; com qualquer diferença, <code>TWOPHASE.CONFLICT</code>. A trava usa o tempo limite da linha. Garantido por teste com dezesseis decisões simultâneas.</div>
   </div>
 </section>
 
@@ -838,7 +839,8 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
       <li>Erro do tipo <code>Infrastructure</code>, ou erro nascido de exceção, como o <code>PROCEDURE.FAILURE</code>: o span recebe o status <code>Error</code>.</li>
       <li>Recusa de entrada, de chave, de acesso, das duas fases ou de negócio: o status fica sem marca, e o evento <code>bks.error</code> diz o código, a tag e o tipo.</li>
       <li>A mensagem da exceção do pós-processamento não entra: só o tipo dela, porque a mensagem pode ter dado do usuário.</li>
-      <li>A falha ao desfazer a transação vira o evento <code>bks.rollback.failed</code>.</li>
+      <li>A falha ao desfazer a transação vira o evento <code>bks.rollback.failed</code>; a etapa que encerra a transação do motor, o evento <code>bks.transaction.ended</code>.</li>
+      <li>O evento do <code>40103</code> <code>INPUT.UNKNOWNFIELD</code> não leva o nome do campo, que vem de quem chama.</li>
       <li><code>ListPreparedAsync</code> e <code>FindTransactionAsync</code> não abrem span.</li>
     </ul>
     <div class="callout">Sem ouvinte, o motor não cria span, e <code>traceId</code> e <code>spanId</code> vão nulos no cabeçalho.</div>
@@ -862,7 +864,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
         <h3>Como o motor paga</h3>
         <ul>
           <li><code>dotnet test</code> sobe um PostgreSQL 18 pelo Testcontainers</li>
-          <li>138 testes: 111 contra o PostgreSQL em contêiner e 27 sem banco, 21 da guarda de comentário, 2 da tabela de códigos e 4 do registro que falha na subida</li>
+          <li>160 testes: 128 contra o PostgreSQL em contêiner e 32 sem banco, 21 da guarda de comentário, 2 da tabela de códigos, 4 do registro que falha na subida e 5 da forma dos tipos públicos</li>
           <li>concorrência testada de verdade: 40 chamadas com a mesma chave, 16 decisões simultâneas</li>
         </ul>
       </div>
@@ -938,8 +940,9 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
       <tr><td><code>NenhumNomeDoEsquemaDoMotorTemSublinhado</code></td><td>nome com sublinhado no esquema <code>bks</code></td></tr>
       <tr><td><code>ProcedureForaDaAssinaturaNaoEntraNoCatalogo</code></td><td>procedure BKS sem os quatro <code>jsonb</code></td></tr>
       <tr><td><code>RegistroRepetidoFalhaNaSubida</code>, <code>ContratoRepetidoFalhaAoCriarOMotor</code></td><td>etapa ou contrato registrados duas vezes</td></tr>
+      <tr><td><code>TipoPublicoCresceSemQuebrarQuemConsome</code></td><td>construtor com parâmetros ou <code>Deconstruct</code> em <code>BksReply</code>, <code>BksLogEntry</code>, <code>BksPreparedEntry</code>, <code>BksIdentity</code> e <code>BksTenant</code></td></tr>
     </table>
-    <div class="callout">Os 21 testes da guarda de comentário leem os arquivos do repositório e rodam sem banco, como os 2 que conferem a faixa de cada código do motor e os 4 do registro que falha na subida.</div>
+    <div class="callout">Os 21 testes da guarda de comentário leem os arquivos do repositório e rodam sem banco, como os 2 que conferem a faixa de cada código do motor, os 4 do registro que falha na subida e os 5 que conferem que os tipos públicos crescem sem quebrar construtor.</div>
   </div>
 </section>
 

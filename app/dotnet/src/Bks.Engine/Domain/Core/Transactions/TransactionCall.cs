@@ -57,7 +57,10 @@ internal enum PreparedDecision
     Undo,
 }
 
-/// <summary>A linha travada para a decisão. <c>SameInput</c> diz se a decisão já gravada teve a mesma entrada.</summary>
+/// <summary>A entrada da decisão sem os campos sensíveis e o resumo deles.</summary>
+internal sealed record DecisionInput(string Safe, string? SensitiveDigest);
+
+/// <summary>A linha travada para a decisão. <c>SameInput</c> diz se a decisão já gravada teve a mesma entrada e o mesmo usuário.</summary>
 internal sealed record Locked(string? Status, string? Decision, bool SameInput, string? DecisionOutput);
 
 /// <summary>A procedure do catálogo, o contrato dela e o pedido.</summary>

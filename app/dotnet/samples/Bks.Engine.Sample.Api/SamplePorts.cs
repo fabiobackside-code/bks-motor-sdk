@@ -10,7 +10,7 @@ public sealed class ConfiguredTenants(IConfiguration configuration) : IBksTenant
     /// <inheritdoc />
     public Task<BksResult<BksTenant>> ResolveAsync(string tenantId, CancellationToken ct) => Task.FromResult(
         configuration[$"Tenants:{tenantId}"] is { Length: > 0 } connection
-            ? BksResult<BksTenant>.Success(new(tenantId, new BksSecret(connection), SensitiveKey(tenantId)))
+            ? BksResult<BksTenant>.Success(new() { TenantId = tenantId, ConnectionString = new BksSecret(connection), SensitiveKey = SensitiveKey(tenantId) })
             : BksResult<BksTenant>.Failure(new BksError(49001, "SAMPLE.TENANTUNKNOWN", BksErrorKind.System, "O tenant não está configurado.")));
 
     private BksSecret? SensitiveKey(string tenantId) =>
@@ -24,7 +24,7 @@ public sealed class DeclaredIdentity : IBksIdentityResolver
     public Task<BksResult<BksIdentity>> ResolveAsync(BksSessionRequest request, CancellationToken ct) => Task.FromResult(
         string.IsNullOrWhiteSpace(request.UserId)
             ? BksResult<BksIdentity>.Failure(new BksError(49002, "SAMPLE.USERREQUIRED", BksErrorKind.System, "Informe o usuário no cabeçalho X-User."))
-            : BksResult<BksIdentity>.Success(new(request.TenantId, request.UserId)));
+            : BksResult<BksIdentity>.Success(new() { TenantId = request.TenantId, UserId = request.UserId }));
 }
 
 /// <summary>Só para teste manual: libera todo código, salvo para o usuário <c>blocked</c>.</summary>

@@ -1,6 +1,9 @@
 DROP PROCEDURE IF EXISTS bks.spxTransactionRegister(text, text, text, text, text, integer, jsonb, jsonb, jsonb, bigint, text, bigint, jsonb, jsonb);
 DROP PROCEDURE IF EXISTS bks.spxTransactionRegister(text, text, text, text, text, integer, jsonb, jsonb, jsonb, bigint, text, text, bigint, jsonb, jsonb);
 
+DROP PROCEDURE IF EXISTS bks.spxTransactionDecide(text, bigint, jsonb, text, text, boolean, jsonb);
+DROP PROCEDURE IF EXISTS bks.spxTransactionConclude(text, bigint, text, text, jsonb, jsonb, jsonb);
+
 -- Etapa [30]: grava log e chave numa linha só. A mesma chave em andamento espera a primeira terminar.
 -- pOutcome: Registered, Stale (o catálogo mudou), Conflict (chave de outro pedido), o status gravado no reenvio,
 -- ou, no estorno, OriginalNotFound, OriginalNotConfirmed e AlreadyReversed.
@@ -77,14 +80,18 @@ BEGIN
     END IF;
 END $$;
 
--- Trava a linha para a decisão e devolve o estado dela. pSameInput diz se a decisão já gravada teve esta entrada.
+-- Trava a linha para a decisão e devolve o estado dela. pSameInput diz se a decisão já gravada teve esta entrada,
+-- o mesmo resumo do campo sensível e o mesmo usuário.
 CREATE OR REPLACE PROCEDURE bks.spxTransactionDecide(
-    pTenantId text, pAuthorizationCode bigint, pInput jsonb,
+    pTenantId text, pAuthorizationCode bigint, pUserId text, pInput jsonb, pSensitiveDigest text,
     INOUT pStatus text, INOUT pDecision text, INOUT pSameInput boolean, INOUT pDecisionOutput jsonb)
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    SELECT l.status, l.decision, l.decisionInput = pInput, l.decisionOutput INTO pStatus, pDecision, pSameInput, pDecisionOutput
+    SELECT l.status, l.decision,
+           l.decisionInput = pInput AND l.decidedBy = pUserId AND l.decisionSensitiveDigest IS NOT DISTINCT FROM pSensitiveDigest,
+           l.decisionOutput
+    INTO pStatus, pDecision, pSameInput, pDecisionOutput
     FROM bks.transactionLog AS l
     WHERE l.tenantId = pTenantId AND l.authorizationCode = pAuthorizationCode
     FOR UPDATE;
@@ -96,7 +103,8 @@ END $$;
 
 -- Grava a decisão na preparada travada por bks.spxTransactionDecide. Sem a marca, a trava se perdeu e nada é gravado.
 CREATE OR REPLACE PROCEDURE bks.spxTransactionConclude(
-    pTenantId text, pAuthorizationCode bigint, pDecision text, pUserId text, pContext jsonb, pInput jsonb, pOutput jsonb)
+    pTenantId text, pAuthorizationCode bigint, pDecision text, pUserId text, pContext jsonb, pInput jsonb, pOutput jsonb,
+    pSensitiveDigest text)
 LANGUAGE plpgsql
 AS $$
 BEGIN
@@ -108,7 +116,7 @@ BEGIN
     UPDATE bks.transactionLog AS l
     SET status = CASE pDecision WHEN 'Confirm' THEN 'Succeeded' ELSE 'Undone' END,
         decision = pDecision, decidedBy = pUserId, decidedAt = clock_timestamp(),
-        decisionContext = pContext, decisionInput = pInput, decisionOutput = pOutput
+        decisionContext = pContext, decisionInput = pInput, decisionOutput = pOutput, decisionSensitiveDigest = pSensitiveDigest
     WHERE l.tenantId = pTenantId AND l.authorizationCode = pAuthorizationCode AND l.status = 'Prepared';
     IF NOT FOUND THEN
         RAISE EXCEPTION 'bks.spxTransactionConclude: transação % não está preparada', pAuthorizationCode USING ERRCODE = '22023';

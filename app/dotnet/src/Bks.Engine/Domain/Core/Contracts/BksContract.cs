@@ -18,10 +18,18 @@ internal sealed class BksContract : BksTransactionContract
         new("pError", BksParameterType.Json),
     ];
 
-    public override BksProcedureReply Read(IReadOnlyDictionary<string, object?> outputs) =>
-        Text(outputs, "pError") is { } refusal
+    public override BksProcedureReply Read(IReadOnlyDictionary<string, object?> outputs)
+    {
+        // Sem os dois parâmetros, a saída vai vazia e o motor a recusa como inválida.
+        if (!outputs.ContainsKey("pOutput") || !outputs.ContainsKey("pError"))
+        {
+            return BksProcedureReply.Success(BksPayload.Parse(string.Empty));
+        }
+
+        return Text(outputs, "pError") is { } refusal
             ? Refused(JsonNode.Parse(refusal))
             : BksProcedureReply.Success(BksPayload.Parse(Text(outputs, "pOutput") ?? "{}"));
+    }
 
     private static string Header(BksProcedureRequest request) => ContextJson.Header(request.Context).ToJsonString();
 

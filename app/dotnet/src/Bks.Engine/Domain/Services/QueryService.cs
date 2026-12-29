@@ -36,7 +36,7 @@ internal sealed class QueryService(EntryLookupService lookup)
         }
 
         return answer.Output!.IsObject
-            ? BksResult<BksReply>.Success(await PostProcessing.RunAsync(steps, input.Context, new(answer.Output, null, IsReplay: false), ct).ConfigureAwait(false))
+            ? BksResult<BksReply>.Success(await PostProcessing.RunAsync(steps, input.Context, new(answer.Output, null, isReplay: false), ct).ConfigureAwait(false))
             : BksResult<BksReply>.Failure(ProcedureRefusal.OutputInvalid(procedure));
     }
 }

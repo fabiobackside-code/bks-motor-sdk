@@ -55,17 +55,20 @@ confirmação e libera no desfazimento.
 
 **Toda etapa em código roda em toda fase.** Cada uma lê a fase em `context.Phase`. No exemplo, a [20]
 `UndoNeedsReason` só recusa no desfazimento sem `reason`. A [50] `PaymentLog` roda depois do commit de
-cada fase. A etapa que faz `COMMIT` pela conexão na confirmação ou no desfazimento é barrada: tudo é
-desfeito, e a preparada continua preparada.
+cada fase. A etapa que faz `COMMIT` pela conexão na confirmação ou no desfazimento é barrada, e a chamada volta
+`40411` `STEP.TRANSACTIONENDED`: tudo é desfeito, e a preparada continua preparada. A que engole esse erro, ou
+faz `ROLLBACK`, e segue recebe o mesmo `40411`.
 
 **A decisão segue uma ordem.** Ela lê a linha pelo localizador, autoriza o código e recusa o que não
 depende da entrada. Compara os campos fixos e roda a [10], o layout e a [20], tudo antes de abrir a
-transação de banco. Depois trava a linha com `bks.spxTransactionDecide` até o commit.
+transação de banco. Depois trava a linha com `bks.spxTransactionDecide` até o commit. A trava e a conclusão
+usam o tempo limite da linha do catálogo.
 
 | Situação | Resposta |
 |---|---|
-| a mesma decisão de novo, com a mesma entrada | a saída da primeira decisão, com `isReplay` |
-| a mesma decisão de novo, com outra entrada | `40505` `TWOPHASE.CONFLICT`, sem campo |
+| a mesma decisão de novo, com a mesma entrada e pelo mesmo usuário | a saída da primeira decisão, com `isReplay` |
+| a mesma decisão de novo, com outra entrada, inclusive no campo sensível | `40505` `TWOPHASE.CONFLICT`, sem campo |
+| a mesma decisão de novo, por outro usuário | `40505` `TWOPHASE.CONFLICT`, sem campo |
 | decisão que muda ou tira um campo preenchido na preparação | `40505` `TWOPHASE.CONFLICT`, com o campo |
 | desfazer a confirmada | `40503` `TWOPHASE.ALREADYCONFIRMED`; o caminho é o estorno |
 | confirmar a desfeita | `40504` `TWOPHASE.ALREADYUNDONE` |
@@ -74,6 +77,12 @@ transação de banco. Depois trava a linha com `bks.spxTransactionDecide` até o
 | recusa de negócio ou de validação na decisão | o erro volta, e a preparada continua preparada |
 | corpo que não é objeto JSON na decisão | `40101` `INPUT.NOTJSON`, e a preparada continua preparada |
 | reenvio da preparação | a primeira resposta, com o estado atual |
+
+**A decisão repetida só é reenvio se tudo for igual.** O motor compara a entrada da decisão sem os campos
+sensíveis, o HMAC (Hash-based Message Authentication Code) dos campos sensíveis e o usuário que decidiu. O HMAC vai à coluna `decisionSensitiveDigest`, e
+o cálculo inclui o tenant, o número de autorização, a decisão, o usuário e o código. Por isso a linha com
+campo sensível pede a chave de HMAC do tenant também na decisão; sem ela, a decisão volta `40406`
+`CATALOG.SENSITIVEKEYMISSING`.
 
 Todos os erros `TWOPHASE.*` são do tipo `System`. Na API de exemplo, `TWOPHASE.NOTFOUND` volta `404`, e os
 demais, `409`.
@@ -136,8 +145,9 @@ confira o log:
 SELECT userId, decision, decidedBy, decisionInput FROM bks.transactionLog WHERE idempotencyKey = 'm05-a1-p1';
 ```
 
-**Exercício 6 — depois de confirmar.** Repita a confirmação do exercício 5, igual. Depois confirme com
-`"acquirerCode":"ZZ"`. Depois mande `POST {{api}}/prepared/undo?key=m05-{{s}}-p1` com
+**Exercício 6 — depois de confirmar.** Repita a confirmação do exercício 5, igual. Repita de novo, agora com
+`X-User: ana`. Depois confirme com `"acquirerCode":"ZZ"`, com `X-User: webhook`. Depois mande
+`POST {{api}}/prepared/undo?key=m05-{{s}}-p1` com
 `{"account":"001","amount":40,"acquirerCode":null,"reason":"SESSION_EXPIRED"}`.
 
 **Exercício 7 — reenviar a preparação.** Reenvie a preparação do exercício 1, igual, com a mesma chave.
@@ -160,6 +170,25 @@ tente confirmar pela chave, com `"acquirerCode":"A1"`.
 
 **Exercício 11 — o pós-processamento por fase.** No console da API, procure as linhas "Pagamento ...
 concluído" deste módulo e anote a fase de cada uma.
+
+**Exercício 12 — o campo sensível na decisão.** Suba a API com a chave de HMAC do `banco1`, como no módulo 3.
+Registre um pagamento de laboratório com senha, que usa a procedure do cartão:
+
+```sql
+CALL bks.spxCatalogRegister(9007, 'LAB.CARD.PIN', 1, 'TwoPhase', 'wallet.sptCardPayment',
+    bks.fcnLayout('account text(20), amount decimal, acquirerCode text(20) optional, reason text(40) optional, pin text(6) optional sensitive'),
+    bks.fcnLayout('balance decimal, blocked decimal, phase text'));
+```
+
+Prepare `{"account":"001","amount":10,"acquirerCode":null,"reason":null,"pin":null}` pelo código `9007` com a
+chave `m05-{{s}}-pin`. Confirme pela chave, com `X-User: webhook` e
+`{"account":"001","amount":10,"acquirerCode":"A1","reason":null,"pin":"1111"}`. Repita igual. Repita com
+`"pin":"2222"`. Por fim, prepare o primeiro corpo com `X-Tenant: banco2` e a chave `m05-{{s}}-pin2`. Confira o
+log:
+
+```sql
+SELECT decidedBy, decisionInput, decisionSensitiveDigest FROM bks.transactionLog WHERE idempotencyKey = 'm05-a1-pin';
+```
 
 ## Gabarito
 
@@ -185,8 +214,9 @@ cai 40 e o bloqueado volta. A linha mostra `userId` igual a `ana`, `decision` ig
 valor.
 
 **Exercício 6.** A repetição igual volta `200` com `isReplay` verdadeiro e a mesma saída, sem debitar de
-novo. Com outro `acquirerCode`, `409` com `40505` `TWOPHASE.CONFLICT`, sem campo: a mesma decisão veio com outra
-entrada. O desfazimento volta `409` com `40503` `TWOPHASE.ALREADYCONFIRMED`; o caminho é o estorno.
+novo. A repetição por `ana` volta `409` com `40505` `TWOPHASE.CONFLICT`, sem campo: quem decidiu foi o
+`webhook`, e outro usuário não reenvia a decisão dele. Com outro `acquirerCode`, o mesmo `409` com `40505`: a
+mesma decisão veio com outra entrada. O desfazimento volta `409` com `40503` `TWOPHASE.ALREADYCONFIRMED`; o caminho é o estorno.
 
 **Exercício 7.** `200` com `isReplay` verdadeiro, o mesmo número e `status` igual a `Succeeded`: o estado
 de agora. O `output` é o da preparação, com `phase` igual a `Prepare`.
@@ -204,3 +234,10 @@ confirmação volta `409` com `40502` `TWOPHASE.NOTPREPARED`: a recusada não é
 
 **Exercício 11.** `Prepare` e `Confirm` para `m05-a1-p1`, e `Prepare` e `Undo` para `m05-a1-p2`. As
 recusas e os reenvios não geram linha.
+
+**Exercício 12.** A preparação volta `200` com `status` igual a `Prepared`. A confirmação volta `200` com
+`status` igual a `Succeeded`, e a repetição igual, `200` com `isReplay` verdadeiro. Com outro PIN (Personal Identification Number), `409` com
+`40505` `TWOPHASE.CONFLICT`, sem campo: o HMAC do PIN novo não bate com o da decisão gravada. O `banco2` volta
+`500` com `40406` `CATALOG.SENSITIVEKEYMISSING` já na preparação, porque não tem chave. A linha mostra
+`decidedBy` igual a `webhook`, `decisionInput` sem o `pin` e `decisionSensitiveDigest` com o HMAC em 64 dígitos
+hexadecimais.

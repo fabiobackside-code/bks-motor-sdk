@@ -17,7 +17,8 @@ Authentication Code).
 ## Conceito
 
 **Toda gravação tem chave.** `ExecuteAsync` e `ReverseAsync` recebem a chave de idempotência, e a chave
-vazia volta `40201` `KEY.REQUIRED` antes de qualquer ida ao banco. A consulta não tem chave nem log.
+vazia volta `40201` `KEY.REQUIRED` antes de qualquer ida ao banco. A chave tem até 200 caracteres; acima
+disso, volta `40203` `KEY.TOOLONG`, também antes do banco. A consulta não tem chave nem log.
 
 **A chave e o log moram na mesma linha.** O registro insere a linha de `bks.transactionLog` em `Running`
 antes de chamar a procedure. O índice único `uxTransactionLogKey`, sobre tenant, canal e chave, decide quem
@@ -40,7 +41,17 @@ contexto: o trace e o momento mudam a cada chamada.
 reenvio com outro PIN (Personal Identification Number) não passar como reenvio, o motor guarda o HMAC SHA-256 dos campos sensíveis da entrada recebida, em ordem de nome, na coluna `sensitiveDigest`. No
 reenvio, ele compara o HMAC além de código, usuário e entrada: o mesmo valor devolve a primeira resposta, e
 outro valor dá `KEY.CONFLICT`. A chave do HMAC é do tenant, e o diretório de tenants a entrega em
-`BksTenant.SensitiveKey`; tenants diferentes dão HMAC diferentes para o mesmo valor. Sem a chave, a gravação
+`BksTenant.SensitiveKey`; tenants diferentes dão HMAC diferentes para o mesmo valor. O tenant é criado com
+inicializador de objeto:
+
+```csharp
+return BksResult<BksTenant>.Success(new BksTenant
+{
+    TenantId = tenantId, ConnectionString = new BksSecret(connection), SensitiveKey = new BksSecret(hmacKey),
+});
+```
+
+Sem a chave, a gravação
 de transação com campo sensível é `40406` `CATALOG.SENSITIVEKEYMISSING`, antes de abrir a transação. A
 transação sem campo sensível não exige a chave. Na API de exemplo, a chave vem da configuração
 `SensitiveKeys:{tenant}`, que o `appsettings.json` não traz.
@@ -128,7 +139,9 @@ chave, com o mesmo corpo. Anote os dois resultados e o estado da linha:
 SELECT status, error ->> 'code' AS code FROM bks.transactionLog WHERE idempotencyKey = 'm03-a1-alto';
 ```
 
-**Exercício 5 — sem chave.** Deposite 10 sem o cabeçalho `Idempotency-Key`. Anote o status e o código.
+**Exercício 5 — sem chave e com chave longa demais.** Deposite 10 sem o cabeçalho `Idempotency-Key`. Depois
+deposite 10 com uma chave de 201 caracteres, como a letra `k` repetida 201 vezes. Anote o status e o código
+das duas.
 
 **Exercício 6 — a falha técnica libera a chave.** Deposite 13 pelo código `9004`, conta `002`, com a chave
 `m03-{{s}}-falha`. Anote o resultado, o saldo da `002` e a contagem de linhas da chave. Depois mande a
@@ -197,7 +210,8 @@ tenant e canal, e as duas combinações são novas: cada uma é outra transaçã
 **Exercício 4.** As duas chamadas voltam `422` com `61001` `AMOUNT.LIMIT`. A linha tem `status` igual a
 `Refused` e `code` igual a `61001`. O reenvio devolveu o erro gravado, sem chamar a procedure.
 
-**Exercício 5.** `400` com `40201` `KEY.REQUIRED`, tipo `System`. Nada vai ao banco.
+**Exercício 5.** Sem chave, `400` com `40201` `KEY.REQUIRED`, tipo `System`. Com 201 caracteres, `400` com
+`40203` `KEY.TOOLONG`, também `System`. Nos dois casos, nada vai ao banco. Com 200 caracteres, o depósito passa.
 
 **Exercício 6.** `500` com `40408` `PROCEDURE.FAILURE`, tipo `System`, e `SQLSTATE P0001` na descrição, o
 código do `RAISE EXCEPTION`. A `source` traz `wallet.sptDepositLab: SQLSTATE P0001`, sem o texto do `RAISE`. O saldo da

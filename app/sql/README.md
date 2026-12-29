@@ -2,7 +2,8 @@
 
 O esquema `bks` do motor, para PostgreSQL 16 ou mais novo. A instalação é repetível: rodar de novo não
 apaga dado. O banco criado por uma
-prévia anterior à `2.0.0-rc.3` precisa ser recriado: o código virou inteiro e não há migração de dados.
+prévia anterior à `2.0.0-rc.4` precisa ser recriado: o log ganhou a coluna `decisionSensitiveDigest` e não há
+migração de dados.
 
 ## Instalar
 

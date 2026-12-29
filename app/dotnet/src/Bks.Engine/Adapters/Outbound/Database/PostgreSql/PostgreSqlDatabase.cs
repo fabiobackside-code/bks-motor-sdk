@@ -12,7 +12,7 @@ using Npgsql;
 namespace Bks.Engine.Adapters.Outbound.Database.PostgreSql;
 
 /// <summary>Um pool por conexão. A chave com o segredo fica só na memória do processo.</summary>
-internal sealed class PostgreSqlDatabaseFactory : IEngineDatabaseFactory, IAsyncDisposable
+internal sealed class PostgreSqlDatabaseFactory : IEngineDatabaseFactory, IAsyncDisposable, IDisposable
 {
     private readonly ConcurrentDictionary<string, Lazy<PostgreSqlDatabase>> databases = new(StringComparer.Ordinal);
 
@@ -27,9 +27,17 @@ internal sealed class PostgreSqlDatabaseFactory : IEngineDatabaseFactory, IAsync
             await database.Value.DisposeAsync().ConfigureAwait(false);
         }
     }
+
+    public void Dispose()
+    {
+        foreach (var database in databases.Values)
+        {
+            database.Value.Dispose();
+        }
+    }
 }
 
-internal sealed class PostgreSqlDatabase(NpgsqlDataSource source) : IEngineDatabase, IAsyncDisposable
+internal sealed class PostgreSqlDatabase(NpgsqlDataSource source) : IEngineDatabase, IAsyncDisposable, IDisposable
 {
     private const string CatalogColumns = """
         SELECT code, tag, version, mode, contract, procedureName, inputLayout::text AS inputLayout, outputLayout::text AS outputLayout,
@@ -121,6 +129,8 @@ internal sealed class PostgreSqlDatabase(NpgsqlDataSource source) : IEngineDatab
     });
 
     public ValueTask DisposeAsync() => source.DisposeAsync();
+
+    public void Dispose() => source.Dispose();
 
     private Task<CatalogEntry?> ReadEntryAsync(string sql, object values, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
     {

@@ -121,7 +121,7 @@ public static class TransactionEndpoints
 
     private static int StatusOf(BksError error) => error.Code switch
     {
-        BksErrorCodes.KeyRequired => StatusCodes.Status400BadRequest,
+        BksErrorCodes.KeyRequired or BksErrorCodes.KeyTooLong => StatusCodes.Status400BadRequest,
         BksErrorCodes.TwoPhaseNotFound or BksErrorCodes.ReversalOriginalNotFound => StatusCodes.Status404NotFound,
         >= 40100 and <= 40199 => StatusCodes.Status400BadRequest,
         >= 40200 and <= 40299 => StatusCodes.Status409Conflict,
