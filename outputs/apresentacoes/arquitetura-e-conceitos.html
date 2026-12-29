@@ -704,7 +704,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
       <tr><td>outro SQLSTATE, num comando do motor</td><td><code>40409</code> <code>DATABASE.ERROR</code></td><td><code>System</code></td></tr>
     </table>
     <ul>
-      <li>A origem leva o nome da procedure, o SQLSTATE e o texto da mensagem; nunca o <code>DETAIL</code> nem o <code>HINT</code>, que podem levar valor de linha.</li>
+      <li>A origem leva o nome da procedure, o SQLSTATE e a tabela, a coluna e a restrição; o texto da mensagem, o <code>DETAIL</code> e o <code>HINT</code> não saem, porque podem levar valor de campo.</li>
       <li>O stack trace vem só no erro nascido de exceção. O log guarda o erro inteiro, para auditoria.</li>
       <li>No processamento, só <code>Business</code> é recusa: <code>System</code> e <code>Infrastructure</code> desfazem tudo e liberam a chave.</li>
     </ul>

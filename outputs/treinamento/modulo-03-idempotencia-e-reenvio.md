@@ -200,7 +200,7 @@ tenant e canal, e as duas combinações são novas: cada uma é outra transaçã
 **Exercício 5.** `400` com `40201` `KEY.REQUIRED`, tipo `System`. Nada vai ao banco.
 
 **Exercício 6.** `500` com `40408` `PROCEDURE.FAILURE`, tipo `System`, e `SQLSTATE P0001` na descrição, o
-código do `RAISE EXCEPTION`. A `source` traz `wallet.sptDepositLab: SQLSTATE P0001 falha simulada`. O saldo da
+código do `RAISE EXCEPTION`. A `source` traz `wallet.sptDepositLab: SQLSTATE P0001`, sem o texto do `RAISE`. O saldo da
 `002` não muda e a contagem dá `0`. A mesma chave com o valor 5 volta `200` e um número novo, sem
 `KEY.CONFLICT`: a falha desfez a chave junto com o resto.
 

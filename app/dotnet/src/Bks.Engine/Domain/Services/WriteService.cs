@@ -67,7 +67,7 @@ internal sealed class WriteService(EntryLookupService lookup)
     {
         var layout = ready.Entry.Input;
         var completed = request.Steps.PreProcessing is null ? null : layout.WithoutSensitive(context.Payload.Json);
-        var digest = request.SensitiveKey is null ? null : SensitiveDigest.Compute(layout, request.Payload.Json, request.SensitiveKey);
+        var digest = request.SensitiveKey is null ? null : SensitiveDigest.Compute(layout, request.Payload.Json, request.SensitiveKey, context.Transaction);
         var transaction = await request.Database.BeginAsync(ct).ConfigureAwait(false);
         await using (transaction.ConfigureAwait(false))
         {

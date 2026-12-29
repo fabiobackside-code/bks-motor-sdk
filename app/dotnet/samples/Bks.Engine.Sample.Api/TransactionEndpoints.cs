@@ -48,7 +48,7 @@ public static class TransactionEndpoints
             WithSessionAsync(http, engine, async (session, _, ct) =>
             {
                 var found = await session.FindTransactionAsync(new(authorizationCode, key), ct);
-                return !found.IsSuccess ? Problem(found.Errors) : found.Value is null ? Results.NotFound() : Results.Ok(found.Value);
+                return !found.IsSuccess ? Problem(found.Errors) : found.Value is null ? Results.NotFound() : Results.Ok(Visible(found.Value));
             }));
     }
 
@@ -104,6 +104,20 @@ public static class TransactionEndpoints
             }),
         },
         statusCode: StatusOf(errors[0]));
+
+    private static BksLogEntry Visible(BksLogEntry entry) =>
+        showDiagnostics || entry.Error is null ? entry : entry with { Error = WithoutDiagnostics(JsonNode.Parse(entry.Error))?.ToJsonString() };
+
+    private static JsonNode? WithoutDiagnostics(JsonNode? node)
+    {
+        foreach (var error in node is JsonArray items ? [.. items.OfType<JsonObject>()] : node is JsonObject single ? [single] : Array.Empty<JsonObject>())
+        {
+            error.Remove("source");
+            error.Remove("stackTrace");
+        }
+
+        return node;
+    }
 
     private static int StatusOf(BksError error) => error.Code switch
     {

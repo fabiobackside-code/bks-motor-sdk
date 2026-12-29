@@ -1,6 +1,6 @@
 # Bks.Engine 2.0
 
-Motor de transações multitenant sobre procedures do PostgreSQL. Versão atual: `2.0.0-rc.1`.
+Motor de transações multitenant sobre procedures do PostgreSQL. Versão atual: `2.0.0-rc.2`.
 
 | Documento | Para quê |
 |---|---|
@@ -247,8 +247,9 @@ A origem diz de onde o erro veio:
 
 - **o motor:** `Bks.Engine`;
 - **a recusa da procedure:** o nome dela;
-- **um erro no retorno da procedure:** o nome dela, o SQLSTATE e a mensagem do banco, sem o `DETAIL` e sem o
-  `HINT`, que podem levar valor de linha;
+- **um erro no retorno da procedure:** o nome dela, o SQLSTATE e os metadados do banco que não levam valor: a
+  tabela, a coluna e a restrição. O texto da mensagem não sai, porque a procedure pode pôr valor de campo nele; ele
+  fica no log do próprio PostgreSQL;
 - **a recusa de uma etapa em código:** o nome da classe.
 
 O stack trace vem só no erro nascido de exceção. Uma API que repassa o erro inteiro expõe a estrutura interna:
@@ -267,7 +268,9 @@ O `pError` sem código, sem tag ou sem descrição, ou com o código fora de 610
 
 O campo marcado `sensitive` no layout não vai ao log. Para o reenvio com outro valor nele não passar como
 reenvio, o motor guarda o HMAC (Hash-based Message Authentication Code) SHA-256 dos campos sensíveis, com uma
-chave por tenant. O diretório de tenants entrega a chave em `BksTenant.SensitiveKey`:
+chave por tenant. O cálculo inclui o tenant, o canal, a chave de idempotência, o usuário e o código da transação. O reenvio legítimo
+repete esses valores e dá o mesmo resumo; duas transações diferentes com o mesmo valor no campo sensível dão resumos diferentes. O
+diretório de tenants entrega a chave em `BksTenant.SensitiveKey`:
 
 ```csharp
 return BksResult<BksTenant>.Success(new BksTenant(tenantId, new BksSecret(connection), new BksSecret(hmacKey)));

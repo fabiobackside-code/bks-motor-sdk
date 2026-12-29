@@ -1,5 +1,16 @@
 # Histórico do Bks.Engine
 
+## 2.0.0-rc.2 — 2026-12-29
+
+Corrige três pontos de segurança da `2.0.0-rc.1`. Não muda contrato público.
+
+- A origem do erro do banco deixa de levar o texto da mensagem, que a procedure pode compor com valor de campo.
+  Ficam o nome da procedure, o SQLSTATE e a tabela, a coluna e a restrição.
+- O HMAC (Hash-based Message Authentication Code) do campo sensível passa a incluir o tenant, o canal, a chave
+  de idempotência, o usuário e o código. O mesmo valor sensível em transações diferentes deixa de dar o mesmo
+  resumo. As linhas gravadas pela rc.1 não batem mais no reenvio com campo sensível.
+- A API de exemplo tira a origem e o stack trace do erro também na consulta ao log, fora de `Development`.
+
 ## 2.0.0-rc.1 — 2026-12-29
 
 Fecha as escolhas da construção que estavam abertas e troca o modelo de erro. Quebra o contrato do
