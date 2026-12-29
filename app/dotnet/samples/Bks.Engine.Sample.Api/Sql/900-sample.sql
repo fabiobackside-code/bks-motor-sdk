@@ -19,14 +19,14 @@ DECLARE
     vBalance numeric;
 BEGIN
     IF (pPayload->>'amount')::numeric > 10000 THEN
-        pError := '{"code":"AMOUNT.LIMIT","message":"Valor acima do limite do depósito."}';
+        pError := '{"code":61001,"tag":"AMOUNT.LIMIT","description":"Valor acima do limite do depósito."}';
         RETURN;
     END IF;
     UPDATE wallet.account SET balance = balance + (pPayload->>'amount')::numeric
     WHERE tenantId = pHeader->>'tenantId' AND number = pPayload->>'account'
     RETURNING balance INTO vBalance;
     IF NOT FOUND THEN
-        pError := '{"code":"ACCOUNT.NOTFOUND","message":"Conta não encontrada.","field":"account"}';
+        pError := '{"code":61002,"tag":"ACCOUNT.NOTFOUND","description":"Conta não encontrada.","field":"account"}';
         RETURN;
     END IF;
     pOutput := jsonb_build_object('balance', vBalance);
@@ -39,7 +39,7 @@ BEGIN
     SELECT jsonb_build_object('balance', a.balance, 'blocked', a.blocked) INTO pOutput
     FROM wallet.account AS a WHERE a.tenantId = pHeader->>'tenantId' AND a.number = pPayload->>'account';
     IF pOutput IS NULL THEN
-        pError := '{"code":"ACCOUNT.NOTFOUND","message":"Conta não encontrada.","field":"account"}';
+        pError := '{"code":61002,"tag":"ACCOUNT.NOTFOUND","description":"Conta não encontrada.","field":"account"}';
     END IF;
 END $$;
 
@@ -62,12 +62,12 @@ BEGIN
         WHERE tenantId = pHeader->>'tenantId' AND number = pPayload->>'account' AND balance - blocked >= vAmount
         RETURNING * INTO vAccount;
         IF NOT FOUND THEN
-            pError := '{"code":"BALANCE.INSUFFICIENT","message":"Saldo insuficiente.","field":"amount"}';
+            pError := '{"code":61003,"tag":"BALANCE.INSUFFICIENT","description":"Saldo insuficiente.","field":"amount"}';
             RETURN;
         END IF;
     ELSIF vPhase = 'Confirm' THEN
         IF pPayload->>'acquirerCode' IS NULL THEN
-            pError := '{"code":"ACQUIRER.REQUIRED","message":"A confirmação pede o código da adquirente.","field":"acquirerCode"}';
+            pError := '{"code":61004,"tag":"ACQUIRER.REQUIRED","description":"A confirmação pede o código da adquirente.","field":"acquirerCode"}';
             RETURN;
         END IF;
         UPDATE wallet.account SET balance = balance - vAmount, blocked = blocked - vAmount
@@ -92,7 +92,7 @@ BEGIN
     WHERE tenantId = pHeader->>'tenantId' AND number = vOriginal.input->>'account' AND balance >= (vOriginal.input->>'amount')::numeric
     RETURNING balance INTO vBalance;
     IF NOT FOUND THEN
-        pError := '{"code":"BALANCE.INSUFFICIENT","message":"Saldo insuficiente para estornar."}';
+        pError := '{"code":61003,"tag":"BALANCE.INSUFFICIENT","description":"Saldo insuficiente para estornar."}';
         RETURN;
     END IF;
     pOutput := jsonb_build_object('balance', vBalance, 'reverses', vOriginal.authorizationCode);

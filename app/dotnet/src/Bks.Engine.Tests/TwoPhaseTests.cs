@@ -71,7 +71,7 @@ public sealed class TwoPhaseTests(EngineFixture fixture)
         await PreparedAsync(scenario, key: "k2");
         var result = await DecideAsync(scenario, new BksTransactionLocator(first, "k2"), confirm: true);
 
-        Assert.Equal(BksErrorCodes.TwoPhaseNotFound, Assert.Single(result.Errors).Code);
+        Assert.Equal(BksErrorCodes.TwoPhaseNotFoundTag, Assert.Single(result.Errors).Tag);
         Assert.Equal((100m, 20m), await AccountAsync(scenario));
     }
 
@@ -96,7 +96,7 @@ public sealed class TwoPhaseTests(EngineFixture fixture)
         await DecideAsync(scenario, target, confirm: true);
         var second = await DecideAsync(scenario, target, confirm: true, json: """{"account":"001","amount":10,"reason":"other"}""");
 
-        Assert.Equal((BksErrorKind.Conflict, BksErrorCodes.TwoPhaseConflict), (second.Errors[0].Kind, second.Errors[0].Code));
+        Assert.Equal((BksErrorKind.System, BksErrorCodes.TwoPhaseConflictTag), (second.Errors[0].Kind, second.Errors[0].Tag));
         Assert.Equal((90m, 0m), await AccountAsync(scenario));
     }
 
@@ -110,7 +110,7 @@ public sealed class TwoPhaseTests(EngineFixture fixture)
         var target = BksTransactionLocator.ByCode(await PreparedAsync(scenario));
         var result = await DecideAsync(scenario, target, confirm: true, json: json);
 
-        Assert.Equal((BksErrorCodes.TwoPhaseConflict, field), (Assert.Single(result.Errors).Code, result.Errors[0].Field));
+        Assert.Equal((BksErrorCodes.TwoPhaseConflictTag, field), (Assert.Single(result.Errors).Tag, result.Errors[0].Field));
         Assert.Equal(("Prepared", (100m, 10m)), ((await FindAsync(scenario, target.AuthorizationCode!.Value)).Status, await AccountAsync(scenario)));
     }
 
@@ -126,8 +126,8 @@ public sealed class TwoPhaseTests(EngineFixture fixture)
     }
 
     [Theory]
-    [InlineData(true, false, BksErrorCodes.TwoPhaseAlreadyConfirmed)]
-    [InlineData(false, true, BksErrorCodes.TwoPhaseAlreadyUndone)]
+    [InlineData(true, false, BksErrorCodes.TwoPhaseAlreadyConfirmedTag)]
+    [InlineData(false, true, BksErrorCodes.TwoPhaseAlreadyUndoneTag)]
     public async Task DecisaoContrariaAJaTomadaERecusada(bool first, bool second, string code)
     {
         await using var scenario = await fixture.NewScenarioAsync();
@@ -135,7 +135,7 @@ public sealed class TwoPhaseTests(EngineFixture fixture)
         await DecideAsync(scenario, target, first);
         var result = await DecideAsync(scenario, target, second);
 
-        Assert.Equal((BksErrorKind.Conflict, code), (result.Errors[0].Kind, result.Errors[0].Code));
+        Assert.Equal((BksErrorKind.System, code), (result.Errors[0].Kind, result.Errors[0].Tag));
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public sealed class TwoPhaseTests(EngineFixture fixture)
         var id = await PreparedAsync(scenario);
         var result = await DecideAsync(scenario, BksTransactionLocator.ByCode(id), confirm: true, user: "semacesso");
 
-        Assert.Equal(BksErrorCodes.AccessDenied, Assert.Single(result.Errors).Code);
+        Assert.Equal(BksErrorCodes.AccessDeniedTag, Assert.Single(result.Errors).Tag);
         Assert.Equal("Prepared", (await FindAsync(scenario, id)).Status);
     }
 
@@ -173,7 +173,7 @@ public sealed class TwoPhaseTests(EngineFixture fixture)
         var id = await PreparedAsync(scenario);
         var result = await DecideAsync(other, BksTransactionLocator.ByCode(id), confirm: true);
 
-        Assert.Equal(BksErrorCodes.TwoPhaseNotFound, Assert.Single(result.Errors).Code);
+        Assert.Equal(BksErrorCodes.TwoPhaseNotFoundTag, Assert.Single(result.Errors).Tag);
         Assert.Equal((100m, 10m), await AccountAsync(scenario));
     }
 
@@ -184,7 +184,7 @@ public sealed class TwoPhaseTests(EngineFixture fixture)
         var id = (await scenario.DepositAsync("10", "k1")).Value!.AuthorizationCode!.Value;
         var result = await DecideAsync(scenario, BksTransactionLocator.ByCode(id), confirm: false);
 
-        Assert.Equal(BksErrorCodes.TwoPhaseNotPrepared, Assert.Single(result.Errors).Code);
+        Assert.Equal(BksErrorCodes.TwoPhaseNotPreparedTag, Assert.Single(result.Errors).Tag);
         Assert.Equal(110, await scenario.BalanceAsync());
     }
 
@@ -196,7 +196,7 @@ public sealed class TwoPhaseTests(EngineFixture fixture)
         var target = BksTransactionLocator.ByCode(await PreparedAsync(scenario, Refused));
         var refused = await DecideAsync(scenario, target, confirm: true, json: Refused);
 
-        Assert.Equal((BksErrorKind.Business, "CONFIRM.REFUSED"), (refused.Errors[0].Kind, refused.Errors[0].Code));
+        Assert.Equal((BksErrorKind.Business, "CONFIRM.REFUSED"), (refused.Errors[0].Kind, refused.Errors[0].Tag));
         Assert.Equal("Prepared", (await FindAsync(scenario, target.AuthorizationCode!.Value)).Status);
         Assert.True((await DecideAsync(scenario, target, confirm: false, json: Refused)).IsSuccess);
         Assert.Equal((100m, 0m), await AccountAsync(scenario));
@@ -259,7 +259,7 @@ public sealed class TwoPhaseTests(EngineFixture fixture)
         Assert.Equal([BksPhase.Prepare], scenario.Probe.Seen.Select(static context => context.Phase));
 
         var refused = await DecideAsync(scenario, target, confirm: true, json: Pay);
-        Assert.Equal("REASON.REQUIRED", Assert.Single(refused.Errors).Code);
+        Assert.Equal("REASON.REQUIRED", Assert.Single(refused.Errors).Tag);
         Assert.Equal(("Prepared", (100m, 10m)), ((await FindAsync(scenario, target.AuthorizationCode!.Value)).Status, await AccountAsync(scenario)));
 
         Assert.True((await DecideAsync(scenario, target, confirm: true)).IsSuccess);
@@ -332,7 +332,7 @@ public sealed class TwoPhaseTests(EngineFixture fixture)
     {
         public override Task<IReadOnlyList<BksError>> RunAsync(BksStepContext context, CancellationToken ct) => Task.FromResult<IReadOnlyList<BksError>>(
             context.Phase == BksPhase.Confirm && context.Payload.To<JsonObject>()!["reason"] is null
-                ? [new(BksErrorKind.Input, "REASON.REQUIRED", "A confirmação pede o motivo.", "reason")]
+                ? [BksError.Business(61013, "REASON.REQUIRED", "A confirmação pede o motivo.", "reason")]
                 : []);
     }
 

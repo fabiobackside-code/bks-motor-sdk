@@ -25,7 +25,7 @@ public sealed class ContractTests(EngineFixture fixture)
     {
         await using var scenario = await fixture.NewScenarioAsync(static (engine, _) => engine.Contract<OldContract>());
         await scenario.UseCodeAsync("wallet.old_deposit", OldContract.ContractName, requiresCode: false);
-        Assert.Equal("OLD.9", (await scenario.DepositAsync("5000", "k1")).Errors[0].Code);
+        Assert.Equal("OLD.9", (await scenario.DepositAsync("5000", "k1")).Errors[0].Tag);
         Assert.Equal((100m, 1), (await scenario.BalanceAsync(), await scenario.LogCountAsync()));
     }
 
@@ -34,7 +34,7 @@ public sealed class ContractTests(EngineFixture fixture)
     {
         await using var scenario = await fixture.NewScenarioAsync(static (engine, _) => engine.Contract<OldContract>());
         await scenario.UseCodeAsync("wallet.old_commit", OldContract.ContractName, requiresCode: false);
-        Assert.Contains("2D000", (await scenario.DepositAsync("10", "k1")).Errors[0].Message, StringComparison.Ordinal);
+        Assert.Contains("2D000", (await scenario.DepositAsync("10", "k1")).Errors[0].Description, StringComparison.Ordinal);
         Assert.Equal((100m, 0), (await scenario.BalanceAsync(), await scenario.LogCountAsync()));
     }
 
@@ -43,7 +43,7 @@ public sealed class ContractTests(EngineFixture fixture)
     {
         await using var scenario = await fixture.NewScenarioAsync();
         await scenario.UseCodeAsync("wallet.old_deposit", OldContract.ContractName, requiresCode: false);
-        Assert.Equal(BksErrorCodes.NotSupported, (await scenario.DepositAsync("10", "k1")).Errors[0].Code);
+        Assert.Equal(BksErrorCodes.NotSupportedTag, (await scenario.DepositAsync("10", "k1")).Errors[0].Tag);
     }
 
     [Fact]
@@ -74,6 +74,6 @@ public sealed class ContractTests(EngineFixture fixture)
 
         public override BksProcedureReply Read(IReadOnlyDictionary<string, object?> outputs) => outputs["p_retorno"] is (short)0
             ? BksProcedureReply.Success(BksPayload.From(new { balance = outputs["p_saldo"] }))
-            : BksProcedureReply.Refused($"OLD.{outputs["p_retorno"]}", "Recusada pela procedure antiga.");
+            : BksProcedureReply.Refused(61900, $"OLD.{outputs["p_retorno"]}", "Recusada pela procedure antiga.");
     }
 }

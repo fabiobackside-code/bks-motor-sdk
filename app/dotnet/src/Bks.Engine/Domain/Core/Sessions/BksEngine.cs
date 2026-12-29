@@ -45,7 +45,7 @@ internal sealed class BksEngine(
         if (identity.Value!.TenantId != request.TenantId)
         {
             return BksResult<IBksSession>.Failure(
-                new BksError(BksErrorKind.Access, BksErrorCodes.IdentityMismatch, "A identidade não pertence ao tenant pedido."));
+                BksError.Engine(BksErrorCodes.IdentityMismatch, "A identidade não pertence ao tenant pedido."));
         }
 
         var tenant = await services.GetRequiredService<IBksTenantDirectory>().ResolveAsync(request.TenantId, ct).ConfigureAwait(false);
@@ -58,6 +58,6 @@ internal sealed class BksEngine(
             identity.Value!.TenantId, identity.Value.UserId, request.Channel, request.ApproverId, request.DeviceId, request.ReferenceDate,
             request.CorrelationId ?? Guid.CreateVersion7(), request.Custom, source.Name, clock);
         return BksResult<IBksSession>.Success(new BksSession(
-            scope, databases.For(tenant.Value!.ConnectionString), identity.Value, caller, plans, write, decide, query));
+            scope, databases.For(tenant.Value!.ConnectionString), tenant.Value.SensitiveKey, identity.Value, caller, plans, write, decide, query));
     }
 }

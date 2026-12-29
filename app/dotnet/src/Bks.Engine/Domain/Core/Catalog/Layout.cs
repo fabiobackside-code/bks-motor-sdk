@@ -23,7 +23,7 @@ internal sealed class Layout
     /// <summary>Um erro por campo, sem o valor recebido. O campo opcional que chega nulo conta como ausente.</summary>
     public IReadOnlyList<BksError> Check(BksPayload payload) => payload.IsObject
         ? [.. schema.Validate(WithoutOptionalNulls(payload.Json)).Select(ToError)]
-        : [new(BksErrorKind.Input, BksErrorCodes.InputNotJson, "O corpo precisa ser um objeto JSON.")];
+        : [BksError.Engine(BksErrorCodes.InputNotJson, "O corpo precisa ser um objeto JSON.")];
 
     public string WithoutSensitive(string json)
     {
@@ -31,6 +31,17 @@ internal sealed class Layout
         Strip(node, schema);
         return node?.ToJsonString() ?? "{}";
     }
+
+    /// <summary>Os valores dos campos sensíveis, pelo caminho, em ordem de caminho; vazio quando o layout não os tem.</summary>
+    public IReadOnlyList<(string Path, string Value)> SensitiveValues(string json)
+    {
+        var found = new List<(string Path, string Value)>();
+        Collect(JsonNode.Parse(json), schema, string.Empty, found);
+        return [.. found.OrderBy(static item => item.Path, StringComparer.Ordinal)];
+    }
+
+    /// <summary>Se o layout declara algum campo sensível.</summary>
+    public bool HasSensitive => Declares(schema);
 
     private string WithoutOptionalNulls(string json)
     {
@@ -71,6 +82,40 @@ internal sealed class Layout
         }
     }
 
+    private static void Collect(JsonNode? node, JsonSchema schema, string path, List<(string Path, string Value)> found)
+    {
+        var actual = schema.ActualSchema;
+        if (node is JsonObject fields)
+        {
+            foreach (var (name, property) in actual.ActualProperties)
+            {
+                var at = path.Length == 0 ? name : $"{path}.{name}";
+                if (IsSensitive(property) || IsSensitive(property.ActualSchema))
+                {
+                    found.Add((at, fields[name]?.ToJsonString() ?? "null"));
+                }
+                else
+                {
+                    Collect(fields[name], property, at, found);
+                }
+            }
+        }
+        else if (node is JsonArray items && actual.Item is { } itemSchema)
+        {
+            for (var index = 0; index < items.Count; index++)
+            {
+                Collect(items[index], itemSchema, $"{path}[{index}]", found);
+            }
+        }
+    }
+
+    private static bool Declares(JsonSchema schema)
+    {
+        var actual = schema.ActualSchema;
+        return actual.ActualProperties.Values.Any(static property => IsSensitive(property) || IsSensitive(property.ActualSchema) || Declares(property))
+            || (actual.Item is { } item && Declares(item));
+    }
+
     private static bool IsSensitive(JsonSchema schema) =>
         schema.ExtensionData?.TryGetValue(SensitiveMark, out var mark) == true && mark is true;
 
@@ -85,6 +130,6 @@ internal sealed class Layout
             _ when error.Kind.ToString().EndsWith("Expected", StringComparison.Ordinal) => (BksErrorCodes.InputWrongType, "O tipo é diferente do layout."),
             _ => (BksErrorCodes.InputInvalid, "O campo não atende ao layout."),
         };
-        return new(BksErrorKind.Input, code, message, field);
+        return BksError.Engine(code, message, field);
     }
 }

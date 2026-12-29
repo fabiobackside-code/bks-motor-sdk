@@ -56,7 +56,7 @@ public sealed class SinglePhaseTests(EngineFixture fixture)
         await scenario.DepositAsync("10", "k1");
         var result = await scenario.DepositAsync(amount, "k1", user);
 
-        Assert.Equal(BksErrorCodes.KeyConflict, Assert.Single(result.Errors).Code);
+        Assert.Equal(BksErrorCodes.KeyConflictTag, Assert.Single(result.Errors).Tag);
         Assert.Equal(110, await scenario.BalanceAsync());
     }
 
@@ -68,22 +68,24 @@ public sealed class SinglePhaseTests(EngineFixture fixture)
         var second = await scenario.DepositAsync("5000", "k1");
 
         Assert.Equal(first.Errors, second.Errors);
-        Assert.Equal((BksErrorKind.Business, "AMOUNT.LIMIT"), (first.Errors[0].Kind, first.Errors[0].Code));
+        Assert.Equal((BksErrorKind.Business, "AMOUNT.LIMIT"), (first.Errors[0].Kind, first.Errors[0].Tag));
         Assert.Equal(100, await scenario.BalanceAsync());
         Assert.Equal(1, await scenario.LogCountAsync());
     }
 
     [Theory]
-    [InlineData("13")]
-    [InlineData("14")]
-    public async Task FalhaTecnicaDesfazTudoELiberaAChave(string amount)
+    [InlineData("13", BksErrorCodes.ProcedureFailureTag, BksErrorKind.System)]
+    [InlineData("14", BksErrorCodes.DatabaseFailureTag, BksErrorKind.Infrastructure)]
+    public async Task FalhaTecnicaDesfazTudoELiberaAChave(string amount, string tag, BksErrorKind kind)
     {
         await using var scenario = await fixture.NewScenarioAsync();
         var failed = await scenario.DepositAsync(amount, "k1");
 
         var error = Assert.Single(failed.Errors);
-        Assert.Equal(BksErrorKind.Infrastructure, error.Kind);
-        Assert.DoesNotContain("sigiloso", error.Message, StringComparison.Ordinal);
+        Assert.Equal((tag, kind), (error.Tag, error.Kind));
+        Assert.StartsWith("wallet.sptDeposit", error.Source, StringComparison.Ordinal);
+        Assert.NotNull(error.StackTrace);
+        Assert.DoesNotContain("sigiloso", error.Description, StringComparison.Ordinal);
         Assert.Equal(0, await scenario.LogCountAsync());
         Assert.True((await scenario.DepositAsync("20", "k1")).IsSuccess);
         Assert.Equal(120, await scenario.BalanceAsync());
@@ -97,7 +99,7 @@ public sealed class SinglePhaseTests(EngineFixture fixture)
         await fixture.RunAsync("CALL bks.spxCatalogActivate(@Code, 2)", new { scenario.Code });
         var result = await scenario.DepositAsync("15", "k1");
 
-        Assert.Equal(BksErrorCodes.DatabaseTimeout, Assert.Single(result.Errors).Code);
+        Assert.Equal(BksErrorCodes.DatabaseTimeoutTag, Assert.Single(result.Errors).Tag);
         Assert.Equal(100, await scenario.BalanceAsync());
         Assert.Equal(0, await scenario.LogCountAsync());
     }
@@ -109,9 +111,9 @@ public sealed class SinglePhaseTests(EngineFixture fixture)
         var result = await scenario.DepositAsync("0", "k1", json: """{"amount":"abc","pin":"1234567","extra":1}""");
 
         Assert.Equal(
-            [("account", BksErrorCodes.InputRequired), ("amount", BksErrorCodes.InputWrongType), ("extra", BksErrorCodes.InputUnknownField), ("pin", BksErrorCodes.InputTooLong)],
-            result.Errors.Select(static error => (error.Field, error.Code)).Order());
-        Assert.DoesNotContain(result.Errors, static error => error.Message.Contains("1234567", StringComparison.Ordinal));
+            [("account", BksErrorCodes.InputRequiredTag), ("amount", BksErrorCodes.InputWrongTypeTag), ("extra", BksErrorCodes.InputUnknownFieldTag), ("pin", BksErrorCodes.InputTooLongTag)],
+            result.Errors.Select(static error => (error.Field, error.Tag)).Order());
+        Assert.DoesNotContain(result.Errors, static error => error.Description.Contains("1234567", StringComparison.Ordinal));
         Assert.Equal(0, await scenario.LogCountAsync());
         Assert.True((await scenario.DepositAsync("20", "k1")).IsSuccess);
     }
@@ -124,7 +126,7 @@ public sealed class SinglePhaseTests(EngineFixture fixture)
     {
         await using var scenario = await fixture.NewScenarioAsync();
         var result = await scenario.DepositAsync("0", "k1", json: json);
-        Assert.Equal(BksErrorCodes.InputNotJson, Assert.Single(result.Errors).Code);
+        Assert.Equal(BksErrorCodes.InputNotJsonTag, Assert.Single(result.Errors).Tag);
     }
 
     [Fact]
@@ -140,7 +142,7 @@ public sealed class SinglePhaseTests(EngineFixture fixture)
     public async Task SemChaveNaoGrava()
     {
         await using var scenario = await fixture.NewScenarioAsync();
-        Assert.Equal(BksErrorCodes.KeyRequired, Assert.Single((await scenario.DepositAsync("10", " ")).Errors).Code);
+        Assert.Equal(BksErrorCodes.KeyRequiredTag, Assert.Single((await scenario.DepositAsync("10", " ")).Errors).Tag);
         Assert.Equal(100, await scenario.BalanceAsync());
     }
 

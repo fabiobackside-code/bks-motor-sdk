@@ -9,11 +9,11 @@ BEGIN
     WHERE tenantId = pHeader->>'tenantId' AND number = pPayload->>'account'
     RETURNING balance INTO vBalance;
     IF NOT FOUND THEN
-        pError := '{"code":"ACCOUNT.NOTFOUND","message":"Conta não encontrada."}';
+        pError := '{"code":61001,"tag":"ACCOUNT.NOTFOUND","description":"Conta não encontrada."}';
         RETURN;
     END IF;
     IF (pPayload->>'amount')::numeric > 1000 THEN
-        pError := '{"code":"AMOUNT.LIMIT","message":"Valor acima do limite."}';
+        pError := '{"code":61002,"tag":"AMOUNT.LIMIT","description":"Valor acima do limite."}';
         RETURN;
     END IF;
     IF (pPayload->>'amount')::numeric = 13 THEN
@@ -24,6 +24,21 @@ BEGIN
     END IF;
     IF (pPayload->>'amount')::numeric = 15 THEN
         PERFORM pg_sleep(3);
+    END IF;
+    IF (pPayload->>'amount')::numeric = 16 THEN
+        pError := '{"tag":"NO.CODE","description":"Sem código."}';
+        RETURN;
+    END IF;
+    IF (pPayload->>'amount')::numeric = 17 THEN
+        pError := '{"code":60500,"tag":"ENGINE.RANGE","description":"Código da faixa do motor."}';
+        RETURN;
+    END IF;
+    IF (pPayload->>'amount')::numeric = 18 THEN
+        pError := '{"code":"61009","tag":"TEXT.CODE","description":"Código em texto."}';
+        RETURN;
+    END IF;
+    IF (pPayload->>'amount')::numeric = 19 THEN
+        PERFORM 1 / 0;
     END IF;
     pOutput := jsonb_build_object('balance', vBalance);
 END $$;
@@ -76,12 +91,12 @@ BEGIN
         WHERE tenantId = pHeader->>'tenantId' AND number = pPayload->>'account' AND balance - blocked >= vAmount
         RETURNING * INTO vAccount;
         IF NOT FOUND THEN
-            pError := '{"code":"BALANCE.INSUFFICIENT","message":"Saldo insuficiente."}';
+            pError := '{"code":61003,"tag":"BALANCE.INSUFFICIENT","description":"Saldo insuficiente."}';
             RETURN;
         END IF;
     ELSIF pHeader->>'phase' = 'Confirm' THEN
         IF vAmount = 77 THEN
-            pError := '{"code":"CONFIRM.REFUSED","message":"Confirmação recusada."}';
+            pError := '{"code":61004,"tag":"CONFIRM.REFUSED","description":"Confirmação recusada."}';
             RETURN;
         END IF;
         UPDATE wallet.account SET balance = balance - vAmount, blocked = blocked - vAmount
@@ -101,7 +116,7 @@ DECLARE
     vBalance numeric;
 BEGIN
     IF pPayload->>'reason' = 'no' THEN
-        pError := '{"code":"REVERSAL.REFUSED","message":"Estorno recusado."}';
+        pError := '{"code":61005,"tag":"REVERSAL.REFUSED","description":"Estorno recusado."}';
         RETURN;
     END IF;
     SELECT * INTO vOriginal FROM bks.transactionLog

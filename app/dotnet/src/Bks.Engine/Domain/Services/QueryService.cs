@@ -1,6 +1,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Bks.Engine.Domain.Core.Catalog;
+using Bks.Engine.Domain.Core.Contracts;
 using Bks.Engine.Domain.Core.Pipeline;
 using Bks.Engine.Domain.Core.Ports.Outbound;
 using Bks.Engine.Domain.Core.Transactions;
@@ -30,6 +31,6 @@ internal sealed class QueryService(EntryLookupService lookup)
         var answer = await database.QueryAsync(ready.Call(input.Context)!, ct).ConfigureAwait(false);
         return answer.Refusal is null
             ? BksResult<BksReply>.Success(await PostProcessing.RunAsync(steps, input.Context, new(answer.Output!, null, IsReplay: false), ct).ConfigureAwait(false))
-            : BksResult<BksReply>.Failure(answer.Refusal);
+            : BksResult<BksReply>.Failure(ProcedureRefusal.Checked(answer.Refusal, ready.Entry.ProcedureName ?? BksError.EngineSource));
     }
 }

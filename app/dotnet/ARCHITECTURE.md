@@ -5,7 +5,7 @@
 | `Configurations` | `AddBksEngine` e o builder da infraestrutura |
 | `Domain/Core/Sessions` | `BksEngine` abre a sessão; `BksSession` autoriza, mede e chama o serviço |
 | `Domain/Core/Catalog` | `CatalogMemory` guarda a linha por banco; `Layout` confere o JSON e tira o campo sensível |
-| `Domain/Core/Contracts` | O contrato BKS, o do cliente, o registro dos dois e o contexto da transação em JSON |
+| `Domain/Core/Contracts` | O contrato BKS (o do próprio motor), o do cliente, o registro dos dois e o contexto da transação em JSON |
 | `Domain/Core/Pipeline` | As bases das etapas em código e a execução de [10], [20] e [50] |
 | `Domain/Core/Transactions` | A resposta, o log, o contexto da transação e o localizador |
 | `Domain/Services` | `WriteService` (fase única, preparação e estorno), `DecisionService` (confirmar e desfazer), `ProcessingService` (a etapa [40] nas duas), `QueryService` e `EntryLookupService` |
@@ -20,7 +20,7 @@
 - A recusa de negócio volta ao savepoint antes de concluir o log: o efeito da procedure some, e o log fica.
 - A falha técnica desfaz tudo, inclusive a chave.
 - O layout conta como ausente o campo opcional que chega nulo, para o campo que só ganha valor numa fase seguinte.
-- No reenvio, usuário, código e entrada precisam ser iguais. O campo sensível fica fora dessa comparação, porque o log não o guarda.
+- No reenvio, usuário, código e entrada precisam ser iguais. O campo sensível entra pelo resumo dele, descrito em "Campo sensível", porque o log não guarda o valor.
 - O reenvio compara a entrada recebida, e não a completada pelo pré-processamento. Um pré que gera valor novo não quebra a chave.
 - Um gatilho adiado recusa qualquer commit com a transação em andamento, inclusive o que uma etapa em código fizer.
 - O pós-processamento não tem garantia de entrega: se o processo cair entre o commit e ele, a etapa não roda no reenvio.
@@ -62,6 +62,23 @@ antes de `Succeeded` ou `Undone`, e a coluna `decision` diz como a preparada sai
 - A preparação faz 4 idas e 1 commit. A decisão faz 5 idas e 1 commit: a leitura pelo localizador, o
   início com a trava, a procedure, a conclusão e o commit.
 
-## Decisões ainda não confirmadas pelo autor
+## Erros
 
-Os códigos de erro em texto (`INPUT.REQUIRED`), os nomes das colunas, `bks.spxCatalogActivate`, a chave única por tenant e canal, a coluna `completedInput`, a marca `PostProcessingFailed`, uma etapa de cada tipo por código e a recusa de etapa sem a marca `requiresCode` foram escolhidos na construção, sem decisão anterior que os fixasse. Estão no código e nos testes, à espera da confirmação item a item.
+- O tipo do erro sai da faixa do código: 40000 a 49999 é Sistema, 50000 a 59999 é Infraestrutura e 60000 a 69999 é
+  Negócio. A tabela de `BksErrorCodes` fixa a tag e o tipo de cada código do motor.
+- O erro do banco com SQLSTATE das classes 08, 53, 57 e 58 é Infraestrutura, e o `57014` é o tempo esgotado. O
+  resto é Sistema: `PROCEDURE.FAILURE` quando veio da chamada da procedure, `DATABASE.ERROR` nos comandos do motor.
+- A origem do erro do banco leva o SQLSTATE e o texto da mensagem, nunca o `DETAIL` nem o `HINT`.
+- O tempo limite é o do comando no Npgsql, que cancela a procedure no servidor por outra conexão ao mesmo host.
+- O `pError` fora do contrato vira `CATALOG.REFUSALINVALID`, que é Sistema: tudo é desfeito, como na falha técnica.
+- No processamento, só o erro de Negócio é recusa. Sistema e Infraestrutura desfazem tudo e liberam a chave.
+- O log guarda o erro inteiro, com origem e stack trace, para auditoria. A telemetria leva o código e a tag no
+  evento, e marca o span como erro só em Infraestrutura e no erro nascido de exceção.
+
+## Campo sensível
+
+- O HMAC (Hash-based Message Authentication Code) SHA-256 dos campos sensíveis da entrada recebida, em ordem
+  de nome, vai à coluna `sensitiveDigest`. O valor do campo nunca vai ao log.
+- A chave do HMAC é do tenant e só se revela na hora do cálculo. Tenants diferentes dão HMAC diferentes para o
+  mesmo valor.
+- O reenvio compara o HMAC além de usuário, código e entrada sem o campo sensível.

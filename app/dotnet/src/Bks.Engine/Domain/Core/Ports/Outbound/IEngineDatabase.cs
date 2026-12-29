@@ -36,7 +36,7 @@ internal interface IEngineTransaction : IAsyncDisposable
     DbConnection Connection { get; }
 
     Task<Registration> RegisterAsync(
-        CatalogEntry entry, BksTransactionContext context, string safeInput, string? safeCompletedInput, CancellationToken ct);
+        CatalogEntry entry, BksTransactionContext context, string safeInput, string? safeCompletedInput, string? sensitiveDigest, CancellationToken ct);
 
     Task<BksProcedureReply> CallAsync(ProcedureCall call, CancellationToken ct);
 
@@ -60,7 +60,7 @@ internal interface IEngineDatabaseFactory
     IEngineDatabase For(BksSecret connectionString);
 }
 
-internal sealed class EngineDatabaseException(BksError error, Exception inner) : Exception(error.Message, inner)
+internal sealed class EngineDatabaseException(BksError error, Exception inner) : Exception(error.Description, inner)
 {
     public BksError Error { get; } = error;
 }

@@ -16,23 +16,25 @@ etapas em código de uma transação, prevendo o que cada uma faz no sucesso, na
 ## Conceito
 
 **O layout recusa com um erro por campo.** A conferência roda antes do banco, e a recusa não grava log nem
-prende a chave. A mensagem nunca traz o valor recebido.
+prende a chave. A descrição nunca traz o valor recebido. Todos são do tipo `System`, e o nome do campo vem
+em `field`.
 
-| Código | Quando |
-|---|---|
-| `INPUT.NOTJSON` | o corpo não é um objeto JSON |
-| `INPUT.REQUIRED` | falta um campo obrigatório |
-| `INPUT.UNKNOWNFIELD` | o campo não existe no layout |
-| `INPUT.TOOLONG` | o texto passa do tamanho |
-| `INPUT.WRONGTYPE` | o tipo é diferente do layout |
-| `INPUT.INVALID` | outra regra do layout não atendida |
+| Código | Tag | Quando |
+|---|---|---|
+| 40101 | `INPUT.NOTJSON` | o corpo não é um objeto JSON |
+| 40102 | `INPUT.REQUIRED` | falta um campo obrigatório |
+| 40103 | `INPUT.UNKNOWNFIELD` | o campo não existe no layout |
+| 40104 | `INPUT.TOOLONG` | o texto passa do tamanho |
+| 40105 | `INPUT.WRONGTYPE` | o tipo é diferente do layout |
+| 40106 | `INPUT.INVALID` | outra regra do layout não atendida |
 
 O campo opcional que chega nulo conta como ausente. Isso serve ao campo que só ganha valor numa fase
 seguinte, como no módulo 5.
 
 **O campo sensível não vai ao log.** A marca `sensitive` no layout vira `x-sensitive` no JSON Schema. O
-motor tira o campo da entrada e da saída antes de gravar, e o reenvio não o compara. A procedure recebe o
-campo; o log, não. No reenvio, a saída volta sem os campos sensíveis.
+motor tira o campo da entrada e da saída antes de gravar, e o reenvio o confere pelo HMAC (Hash-based Message Authentication Code),
+como no módulo 3.
+A procedure recebe o campo; o log, não. No reenvio, a saída volta sem os campos sensíveis.
 
 **As etapas têm ordem fixa.** O motor roda cinco etapas em toda fase, e quatro delas podem ser código da
 aplicação:
@@ -47,7 +49,7 @@ aplicação:
 
 **O registro é por código.** A aplicação declara as etapas com `.Transaction(code, t => t.Step<...>())`,
 uma de cada tipo. A linha do catálogo leva `pRequiresCode => true`. Os dois lados precisam combinar, ou a
-chamada volta `CATALOG.NOTSUPPORTED`: a marca sem etapa, ou a etapa sem a marca. Registro repetido ou vazio
+chamada volta `40403` `CATALOG.NOTSUPPORTED`: a marca sem etapa, ou a etapa sem a marca. Registro repetido ou vazio
 falha na subida.
 
 **O pré-processamento roda antes da conferência completa.** O motor confere o layout primeiro sem cobrar
@@ -57,6 +59,12 @@ então um pré que gera valor novo não quebra a chave.
 
 **A [20] recusa sem log.** A lista de erros que ela devolve volta inteira, e nada vai ao banco.
 
+**A etapa recusa com código da faixa do consumidor.** A recusa de negócio usa
+`BksError.Business(code, tag, description, field)`, com o código de 61000 a 69999; fora da faixa, ou sem tag
+ou descrição, o método lança `ArgumentException`. O erro de outro tipo usa o construtor de `BksError` com o
+código na faixa do tipo, como 59001 para `Infrastructure`. O motor preenche a `source` com o nome da classe
+da etapa.
+
 **A [40] roda na transação do log.** `BksProcessingContext` traz a entrada completa, o
 `AuthorizationCode`, a `Connection` e `CallProcedureAsync`. Sem procedure no catálogo, registre a linha com
 `NULL` no lugar do nome, e a [40] faz todo o efeito.
@@ -65,7 +73,7 @@ então um pré que gera valor novo não quebra a chave.
 |---|---|
 | sucesso | conclui o log e faz o commit |
 | erro `Business` | desfaz o efeito, grava a recusa no log e faz o commit |
-| erro de outro tipo | desfaz tudo e libera a chave |
+| erro `System` ou `Infrastructure` | desfaz tudo e libera a chave |
 | exceção | desfaz tudo e libera a chave; a que não é do banco chega a quem chamou |
 
 O commit que a [40] mandar pela conexão é recusado pelo gatilho do log, e a falha desfaz tudo.
@@ -99,15 +107,9 @@ Todas as chamadas levam `X-Tenant: banco1`, `X-User: ana`, `X-Channel: caixa` e
 `{"amount":"abc","extra":1,"account":"012345678901234567890"}`. Anote cada `code` com o seu `field`. Depois
 mande a mesma chave com `[1]` e, por fim, com `{"account":"001","amount":5}`.
 
-**Exercício 2 — o campo sensível.** Registre uma transação com senha, que usa a procedure do depósito:
-
-```sql
-CALL bks.spxCatalogRegister('LAB.PIN', 1, 'SinglePhase', 'wallet.sptDeposit',
-    bks.fcnLayout('account text(20), amount decimal, pin text(6) sensitive'), bks.fcnLayout('balance decimal'));
-```
-
-Deposite `{"account":"001","amount":1,"pin":"123456"}` com a chave `m04-{{s}}-pin`. Reenvie a mesma chave
-com `"pin":"999999"`. Depois mande `"pin":"1234567"` com a chave `m04-{{s}}-pin2`. Confira o log:
+**Exercício 2 — o campo sensível.** Use a `LAB.PIN` do módulo 3, com a API no ar com a chave de HMAC do
+`banco1`. Deposite `{"account":"001","amount":1,"pin":"123456"}` com a chave `m04-{{s}}-pin`. Reenvie a
+mesma chave com `"pin":"999999"`. Depois mande `"pin":"1234567"` com a chave `m04-{{s}}-pin2`. Confira o log:
 
 ```sql
 SELECT input FROM bks.transactionLog WHERE idempotencyKey = 'm04-a1-pin';
@@ -143,7 +145,7 @@ public sealed class PositiveAmount : BksValidationStep
     public override Task<IReadOnlyList<BksError>> RunAsync(BksStepContext context, CancellationToken ct) => Task.FromResult<IReadOnlyList<BksError>>(
         context.Payload.To<JsonObject>()!["amount"]!.GetValue<decimal>() > 0
             ? []
-            : [new(BksErrorKind.Input, "AMOUNT.NOTPOSITIVE", "O valor precisa ser positivo.", "amount")]);
+            : [BksError.Business(61010, "AMOUNT.NOTPOSITIVE", "O valor precisa ser positivo.", "amount")]);
 }
 
 /// <summary>[40] Recusa acima de 500 e, abaixo disso, chama a procedure do catálogo.</summary>
@@ -153,8 +155,8 @@ public sealed class DepositCap : BksProcessingStep
     public override Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct) =>
         context.Call.Payload.To<JsonObject>()!["amount"]!.GetValue<decimal>() switch
         {
-            > 500 => Task.FromResult(BksResult<BksPayload>.Failure(new BksError(BksErrorKind.Business, "AMOUNT.CAP", "Acima de 500 pelo caixa.", "amount"))),
-            13 => Task.FromResult(BksResult<BksPayload>.Failure(new BksError(BksErrorKind.Infrastructure, "LAB.DOWN", "Serviço fora do ar."))),
+            > 500 => Task.FromResult(BksResult<BksPayload>.Failure(BksError.Business(61011, "AMOUNT.CAP", "Acima de 500 pelo caixa.", "amount"))),
+            13 => Task.FromResult(BksResult<BksPayload>.Failure(new BksError(59001, "LAB.DOWN", BksErrorKind.Infrastructure, "Serviço fora do ar."))),
             _ => context.CallProcedureAsync(ct),
         };
 }
@@ -193,7 +195,7 @@ CALL bks.spxCatalogRegister('WALLET.DEPOSIT.TELLER', 1, 'SinglePhase', 'wallet.s
     bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal'));
 ```
 
-Deposite `{"amount":10}` com a chave `m04-{{s}}-tel0`. Anote o código e a mensagem. Depois publique a
+Deposite `{"amount":10}` com a chave `m04-{{s}}-tel0`. Anote o código, a tag e a descrição. Depois publique a
 versão 2 com a marca:
 
 ```sql
@@ -227,34 +229,36 @@ concluído". Conte quantas vezes ela aparece para os exercícios 4 a 8.
 
 ## Gabarito
 
-**Exercício 1.** `400` com três erros: `INPUT.WRONGTYPE` em `amount`, `INPUT.TOOLONG` em `account` e
-`INPUT.UNKNOWNFIELD` em `extra`. Com `[1]`, `400` com `INPUT.NOTJSON`. Com o corpo certo, `200`: as recusas
-do layout não gravaram log nem prenderam a chave.
+**Exercício 1.** `400` com três erros: `40105` `INPUT.WRONGTYPE` em `amount`, `40104` `INPUT.TOOLONG` em
+`account` e `40103` `INPUT.UNKNOWNFIELD` em `extra`. Com `[1]`, `400` com `40101` `INPUT.NOTJSON`. Com o corpo
+certo, `200`: as recusas do layout não gravaram log nem prenderam a chave.
 
-**Exercício 2.** O primeiro volta `200`. O reenvio com outro `pin` volta `200` com o mesmo número e
-`isReplay` verdadeiro: o campo sensível fica fora da comparação. O terceiro volta `400` com
-`INPUT.TOOLONG` no campo `pin`. A coluna `input` tem só `amount` e `account`.
+**Exercício 2.** O primeiro volta `200`. O reenvio com outro `pin` volta `409` com `40202` `KEY.CONFLICT`: o
+HMAC do valor novo não bate com o gravado. O terceiro volta `400` com `40104` `INPUT.TOOLONG` no campo `pin`.
+A coluna `input` tem só `amount` e `account`.
 
-**Exercício 3.** `503` com `CATALOG.NOTSUPPORTED` e a mensagem "A aplicação tem etapa em código, mas a linha
+**Exercício 3.** `500` com `40403` `CATALOG.NOTSUPPORTED` e a descrição "A aplicação tem etapa em código, mas a linha
 do catálogo não leva a marca requiresCode.". Uma API sem essas etapas, como a de exemplo sem a sua mudança,
 recebe a recusa contrária quando a versão 2 fica corrente: "A transação exige etapa em código, que esta aplicação não registrou.".
 
 **Exercício 4.** O primeiro volta `200` e deposita 10 na `001`. O reenvio igual volta `isReplay`
-verdadeiro. O reenvio com a conta explícita volta `409` com `KEY.CONFLICT`: o motor compara a entrada
+verdadeiro. O reenvio com a conta explícita volta `409` com `40202` `KEY.CONFLICT`: o motor compara a entrada
 recebida, `{"amount": 10}`, e não a completada. A consulta mostra `input` sem a conta e `completedInput`
 com `"account": "001"`.
 
-**Exercício 5.** O primeiro volta `400` com `AMOUNT.NOTPOSITIVE`, da [20], sem log. O segundo volta `400`
-com `INPUT.UNKNOWNFIELD` no campo `x`: o campo estranho recusa antes da [10]. A chave continua livre.
+**Exercício 5.** O primeiro volta `422` com `61010` `AMOUNT.NOTPOSITIVE`, tipo `Business`, e `source` igual a
+`PositiveAmount`, da [20], sem log. O segundo volta `400` com `40103` `INPUT.UNKNOWNFIELD` no campo `x`: o
+campo estranho recusa antes da [10]. A chave continua livre.
 
-**Exercício 6.** As duas chamadas voltam `422` com `AMOUNT.CAP`. A linha tem `status` igual a `Refused` e o
-erro em `error`. O saldo não muda.
+**Exercício 6.** As duas chamadas voltam `422` com `61011` `AMOUNT.CAP` e `source` igual a `DepositCap`. A
+linha tem `status` igual a `Refused` e o erro inteiro em `error`. O saldo não muda.
 
-**Exercício 7.** `503` com `LAB.DOWN`, tipo `Infrastructure`. Nada fica no log. A mesma chave com 14 volta
-`200`: o erro técnico desfez tudo e liberou a chave.
+**Exercício 7.** `503` com `59001` `LAB.DOWN`, tipo `Infrastructure`. Nada fica no log. A mesma chave com 14
+volta `200`: o erro técnico desfez tudo e liberou a chave.
 
-**Exercício 8.** `422` com `ACCOUNT.NOTFOUND` no campo `account`. A recusa veio da procedure, chamada pela
-[40] com `CallProcedureAsync`, e fica no log como qualquer recusa de negócio.
+**Exercício 8.** `422` com `61002` `ACCOUNT.NOTFOUND` no campo `account` e `source` igual a `wallet.sptDeposit`.
+A recusa veio da procedure, chamada pela [40] com `CallProcedureAsync`, e fica no log como qualquer recusa de
+negócio.
 
 **Exercício 9.** Duas vezes: no depósito do exercício 4 e no de 14 do exercício 7. A [50] não roda no
 reenvio nem na recusa, e não roda quando a falha técnica desfez tudo.

@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Bks.Engine.Domain.Core.Contracts;
 using Bks.Engine.Domain.Core.Pipeline;
 using Bks.Engine.Domain.Core.Ports.Outbound;
 using Bks.Engine.Domain.Core.Transactions;
@@ -16,8 +17,8 @@ internal static class ProcessingService
         var call = ready.Call(context);
         var output = steps.Processing is null
             ? await CallAsync(transaction, call!, ct).ConfigureAwait(false)
-            : await transaction.GuardAsync(() => steps.Processing.RunAsync(
-                new(context, transaction.Connection, call is null ? null : token => CallAsync(transaction, call, token)), ct)).ConfigureAwait(false);
+            : StepSource.Mark(await transaction.GuardAsync(() => steps.Processing.RunAsync(
+                new(context, transaction.Connection, call is null ? null : token => CallAsync(transaction, call, token)), ct)).ConfigureAwait(false), steps.Processing);
 
         if (output.IsSuccess && !output.Value!.IsObject)
         {
@@ -30,6 +31,6 @@ internal static class ProcessingService
     private static async Task<BksResult<BksPayload>> CallAsync(IEngineTransaction transaction, ProcedureCall call, CancellationToken ct)
     {
         var reply = await transaction.CallAsync(call, ct).ConfigureAwait(false);
-        return reply.Refusal is null ? BksResult<BksPayload>.Success(reply.Output!) : BksResult<BksPayload>.Failure(reply.Refusal);
+        return reply.Refusal is null ? BksResult<BksPayload>.Success(reply.Output!) : BksResult<BksPayload>.Failure(ProcedureRefusal.Checked(reply.Refusal, call.ProcedureName));
     }
 }

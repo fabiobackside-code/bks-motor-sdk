@@ -1,5 +1,30 @@
 # Histórico do Bks.Engine
 
+## 2.0.0-rc.1 — 2026-12-29
+
+Fecha as escolhas da construção que estavam abertas e troca o modelo de erro. Quebra o contrato do
+`2.0.0-alpha.3` no erro, no `pError` da procedure e no `BksTenant`.
+
+### O que muda
+
+- O erro tem código numérico, tag em texto estável, tipo e descrição, mais campo, origem e stack trace quando
+  houver: `BksError(int Code, string Tag, BksErrorKind Kind, string Description, ...)`.
+- Três tipos: `Business` de 60000 a 69999, `System` de 40000 a 49999 e `Infrastructure` de 50000 a 59999. A
+  entrada fora do layout, o acesso e o conflito passam a ser `System`.
+- `BksErrorCodes` traz o número e a tag de cada erro do motor, como `KeyConflict` e `KeyConflictTag`.
+- A procedure recusa com `pError` `{"code": 61000–69999, "tag", "description", "field"}`. Fora disso, a recusa é
+  `40407` `CATALOG.REFUSALINVALID`, e tudo é desfeito.
+- O erro do banco que não é de disponibilidade passa a ser `System`: `40408` `PROCEDURE.FAILURE` na procedure e
+  `40409` `DATABASE.ERROR` nos comandos do motor. A origem leva o nome da procedure, o SQLSTATE e a mensagem.
+- O reenvio confere o campo sensível pelo HMAC-SHA256, com a chave do tenant em `BksTenant.SensitiveKey`. O
+  outro valor no campo sensível dá `KEY.CONFLICT`. O log ganha a coluna `sensitiveDigest`.
+- A API de exemplo escolhe o status HTTP pelo código e devolve o erro inteiro.
+
+### Confirmadas sem mudança
+
+- Os nomes das colunas do catálogo e do log, `bks.spxCatalogActivate`, a chave única por tenant e canal, uma
+  etapa de cada tipo por código com `requiresCode`, e o pós-processamento sem garantia de entrega.
+
 ## 2.0.0-alpha.3 — 2026-12-28
 
 Reescrita do motor. Quebra o contrato do 1.0.0 inteiro, na API pública, no esquema SQL e na assinatura da

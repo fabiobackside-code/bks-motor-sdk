@@ -30,14 +30,14 @@ public sealed class SessionAndCatalogTests(EngineFixture fixture)
     {
         await using var scenario = await fixture.NewScenarioAsync();
         var result = await scenario.Engine.OpenSessionAsync(new() { TenantId = scenario.Tenant, UserId = "intruso", Channel = "app" }, TestContext.Current.CancellationToken);
-        Assert.Equal(BksErrorCodes.IdentityMismatch, Assert.Single(result.Errors).Code);
+        Assert.Equal(BksErrorCodes.IdentityMismatchTag, Assert.Single(result.Errors).Tag);
     }
 
     [Fact]
     public async Task UsuarioSemAcessoNaoExecuta()
     {
         await using var scenario = await fixture.NewScenarioAsync();
-        Assert.Equal(BksErrorCodes.AccessDenied, Assert.Single((await scenario.DepositAsync("10", "k1", "semacesso")).Errors).Code);
+        Assert.Equal(BksErrorCodes.AccessDeniedTag, Assert.Single((await scenario.DepositAsync("10", "k1", "semacesso")).Errors).Tag);
         Assert.Equal(100, await scenario.BalanceAsync());
     }
 
@@ -99,13 +99,13 @@ public sealed class SessionAndCatalogTests(EngineFixture fixture)
         var ct = TestContext.Current.CancellationToken;
 
         var writing = await session.QueryAsync("W." + scenario.Code, BksPayload.Parse("""{"account":"001","amount":1}"""), ct);
-        Assert.Contains("25006", Assert.Single(writing.Errors).Message, StringComparison.Ordinal);
+        Assert.Contains("25006", Assert.Single(writing.Errors).Description, StringComparison.Ordinal);
         var reading = await session.QueryAsync("Q." + scenario.Code, BksPayload.Parse("""{"account":"001"}"""), ct);
         Assert.Equal("""{"balance": 100}""", reading.Value!.Output.Json);
         Assert.Equal(0, await scenario.LogCountAsync());
 
-        Assert.Equal(BksErrorCodes.ModeMismatch, (await session.QueryAsync(scenario.Code, BksPayload.Parse("{}"), ct)).Errors[0].Code);
-        Assert.Equal(BksErrorCodes.CodeNotFound, (await session.QueryAsync("NADA", BksPayload.Parse("{}"), ct)).Errors[0].Code);
+        Assert.Equal(BksErrorCodes.ModeMismatchTag, (await session.QueryAsync(scenario.Code, BksPayload.Parse("{}"), ct)).Errors[0].Tag);
+        Assert.Equal(BksErrorCodes.CodeNotFoundTag, (await session.QueryAsync("NADA", BksPayload.Parse("{}"), ct)).Errors[0].Tag);
         Assert.True((await session.ExecuteAsync(scenario.Code, BksPayload.Parse("""{"account":"001","amount":1}"""), "k1", ct)).IsSuccess);
     }
 

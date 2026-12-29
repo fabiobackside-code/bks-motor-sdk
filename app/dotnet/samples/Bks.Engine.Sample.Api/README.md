@@ -41,6 +41,13 @@ O roteiro completo está em `Bks.Engine.Sample.Api.http`.
 
 O erro volta com o status pelo tipo: entrada 400, acesso 403, conflito 409, negócio 422 e falha técnica 503.
 
+## Erros
+
+Na falha, o corpo traz `errors`, com `code`, `tag`, `kind`, `description` e `field`. O status HTTP sai do código:
+entrada 400, chave 409 (sem chave, 400), acesso 403, catálogo 500, duas fases e estorno 409, transação não
+encontrada 404, negócio 422 e infraestrutura 503. Em `Development`, que é o perfil de `dotnet run`, o corpo traz
+também `source` e `stackTrace`; fora dele, os dois vêm nulos, porque expõem a estrutura interna.
+
 ## As transações da carteira
 
 | Código | Modo | O que mostra |

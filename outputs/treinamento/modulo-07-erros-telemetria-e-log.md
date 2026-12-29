@@ -15,32 +15,50 @@ operação e seguir uma transação pelo log, da correlação ao desfecho.
 
 ## Conceito
 
-**Todo erro tem tipo, código, mensagem e campo.** O motor devolve `BksResult<T>` com uma lista de
-`BksError(Kind, Code, Message, Field)` e não lança exceção de negócio. O tipo diz quem tem de agir:
+**Todo erro tem código, tag, tipo e descrição.** O motor devolve `BksResult<T>` com uma lista de
+`BksError` e não lança exceção de negócio:
 
-| `BksErrorKind` | Quem age | Exemplos |
-|---|---|---|
-| `Input` | quem montou o pedido | `INPUT.*`, `KEY.REQUIRED`, `TWOPHASE.NOTFOUND`, `REVERSAL.ORIGINALNOTFOUND` |
-| `Access` | a identidade ou a permissão | `ACCESS.DENIED`, `ACCESS.IDENTITYMISMATCH` |
-| `Business` | a regra de negócio; o código vem da procedure ou da etapa | `AMOUNT.LIMIT`, `BALANCE.INSUFFICIENT` |
-| `Conflict` | o estado atual da transação ou da chave | `KEY.CONFLICT`, `TWOPHASE.*`, `REVERSAL.ALREADYREVERSED` |
-| `Infrastructure` | a operação: banco, catálogo ou configuração | `DATABASE.*`, `CATALOG.*` |
+```csharp
+public sealed record BksError(
+    int Code, string Tag, BksErrorKind Kind, string Description, string? Field = null, string? Source = null, string? StackTrace = null);
+```
 
-Os códigos que o próprio motor emite estão em `BksErrorCodes`. A mensagem nunca traz o valor do campo
-nem a mensagem do banco: a falha do banco sai só com o SQLSTATE.
+O código é numérico, a tag é o mesmo erro em texto estável, e o tipo sai da faixa do código. Leia o erro pelo
+código ou pela tag, e classifique pelo tipo:
+
+| `BksErrorKind` | Faixa | O que é | Exemplos |
+|---|---|---|---|
+| `Business` | 60000 a 69999 | a regra de negócio, que o usuário entende; o motor reserva 60000 a 60999, e a procedure e as etapas usam 61000 a 69999 | `61001` `AMOUNT.LIMIT`, `61003` `BALANCE.INSUFFICIENT` |
+| `System` | 40000 a 49999 | o resto: entrada, chave, acesso, catálogo, duas fases, estorno e defeito | `40105` `INPUT.WRONGTYPE`, `40202` `KEY.CONFLICT`, `40408` `PROCEDURE.FAILURE` |
+| `Infrastructure` | 50000 a 59999 | só o recurso indisponível: banco fora, conexão caída, tempo esgotado | `50101` `DATABASE.FAILURE`, `50102` `DATABASE.TIMEOUT` |
+
+Os códigos que o próprio motor emite estão em `BksErrorCodes`, com o número e a tag lado a lado, como
+`BksErrorCodes.KeyConflict`, que vale `40202`, e `BksErrorCodes.KeyConflictTag`, que vale `KEY.CONFLICT`.
 
 | Família | Códigos |
 |---|---|
-| entrada | `INPUT.NOTJSON`, `INPUT.REQUIRED`, `INPUT.UNKNOWNFIELD`, `INPUT.TOOLONG`, `INPUT.WRONGTYPE`, `INPUT.INVALID` |
-| chave | `KEY.REQUIRED`, `KEY.CONFLICT` |
-| acesso | `ACCESS.IDENTITYMISMATCH`, `ACCESS.DENIED` |
-| catálogo | `CATALOG.CODENOTFOUND`, `CATALOG.MODEMISMATCH`, `CATALOG.NOTSUPPORTED`, `CATALOG.LAYOUTUNREADABLE`, `CATALOG.CHANGED` |
-| banco | `DATABASE.FAILURE`, `DATABASE.TIMEOUT`, `DATABASE.OUTCOMEUNKNOWN` |
-| duas fases | `TWOPHASE.NOTFOUND`, `TWOPHASE.NOTPREPARED`, `TWOPHASE.ALREADYCONFIRMED`, `TWOPHASE.ALREADYUNDONE`, `TWOPHASE.CONFLICT` |
-| estorno | `REVERSAL.ORIGINALNOTFOUND`, `REVERSAL.ORIGINALNOTCONFIRMED`, `REVERSAL.ALREADYREVERSED` |
+| entrada | `40101` `INPUT.NOTJSON`, `40102` `INPUT.REQUIRED`, `40103` `INPUT.UNKNOWNFIELD`, `40104` `INPUT.TOOLONG`, `40105` `INPUT.WRONGTYPE`, `40106` `INPUT.INVALID` |
+| chave | `40201` `KEY.REQUIRED`, `40202` `KEY.CONFLICT` |
+| acesso | `40301` `ACCESS.IDENTITYMISMATCH`, `40302` `ACCESS.DENIED` |
+| catálogo | `40401` `CATALOG.CODENOTFOUND`, `40402` `CATALOG.MODEMISMATCH`, `40403` `CATALOG.NOTSUPPORTED`, `40404` `CATALOG.LAYOUTUNREADABLE`, `40405` `CATALOG.CHANGED`, `40406` `CATALOG.SENSITIVEKEYMISSING`, `40407` `CATALOG.REFUSALINVALID` |
+| erro do banco que não é de disponibilidade | `40408` `PROCEDURE.FAILURE`, na procedure; `40409` `DATABASE.ERROR`, nos comandos do motor |
+| duas fases | `40501` `TWOPHASE.NOTFOUND`, `40502` `TWOPHASE.NOTPREPARED`, `40503` `TWOPHASE.ALREADYCONFIRMED`, `40504` `TWOPHASE.ALREADYUNDONE`, `40505` `TWOPHASE.CONFLICT` |
+| estorno | `40601` `REVERSAL.ORIGINALNOTFOUND`, `40602` `REVERSAL.ORIGINALNOTCONFIRMED`, `40603` `REVERSAL.ALREADYREVERSED` |
+| infraestrutura | `50101` `DATABASE.FAILURE`, `50102` `DATABASE.TIMEOUT`, `50103` `DATABASE.OUTCOMEUNKNOWN` |
+| negócio do motor | `60001` `BUSINESS.REFUSED`, reservado e sem uso nesta versão |
 
 `CATALOG.CHANGED` aparece quando o catálogo muda duas vezes durante a mesma chamada. A resposta é tentar de
 novo.
+
+**O erro do banco se classifica pelo SQLSTATE.** As classes 08, 53, 57 e 58 são `Infrastructure`, e o `57014`
+é o tempo esgotado. O resto é `System`: a procedure que falhou não é banco fora do ar.
+
+**A origem e o stack trace contam de onde o erro veio.** A descrição nunca traz valor de campo. A `Source` é
+`Bks.Engine` no erro do motor, o nome da procedure na recusa dela e o nome da classe na recusa de uma etapa em
+código. No erro do banco, ela traz também o SQLSTATE e o texto da mensagem, sem o `DETAIL` e sem o `HINT`,
+que podem levar valor de linha. O `StackTrace` vem só no erro nascido de exceção. Uma API que repassa o erro
+inteiro expõe a estrutura interna: a de exemplo mostra os dois só em `Development`, e uma API real os filtra
+antes de responder ao usuário final.
 
 **O motor emite telemetria; a aplicação a exporta.** A fonte se chama `Bks.Engine`, no `ActivitySource` e
 no `Meter`, e o nome está em `BksDiagnostics.SourceName`. Sem ouvinte, nada é criado.
@@ -54,12 +72,13 @@ Cada chamada de `ExecuteAsync`, `QueryAsync`, `ConfirmAsync`, `UndoAsync` e `Rev
 | `bks.transaction.code`, `bks.channel` | sempre; o código fica vazio na decisão, que só tem o localizador |
 | `bks.authorization.code`, `bks.idempotency.replay`, `bks.transaction.status` | no sucesso |
 | `bks.outcome` | `Success` ou `Failure` |
-| evento `bks.error` | um por erro, com `bks.error.code` e `bks.error.field` |
+| evento `bks.error` | um por erro, com `bks.error.code`, `bks.error.tag`, `bks.error.kind` e, quando há, `bks.error.field` |
 | evento `bks.postprocessing.failed` | a [50] falhou, com o tipo da exceção em `bks.exception.type` |
 | evento `bks.rollback.failed` | o desfazimento da transação de banco falhou |
 
-O span fica com status `Error` só no erro `Infrastructure`. A recusa de negócio, de entrada ou de acesso
-não é falha da operação.
+O span fica com status `Error` só no erro `Infrastructure` e no erro nascido de exceção, como o
+`PROCEDURE.FAILURE`. A recusa de negócio, de entrada ou de acesso não é falha da operação, e o span fica
+`Unset`.
 
 | Medida | Tipo | Etiquetas |
 |---|---|---|
@@ -86,13 +105,14 @@ ou pela chave, ou direto no banco.
 |---|---|
 | `status` | `Running`, `Prepared`, `Succeeded`, `Refused` ou `Undone` |
 | `input`, `completedInput` | a entrada recebida e a completada pela [10], sem campo sensível |
-| `output`, `error` | a saída ou a recusa de negócio |
+| `output`, `error` | a saída ou a recusa de negócio, com o erro inteiro: código, tag, tipo, descrição, campo, origem e stack trace |
+| `sensitiveDigest` | o HMAC-SHA256 dos campos sensíveis, para o reenvio conferir o valor sem guardá-lo |
 | `context` | o contexto fixo, sem o espaço do cliente |
 | `decision`, `decidedBy`, `decidedAt` | a decisão da preparada |
 | `decisionInput`, `decisionOutput`, `decisionContext` | a entrada, a saída e o contexto da decisão |
 | `reversesAuthorizationCode` | a original, na linha do estorno |
 
-A falha técnica não deixa linha: o rastro dela está no span com status `Error`.
+A falha técnica não deixa linha: o erro dela volta na chamada e vai à telemetria.
 
 ## Demonstração
 
@@ -109,8 +129,8 @@ etiquetas do sucesso, o evento por erro e a medida gravada no `Dispose`.
 Todas as chamadas levam `X-Tenant: banco1`, `X-User: ana`, `X-Channel: caixa` e
 `Content-Type: application/json`, salvo quando o exercício diz outro valor.
 
-**Exercício 1 — classificar.** Sem rodar nada, diga o tipo, o código e o status HTTP da API de exemplo para
-cada caso:
+**Exercício 1 — classificar.** Sem rodar nada, diga o tipo, o código, a tag e o status HTTP da API de exemplo
+para cada caso:
 
 1. depósito com `"amount":"dez"`;
 2. depósito com a chave de outro depósito de valor diferente;
@@ -118,7 +138,8 @@ cada caso:
 4. consulta por `POST /transactions/WALLET.BALANCE`;
 5. a procedure devolve `pError` sem `code`;
 6. a conexão cai durante o commit;
-7. a [40] devolve erro de tipo `Business`.
+7. a [40] devolve erro de tipo `Business`;
+8. a procedure faz `RAISE EXCEPTION`.
 
 **Exercício 2 — um ouvinte no console.** Na cópia da API do módulo 4, crie `EngineListener.cs`:
 
@@ -221,24 +242,28 @@ SELECT authorizationCode, transactionCode, status, userId, decision, decidedBy, 
 
 **Exercício 1.**
 
-| Caso | Tipo | Código | Status |
+| Caso | Tipo | Código e tag | Status |
 |---|---|---|---|
-| 1 | `Input` | `INPUT.WRONGTYPE`, no campo `amount` | 400 |
-| 2 | `Conflict` | `KEY.CONFLICT` | 409 |
-| 3 | `Conflict` | `TWOPHASE.ALREADYUNDONE` | 409 |
-| 4 | `Infrastructure` | `CATALOG.MODEMISMATCH` | 503 |
-| 5 | `Business` | `BUSINESS.REFUSED` | 422 |
-| 6 | `Infrastructure` | `DATABASE.OUTCOMEUNKNOWN`; reenvie com a mesma chave | 503 |
-| 7 | `Business` | o código da etapa; o efeito some e a recusa fica no log | 422 |
+| 1 | `System` | `40105` `INPUT.WRONGTYPE`, no campo `amount` | 400 |
+| 2 | `System` | `40202` `KEY.CONFLICT` | 409 |
+| 3 | `System` | `40504` `TWOPHASE.ALREADYUNDONE` | 409 |
+| 4 | `System` | `40402` `CATALOG.MODEMISMATCH` | 500 |
+| 5 | `System` | `40407` `CATALOG.REFUSALINVALID`; tudo é desfeito, sem log | 500 |
+| 6 | `Infrastructure` | `50103` `DATABASE.OUTCOMEUNKNOWN`; reenvie com a mesma chave | 503 |
+| 7 | `Business` | o código da etapa, de 61000 a 69999; o efeito some e a recusa fica no log | 422 |
+| 8 | `System` | `40408` `PROCEDURE.FAILURE`, com o SQLSTATE `P0001`; tudo é desfeito | 500 |
 
 **Exercício 2.** Quatro spans e quatro medidas. O depósito é `bks.transaction.execute` com
-`bks.outcome=Success`, o número e `bks.idempotency.replay=False`. O reenvio tem o mesmo número e `True`. O depósito alto tem `bks.outcome=Failure` e o evento `bks.error` com
-`bks.error.code=AMOUNT.LIMIT`. A consulta é `bks.transaction.query`, sem número. Cada medida
+`bks.outcome=Success`, o número e `bks.idempotency.replay=False`. O reenvio tem o mesmo número e `True`. O
+depósito alto tem status `Unset`, `bks.outcome=Failure` e o evento `bks.error` com `bks.error.code=61001`,
+`bks.error.tag=AMOUNT.LIMIT` e `bks.error.kind=Business`. A consulta é `bks.transaction.query`, sem número. Cada medida
 `bks.transaction.duration` traz `bks.operation` e `bks.outcome`. A primeira chamada depois de reiniciar a
 API dura mais, porque abre a conexão e lê o catálogo.
 
-**Exercício 3.** A falha técnica tem status `Error` e o evento com `DATABASE.FAILURE`. O usuário barrado tem
-status `Unset`, `bks.outcome=Failure` e o evento com `ACCESS.DENIED`. Nenhum dos dois deixa linha no log.
+**Exercício 3.** A falha da procedure tem status `Error` e o evento com `bks.error.code=40408`,
+`bks.error.tag=PROCEDURE.FAILURE` e `bks.error.kind=System`: o tipo é `System`, mas o erro nasceu de exceção.
+O usuário barrado tem status `Unset`, `bks.outcome=Failure` e o evento com `40302` `ACCESS.DENIED`. Nenhum dos
+dois deixa linha no log.
 
 **Exercício 4.** Os spans são `bks.transaction.execute`, `bks.transaction.undo` e
 `bks.transaction.reverse`. O da decisão não tem `bks.transaction.code`: a decisão só recebe o localizador.

@@ -13,7 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Bks.Engine.Domain.Core.Sessions;
 
 internal sealed class BksSession(
-    AsyncServiceScope scope, IEngineDatabase database, BksIdentity identity, Caller caller, StepPlans plans, WriteService write, DecisionService decide, QueryService query) : IBksSession
+    AsyncServiceScope scope, IEngineDatabase database, BksSecret? sensitiveKey, BksIdentity identity, Caller caller, StepPlans plans, WriteService write, DecisionService decide, QueryService query) : IBksSession
 {
 
     public Task<BksResult<BksReply>> ExecuteAsync(string transactionCode, BksPayload payload, string idempotencyKey, CancellationToken ct)
@@ -21,8 +21,8 @@ internal sealed class BksSession(
         ArgumentNullException.ThrowIfNull(payload);
         return string.IsNullOrWhiteSpace(idempotencyKey)
             ? Task.FromResult(BksResult<BksReply>.Failure(
-                new BksError(BksErrorKind.Input, BksErrorCodes.KeyRequired, "A chave de idempotência é obrigatória.")))
-            : RunAsync("execute", transactionCode, steps => write.ExecuteAsync(database, caller, steps, transactionCode, payload, idempotencyKey, null, ct), ct);
+                BksError.Engine(BksErrorCodes.KeyRequired, "A chave de idempotência é obrigatória.")))
+            : RunAsync("execute", transactionCode, steps => write.ExecuteAsync(database, sensitiveKey, caller, steps, transactionCode, payload, idempotencyKey, null, ct), ct);
     }
 
     public Task<BksResult<BksReply>> ReverseAsync(string reversalCode, long authorizationCode, BksPayload payload, string idempotencyKey, CancellationToken ct)
@@ -30,8 +30,8 @@ internal sealed class BksSession(
         ArgumentNullException.ThrowIfNull(payload);
         return string.IsNullOrWhiteSpace(idempotencyKey)
             ? Task.FromResult(BksResult<BksReply>.Failure(
-                new BksError(BksErrorKind.Input, BksErrorCodes.KeyRequired, "A chave de idempotência é obrigatória.")))
-            : RunAsync("reverse", reversalCode, steps => write.ExecuteAsync(database, caller, steps, reversalCode, payload, idempotencyKey, authorizationCode, ct), ct);
+                BksError.Engine(BksErrorCodes.KeyRequired, "A chave de idempotência é obrigatória.")))
+            : RunAsync("reverse", reversalCode, steps => write.ExecuteAsync(database, sensitiveKey, caller, steps, reversalCode, payload, idempotencyKey, authorizationCode, ct), ct);
     }
 
     public Task<BksResult<BksReply>> ConfirmAsync(BksTransactionLocator target, BksPayload payload, CancellationToken ct) =>
@@ -148,6 +148,6 @@ internal sealed class BksSession(
             return allowed.Errors;
         }
 
-        return allowed.Value ? null : [new(BksErrorKind.Access, BksErrorCodes.AccessDenied, "O usuário não pode chamar esta transação.")];
+        return allowed.Value ? null : [BksError.Engine(BksErrorCodes.AccessDenied, "O usuário não pode chamar esta transação.")];
     }
 }

@@ -94,7 +94,7 @@ internal sealed class PostgreSqlDatabase(NpgsqlDataSource source) : IEngineDatab
                 }
             }
         }
-    });
+    }, call.ProcedureName);
 
     public Task<IEngineTransaction> BeginAsync(CancellationToken ct) => PostgreSqlFailures.GuardAsync<IEngineTransaction>(async () =>
     {
@@ -146,7 +146,7 @@ internal sealed class PostgreSqlDatabase(NpgsqlDataSource source) : IEngineDatab
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             throw new EngineDatabaseException(
-                new(BksErrorKind.Infrastructure, BksErrorCodes.LayoutUnreadable, "O layout da transação não pode ser lido."), exception);
+                BksError.Engine(BksErrorCodes.LayoutUnreadable, "O layout da transação não pode ser lido."), exception);
         }
     }
 

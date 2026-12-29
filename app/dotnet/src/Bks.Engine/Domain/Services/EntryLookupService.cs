@@ -83,6 +83,6 @@ internal sealed class EntryLookupService(CatalogMemory memory, ContractRegistry 
         _ => null,
     };
 
-    private static BksResult<ReadyEntry> Refuse(string code, string message) =>
-        BksResult<ReadyEntry>.Failure(new BksError(BksErrorKind.Infrastructure, code, message));
+    private static BksResult<ReadyEntry> Refuse(int code, string message) =>
+        BksResult<ReadyEntry>.Failure(BksError.Engine(code, message));
 }

@@ -10,8 +10,11 @@ public sealed class ConfiguredTenants(IConfiguration configuration) : IBksTenant
     /// <inheritdoc />
     public Task<BksResult<BksTenant>> ResolveAsync(string tenantId, CancellationToken ct) => Task.FromResult(
         configuration[$"Tenants:{tenantId}"] is { Length: > 0 } connection
-            ? BksResult<BksTenant>.Success(new(tenantId, new BksSecret(connection)))
-            : BksResult<BksTenant>.Failure(new BksError(BksErrorKind.Access, "SAMPLE.TENANTUNKNOWN", "O tenant não está configurado.")));
+            ? BksResult<BksTenant>.Success(new(tenantId, new BksSecret(connection), SensitiveKey(tenantId)))
+            : BksResult<BksTenant>.Failure(new BksError(49001, "SAMPLE.TENANTUNKNOWN", BksErrorKind.System, "O tenant não está configurado.")));
+
+    private BksSecret? SensitiveKey(string tenantId) =>
+        configuration[$"SensitiveKeys:{tenantId}"] is { Length: > 0 } key ? new BksSecret(key) : null;
 }
 
 /// <summary>Só para teste manual: aceita o usuário declarado no cabeçalho, sem conferir credencial.</summary>
@@ -20,7 +23,7 @@ public sealed class DeclaredIdentity : IBksIdentityResolver
     /// <inheritdoc />
     public Task<BksResult<BksIdentity>> ResolveAsync(BksSessionRequest request, CancellationToken ct) => Task.FromResult(
         string.IsNullOrWhiteSpace(request.UserId)
-            ? BksResult<BksIdentity>.Failure(new BksError(BksErrorKind.Access, "SAMPLE.USERREQUIRED", "Informe o usuário no cabeçalho X-User."))
+            ? BksResult<BksIdentity>.Failure(new BksError(49002, "SAMPLE.USERREQUIRED", BksErrorKind.System, "Informe o usuário no cabeçalho X-User."))
             : BksResult<BksIdentity>.Success(new(request.TenantId, request.UserId)));
 }
 

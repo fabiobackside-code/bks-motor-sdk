@@ -48,10 +48,14 @@ CREATE TABLE IF NOT EXISTS bks.transactionLog (
     decisionInput   jsonb,
     decisionOutput  jsonb,
     reversesAuthorizationCode bigint,
+    sensitiveDigest text,
     CONSTRAINT pkTransactionLog PRIMARY KEY (authorizationCode),
     CONSTRAINT uxTransactionLogKey UNIQUE (tenantId, channel, idempotencyKey),
     CONSTRAINT fkTransactionLogReverses FOREIGN KEY (reversesAuthorizationCode) REFERENCES bks.transactionLog (authorizationCode)
 );
+
+-- O banco criado por uma prévia do 2.0 ganha a coluna do HMAC dos campos sensíveis.
+ALTER TABLE bks.transactionLog ADD COLUMN IF NOT EXISTS sensitiveDigest text;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uxTransactionLogReversal
     ON bks.transactionLog (reversesAuthorizationCode) WHERE status IN ('Running', 'Succeeded');

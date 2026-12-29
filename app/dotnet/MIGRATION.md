@@ -66,13 +66,14 @@ chave de idempotência, ou pelos dois. O código da transação não entra mais 
 | 1.0.0 | 2.0 |
 |---|---|
 | `BksResult<T>.TransactionSeqLogId` | `BksReply.AuthorizationCode` |
-| `BksError(Type, Origin, int Code, Message, Source)` | `BksError(Kind, string Code, Message, Field)` |
-| `BksErrorType`: Contract, Infrastructure, Business, Security | `BksErrorKind`: Input, Access, Business, Conflict, Infrastructure |
-| códigos numéricos, como `40007` e `60701` | códigos em texto em `BksErrorCodes`, como `KEY.REQUIRED` e `TWOPHASE.NOTPREPARED` |
+| `BksError(Type, Origin, int Code, Message, Source)` | `BksError(int Code, string Tag, Kind, Description, Field, Source, StackTrace)` |
+| `BksErrorType`: Contract, Infrastructure, Business, Security | `BksErrorKind`: Business, System, Infrastructure |
+| códigos numéricos, como `40007` e `60701` | códigos numéricos novos, com a tag ao lado, em `BksErrorCodes`: `40201` `KEY.REQUIRED`, `40502` `TWOPHASE.NOTPREPARED` |
 | `BksStatus`: oito estados | o status do log: `Running`, `Prepared`, `Succeeded`, `Refused` e `Undone` |
 
-A recusa de negócio da procedure volta como `BksErrorKind.Business` com o código que a procedure devolveu em
-`pError`.
+A recusa de negócio da procedure volta como `BksErrorKind.Business`, com o código, a tag e a descrição que a
+procedure devolveu em `pError`. O código fica de 61000 a 69999. Os números do 1.0.0 não valem no 2.0: a faixa
+40000 agora é Sistema, e não contrato, e a 70000 saiu.
 
 ## 5. A procedure
 
@@ -90,7 +91,7 @@ CREATE PROCEDURE wallet.sptPayment(pHeader jsonb, pPayload jsonb, INOUT pOutput 
 | `p_transaction_id` | `pHeader->>'authorizationCode'` |
 | `p_context->>'reversal_of'` | `pHeader->>'reversesAuthorizationCode'` |
 | `p_payload` e `p_payload_out` | `pPayload` e `pOutput` |
-| `p_error` e `p_status` | `pError`, com `code`, `message` e `field` |
+| `p_error` e `p_status` | `pError`, com `code` de 61000 a 69999, `tag`, `description` e `field` |
 | `CALL bks.spx_log_transaction` e `COMMIT` | nada: o motor grava o log e faz o commit; a procedure que faz commit é barrada |
 | o ramo de Cancel que desfazia a confirmada | o estorno, como outra linha do catálogo |
 

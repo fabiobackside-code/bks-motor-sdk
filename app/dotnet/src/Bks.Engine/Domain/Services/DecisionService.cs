@@ -21,7 +21,7 @@ internal sealed class DecisionService(EntryLookupService lookup)
         var log = await database.FindLogAsync(caller.TenantId, caller.Channel, target, ct).ConfigureAwait(false);
         if (log is null)
         {
-            return Refuse(BksErrorKind.Input, BksErrorCodes.TwoPhaseNotFound, "A transação não existe neste tenant.");
+            return Refuse(BksErrorCodes.TwoPhaseNotFound, "A transação não existe neste tenant.");
         }
 
         if (await authorize(log.TransactionCode, ct).ConfigureAwait(false) is { } refusal)
@@ -45,8 +45,8 @@ internal sealed class DecisionService(EntryLookupService lookup)
         var safeInput = ready.Entry.Input.WithoutSensitive(payload.Json);
         if (PreparedFields.Changed(log.Input, safeInput) is { } field)
         {
-            return BksResult<BksReply>.Failure(new BksError(
-                BksErrorKind.Conflict, BksErrorCodes.TwoPhaseConflict, "O campo foi preenchido na preparação e não pode mudar na decisão.", field));
+            return BksResult<BksReply>.Failure(BksError.Engine(
+                BksErrorCodes.TwoPhaseConflict, "O campo foi preenchido na preparação e não pode mudar na decisão.", field));
         }
 
         var phase = decision == PreparedDecision.Confirm ? BksPhase.Confirm : BksPhase.Undo;
@@ -92,10 +92,10 @@ internal sealed class DecisionService(EntryLookupService lookup)
     private static BksResult<BksReply>? Contrary(string? status, string? decided, PreparedDecision asked) => (status, decided) switch
     {
         ("Prepared", _) => null,
-        (_, null) => Refuse(BksErrorKind.Conflict, BksErrorCodes.TwoPhaseNotPrepared, "A transação não está preparada."),
+        (_, null) => Refuse(BksErrorCodes.TwoPhaseNotPrepared, "A transação não está preparada."),
         (_, var taken) when taken == asked.ToString() => null,
-        ("Succeeded", _) => Refuse(BksErrorKind.Conflict, BksErrorCodes.TwoPhaseAlreadyConfirmed, "A transação já foi confirmada; use o estorno."),
-        _ => Refuse(BksErrorKind.Conflict, BksErrorCodes.TwoPhaseAlreadyUndone, "A transação já foi desfeita."),
+        ("Succeeded", _) => Refuse(BksErrorCodes.TwoPhaseAlreadyConfirmed, "A transação já foi confirmada; use o estorno."),
+        _ => Refuse(BksErrorCodes.TwoPhaseAlreadyUndone, "A transação já foi desfeita."),
     };
 
     /// <summary>Nulo quando a preparada ainda está aberta. Com a mesma decisão já tomada, o reenvio ou o conflito.</summary>
@@ -109,12 +109,12 @@ internal sealed class DecisionService(EntryLookupService lookup)
 
         return locked.SameInput
             ? BksResult<BksReply>.Success(new(BksPayload.Parse(locked.DecisionOutput ?? "{}"), code, IsReplay: true, Status: StatusOf(asked)))
-            : Refuse(BksErrorKind.Conflict, BksErrorCodes.TwoPhaseConflict, "A decisão já foi tomada com outra entrada.");
+            : Refuse(BksErrorCodes.TwoPhaseConflict, "A decisão já foi tomada com outra entrada.");
     }
 
     private static BksTransactionStatus StatusOf(PreparedDecision decision) =>
         decision == PreparedDecision.Confirm ? BksTransactionStatus.Succeeded : BksTransactionStatus.Undone;
 
-    private static BksResult<BksReply> Refuse(BksErrorKind kind, string code, string message) =>
-        BksResult<BksReply>.Failure(new BksError(kind, code, message));
+    private static BksResult<BksReply> Refuse(int code, string message) =>
+        BksResult<BksReply>.Failure(BksError.Engine(code, message));
 }

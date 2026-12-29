@@ -25,11 +25,7 @@ internal sealed class BksContract : BksTransactionContract
 
     private static string Header(BksProcedureRequest request) => ContextJson.Header(request.Context).ToJsonString();
 
-    private static BksProcedureReply Refused(JsonNode? node)
-    {
-        var error = RefusalJson.ToError(node);
-        return BksProcedureReply.Refused(error.Code, error.Message, error.Field);
-    }
+    private static BksProcedureReply Refused(JsonNode? node) => BksProcedureReply.Refused(RefusalJson.FromProcedure(node));
 
     private static string? Text(IReadOnlyDictionary<string, object?> outputs, string name) =>
         outputs[name] is string text && text != "null" ? text : null;
