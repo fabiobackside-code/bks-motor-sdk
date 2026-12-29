@@ -68,7 +68,8 @@ antes de `Succeeded` ou `Undone`, e a coluna `decision` diz como a preparada sai
   Negócio. A tabela de `BksErrorCodes` fixa a tag e o tipo de cada código do motor.
 - O erro do banco com SQLSTATE das classes 08, 53, 57 e 58 é Infraestrutura, e o `57014` é o tempo esgotado. O
   resto é Sistema: `PROCEDURE.FAILURE` quando veio da chamada da procedure, `DATABASE.ERROR` nos comandos do motor.
-- A origem do erro do banco leva o SQLSTATE e o texto da mensagem, nunca o `DETAIL` nem o `HINT`.
+- A origem do erro do banco leva o SQLSTATE e a tabela, a coluna e a restrição, quando há. O texto da mensagem, o
+  `DETAIL` e o `HINT` não saem, porque podem levar valor de campo.
 - O tempo limite é o do comando no Npgsql, que cancela a procedure no servidor por outra conexão ao mesmo host.
 - O `pError` fora do contrato vira `CATALOG.REFUSALINVALID`, que é Sistema: tudo é desfeito, como na falha técnica.
 - No processamento, só o erro de Negócio é recusa. Sistema e Infraestrutura desfazem tudo e liberam a chave.
@@ -79,6 +80,8 @@ antes de `Succeeded` ou `Undone`, e a coluna `decision` diz como a preparada sai
 
 - O HMAC (Hash-based Message Authentication Code) SHA-256 dos campos sensíveis da entrada recebida, em ordem
   de nome, vai à coluna `sensitiveDigest`. O valor do campo nunca vai ao log.
+- A entrada do HMAC começa pelo tenant, pelo canal, pela chave de idempotência, pelo usuário e pelo código, cada
+  um com o tamanho na frente. O mesmo valor sensível em transações diferentes não dá o mesmo resumo.
 - A chave do HMAC é do tenant e só se revela na hora do cálculo. Tenants diferentes dão HMAC diferentes para o
   mesmo valor.
 - O reenvio compara o HMAC além de usuário, código e entrada sem o campo sensível.

@@ -55,8 +55,8 @@ novo.
 
 **A origem e o stack trace contam de onde o erro veio.** A descrição nunca traz valor de campo. A `Source` é
 `Bks.Engine` no erro do motor, o nome da procedure na recusa dela e o nome da classe na recusa de uma etapa em
-código. No erro do banco, ela traz também o SQLSTATE e o texto da mensagem, sem o `DETAIL` e sem o `HINT`,
-que podem levar valor de linha. O `StackTrace` vem só no erro nascido de exceção. Uma API que repassa o erro
+código. No erro do banco, ela traz também o SQLSTATE e a tabela, a coluna e a restrição, quando há; o texto da
+mensagem, o `DETAIL` e o `HINT` não saem, porque podem levar valor de campo. O `StackTrace` vem só no erro nascido de exceção. Uma API que repassa o erro
 inteiro expõe a estrutura interna: a de exemplo mostra os dois só em `Development`, e uma API real os filtra
 antes de responder ao usuário final.
 

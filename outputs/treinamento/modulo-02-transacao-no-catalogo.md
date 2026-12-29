@@ -96,8 +96,8 @@ e desfaz tudo, inclusive o log.
 **O erro do banco que não é de disponibilidade é `System`.** Só o SQLSTATE das classes 08, 53, 57 e 58 é
 `Infrastructure`, e o `57014` é `50102` `DATABASE.TIMEOUT`. O resto é `40408` `PROCEDURE.FAILURE` quando veio da
 procedure, e `40409` `DATABASE.ERROR` nos comandos do próprio motor. A descrição traz só o SQLSTATE. A `source`
-traz o nome da procedure, o SQLSTATE e o texto da mensagem do banco, nunca o `DETAIL` nem o `HINT`, que podem
-levar valor de linha.
+traz o nome da procedure, o SQLSTATE e a tabela, a coluna e a restrição, quando há. O texto da mensagem, o
+`DETAIL` e o `HINT` não saem, porque podem levar valor de campo.
 
 ## Demonstração
 
@@ -243,6 +243,6 @@ corrente. Depois da ativação, `200`: a chamada usa a versão 2 sem reiniciar a
 que a versão em memória não era mais a corrente, releu o catálogo e conferiu com a versão 1.
 
 **Exercício 7.** `500` com `40408` `PROCEDURE.FAILURE`, tipo `System`, e a descrição "A procedure falhou,
-SQLSTATE 2D000.". A `source` é `wallet.sptCommitDemo: SQLSTATE 2D000 invalid transaction termination`, e o
+SQLSTATE 2D000.". A `source` é `wallet.sptCommitDemo: SQLSTATE 2D000`, e o
 `stackTrace` vem preenchido, porque o erro nasceu de exceção. O saldo não muda e a contagem dá `0`: a falha
 técnica desfez o efeito e o log. Não é `Infrastructure`: o banco estava no ar, e quem errou foi a procedure.

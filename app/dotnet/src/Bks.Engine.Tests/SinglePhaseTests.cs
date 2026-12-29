@@ -84,6 +84,7 @@ public sealed class SinglePhaseTests(EngineFixture fixture)
         var error = Assert.Single(failed.Errors);
         Assert.Equal((tag, kind), (error.Tag, error.Kind));
         Assert.StartsWith("wallet.sptDeposit", error.Source, StringComparison.Ordinal);
+        Assert.DoesNotContain("sigiloso", error.Source, StringComparison.Ordinal);
         Assert.NotNull(error.StackTrace);
         Assert.DoesNotContain("sigiloso", error.Description, StringComparison.Ordinal);
         Assert.Equal(0, await scenario.LogCountAsync());

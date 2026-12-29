@@ -1,11 +1,12 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Bks.Engine.Domain.Core.Ports.Outbound;
 using Npgsql;
 
 namespace Bks.Engine.Adapters.Outbound.Database.PostgreSql;
 
-/// <summary>Traduz a falha do driver. A origem leva o SQLSTATE e a mensagem, nunca o DETAIL nem o HINT; o cancelamento do chamador propaga.</summary>
+/// <summary>Traduz a falha do driver. A origem leva o SQLSTATE e os nomes de tabela, coluna e restrição, nunca o texto da mensagem.</summary>
 internal static class PostgreSqlFailures
 {
     public static Task<T> GuardAsync<T>(Func<Task<T>> run) => GuardAsync(run, procedureName: null);
@@ -56,6 +57,14 @@ internal static class PostgreSqlFailures
     private static string Source(string? procedureName, PostgresException? postgres)
     {
         var origin = procedureName ?? BksError.EngineSource;
-        return postgres is null ? origin : $"{origin}: SQLSTATE {postgres.SqlState} {postgres.MessageText}";
+        if (postgres is null)
+        {
+            return origin;
+        }
+
+        var parts = new[] { ("tabela", postgres.TableName), ("coluna", postgres.ColumnName), ("restrição", postgres.ConstraintName) }
+            .Where(static part => !string.IsNullOrEmpty(part.Item2))
+            .Select(static part => $"{part.Item1} {part.Item2}");
+        return string.Join(", ", [$"{origin}: SQLSTATE {postgres.SqlState}", .. parts]);
     }
 }

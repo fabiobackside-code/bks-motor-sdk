@@ -66,6 +66,18 @@ public sealed class SensitiveReplayTests(EngineFixture fixture)
     }
 
     [Fact]
+    public async Task OMesmoPinEmTransacoesDiferentesDoMesmoTenantDaHmacDiferentes()
+    {
+        await using var scenario = await fixture.NewScenarioAsync();
+        await scenario.DepositAsync("10", "k1", json: WithPin);
+        await scenario.DepositAsync("10", "k2", "bia", json: WithPin);
+
+        var digests = await fixture.ReadAsync<long>(
+            "SELECT count(DISTINCT sensitiveDigest) FROM bks.transactionLog WHERE tenantId = @Tenant", new { scenario.Tenant });
+        Assert.Equal(2, digests);
+    }
+
+    [Fact]
     public async Task TenantsDiferentesDaoHmacDiferentesParaOMesmoPin()
     {
         await using var first = await fixture.NewScenarioAsync();

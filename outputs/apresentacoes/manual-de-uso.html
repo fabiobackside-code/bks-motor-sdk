@@ -690,7 +690,7 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
       <tr><td>tempo limite esgotado</td><td><code>50102</code> <code>DATABASE.TIMEOUT</code></td><td>nada</td></tr>
       <tr><td>conexão perdida no commit</td><td><code>50103</code> <code>DATABASE.OUTCOMEUNKNOWN</code></td><td>não se sabe; reenvie</td></tr>
     </table>
-    <div class="callout">A descrição traz só o SQLSTATE; a origem traz a mensagem do banco, nunca o <code>DETAIL</code> nem o <code>HINT</code>. O cancelamento pedido por quem chamou propaga como exceção.</div>
+    <div class="callout">A descrição traz só o SQLSTATE; a origem traz o nome da procedure, o SQLSTATE e a tabela, a coluna e a restrição, nunca o texto da mensagem. O cancelamento pedido por quem chamou propaga como exceção.</div>
   </div>
 </section>
 
