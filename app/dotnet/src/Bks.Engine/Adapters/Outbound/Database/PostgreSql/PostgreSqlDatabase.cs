@@ -32,7 +32,7 @@ internal sealed class PostgreSqlDatabaseFactory : IEngineDatabaseFactory, IAsync
 internal sealed class PostgreSqlDatabase(NpgsqlDataSource source) : IEngineDatabase, IAsyncDisposable
 {
     private const string CatalogColumns = """
-        SELECT code, version, mode, contract, procedureName, inputLayout::text AS inputLayout, outputLayout::text AS outputLayout,
+        SELECT code, tag, version, mode, contract, procedureName, inputLayout::text AS inputLayout, outputLayout::text AS outputLayout,
                requiresCode, timeoutSeconds, reverses
         FROM bks.transactionCatalog
         """;
@@ -42,13 +42,13 @@ internal sealed class PostgreSqlDatabase(NpgsqlDataSource source) : IEngineDatab
     private const string CatalogVersionSql = CatalogColumns + " WHERE code = @code AND version = @version";
 
     private const string PreparedSql = """
-        SELECT authorizationCode, transactionCode, channel, idempotencyKey, userId, createdAt FROM bks.transactionLog
+        SELECT authorizationCode, transactionCode, transactionTag, channel, idempotencyKey, userId, createdAt FROM bks.transactionLog
         WHERE tenantId = @tenantId AND status = 'Prepared'
         ORDER BY createdAt, authorizationCode LIMIT @limit
         """;
 
     private const string LogSql = """
-        SELECT authorizationCode, transactionCode, version, status, channel, userId, idempotencyKey, context::text AS context,
+        SELECT authorizationCode, transactionCode, transactionTag, version, status, channel, userId, idempotencyKey, context::text AS context,
                input::text AS input, completedInput::text AS completedInput, output::text AS output, error::text AS error, createdAt, finishedAt,
                decision, decidedBy, decidedAt, decisionContext::text AS decisionContext, decisionInput::text AS decisionInput,
                decisionOutput::text AS decisionOutput, reversesAuthorizationCode
@@ -60,9 +60,9 @@ internal sealed class PostgreSqlDatabase(NpgsqlDataSource source) : IEngineDatab
 
     public string Name { get; } = Guid.CreateVersion7().ToString();
 
-    public Task<CatalogEntry?> ReadCatalogAsync(string code, CancellationToken ct) => ReadEntryAsync(CatalogSql, new { code }, ct);
+    public Task<CatalogEntry?> ReadCatalogAsync(int code, CancellationToken ct) => ReadEntryAsync(CatalogSql, new { code }, ct);
 
-    public Task<CatalogEntry?> ReadCatalogVersionAsync(string code, int version, CancellationToken ct) =>
+    public Task<CatalogEntry?> ReadCatalogVersionAsync(int code, int version, CancellationToken ct) =>
         ReadEntryAsync(CatalogVersionSql, new { code, version }, ct);
 
     public Task<IReadOnlyList<BksPreparedEntry>> ListPreparedAsync(string tenantId, int limit, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
@@ -138,7 +138,7 @@ internal sealed class PostgreSqlDatabase(NpgsqlDataSource source) : IEngineDatab
         try
         {
             return new(
-                row.Code, row.Version, Enum.Parse<TransactionMode>(row.Mode), row.Contract, row.ProcedureName,
+                row.Code, row.Tag, row.Version, Enum.Parse<TransactionMode>(row.Mode), row.Contract, row.ProcedureName,
                 await Layout.ReadAsync(row.InputLayout, ct).ConfigureAwait(false),
                 await Layout.ReadAsync(row.OutputLayout, ct).ConfigureAwait(false),
                 row.RequiresCode, row.TimeoutSeconds, row.Reverses);
@@ -151,6 +151,6 @@ internal sealed class PostgreSqlDatabase(NpgsqlDataSource source) : IEngineDatab
     }
 
     private sealed record CatalogRow(
-        string Code, int Version, string Mode, string Contract, string? ProcedureName,
-        string InputLayout, string OutputLayout, bool RequiresCode, int TimeoutSeconds, string? Reverses);
+        int Code, string Tag, int Version, string Mode, string Contract, string? ProcedureName,
+        string InputLayout, string OutputLayout, bool RequiresCode, int TimeoutSeconds, int? Reverses);
 }

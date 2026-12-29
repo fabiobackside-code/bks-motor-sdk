@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -16,7 +17,7 @@ internal static class SensitiveDigest
         }
 
         var builder = new StringBuilder();
-        foreach (var part in new[] { transaction.TenantId, transaction.Channel, transaction.IdempotencyKey ?? string.Empty, transaction.UserId, transaction.TransactionCode })
+        foreach (var part in new[] { transaction.TenantId, transaction.Channel, transaction.IdempotencyKey ?? string.Empty, transaction.UserId, transaction.TransactionCode.ToString(CultureInfo.InvariantCulture) })
         {
             Append(builder, part);
         }

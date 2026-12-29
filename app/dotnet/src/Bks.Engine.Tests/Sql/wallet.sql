@@ -130,6 +130,16 @@ END $$;
 -- O limite do dia que o processamento em código dos testes soma na preparação e subtrai no desfazimento.
 CREATE TABLE wallet.daily (tenantId text PRIMARY KEY, used numeric NOT NULL);
 
+-- Grava e devolve uma lista no lugar do objeto de saída.
+CREATE PROCEDURE wallet.sptList(pHeader jsonb, pPayload jsonb, INOUT pOutput jsonb, INOUT pError jsonb)
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF pHeader->>'phase' <> 'Query' THEN
+        UPDATE wallet.account SET balance = balance + 1 WHERE tenantId = pHeader->>'tenantId';
+    END IF;
+    pOutput := '[1]';
+END $$;
+
 -- Devolve o cabeçalho recebido, para o teste ver o contexto que a procedure recebe.
 CREATE PROCEDURE wallet.sptEcho(pHeader jsonb, pPayload jsonb, INOUT pOutput jsonb, INOUT pError jsonb)
 LANGUAGE plpgsql AS $$

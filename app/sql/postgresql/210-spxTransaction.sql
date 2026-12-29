@@ -1,17 +1,18 @@
 DROP PROCEDURE IF EXISTS bks.spxTransactionRegister(text, text, text, text, text, integer, jsonb, jsonb, jsonb, bigint, text, bigint, jsonb, jsonb);
+DROP PROCEDURE IF EXISTS bks.spxTransactionRegister(text, text, text, text, text, integer, jsonb, jsonb, jsonb, bigint, text, text, bigint, jsonb, jsonb);
 
 -- Etapa [30]: grava log e chave numa linha só. A mesma chave em andamento espera a primeira terminar.
 -- pOutcome: Registered, Stale (o catálogo mudou), Conflict (chave de outro pedido), o status gravado no reenvio,
 -- ou, no estorno, OriginalNotFound, OriginalNotConfirmed e AlreadyReversed.
 CREATE OR REPLACE PROCEDURE bks.spxTransactionRegister(
-    pTenantId text, pUserId text, pChannel text, pIdempotencyKey text, pCode text, pVersion integer, pContext jsonb, pInput jsonb,
+    pTenantId text, pUserId text, pChannel text, pIdempotencyKey text, pCode integer, pTag text, pVersion integer, pContext jsonb, pInput jsonb,
     pCompletedInput jsonb, pReversesAuthorizationCode bigint, pSensitiveDigest text,
     INOUT pOutcome text, INOUT pAuthorizationCode bigint, INOUT pOutput jsonb, INOUT pError jsonb)
 LANGUAGE plpgsql
 AS $$
 DECLARE
     vStored   bks.transactionLog;
-    vReverses text;
+    vReverses integer;
 BEGIN
     IF pReversesAuthorizationCode IS NOT NULL THEN
         SELECT c.reverses INTO vReverses FROM bks.transactionCatalog AS c WHERE c.code = pCode AND c.version = pVersion;
@@ -28,9 +29,9 @@ BEGIN
 
     BEGIN
         INSERT INTO bks.transactionLog
-            (tenantId, channel, idempotencyKey, userId, transactionCode, version, status, context, input, completedInput, reversesAuthorizationCode,
+            (tenantId, channel, idempotencyKey, userId, transactionCode, transactionTag, version, status, context, input, completedInput, reversesAuthorizationCode,
              sensitiveDigest)
-        VALUES (pTenantId, pChannel, pIdempotencyKey, pUserId, pCode, pVersion, 'Running', pContext, pInput, pCompletedInput, pReversesAuthorizationCode,
+        VALUES (pTenantId, pChannel, pIdempotencyKey, pUserId, pCode, pTag, pVersion, 'Running', pContext, pInput, pCompletedInput, pReversesAuthorizationCode,
                 pSensitiveDigest)
         ON CONFLICT ON CONSTRAINT uxTransactionLogKey DO NOTHING
         RETURNING authorizationCode INTO pAuthorizationCode;
@@ -87,14 +88,23 @@ BEGIN
     FROM bks.transactionLog AS l
     WHERE l.tenantId = pTenantId AND l.authorizationCode = pAuthorizationCode
     FOR UPDATE;
+
+    IF pStatus = 'Prepared' THEN
+        INSERT INTO bks.transactionDecisionMark (authorizationCode) VALUES (pAuthorizationCode);
+    END IF;
 END $$;
 
--- Grava a decisão na preparada travada por bks.spxTransactionDecide.
+-- Grava a decisão na preparada travada por bks.spxTransactionDecide. Sem a marca, a trava se perdeu e nada é gravado.
 CREATE OR REPLACE PROCEDURE bks.spxTransactionConclude(
     pTenantId text, pAuthorizationCode bigint, pDecision text, pUserId text, pContext jsonb, pInput jsonb, pOutput jsonb)
 LANGUAGE plpgsql
 AS $$
 BEGIN
+    DELETE FROM bks.transactionDecisionMark AS m WHERE m.authorizationCode = pAuthorizationCode;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'bks.spxTransactionConclude: transação % não está em decisão', pAuthorizationCode USING ERRCODE = '22023';
+    END IF;
+
     UPDATE bks.transactionLog AS l
     SET status = CASE pDecision WHEN 'Confirm' THEN 'Succeeded' ELSE 'Undone' END,
         decision = pDecision, decidedBy = pUserId, decidedAt = clock_timestamp(),

@@ -93,6 +93,15 @@ public sealed class ReversalTests(EngineFixture fixture)
         Assert.Equal(100, await scenario.BalanceAsync());
     }
 
+    [Fact]
+    public async Task OEstornoDeclaraOCodigoNumericoDaOriginal()
+    {
+        await using var scenario = await fixture.NewScenarioAsync();
+        var reversal = await ReversalCodeAsync(scenario);
+
+        Assert.Equal(scenario.Code, await fixture.ReadAsync<int>("SELECT reverses FROM bks.transactionCatalog WHERE code = @reversal", new { reversal }));
+    }
+
     private async Task<BksResult<BksReply>> ReverseAsync(Scenario scenario, long original, string key, string json = "{}")
     {
         var code = await ReversalCodeAsync(scenario);
@@ -100,11 +109,11 @@ public sealed class ReversalTests(EngineFixture fixture)
         return await session.ReverseAsync(code, original, BksPayload.Parse(json), key, TestContext.Current.CancellationToken);
     }
 
-    private async Task<string> ReversalCodeAsync(Scenario scenario)
+    private async Task<int> ReversalCodeAsync(Scenario scenario)
     {
-        var code = scenario.Code + ".REVERSE";
+        var code = scenario.Code + Scenario.Reverse;
         await fixture.RunAsync(
-            "CALL bks.spxCatalogRegister(@code, 1, 'SinglePhase', 'wallet.sptDepositReverse', bks.fcnLayout('reason text(20) optional'), bks.fcnLayout('balance decimal, reverses integer'), pReverses => @original)",
+            "CALL bks.spxCatalogRegister(@code, 'WALLET.DEPOSIT.REVERSE', 1, 'SinglePhase', 'wallet.sptDepositReverse', bks.fcnLayout('reason text(20) optional'), bks.fcnLayout('balance decimal, reverses integer'), pReverses => @original)",
             new { code, original = scenario.Code });
         return code;
     }

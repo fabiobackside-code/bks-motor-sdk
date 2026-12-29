@@ -1,5 +1,33 @@
 # Histórico do Bks.Engine
 
+## 2.0.0-rc.3 — 2026-12-29
+
+O código da transação passa a ser numérico, e três defeitos são corrigidos. Quebra o contrato da `2.0.0-rc.2`.
+
+**O banco criado por uma prévia anterior precisa ser recriado.** O tipo das colunas do código mudou e não há
+migração de dados. Os scripts SQL derrubam as assinaturas antigas das rotinas, mas não convertem tabelas.
+
+### O que muda
+
+- O código é um inteiro maior que zero; o texto vira a tag, obrigatória, só de descrição.
+- `bks.transactionCatalog` ganha `tag`, e `code` e `reverses` passam a `integer`. `bks.transactionLog` passa a
+  `transactionCode integer` e ganha `transactionTag`.
+- `bks.spxCatalogRegister(pCode integer, pTag text, ...)`, com `pReverses integer`, e
+  `bks.spxCatalogActivate(pCode integer, pVersion)`.
+- `ExecuteAsync`, `QueryAsync`, `ReverseAsync`, `BksCodeAttribute`, `BksEngineBuilder.Transaction` e
+  `IBksAuthorizer.AuthorizeAsync` recebem `int`.
+- `BksTransactionContext`, `BksLogEntry` e `BksPreparedEntry` levam o código inteiro e `TransactionTag`. O
+  cabeçalho `pHeader` leva `transactionCode` número e `transactionTag`; a telemetria, `bks.transaction.code`
+  número e `bks.transaction.tag`.
+- Erro novo `40410` `CATALOG.OUTPUTINVALID`.
+
+### Correções
+
+- O `COMMIT` feito por etapa em código na confirmação ou no desfazimento passa a ser barrado; a preparada continua
+  preparada.
+- O corpo que não é objeto JSON na decisão volta como `INPUT.NOTJSON`, sem exceção.
+- A saída que não é objeto JSON volta como `CATALOG.OUTPUTINVALID`, sem exceção, e tudo é desfeito.
+
 ## 2.0.0-rc.2 — 2026-12-29
 
 Corrige três pontos de segurança da `2.0.0-rc.1`. Não muda contrato público.

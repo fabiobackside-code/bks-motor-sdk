@@ -152,14 +152,14 @@ public sealed class SinglePhaseTests(EngineFixture fixture)
     {
         await using var scenario = await fixture.NewScenarioAsync();
         await fixture.RunAsync(
-            "CALL bks.spxCatalogRegister('WALLET.TYPED', 1, 'SinglePhase', 'wallet.sptDeposit', bks.fcnLayout(@layout), bks.fcnLayout('balance decimal'))",
+            "CALL bks.spxCatalogRegister(900001, 'WALLET.TYPED', 1, 'SinglePhase', 'wallet.sptDeposit', bks.fcnLayout(@layout), bks.fcnLayout('balance decimal'))",
             new { layout = Scenario.InputLayout });
         await using var session = await scenario.OpenAsync();
         var result = await session.ExecuteAsync(new TransactionDeposit { Account = "001", Amount = 7 }, "k1", TestContext.Current.CancellationToken);
         Assert.Equal(107, result.Value!.Balance);
     }
 
-    [BksCode("WALLET.TYPED")]
+    [BksCode(900001)]
     private sealed record TransactionDeposit : BksTransaction<DepositResponse>
     {
         public required string Account { get; init; }

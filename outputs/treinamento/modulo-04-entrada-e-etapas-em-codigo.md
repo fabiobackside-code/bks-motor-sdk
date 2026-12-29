@@ -47,10 +47,10 @@ aplicação:
 | [40] | `BksProcessingStep` | o efeito de negócio, na conexão da transação; pode chamar a procedure com `CallProcedureAsync` |
 | [50] | `BksPostProcessingStep` | depois do commit, uma vez, só no sucesso |
 
-**O registro é por código.** A aplicação declara as etapas com `.Transaction(code, t => t.Step<...>())`,
-uma de cada tipo. A linha do catálogo leva `pRequiresCode => true`. Os dois lados precisam combinar, ou a
-chamada volta `40403` `CATALOG.NOTSUPPORTED`: a marca sem etapa, ou a etapa sem a marca. Registro repetido ou vazio
-falha na subida.
+**O registro é por código.** A aplicação declara as etapas com `.Transaction(1006, t => t.Step<...>())`,
+uma de cada tipo, pelo código numérico da linha. A linha do catálogo leva `pRequiresCode => true`. Os dois lados precisam combinar, ou a
+chamada volta `40403` `CATALOG.NOTSUPPORTED`: a marca sem etapa, ou a etapa sem a marca. Registro repetido, vazio
+ou com código zero ou negativo falha na subida.
 
 **O pré-processamento roda antes da conferência completa.** O motor confere o layout primeiro sem cobrar
 os obrigatórios; o campo estranho já recusa ali. Depois roda a [10], confere tudo e roda a [20]. A coluna
@@ -76,7 +76,10 @@ da etapa.
 | erro `System` ou `Infrastructure` | desfaz tudo e libera a chave |
 | exceção | desfaz tudo e libera a chave; a que não é do banco chega a quem chamou |
 
-O commit que a [40] mandar pela conexão é recusado pelo gatilho do log, e a falha desfaz tudo.
+O commit que a [40] mandar pela conexão é recusado pelo gatilho do log, e a falha desfaz tudo. Na confirmação
+e no desfazimento, assunto do módulo 5, vale o mesmo: o commit da etapa é barrado, tudo é desfeito, e a
+preparada continua preparada. A saída da [40] que não é objeto JSON é `40410` `CATALOG.OUTPUTINVALID`, e
+também desfaz tudo.
 
 **A [50] não muda o resultado.** Ela roda depois do commit, uma vez por fase, e não roda no reenvio. Se ela
 lança exceção, a resposta continua de sucesso, com `postProcessingFailed` verdadeiro. Não há garantia de
@@ -103,11 +106,11 @@ são o erro técnico, o commit pela conexão e a exceção da aplicação.
 Todas as chamadas levam `X-Tenant: banco1`, `X-User: ana`, `X-Channel: caixa` e
 `Content-Type: application/json`, salvo quando o exercício diz outro valor.
 
-**Exercício 1 — um erro por campo.** Deposite em `WALLET.DEPOSIT`, com a chave `m04-{{s}}-erros`, o corpo
+**Exercício 1 — um erro por campo.** Deposite pelo código `1001`, com a chave `m04-{{s}}-erros`, o corpo
 `{"amount":"abc","extra":1,"account":"012345678901234567890"}`. Anote cada `code` com o seu `field`. Depois
 mande a mesma chave com `[1]` e, por fim, com `{"account":"001","amount":5}`.
 
-**Exercício 2 — o campo sensível.** Use a `LAB.PIN` do módulo 3, com a API no ar com a chave de HMAC do
+**Exercício 2 — o campo sensível.** Use a `9005` `LAB.PIN` do módulo 3, com a API no ar com a chave de HMAC do
 `banco1`. Deposite `{"account":"001","amount":1,"pin":"123456"}` com a chave `m04-{{s}}-pin`. Reenvie a
 mesma chave com `"pin":"999999"`. Depois mande `"pin":"1234567"` com a chave `m04-{{s}}-pin2`. Confira o log:
 
@@ -176,14 +179,14 @@ public sealed partial class DepositNotice(ILogger<DepositNotice> logger) : BksPo
 }
 ```
 
-No `Program.cs`, acrescente o código depois do `CARD.PAYMENT`, reinicie a API e registre a versão 1 sem a
-marca:
+No `Program.cs`, acrescente o código `1006` depois do `1003`, o pagamento com cartão, reinicie a API e
+registre a versão 1 sem a marca:
 
 ```csharp
-    .Transaction("CARD.PAYMENT", static payment => payment
+    .Transaction(1003, static payment => payment
         .Step<UndoNeedsReason>()
         .Step<PaymentLog>())
-    .Transaction("WALLET.DEPOSIT.TELLER", static deposit => deposit
+    .Transaction(1006, static deposit => deposit
         .Step<DefaultAccount>()
         .Step<PositiveAmount>()
         .Step<DepositCap>()
@@ -191,20 +194,20 @@ marca:
 ```
 
 ```sql
-CALL bks.spxCatalogRegister('WALLET.DEPOSIT.TELLER', 1, 'SinglePhase', 'wallet.sptDeposit',
+CALL bks.spxCatalogRegister(1006, 'WALLET.DEPOSIT.TELLER', 1, 'SinglePhase', 'wallet.sptDeposit',
     bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal'));
 ```
 
-Deposite `{"amount":10}` com a chave `m04-{{s}}-tel0`. Anote o código, a tag e a descrição. Depois publique a
+Deposite `{"amount":10}` por `POST {{api}}/transactions/1006` com a chave `m04-{{s}}-tel0`. Anote o código, a tag e a descrição. Depois publique a
 versão 2 com a marca:
 
 ```sql
-CALL bks.spxCatalogRegister('WALLET.DEPOSIT.TELLER', 2, 'SinglePhase', 'wallet.sptDeposit',
+CALL bks.spxCatalogRegister(1006, 'WALLET.DEPOSIT.TELLER', 2, 'SinglePhase', 'wallet.sptDeposit',
     bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal'), pRequiresCode => true);
-CALL bks.spxCatalogActivate('WALLET.DEPOSIT.TELLER', 2);
+CALL bks.spxCatalogActivate(1006, 2);
 ```
 
-**Exercício 4 — o pré-processamento.** Deposite `{"amount":10}` em `WALLET.DEPOSIT.TELLER` com a chave
+**Exercício 4 — o pré-processamento.** Deposite `{"amount":10}` pelo código `1006` com a chave
 `m04-{{s}}-tel1`. Reenvie igual. Depois reenvie a mesma chave com `{"account":"001","amount":10}`. Confira
 as duas colunas da entrada:
 

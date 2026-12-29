@@ -24,6 +24,7 @@ internal static class ContextJson
         ["deviceId"] = context.DeviceId,
         ["sourceSystem"] = context.SourceSystem,
         ["transactionCode"] = context.TransactionCode,
+        ["transactionTag"] = context.TransactionTag,
         ["version"] = context.Version,
         ["phase"] = context.Phase.ToString(),
         ["idempotencyKey"] = context.IdempotencyKey,

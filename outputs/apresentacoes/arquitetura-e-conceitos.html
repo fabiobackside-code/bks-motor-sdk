@@ -114,7 +114,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
   <div class="kicker">Bks.Engine 2.0 · arquitetura e conceitos</div>
   <h1>O catálogo descreve, o motor conduz, a procedure faz o efeito e a aplicação decide a saga</h1>
   <p class="lead">Como o motor de transações sobre PostgreSQL está organizado na versão 2.0, o que ele garante, o que deixa de propósito para quem o usa e quanto custa o modelo.</p>
-  <p class="lead">Versão <code>2.0.0-rc.1</code>, .NET 10, um assembly e um pacote.</p>
+  <p class="lead">Versão <code>2.0.0-rc.3</code>, .NET 10, um assembly e um pacote.</p>
   <p><span class="tag">para quem vai manter, avaliar ou estender o motor</span></p>
 </section>
 
@@ -360,13 +360,13 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
 
 <section class="slide" data-depth="profundo" data-parte="Sessão e portas">
   <div class="kicker">Autorização</div>
-  <h2>A autorização é por código e acontece a cada chamada, antes de ler o catálogo</h2>
+  <h2>A autorização é por código e acontece a cada chamada que roda transação; as leituras só filtram pelo tenant</h2>
   <div class="corpo">
     <ul>
-      <li><code>IBksAuthorizer.AuthorizeAsync(identity, transactionCode)</code>: só <code>Success(true)</code> libera.</li>
+      <li><code>IBksAuthorizer.AuthorizeAsync(identity, int transactionCode, ct)</code>: só <code>Success(true)</code> libera.</li>
       <li>Não há ação por chamada: quem pode chamar o código pode prepará-lo e decidi-lo. O estorno se autoriza pelo código de estorno.</li>
       <li>Na decisão, o motor lê a linha do log primeiro e autoriza o código dela.</li>
-      <li><code>ListPreparedAsync</code> filtra pelo autorizador: só volta o que o usuário pode chamar.</li>
+      <li><code>FindTransactionAsync</code> e <code>ListPreparedAsync</code> não passam pelo autorizador: o motor filtra só pelo tenant da sessão, e a aplicação que as expõe controla o acesso.</li>
     </ul>
     <div class="callout">Decide qualquer identidade do tenant que o autorizador libere. O log separa quem preparou (<code>userId</code>) de quem decidiu (<code>decidedBy</code>).</div>
   </div>
@@ -453,11 +453,12 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
   <div class="corpo">
     <table>
       <tr><th>Coluna de <code>bks.transactionCatalog</code></th><th>O que guarda</th></tr>
-      <tr><td><code>code</code>, <code>version</code></td><td>a chave primária; uma versão corrente por código, por índice único parcial</td></tr>
+      <tr><td><code>code</code>, <code>version</code></td><td>a chave primária: o código é um inteiro maior que zero; uma versão corrente por código, por índice único parcial</td></tr>
+      <tr><td><code>tag</code></td><td>a descrição, obrigatória, sem formato nem unicidade; não localiza a linha</td></tr>
       <tr><td><code>mode</code></td><td><code>SinglePhase</code>, <code>TwoPhase</code> ou <code>Query</code></td></tr>
       <tr><td><code>contract</code>, <code>procedureName</code></td><td>o contrato (<code>BKS</code> ou do cliente) e a procedure, que pode ser nula</td></tr>
       <tr><td><code>inputLayout</code>, <code>outputLayout</code></td><td>JSON Schema, gerado por <code>bks.fcnLayout</code></td></tr>
-      <tr><td><code>requiresCode</code>, <code>timeoutSeconds</code>, <code>reverses</code></td><td>etapa em código, tempo limite, código que estorna</td></tr>
+      <tr><td><code>requiresCode</code>, <code>timeoutSeconds</code>, <code>reverses</code></td><td>etapa em código, tempo limite, código numérico que estorna</td></tr>
       <tr><td><code>isCurrent</code></td><td>a versão que vale; muda por <code>bks.spxCatalogActivate</code></td></tr>
     </table>
     <div class="callout">Registrar de novo a mesma versão igual não falha; com outra definição, falha. Voltar atrás é ativar a versão antiga. O registro confere a assinatura da procedure no <code>pg_proc</code>.</div>
@@ -500,9 +501,9 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
 <pre class="code"><span class="k">CREATE PROCEDURE</span> wallet.sptCardPayment(pHeader <span class="t">jsonb</span>, pPayload <span class="t">jsonb</span>, <span class="k">INOUT</span> pOutput <span class="t">jsonb</span>, <span class="k">INOUT</span> pError <span class="t">jsonb</span>)</pre>
     <table>
       <tr><th>Parâmetro</th><th>Conteúdo</th></tr>
-      <tr><td><code>pHeader</code></td><td>o <code>BksTransactionContext</code>: tenant, usuário, canal, fase, versão, chave, número de autorização, trace, <code>custom</code></td></tr>
+      <tr><td><code>pHeader</code></td><td>o <code>BksTransactionContext</code>: tenant, usuário, canal, fase, código, tag, versão, chave, número de autorização, trace, <code>custom</code></td></tr>
       <tr><td><code>pPayload</code></td><td>a entrada conferida pelo layout, completada pelo pré-processamento</td></tr>
-      <tr><td><code>pOutput</code></td><td>a saída; precisa ser um objeto JSON</td></tr>
+      <tr><td><code>pOutput</code></td><td>a saída; fora de um objeto JSON, <code>40410</code> <code>CATALOG.OUTPUTINVALID</code> desfaz tudo</td></tr>
       <tr><td><code>pError</code></td><td>a recusa de negócio: <code>code</code> de 61000 a 69999, <code>tag</code>, <code>description</code> e <code>field</code>; fora disso, <code>40407</code> <code>CATALOG.REFUSALINVALID</code> desfaz tudo</td></tr>
     </table>
     <div class="callout">O cabeçalho é o mesmo JSON que o log grava em <code>context</code>, menos o <code>custom</code>. A procedure lê a fase em <code>pHeader-&gt;&gt;'phase'</code> e atende todas com o mesmo corpo.</div>
@@ -525,7 +526,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
       </div>
       <div class="card">
         <h3>O que ele cobre</h3>
-        <p>A procedure de negócio, a de um contrato do cliente e o commit que uma etapa em C# tentar na conexão da transação.</p>
+        <p>A procedure de negócio, a de um contrato do cliente e o commit que uma etapa em C# tentar na conexão da transação. Na decisão, uma marca com o mesmo gatilho barra o commit, e a preparada fica.</p>
       </div>
     </div>
     <div class="callout ok">A recusa de negócio volta ao savepoint aberto no registro: o efeito da procedure some, e o log fica com <code>Refused</code>.</div>
@@ -556,7 +557,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
         <tr><th>Coluna de <code>bks.transactionLog</code></th><th>Papel</th></tr>
         <tr><td><code>authorizationCode</code></td><td>chave primária, o NSU</td></tr>
         <tr><td><code>tenantId</code>, <code>channel</code>, <code>idempotencyKey</code></td><td>únicos juntos</td></tr>
-        <tr><td><code>userId</code>, <code>transactionCode</code>, <code>version</code></td><td>quem e o quê</td></tr>
+        <tr><td><code>userId</code>, <code>transactionCode</code>, <code>transactionTag</code>, <code>version</code></td><td>quem e o quê</td></tr>
         <tr><td><code>status</code></td><td>a máquina de estados</td></tr>
         <tr><td><code>context</code>, <code>input</code>, <code>completedInput</code></td><td>o pedido, sem sensível</td></tr>
         <tr><td><code>sensitiveDigest</code></td><td>o HMAC-SHA256 dos campos sensíveis</td></tr>
@@ -861,7 +862,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
         <h3>Como o motor paga</h3>
         <ul>
           <li><code>dotnet test</code> sobe um PostgreSQL 18 pelo Testcontainers</li>
-          <li>117 testes: 94 contra o PostgreSQL em contêiner e 23 sem banco, 21 da guarda de comentário e 2 da tabela de códigos</li>
+          <li>138 testes: 111 contra o PostgreSQL em contêiner e 27 sem banco, 21 da guarda de comentário, 2 da tabela de códigos e 4 do registro que falha na subida</li>
           <li>concorrência testada de verdade: 40 chamadas com a mesma chave, 16 decisões simultâneas</li>
         </ul>
       </div>
@@ -888,7 +889,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
         <ul>
           <li>transação nova sem recompilar a aplicação</li>
           <li>o mesmo JSON serve à procedure, ao log e à etapa</li>
-          <li><code>[BksCode]</code> sobre <code>BksTransaction&lt;T&gt;</code> dá tipo a quem chama</li>
+          <li><code>[BksCode(1001)]</code> sobre <code>BksTransaction&lt;T&gt;</code> dá tipo a quem chama</li>
           <li><code>Payload.To&lt;T&gt;()</code> dá tipo dentro da etapa</li>
         </ul>
       </div>
@@ -938,7 +939,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
       <tr><td><code>ProcedureForaDaAssinaturaNaoEntraNoCatalogo</code></td><td>procedure BKS sem os quatro <code>jsonb</code></td></tr>
       <tr><td><code>RegistroRepetidoFalhaNaSubida</code>, <code>ContratoRepetidoFalhaAoCriarOMotor</code></td><td>etapa ou contrato registrados duas vezes</td></tr>
     </table>
-    <div class="callout">Os 21 testes da guarda de comentário leem os arquivos do repositório e rodam sem banco, como os 2 que conferem a faixa de cada código do motor.</div>
+    <div class="callout">Os 21 testes da guarda de comentário leem os arquivos do repositório e rodam sem banco, como os 2 que conferem a faixa de cada código do motor e os 4 do registro que falha na subida.</div>
   </div>
 </section>
 
@@ -951,6 +952,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
       <li><strong>Entrega do pós-processamento.</strong> Se o processo cair entre o commit e a etapa [50], ela não roda, nem no reenvio.</li>
       <li><strong>Instância de etapa.</strong> Duas chamadas ao mesmo tempo na mesma sessão dividem a mesma instância.</li>
       <li><strong>Exportar telemetria.</strong> O motor emite; o exportador é da aplicação.</li>
+      <li><strong>Acesso às leituras.</strong> A leitura do log e a lista de preparadas filtram só pelo tenant; quem as expõe controla o acesso.</li>
       <li><strong>Numeração sem buraco.</strong> O número de autorização tem lacunas.</li>
       <li><strong>Log do 1.0.0.</strong> Não migra; o estorno no 2.0 só alcança transação gravada no 2.0.</li>
     </ul>

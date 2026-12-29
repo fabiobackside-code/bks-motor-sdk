@@ -43,7 +43,10 @@ public sealed record BksTransactionContext
     public required string SourceSystem { get; init; }
 
     /// <summary>O código da transação.</summary>
-    public required string TransactionCode { get; init; }
+    public required int TransactionCode { get; init; }
+
+    /// <summary>A tag do catálogo, só para leitura humana.</summary>
+    public required string TransactionTag { get; init; }
 
     /// <summary>A versão do catálogo que roda.</summary>
     public required int Version { get; init; }

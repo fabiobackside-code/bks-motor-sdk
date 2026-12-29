@@ -12,7 +12,7 @@ enquanto ela acontece. O 1.0.0 segue na tag `v1.0.0` e no branch `dev-1.0.0`.
 | tenant fixo em `BksEngineOptions.TenantId` | `IBksTenantDirectory`: o tenant vem na abertura da sessão, e a porta devolve a conexão dele |
 | `IBksSecretProvider` para a conexão | a conexão vem do `IBksTenantDirectory`, dentro de um `BksSecret` |
 | `IBksIdentityResolver.ResolveAsync(BksRequestHeader)` | `IBksIdentityResolver.ResolveAsync(BksSessionRequest)`; a identidade tem só `TenantId` e `UserId` |
-| `IBksAuthorizer.AuthorizeAsync(identity, code, BksAction)` | `IBksAuthorizer.AuthorizeAsync(identity, code)`; não há mais ação por chamada |
+| `IBksAuthorizer.AuthorizeAsync(identity, code, BksAction)` | `IBksAuthorizer.AuthorizeAsync(identity, int code)`; não há mais ação por chamada |
 | `IBksReferenceDateProvider` | `BksSessionRequest.ReferenceDate`, que a aplicação preenche |
 | `AddBksIdempotencyCache<T>` | não existe: a chave vive no log, na mesma linha da transação |
 | `AddBksEngineTelemetry(...)` | não existe: a fonte `Bks.Engine` emite spans e medidas, e a aplicação liga o exportador dela |
@@ -27,9 +27,12 @@ No 1.0.0, cada transação era um envelope, um executor e o registro C#. No 2.0,
 catálogo:
 
 ```sql
-CALL bks.spxCatalogRegister('WALLET.PAYMENT', 1, 'SinglePhase', 'wallet.sptPayment',
+CALL bks.spxCatalogRegister(1005, 'WALLET.PAYMENT', 1, 'SinglePhase', 'wallet.sptPayment',
     bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal'));
 ```
+
+O código da transação é um inteiro maior que zero; o texto vira a tag da linha, só de descrição. Quem usa código
+numérico no 1.0.0 pode mantê-lo.
 
 | 1.0.0 | 2.0 |
 |---|---|
@@ -38,7 +41,7 @@ CALL bks.spxCatalogRegister('WALLET.PAYMENT', 1, 'SinglePhase', 'wallet.sptPayme
 | `BksTransactionalExecutor.ApplyRuleAsync` | `BksValidationStep` ou `BksProcessingStep`, com `pRequiresCode => true` na linha |
 | `BksValidationStep<TIn>.ValidateAsync` → `BksResult<bool>` | `BksValidationStep.RunAsync(BksStepContext)` → a lista de erros |
 | `BksPostProcessingStep<TEnvelope, TOut>`, crítico ou não | `BksPostProcessingStep`, sempre depois do commit; a falha marca `PostProcessingFailed` |
-| `.Reverses(code)` no registro C# | `pReverses => 'CÓDIGO'` na linha do catálogo |
+| `.Reverses(code)` no registro C# | `pReverses => 1001`, o código numérico, na linha do catálogo |
 | `writes_log`, `uses_idempotency` e `rule_in_spt` no catálogo | toda gravação tem log e chave; a consulta não tem nenhum dos dois |
 
 ## 3. A sessão
@@ -47,7 +50,7 @@ CALL bks.spxCatalogRegister('WALLET.PAYMENT', 1, 'SinglePhase', 'wallet.sptPayme
 |---|---|
 | `IBksSessionFactory.OpenAsync(BksRequestHeader)` | `IBksEngine.OpenSessionAsync(BksSessionRequest)` |
 | `BksRequestHeader(deviceId, channel, userId, approverId, credential, headers)` | `BksSessionRequest { TenantId, UserId, Channel, ApproverId, DeviceId, ReferenceDate, CorrelationId, Custom }` |
-| `ExecuteAsync<TIn, TOut>(code, input, key)` | `ExecuteAsync(code, BksPayload, key)`, ou `ExecuteAsync<TResponse>(BksTransaction<TResponse>, key)` |
+| `ExecuteAsync<TIn, TOut>(code, input, key)` | `ExecuteAsync(int code, BksPayload, key)`, ou `ExecuteAsync<TResponse>(BksTransaction<TResponse>, key)` |
 | a chave opcional, conforme o catálogo | a chave é obrigatória em toda gravação |
 | `ExecutePendingAsync` | a linha do catálogo com o modo `TwoPhase`, chamada pelo mesmo `ExecuteAsync` |
 | `ConfirmPendingAsync(BksTransactionKey, key)` | `ConfirmAsync(BksTransactionLocator, BksPayload)` |
@@ -86,7 +89,7 @@ CREATE PROCEDURE wallet.sptPayment(pHeader jsonb, pPayload jsonb, INOUT pOutput 
 
 | 1.0.0 | 2.0 |
 |---|---|
-| `p_tenant_id`, `p_user_id`, `p_channel`, `p_device_id` e os demais | os campos de `pHeader` |
+| `p_tenant_id`, `p_user_id`, `p_channel`, `p_device_id` e os demais | os campos de `pHeader`; `transactionCode` é número e `transactionTag`, texto |
 | `p_action` com Validate, Execute, Confirm e Cancel | `pHeader->>'phase'`: `Single`, `Query`, `Prepare`, `Confirm` ou `Undo` |
 | `p_transaction_id` | `pHeader->>'authorizationCode'` |
 | `p_context->>'reversal_of'` | `pHeader->>'reversesAuthorizationCode'` |

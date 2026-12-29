@@ -22,12 +22,13 @@ internal sealed class PostgreSqlTransaction(NpgsqlConnection connection, NpgsqlT
         var batch = NewBatch(entry.TimeoutSeconds);
         await using (batch.ConfigureAwait(false))
         {
-            batch.BatchCommands.Add(new NpgsqlBatchCommand("CALL bks.spxTransactionRegister($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL, NULL, NULL, NULL)")
+            batch.BatchCommands.Add(new NpgsqlBatchCommand("CALL bks.spxTransactionRegister($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULL, NULL, NULL, NULL)")
                 .With(NpgsqlDbType.Text, context.TenantId)
                 .With(NpgsqlDbType.Text, context.UserId)
                 .With(NpgsqlDbType.Text, context.Channel)
                 .With(NpgsqlDbType.Text, context.IdempotencyKey)
-                .With(NpgsqlDbType.Text, entry.Code)
+                .With(NpgsqlDbType.Integer, entry.Code)
+                .With(NpgsqlDbType.Text, entry.Tag)
                 .With(NpgsqlDbType.Integer, entry.Version)
                 .With(NpgsqlDbType.Jsonb, ContextJson.ForLog(context))
                 .With(NpgsqlDbType.Jsonb, safeInput)
@@ -152,5 +153,17 @@ internal sealed class PostgreSqlTransaction(NpgsqlConnection connection, NpgsqlT
         }
     }
 
-    private NpgsqlBatch NewBatch(int timeoutSeconds) => new(connection, transaction) { Timeout = timeoutSeconds };
+    /// <summary>A etapa que engole o erro do próprio commit deixa a transação encerrada: nada mais roda nela.</summary>
+    private NpgsqlBatch NewBatch(int timeoutSeconds)
+    {
+        try
+        {
+            return new(connection, transaction) { Timeout = timeoutSeconds };
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new EngineDatabaseException(
+                BksError.Engine(BksErrorCodes.DatabaseError, "A transação de banco foi encerrada antes da conclusão.", exception: exception), exception);
+        }
+    }
 }

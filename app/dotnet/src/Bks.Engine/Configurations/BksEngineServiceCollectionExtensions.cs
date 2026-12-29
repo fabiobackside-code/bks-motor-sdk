@@ -76,9 +76,9 @@ public sealed class BksEngineBuilder
     }
 
     /// <summary>Registra as etapas em código de uma transação, que no catálogo leva a marca <c>requiresCode</c>.</summary>
-    public BksEngineBuilder Transaction(string code, Action<BksTransactionBuilder> configure)
+    public BksEngineBuilder Transaction(int code, Action<BksTransactionBuilder> configure)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(code);
         ArgumentNullException.ThrowIfNull(configure);
         foreach (var service in services)
         {

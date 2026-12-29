@@ -2,7 +2,8 @@
 CREATE SCHEMA IF NOT EXISTS bks;
 
 CREATE TABLE IF NOT EXISTS bks.transactionCatalog (
-    code           text        NOT NULL,
+    code           integer     NOT NULL CONSTRAINT ckTransactionCatalogCode CHECK (code > 0),
+    tag            text        NOT NULL,
     version        integer     NOT NULL CONSTRAINT ckTransactionCatalogVersion CHECK (version > 0),
     mode           text        NOT NULL CONSTRAINT ckTransactionCatalogMode CHECK (mode IN ('SinglePhase', 'TwoPhase', 'Query')),
     contract       text        NOT NULL,
@@ -11,7 +12,7 @@ CREATE TABLE IF NOT EXISTS bks.transactionCatalog (
     outputLayout   jsonb       NOT NULL,
     requiresCode   boolean     NOT NULL,
     timeoutSeconds integer     NOT NULL CONSTRAINT ckTransactionCatalogTimeout CHECK (timeoutSeconds > 0),
-    reverses       text,
+    reverses       integer,
     isCurrent      boolean     NOT NULL,
     createdAt      timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT pkTransactionCatalog PRIMARY KEY (code, version),
@@ -23,6 +24,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uxTransactionCatalogCurrent
     ON bks.transactionCatalog (code) WHERE isCurrent;
 
 COMMENT ON TABLE bks.transactionCatalog IS 'Transações do banco: código, versão, modo, procedure e layouts. Uma versão corrente por código.';
+COMMENT ON COLUMN bks.transactionCatalog.tag IS 'Descrição legível da transação; não localiza a linha.';
 COMMENT ON COLUMN bks.transactionCatalog.reverses IS 'O código que esta transação estorna; nulo quando não é estorno.';
 
 CREATE TABLE IF NOT EXISTS bks.transactionLog (
@@ -31,7 +33,8 @@ CREATE TABLE IF NOT EXISTS bks.transactionLog (
     channel         text        NOT NULL,
     idempotencyKey  text        NOT NULL,
     userId          text        NOT NULL,
-    transactionCode text        NOT NULL,
+    transactionCode integer     NOT NULL,
+    transactionTag  text        NOT NULL,
     version         integer     NOT NULL,
     status          text        NOT NULL CONSTRAINT ckTransactionLogStatus CHECK (status IN ('Running', 'Prepared', 'Succeeded', 'Refused', 'Undone')),
     context         jsonb       NOT NULL,
@@ -53,9 +56,6 @@ CREATE TABLE IF NOT EXISTS bks.transactionLog (
     CONSTRAINT uxTransactionLogKey UNIQUE (tenantId, channel, idempotencyKey),
     CONSTRAINT fkTransactionLogReverses FOREIGN KEY (reversesAuthorizationCode) REFERENCES bks.transactionLog (authorizationCode)
 );
-
--- O banco criado por uma prévia do 2.0 ganha a coluna do HMAC dos campos sensíveis.
-ALTER TABLE bks.transactionLog ADD COLUMN IF NOT EXISTS sensitiveDigest text;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uxTransactionLogReversal
     ON bks.transactionLog (reversesAuthorizationCode) WHERE status IN ('Running', 'Succeeded');
@@ -90,3 +90,28 @@ CREATE CONSTRAINT TRIGGER tgTransactionLogGuard
     AFTER INSERT ON bks.transactionLog
     DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION bks.fcnTransactionLogGuard();
+
+-- A marca existe só durante a decisão: o commit com ela presente é recusado.
+CREATE TABLE IF NOT EXISTS bks.transactionDecisionMark (
+    authorizationCode bigint NOT NULL,
+    CONSTRAINT pkTransactionDecisionMark PRIMARY KEY (authorizationCode)
+);
+
+COMMENT ON TABLE bks.transactionDecisionMark IS 'Vazia fora da decisão: a linha nasce ao travar a preparada e sai ao concluir, na mesma transação.';
+
+CREATE OR REPLACE FUNCTION bks.fcnTransactionDecisionGuard()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM bks.transactionDecisionMark AS m WHERE m.authorizationCode = NEW.authorizationCode) THEN
+        RAISE EXCEPTION 'bks.transactionDecisionMark: commit antes de concluir a decisão da transação %', NEW.authorizationCode USING ERRCODE = '25000';
+    END IF;
+    RETURN NULL;
+END $$;
+
+DROP TRIGGER IF EXISTS tgTransactionDecisionGuard ON bks.transactionDecisionMark;
+CREATE CONSTRAINT TRIGGER tgTransactionDecisionGuard
+    AFTER INSERT ON bks.transactionDecisionMark
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION bks.fcnTransactionDecisionGuard();

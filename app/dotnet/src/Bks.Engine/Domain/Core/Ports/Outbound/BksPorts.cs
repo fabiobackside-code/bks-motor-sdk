@@ -21,5 +21,5 @@ public interface IBksIdentityResolver
 public interface IBksAuthorizer
 {
     /// <summary>Sucesso com verdadeiro libera; qualquer outra resposta recusa.</summary>
-    Task<BksResult<bool>> AuthorizeAsync(BksIdentity identity, string transactionCode, CancellationToken ct);
+    Task<BksResult<bool>> AuthorizeAsync(BksIdentity identity, int transactionCode, CancellationToken ct);
 }

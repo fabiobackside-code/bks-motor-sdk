@@ -13,7 +13,7 @@ namespace Bks.Engine.Domain.Services;
 internal sealed class WriteService(EntryLookupService lookup)
 {
     public async Task<BksResult<BksReply>> ExecuteAsync(
-        IEngineDatabase database, BksSecret? sensitiveKey, Caller caller, StepSet steps, string code, BksPayload payload, string idempotencyKey,
+        IEngineDatabase database, BksSecret? sensitiveKey, Caller caller, StepSet steps, int code, BksPayload payload, string idempotencyKey,
         long? reversesAuthorizationCode, CancellationToken ct)
     {
         var request = new WriteRequest(database, sensitiveKey, caller, steps, code, payload, idempotencyKey, reversesAuthorizationCode);
@@ -35,7 +35,7 @@ internal sealed class WriteService(EntryLookupService lookup)
 
         var ready = found.Value!;
         var transaction = request.Caller.Context(
-            ready.Entry.Code, ready.Entry.Version, ready.Phase, request.IdempotencyKey, reversesAuthorizationCode: request.ReversesAuthorizationCode);
+            ready.Entry.Code, ready.Entry.Tag, ready.Entry.Version, ready.Phase, request.IdempotencyKey, reversesAuthorizationCode: request.ReversesAuthorizationCode);
         var input = await InputSteps.RunAsync(ready.Entry, transaction, request.Steps, request.Payload, ct).ConfigureAwait(false);
         if (input.Errors.Count > 0)
         {
@@ -117,5 +117,5 @@ internal sealed class WriteService(EntryLookupService lookup)
         BksResult<BksReply>.Failure(BksError.Engine(code, message));
 
     private sealed record WriteRequest(
-        IEngineDatabase Database, BksSecret? SensitiveKey, Caller Caller, StepSet Steps, string Code, BksPayload Payload, string IdempotencyKey, long? ReversesAuthorizationCode);
+        IEngineDatabase Database, BksSecret? SensitiveKey, Caller Caller, StepSet Steps, int Code, BksPayload Payload, string IdempotencyKey, long? ReversesAuthorizationCode);
 }

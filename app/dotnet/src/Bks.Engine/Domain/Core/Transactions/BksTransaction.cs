@@ -7,8 +7,8 @@ public abstract record BksTransaction<TResponse>;
 
 /// <summary>O código do catálogo de um record tipado.</summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
-public sealed class BksCodeAttribute(string code) : Attribute
+public sealed class BksCodeAttribute(int code) : Attribute
 {
     /// <summary>O código no catálogo.</summary>
-    public string Code { get; } = code;
+    public int Code { get; } = code;
 }

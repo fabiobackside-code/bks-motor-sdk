@@ -9,13 +9,13 @@ using Bks.Engine.Domain.Core.Transactions;
 namespace Bks.Engine.Domain.Services;
 
 /// <summary>A recusa de acesso ao código, ou nula quando o autorizador libera.</summary>
-internal delegate Task<IReadOnlyList<BksError>?> CodeAuthorization(string code, CancellationToken ct);
+internal delegate Task<IReadOnlyList<BksError>?> CodeAuthorization(int code, CancellationToken ct);
 
 /// <summary>Confirma ou desfaz uma preparada pelas mesmas etapas da preparação. A linha fica travada da leitura ao commit.</summary>
 internal sealed class DecisionService(EntryLookupService lookup)
 {
     public async Task<BksResult<BksReply>> DecideAsync(
-        IEngineDatabase database, Caller caller, Func<string, StepSet> stepsOf, BksTransactionLocator target, PreparedDecision decision,
+        IEngineDatabase database, Caller caller, Func<int, StepSet> stepsOf, BksTransactionLocator target, PreparedDecision decision,
         BksPayload payload, CodeAuthorization authorize, CancellationToken ct)
     {
         var log = await database.FindLogAsync(caller.TenantId, caller.Channel, target, ct).ConfigureAwait(false);
@@ -41,6 +41,11 @@ internal sealed class DecisionService(EntryLookupService lookup)
             return BksResult<BksReply>.Failure(found.Errors);
         }
 
+        if (!payload.IsObject)
+        {
+            return Refuse(BksErrorCodes.InputNotJson, "O corpo precisa ser um objeto JSON.");
+        }
+
         var ready = found.Value!;
         var safeInput = ready.Entry.Input.WithoutSensitive(payload.Json);
         if (PreparedFields.Changed(log.Input, safeInput) is { } field)
@@ -50,7 +55,7 @@ internal sealed class DecisionService(EntryLookupService lookup)
         }
 
         var phase = decision == PreparedDecision.Confirm ? BksPhase.Confirm : BksPhase.Undo;
-        var context = caller.Context(log.TransactionCode, log.Version, phase, log.IdempotencyKey, log.AuthorizationCode);
+        var context = caller.Context(log.TransactionCode, ready.Entry.Tag, log.Version, phase, log.IdempotencyKey, log.AuthorizationCode);
         var input = await InputSteps.RunAsync(ready.Entry, context, steps, payload, ct).ConfigureAwait(false);
         if (input.Errors.Count > 0)
         {

@@ -40,7 +40,7 @@ Os códigos que o próprio motor emite estão em `BksErrorCodes`, com o número 
 | entrada | `40101` `INPUT.NOTJSON`, `40102` `INPUT.REQUIRED`, `40103` `INPUT.UNKNOWNFIELD`, `40104` `INPUT.TOOLONG`, `40105` `INPUT.WRONGTYPE`, `40106` `INPUT.INVALID` |
 | chave | `40201` `KEY.REQUIRED`, `40202` `KEY.CONFLICT` |
 | acesso | `40301` `ACCESS.IDENTITYMISMATCH`, `40302` `ACCESS.DENIED` |
-| catálogo | `40401` `CATALOG.CODENOTFOUND`, `40402` `CATALOG.MODEMISMATCH`, `40403` `CATALOG.NOTSUPPORTED`, `40404` `CATALOG.LAYOUTUNREADABLE`, `40405` `CATALOG.CHANGED`, `40406` `CATALOG.SENSITIVEKEYMISSING`, `40407` `CATALOG.REFUSALINVALID` |
+| catálogo | `40401` `CATALOG.CODENOTFOUND`, `40402` `CATALOG.MODEMISMATCH`, `40403` `CATALOG.NOTSUPPORTED`, `40404` `CATALOG.LAYOUTUNREADABLE`, `40405` `CATALOG.CHANGED`, `40406` `CATALOG.SENSITIVEKEYMISSING`, `40407` `CATALOG.REFUSALINVALID`, `40410` `CATALOG.OUTPUTINVALID` |
 | erro do banco que não é de disponibilidade | `40408` `PROCEDURE.FAILURE`, na procedure; `40409` `DATABASE.ERROR`, nos comandos do motor |
 | duas fases | `40501` `TWOPHASE.NOTFOUND`, `40502` `TWOPHASE.NOTPREPARED`, `40503` `TWOPHASE.ALREADYCONFIRMED`, `40504` `TWOPHASE.ALREADYUNDONE`, `40505` `TWOPHASE.CONFLICT` |
 | estorno | `40601` `REVERSAL.ORIGINALNOTFOUND`, `40602` `REVERSAL.ORIGINALNOTCONFIRMED`, `40603` `REVERSAL.ALREADYREVERSED` |
@@ -69,7 +69,8 @@ Cada chamada de `ExecuteAsync`, `QueryAsync`, `ConfirmAsync`, `UndoAsync` e `Rev
 
 | Etiqueta ou evento | Quando |
 |---|---|
-| `bks.transaction.code`, `bks.channel` | sempre; o código fica vazio na decisão, que só tem o localizador |
+| `bks.transaction.code`, `bks.channel` | sempre; o código é o número da transação. A decisão abre o span só com o localizador e ganha o código quando o motor acha a preparada |
+| `bks.transaction.tag` | depois que o motor acha a linha do catálogo; é só a descrição, para quem lê o trace |
 | `bks.authorization.code`, `bks.idempotency.replay`, `bks.transaction.status` | no sucesso |
 | `bks.outcome` | `Success` ou `Failure` |
 | evento `bks.error` | um por erro, com `bks.error.code`, `bks.error.tag`, `bks.error.kind` e, quando há, `bks.error.field` |
@@ -135,7 +136,7 @@ para cada caso:
 1. depósito com `"amount":"dez"`;
 2. depósito com a chave de outro depósito de valor diferente;
 3. confirmação de uma preparada já desfeita;
-4. consulta por `POST /transactions/WALLET.BALANCE`;
+4. consulta por `POST /transactions/1002`;
 5. a procedure devolve `pError` sem `code`;
 6. a conexão cai durante o commit;
 7. a [40] devolve erro de tipo `Business`;
@@ -197,15 +198,16 @@ var app = builder.Build();
 Faça, nesta ordem: um depósito de 1 na `001` com a chave `m07-{{s}}-a`; o mesmo reenvio; um depósito de
 20000 com a chave `m07-{{s}}-b`; e uma consulta de saldo. Copie as linhas `span` e `medida` do console.
 
-**Exercício 3 — a falha técnica no span.** Deposite 13 em `LAB.DEPOSIT`, conta `002`, com a chave
-`m07-{{s}}-c`. Depois deposite 1 em `WALLET.DEPOSIT` com `X-User: blocked` e a chave `m07-{{s}}-d`. Compare
+**Exercício 3 — a falha técnica no span.** Deposite 13 pelo código `9004`, conta `002`, com a chave
+`m07-{{s}}-c`. Depois deposite 1 pelo código `1001` com `X-User: blocked` e a chave `m07-{{s}}-d`. Compare
 o status dos dois spans.
 
-**Exercício 4 — a decisão e o estorno.** Prepare 3 na `001` por `CARD.PAYMENT` com a chave `m07-{{s}}-e`,
+**Exercício 4 — a decisão e o estorno.** Prepare 3 na `001` pelo código `1003` com a chave `m07-{{s}}-e`,
 com `acquirerCode` e `reason` nulos. Desfaça pela chave com
 `{"account":"001","amount":3,"acquirerCode":null,"reason":"R"}`. Estorne o depósito
-`m07-{{s}}-a` por `WALLET.DEPOSIT.REVERSE` com a chave `m07-{{s}}-f`. Leia o log pela chave
-`m07-{{s}}-a`. Anote o nome de cada span e a etiqueta que falta no da decisão.
+`m07-{{s}}-a` pelo código `1004` com a chave `m07-{{s}}-f`. Leia o log pela chave
+`m07-{{s}}-a`. Anote o nome de cada span e compare `bks.transaction.code` e `bks.transaction.tag` no span da
+preparação e no da decisão.
 
 **Exercício 5 — o pós-processamento que falha.** Na `DepositNotice` do módulo 4, faça a etapa lançar
 exceção quando o valor for 2. Acrescente `using System;` no arquivo:
@@ -217,14 +219,14 @@ if (context.Call.Payload.To<JsonObject>()!["amount"]!.GetValue<decimal>() == 2)
 }
 ```
 
-Reinicie a API. Deposite `{"amount":2}` em `WALLET.DEPOSIT.TELLER` com a chave `m07-{{s}}-g` e o cabeçalho
+Reinicie a API. Deposite `{"amount":2}` pelo código `1006` com a chave `m07-{{s}}-g` e o cabeçalho
 `X-Correlation-Id: 0b8f3c2e-1d4a-4c55-9a77-2f1e6d3b9c10`. Reenvie igual. Anote `postProcessingFailed` nas
 duas respostas e as linhas do console.
 
 **Exercício 6 — seguir pela correlação.** Ache a transação do exercício 5 pela correlação e pelo trace:
 
 ```sql
-SELECT authorizationCode, transactionCode, status, context ->> 'traceId' AS traceId
+SELECT authorizationCode, transactionCode, transactionTag, status, context ->> 'traceId' AS traceId
   FROM bks.transactionLog WHERE context ->> 'correlationId' = '0b8f3c2e-1d4a-4c55-9a77-2f1e6d3b9c10';
 ```
 
@@ -234,7 +236,7 @@ Compare o `traceId` com o que a linha `span` do exercício 5 mostra depois do st
 depósito estornado:
 
 ```sql
-SELECT authorizationCode, transactionCode, status, userId, decision, decidedBy, reversesAuthorizationCode
+SELECT authorizationCode, transactionCode, transactionTag, status, userId, decision, decidedBy, reversesAuthorizationCode
   FROM bks.transactionLog WHERE idempotencyKey LIKE 'm07-a1-%' ORDER BY authorizationCode;
 ```
 
@@ -254,7 +256,8 @@ SELECT authorizationCode, transactionCode, status, userId, decision, decidedBy, 
 | 8 | `System` | `40408` `PROCEDURE.FAILURE`, com o SQLSTATE `P0001`; tudo é desfeito | 500 |
 
 **Exercício 2.** Quatro spans e quatro medidas. O depósito é `bks.transaction.execute` com
-`bks.outcome=Success`, o número e `bks.idempotency.replay=False`. O reenvio tem o mesmo número e `True`. O
+`bks.transaction.code=1001`, `bks.transaction.tag=WALLET.DEPOSIT`, `bks.outcome=Success`, o número e
+`bks.idempotency.replay=False`. O reenvio tem o mesmo número e `True`. O
 depósito alto tem status `Unset`, `bks.outcome=Failure` e o evento `bks.error` com `bks.error.code=61001`,
 `bks.error.tag=AMOUNT.LIMIT` e `bks.error.kind=Business`. A consulta é `bks.transaction.query`, sem número. Cada medida
 `bks.transaction.duration` traz `bks.operation` e `bks.outcome`. A primeira chamada depois de reiniciar a
@@ -266,7 +269,9 @@ O usuário barrado tem status `Unset`, `bks.outcome=Failure` e o evento com `403
 dois deixa linha no log.
 
 **Exercício 4.** Os spans são `bks.transaction.execute`, `bks.transaction.undo` e
-`bks.transaction.reverse`. O da decisão não tem `bks.transaction.code`: a decisão só recebe o localizador.
+`bks.transaction.reverse`. Os dois primeiros terminam com `bks.transaction.code=1003` e
+`bks.transaction.tag=CARD.PAYMENT`. A decisão só recebe o localizador: o span dela abre sem código e o ganha
+quando o motor acha a preparada e lê a versão no catálogo. O estorno leva `1004` e `WALLET.DEPOSIT.REVERSE`.
 A leitura do log não gera span nem medida.
 
 **Exercício 5.** A primeira resposta é `200` com `postProcessingFailed` verdadeiro, e o depósito ficou
@@ -274,7 +279,8 @@ gravado. O console mostra a medida `bks.postprocessing.failures 1` e o evento
 `bks.postprocessing.failed` com `bks.exception.type=TimeoutException`, num span com `bks.outcome=Success`.
 O reenvio volta com `postProcessingFailed` falso: a [50] não roda no reenvio, então não há nova tentativa.
 
-**Exercício 6.** Uma linha, do `WALLET.DEPOSIT.TELLER`, com o mesmo `traceId` da linha `span` da chamada. A correlação
+**Exercício 6.** Uma linha, com `transactionCode` igual a `1006` e `transactionTag` igual a
+`WALLET.DEPOSIT.TELLER`, com o mesmo `traceId` da linha `span` da chamada. A correlação
 que o cliente mandou é a ponte entre o log, o trace e o sistema dele.
 
 **Exercício 7.** O depósito `m07-a1-a` está `Succeeded`, e o estorno `m07-a1-f` traz o número dele em

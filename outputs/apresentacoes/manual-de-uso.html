@@ -114,7 +114,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
   <div class="kicker">Bks.Engine 2.0 · Manual de uso em aplicações</div>
   <h1>Uma transação nasce numa linha do catálogo e roda por uma sessão</h1>
   <p class="lead">Como pôr o motor numa API ou num Worker: instalar o banco, registrar a transação, escrever a procedure, abrir a sessão, tratar o resultado e, quando precisar, acrescentar etapas em código, duas fases e estorno.</p>
-  <p class="lead">Versão <code>2.0.0-rc.1</code>, .NET 10 e PostgreSQL.</p>
+  <p class="lead">Versão <code>2.0.0-rc.3</code>, .NET 10 e PostgreSQL.</p>
   <p><span class="tag">treinamento para quem vai usar o motor numa aplicação</span></p>
 </section>
 
@@ -185,10 +185,10 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
       <tr><td>a procedure</td><td>PL/pgSQL, quatro parâmetros <code>jsonb</code></td><td>quase toda; pode faltar se a etapa [40] for em código</td></tr>
       <tr><td>o registro do motor</td><td><code>AddBksEngine(...)</code></td><td>uma vez por aplicação</td></tr>
       <tr><td>as três portas</td><td>tenant, identidade e autorização</td><td>uma vez por aplicação</td></tr>
-      <tr><td>as etapas em código</td><td><code>.Transaction(code, t =&gt; t.Step&lt;T&gt;())</code></td><td>só quando a regra pede C#</td></tr>
-      <tr><td>o record tipado</td><td><code>[BksCode]</code> sobre <code>BksTransaction&lt;T&gt;</code></td><td>opcional, para ter tipo na fronteira</td></tr>
+      <tr><td>as etapas em código</td><td><code>.Transaction(1003, t =&gt; t.Step&lt;T&gt;())</code></td><td>só quando a regra pede C#</td></tr>
+      <tr><td>o record tipado</td><td><code>[BksCode(1001)]</code> sobre <code>BksTransaction&lt;T&gt;</code></td><td>opcional, para ter tipo na fronteira</td></tr>
     </table>
-    <div class="callout ok">O C# registra só a transação que tem etapa em código. As outras existem só no banco e são chamadas pelo código.</div>
+    <div class="callout ok">O C# registra só a transação que tem etapa em código. As outras existem só no banco e são chamadas pelo código numérico.</div>
   </div>
 </section>
 
@@ -203,7 +203,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
       <tr><td><code>200-spxCatalog.sql</code></td><td><code>bks.spxCatalogRegister</code> e <code>bks.spxCatalogActivate</code></td></tr>
       <tr><td><code>210-spxTransaction.sql</code></td><td>as procedures de registro, conclusão e decisão, só do motor</td></tr>
     </table>
-    <div class="callout">A instalação é repetível. O 1.0.0 também usa o nome <code>bks</code>: instale o 2.0 num banco novo, ou renomeie o esquema antigo antes.</div>
+    <div class="callout">A instalação é repetível. O 1.0.0 também usa o nome <code>bks</code>: instale o 2.0 num banco novo, ou renomeie o esquema antigo antes. O banco de uma prévia anterior do 2.0 também é recriado: o código passou a inteiro, e não há migração de dados.</div>
   </div>
 </section>
 
@@ -211,17 +211,18 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
   <div class="kicker">O catálogo</div>
   <h2>A transação nasce numa linha do catálogo, e não numa classe</h2>
   <div class="corpo">
-<pre class="code"><span class="k">CALL</span> bks.spxCatalogRegister(<span class="s">'WALLET.DEPOSIT'</span>, 1, <span class="s">'SinglePhase'</span>, <span class="s">'wallet.sptDeposit'</span>,
+<pre class="code"><span class="k">CALL</span> bks.spxCatalogRegister(1001, <span class="s">'WALLET.DEPOSIT'</span>, 1, <span class="s">'SinglePhase'</span>, <span class="s">'wallet.sptDeposit'</span>,
     bks.fcnLayout(<span class="s">'account text(20), amount decimal'</span>),
     bks.fcnLayout(<span class="s">'balance decimal'</span>));</pre>
     <table>
       <tr><th>Posição</th><th>O que é</th></tr>
-      <tr><td><code>'WALLET.DEPOSIT'</code>, <code>1</code></td><td>o código que a aplicação chama e a versão</td></tr>
+      <tr><td><code>1001</code>, <code>1</code></td><td>o código que a aplicação chama, um inteiro maior que zero, e a versão</td></tr>
+      <tr><td><code>'WALLET.DEPOSIT'</code></td><td>a tag, só de descrição: sem formato, sem unicidade, e não localiza a linha</td></tr>
       <tr><td><code>'SinglePhase'</code></td><td>o modo: <code>SinglePhase</code>, <code>Query</code> ou <code>TwoPhase</code></td></tr>
       <tr><td><code>'wallet.sptDeposit'</code></td><td>a procedure, no formato <code>esquema.nome</code>; <code>NULL</code> se a etapa [40] for em código</td></tr>
       <tr><td>os dois <code>bks.fcnLayout</code></td><td>o layout da entrada e o da saída</td></tr>
     </table>
-    <div class="callout ok">A versão 1 entra corrente no registro. Daí em diante, a aplicação já executa <code>WALLET.DEPOSIT</code>.</div>
+    <div class="callout ok">A versão 1 entra corrente no registro. Daí em diante, a aplicação já executa o código <code>1001</code>.</div>
   </div>
 </section>
 
@@ -270,12 +271,12 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
   <h2>Versão publicada não muda: a nova entra pela ativação, e voltar atrás é ativar a antiga</h2>
   <div class="corpo">
 <pre class="code"><span class="c">-- a versão 2 entra no catálogo, mas a corrente continua a 1</span>
-<span class="k">CALL</span> bks.spxCatalogRegister(<span class="s">'WALLET.DEPOSIT'</span>, 2, <span class="s">'SinglePhase'</span>, <span class="s">'wallet.sptDeposit'</span>,
+<span class="k">CALL</span> bks.spxCatalogRegister(1001, <span class="s">'WALLET.DEPOSIT'</span>, 2, <span class="s">'SinglePhase'</span>, <span class="s">'wallet.sptDeposit'</span>,
     bks.fcnLayout(<span class="s">'account text(20), amount decimal, note text(40) optional'</span>),
     bks.fcnLayout(<span class="s">'balance decimal'</span>));
 
-<span class="k">CALL</span> bks.spxCatalogActivate(<span class="s">'WALLET.DEPOSIT'</span>, 2);   <span class="c">-- passa a valer</span>
-<span class="k">CALL</span> bks.spxCatalogActivate(<span class="s">'WALLET.DEPOSIT'</span>, 1);   <span class="c">-- volta atrás</span></pre>
+<span class="k">CALL</span> bks.spxCatalogActivate(1001, 2);   <span class="c">-- passa a valer</span>
+<span class="k">CALL</span> bks.spxCatalogActivate(1001, 1);   <span class="c">-- volta atrás</span></pre>
     <ul>
       <li>Registrar de novo a mesma versão, igual, não falha: o script pode rodar outra vez.</li>
       <li>Registrar a mesma versão com outra definição falha (SQLSTATE <code>23505</code>): suba a versão.</li>
@@ -334,7 +335,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
       <tr><td><code>tenantId</code>, <code>userId</code></td><td>a identidade confirmada na abertura da sessão</td></tr>
       <tr><td><code>approverId</code>, <code>channel</code>, <code>deviceId</code>, <code>referenceDate</code>, <code>correlationId</code></td><td>o pedido de sessão; sem correlação, o motor gera uma</td></tr>
       <tr><td><code>sourceSystem</code></td><td><code>SourceSystem(...)</code> no registro; o padrão é o nome do assembly de entrada</td></tr>
-      <tr><td><code>transactionCode</code>, <code>version</code>, <code>phase</code></td><td>a linha do catálogo e a chamada</td></tr>
+      <tr><td><code>transactionCode</code> (número), <code>transactionTag</code>, <code>version</code>, <code>phase</code></td><td>a linha do catálogo e a chamada</td></tr>
       <tr><td><code>idempotencyKey</code>, <code>authorizationCode</code></td><td>a chave da chamada e o número dado pelo log</td></tr>
       <tr><td><code>reversesAuthorizationCode</code></td><td>a original, no estorno</td></tr>
       <tr><td><code>traceId</code>, <code>spanId</code>, <code>startedAt</code>, <code>custom</code></td><td>o span corrente, o relógio e o espaço do cliente</td></tr>
@@ -353,7 +354,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
       <li>O motor volta ao ponto anterior à procedure: o efeito dela some.</li>
       <li>O log fica, com o estado <code>Refused</code> e o erro gravado inteiro.</li>
       <li>A aplicação recebe <code>BksErrorKind.Business</code> com o código, a tag e a descrição que a procedure deu, e o nome dela em <code>Source</code>.</li>
-      <li>O código vai de 61000 a 69999. Sem código, tag ou descrição, ou fora da faixa, é <code>40407</code> <code>CATALOG.REFUSALINVALID</code>, e tudo é desfeito.</li>
+      <li>O código vai de 61000 a 69999. Sem código, tag ou descrição, ou fora da faixa, é <code>40407</code> <code>CATALOG.REFUSALINVALID</code>; o <code>pOutput</code> que não é objeto JSON é <code>40410</code> <code>CATALOG.OUTPUTINVALID</code>. Nos dois, tudo é desfeito.</li>
       <li>O reenvio com a mesma chave devolve a mesma recusa, sem chamar a procedure de novo.</li>
     </ul>
     <div class="callout alerta">Uma exceção (<code>RAISE</code>) na procedure é falha técnica: desfaz tudo, inclusive a chave, e volta como <code>40408</code> <code>PROCEDURE.FAILURE</code>, do tipo <code>System</code>.</div>
@@ -379,7 +380,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
         <ul>
           <li>um gatilho adiado na tabela do log recusa o commit enquanto a linha está em <code>Running</code></li>
           <li>o banco devolve SQLSTATE <code>25000</code></li>
-          <li>vale também para o commit que uma etapa em C# tentar</li>
+          <li>vale também para o commit que uma etapa em C# tentar, inclusive na confirmação e no desfazimento, em que a preparada continua preparada</li>
         </ul>
       </div>
     </div>
@@ -455,13 +456,14 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
 {   <span class="t">Task</span>&lt;<span class="t">BksResult</span>&lt;<span class="t">BksIdentity</span>&gt;&gt; ResolveAsync(<span class="t">BksSessionRequest</span> request, <span class="t">CancellationToken</span> ct); }
 
 <span class="k">public interface</span> <span class="t">IBksAuthorizer</span>
-{   <span class="t">Task</span>&lt;<span class="t">BksResult</span>&lt;<span class="k">bool</span>&gt;&gt; AuthorizeAsync(<span class="t">BksIdentity</span> identity, <span class="k">string</span> transactionCode, <span class="t">CancellationToken</span> ct); }</pre>
+{   <span class="t">Task</span>&lt;<span class="t">BksResult</span>&lt;<span class="k">bool</span>&gt;&gt; AuthorizeAsync(<span class="t">BksIdentity</span> identity, <span class="k">int</span> transactionCode, <span class="t">CancellationToken</span> ct); }</pre>
     <table>
       <tr><th>Porta</th><th>Devolve</th></tr>
       <tr><td>tenant</td><td><code>BksTenant(TenantId, BksSecret ConnectionString)</code>: a conexão do banco daquele tenant</td></tr>
       <tr><td>identidade</td><td><code>BksIdentity(TenantId, UserId)</code>, confirmada pela aplicação</td></tr>
       <tr><td>autorização</td><td><code>Success(true)</code> libera; <code>Success(false)</code> recusa com <code>ACCESS.DENIED</code>; a falha da porta volta com os erros dela</td></tr>
     </table>
+    <div class="callout alerta">A leitura do log e a lista de preparadas não passam pelo autorizador: o motor filtra só pelo tenant. A aplicação que as expõe controla o acesso.</div>
   </div>
 </section>
 
@@ -519,7 +521,7 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
   <div class="kicker">Executar</div>
   <h2><code>ExecuteAsync</code> grava, e a chave de idempotência é obrigatória</h2>
   <div class="corpo">
-<pre class="code"><span class="k">var</span> result = <span class="k">await</span> session.ExecuteAsync(<span class="s">"WALLET.DEPOSIT"</span>,
+<pre class="code"><span class="k">var</span> result = <span class="k">await</span> session.ExecuteAsync(1001,
     <span class="t">BksPayload</span>.Parse(<span class="s">"""{"account":"001","amount":150.00}"""</span>), idempotencyKey, ct);
 
 <span class="k">if</span> (result.IsSuccess)
@@ -529,7 +531,7 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
 }</pre>
     <ul>
       <li>A chave vem de quem chama e marca a mensagem. Chave vazia volta <code>KEY.REQUIRED</code>, sem tocar no banco.</li>
-      <li><code>BksPayload.Parse</code> não lança: o texto que não é objeto JSON volta como <code>INPUT.NOTJSON</code> na execução.</li>
+      <li><code>BksPayload.Parse</code> não lança: o texto que não é objeto JSON volta como <code>INPUT.NOTJSON</code> na execução e na decisão.</li>
       <li><code>BksPayload.From(objeto)</code> serializa em camelCase e tira os nulos.</li>
     </ul>
   </div>
@@ -589,9 +591,9 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
   <div class="kicker">Consulta</div>
   <h2><code>QueryAsync</code> lê sem log, sem chave e com o banco em somente leitura</h2>
   <div class="corpo">
-<pre class="code pequeno"><span class="k">CALL</span> bks.spxCatalogRegister(<span class="s">'WALLET.BALANCE'</span>, 1, <span class="s">'Query'</span>, <span class="s">'wallet.sptBalance'</span>,
+<pre class="code pequeno"><span class="k">CALL</span> bks.spxCatalogRegister(1002, <span class="s">'WALLET.BALANCE'</span>, 1, <span class="s">'Query'</span>, <span class="s">'wallet.sptBalance'</span>,
     bks.fcnLayout(<span class="s">'account text(20)'</span>), bks.fcnLayout(<span class="s">'balance decimal, blocked decimal'</span>));</pre>
-<pre class="code pequeno"><span class="k">var</span> balance = <span class="k">await</span> session.QueryAsync(<span class="s">"WALLET.BALANCE"</span>, <span class="t">BksPayload</span>.Parse(<span class="s">"""{"account":"001"}"""</span>), ct);</pre>
+<pre class="code pequeno"><span class="k">var</span> balance = <span class="k">await</span> session.QueryAsync(1002, <span class="t">BksPayload</span>.Parse(<span class="s">"""{"account":"001"}"""</span>), ct);</pre>
     <ul>
       <li>O motor abre a transação com <code>BEGIN READ ONLY</code>: a procedure de consulta que tentar gravar falha.</li>
       <li>A procedure recebe a fase <code>Query</code> e o cabeçalho sem número de autorização.</li>
@@ -604,7 +606,7 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
   <div class="kicker">Record tipado</div>
   <h2>O record tipado com <code>[BksCode]</code> dá tipo na fronteira, sobre a mesma linha do catálogo</h2>
   <div class="corpo">
-<pre class="code pequeno">[<span class="t">BksCode</span>(<span class="s">"WALLET.DEPOSIT"</span>)]
+<pre class="code pequeno">[<span class="t">BksCode</span>(1001)]
 <span class="k">public sealed record</span> <span class="t">Deposit</span> : <span class="t">BksTransaction</span>&lt;<span class="t">DepositResponse</span>&gt;
 {
     <span class="k">public required string</span> Account { <span class="k">get</span>; <span class="k">init</span>; }
@@ -645,7 +647,7 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
       <tr><td>entrada</td><td><code>40101</code> <code>INPUT.NOTJSON</code> · <code>40102</code> <code>REQUIRED</code> · <code>40103</code> <code>UNKNOWNFIELD</code> · <code>40104</code> <code>TOOLONG</code> · <code>40105</code> <code>WRONGTYPE</code> · <code>40106</code> <code>INVALID</code></td></tr>
       <tr><td>chave</td><td><code>40201</code> <code>KEY.REQUIRED</code> · <code>40202</code> <code>KEY.CONFLICT</code></td></tr>
       <tr><td>acesso</td><td><code>40301</code> <code>ACCESS.IDENTITYMISMATCH</code> · <code>40302</code> <code>ACCESS.DENIED</code></td></tr>
-      <tr><td>catálogo</td><td><code>40401</code> <code>CATALOG.CODENOTFOUND</code> · <code>40402</code> <code>MODEMISMATCH</code> · <code>40403</code> <code>NOTSUPPORTED</code> · <code>40404</code> <code>LAYOUTUNREADABLE</code> · <code>40405</code> <code>CHANGED</code> · <code>40406</code> <code>SENSITIVEKEYMISSING</code> · <code>40407</code> <code>REFUSALINVALID</code></td></tr>
+      <tr><td>catálogo</td><td><code>40401</code> <code>CATALOG.CODENOTFOUND</code> · <code>40402</code> <code>MODEMISMATCH</code> · <code>40403</code> <code>NOTSUPPORTED</code> · <code>40404</code> <code>LAYOUTUNREADABLE</code> · <code>40405</code> <code>CHANGED</code> · <code>40406</code> <code>SENSITIVEKEYMISSING</code> · <code>40407</code> <code>REFUSALINVALID</code> · <code>40410</code> <code>OUTPUTINVALID</code></td></tr>
       <tr><td>erro do banco</td><td><code>40408</code> <code>PROCEDURE.FAILURE</code> · <code>40409</code> <code>DATABASE.ERROR</code></td></tr>
       <tr><td>duas fases</td><td><code>40501</code> <code>TWOPHASE.NOTFOUND</code> · <code>40502</code> <code>NOTPREPARED</code> · <code>40503</code> <code>ALREADYCONFIRMED</code> · <code>40504</code> <code>ALREADYUNDONE</code> · <code>40505</code> <code>CONFLICT</code></td></tr>
       <tr><td>estorno</td><td><code>40601</code> <code>REVERSAL.ORIGINALNOTFOUND</code> · <code>40602</code> <code>ORIGINALNOTCONFIRMED</code> · <code>40603</code> <code>ALREADYREVERSED</code></td></tr>
@@ -740,6 +742,7 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
       <li>O número de autorização é o NSU (número sequencial) que o log dá à transação gravada.</li>
       <li><code>BksLogEntry</code> traz estado, entrada, saída, erro, contexto e, nas duas fases, quem decidiu e como.</li>
       <li>Os JSON do log vêm como texto e sem os campos sensíveis.</li>
+      <li>A leitura não passa pelo autorizador: só filtra pelo tenant. A aplicação que a expõe controla o acesso.</li>
     </ul>
   </div>
 </section>
@@ -785,10 +788,10 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
   <div class="kicker">Registrar as etapas</div>
   <h2>A etapa em código exige a marca <code>pRequiresCode</code> na linha, e a marca exige a etapa</h2>
   <div class="corpo">
-<pre class="code">.Transaction(<span class="s">"CARD.PAYMENT"</span>, payment =&gt; payment
+<pre class="code">.Transaction(1003, payment =&gt; payment
     .Step&lt;<span class="t">UndoNeedsReason</span>&gt;()
     .Step&lt;<span class="t">PaymentLog</span>&gt;())</pre>
-<pre class="code pequeno"><span class="k">CALL</span> bks.spxCatalogRegister(<span class="s">'CARD.PAYMENT'</span>, 1, <span class="s">'TwoPhase'</span>, <span class="s">'wallet.sptCardPayment'</span>, ..., pRequiresCode =&gt; <span class="k">true</span>);</pre>
+<pre class="code pequeno"><span class="k">CALL</span> bks.spxCatalogRegister(1003, <span class="s">'CARD.PAYMENT'</span>, 1, <span class="s">'TwoPhase'</span>, <span class="s">'wallet.sptCardPayment'</span>, ..., pRequiresCode =&gt; <span class="k">true</span>);</pre>
     <table>
       <tr><th>Situação</th><th>Resposta</th></tr>
       <tr><td>a linha pede código e a aplicação não registrou etapa</td><td><code>CATALOG.NOTSUPPORTED</code>, em vez de rodar incompleta</td></tr>
@@ -857,6 +860,7 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
     <table>
       <tr><th>A etapa devolve</th><th>Efeito</th></tr>
       <tr><td>sucesso, com um objeto JSON</td><td>conclui o log e faz o commit</td></tr>
+      <tr><td>sucesso, com saída que não é objeto JSON</td><td><code>40410</code> <code>CATALOG.OUTPUTINVALID</code>; desfaz tudo</td></tr>
       <tr><td>erro <code>Business</code></td><td>desfaz o efeito; o log fica <code>Refused</code> com todos os erros</td></tr>
       <tr><td>erro <code>System</code> ou <code>Infrastructure</code>, ou exceção</td><td>desfaz tudo e libera a chave; a exceção que não é do banco chega a quem chamou</td></tr>
     </table>
@@ -895,7 +899,7 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
       <div class="seta">ou</div>
       <div class="passo papel-acesso">UndoAsync<small>fase Undo · Undone</small></div>
     </div>
-<pre class="code pequeno"><span class="k">CALL</span> bks.spxCatalogRegister(<span class="s">'CARD.PAYMENT'</span>, 1, <span class="s">'TwoPhase'</span>, <span class="s">'wallet.sptCardPayment'</span>,
+<pre class="code pequeno"><span class="k">CALL</span> bks.spxCatalogRegister(1003, <span class="s">'CARD.PAYMENT'</span>, 1, <span class="s">'TwoPhase'</span>, <span class="s">'wallet.sptCardPayment'</span>,
     bks.fcnLayout(<span class="s">'account text(20), amount decimal, acquirerCode text(20) optional, reason text(40) optional'</span>),
     bks.fcnLayout(<span class="s">'balance decimal, blocked decimal, phase text'</span>), pRequiresCode =&gt; <span class="k">true</span>);</pre>
     <div class="callout">O motor não chama nada de fora e não controla prazo. Quando a sessão do canal vence, é o canal que chama o desfazimento.</div>
@@ -906,7 +910,7 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
   <div class="kicker">Decidir</div>
   <h2>Confirmar e desfazer recebem entrada nova, no mesmo layout da preparação</h2>
   <div class="corpo">
-<pre class="code pequeno"><span class="k">var</span> prepared = <span class="k">await</span> session.ExecuteAsync(<span class="s">"CARD.PAYMENT"</span>,
+<pre class="code pequeno"><span class="k">var</span> prepared = <span class="k">await</span> session.ExecuteAsync(1003,
     <span class="t">BksPayload</span>.Parse(<span class="s">"""{"account":"001","amount":40,"acquirerCode":null,"reason":null}"""</span>), <span class="s">"pay-001"</span>, ct);
 <span class="c">// prepared.Value.Status == BksTransactionStatus.Prepared</span>
 
@@ -950,6 +954,7 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
       <tr><td>confirmar a desfeita</td><td><code>40504</code> <code>TWOPHASE.ALREADYUNDONE</code></td></tr>
       <tr><td>decidir uma transação de fase única</td><td><code>40502</code> <code>TWOPHASE.NOTPREPARED</code></td></tr>
       <tr><td>recusa de negócio ou de validação na decisão</td><td>o erro volta, e a preparada continua preparada</td></tr>
+      <tr><td>corpo que não é objeto JSON na decisão</td><td><code>40101</code> <code>INPUT.NOTJSON</code>, sem exceção</td></tr>
       <tr><td>reenvio da preparação</td><td>a primeira resposta, com o estado atual</td></tr>
       <tr><td>localizador de outro tenant, ou número e chave de transações diferentes</td><td><code>40501</code> <code>TWOPHASE.NOTFOUND</code></td></tr>
     </table>
@@ -967,7 +972,7 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
     <ul>
       <li>Decide quem o autorizador liberar para o código: o webhook da adquirente, o Worker com conta de serviço.</li>
       <li>O log grava quem preparou (<code>userId</code>), quem decidiu (<code>decidedBy</code>), e a entrada, a saída e o contexto da decisão.</li>
-      <li>A lista traz só as preparadas do tenant, dos códigos que o usuário da sessão pode chamar.</li>
+      <li>A lista traz as preparadas do tenant, com código e tag, sem passar pelo autorizador. Quem a expõe controla o acesso.</li>
       <li>A regra de idade é sua: o motor não tem prazo.</li>
     </ul>
   </div>
@@ -977,10 +982,10 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
   <div class="kicker">Estorno</div>
   <h2>O estorno é outra linha do catálogo, e cada original tem um só</h2>
   <div class="corpo">
-<pre class="code pequeno"><span class="k">CALL</span> bks.spxCatalogRegister(<span class="s">'WALLET.DEPOSIT.REVERSE'</span>, 1, <span class="s">'SinglePhase'</span>, <span class="s">'wallet.sptDepositReverse'</span>,
+<pre class="code pequeno"><span class="k">CALL</span> bks.spxCatalogRegister(1004, <span class="s">'WALLET.DEPOSIT.REVERSE'</span>, 1, <span class="s">'SinglePhase'</span>, <span class="s">'wallet.sptDepositReverse'</span>,
     bks.fcnLayout(<span class="s">'reason text(40) optional'</span>), bks.fcnLayout(<span class="s">'balance decimal, reverses integer'</span>),
-    pReverses =&gt; <span class="s">'WALLET.DEPOSIT'</span>);</pre>
-<pre class="code pequeno"><span class="k">var</span> reversed = <span class="k">await</span> session.ReverseAsync(<span class="s">"WALLET.DEPOSIT.REVERSE"</span>, originalAuthorizationCode,
+    pReverses =&gt; 1001);</pre>
+<pre class="code pequeno"><span class="k">var</span> reversed = <span class="k">await</span> session.ReverseAsync(1004, originalAuthorizationCode,
     <span class="t">BksPayload</span>.Parse(<span class="s">"""{"reason":"pedido do cliente"}"""</span>), idempotencyKey, ct);</pre>
     <table>
       <tr><th>A original</th><th>Resposta</th></tr>
@@ -1032,7 +1037,7 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
         <tr><td><code>bks.postprocessing.failures</code></td><td>contador</td></tr>
       </table>
     </div>
-    <div class="callout ok">Nenhum valor de campo entra na telemetria: o span leva código da transação, canal, número de autorização, estado e códigos de erro.</div>
+    <div class="callout ok">Nenhum valor de campo entra na telemetria: o span leva o código numérico e a tag da transação, canal, número de autorização, estado e códigos de erro.</div>
   </div>
 </section>
 
@@ -1063,11 +1068,11 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
 docker compose -p bkssample up -d                    <span class="c"># PostgreSQL 18 em 127.0.0.1:5433</span>
 dotnet run --launch-profile Bks.Engine.Sample.Api   <span class="c"># http://localhost:5080</span></pre>
     <table>
-      <tr><th>Código</th><th>Modo</th><th>O que mostra</th></tr>
-      <tr><td><code>WALLET.DEPOSIT</code></td><td>fase única</td><td>reenvio pela chave; recusa de negócio acima de 10000</td></tr>
-      <tr><td><code>WALLET.BALANCE</code></td><td>consulta</td><td>sem log e sem chave</td></tr>
-      <tr><td><code>CARD.PAYMENT</code></td><td>duas fases, com etapa</td><td>bloqueia; confirma com <code>acquirerCode</code>; desfaz com <code>reason</code>, pela validação em C#; o pós registra cada fase</td></tr>
-      <tr><td><code>WALLET.DEPOSIT.REVERSE</code></td><td>estorno</td><td>lê a original no log pelo número de autorização</td></tr>
+      <tr><th>Código e tag</th><th>Modo</th><th>O que mostra</th></tr>
+      <tr><td><code>1001</code> <code>WALLET.DEPOSIT</code></td><td>fase única</td><td>reenvio pela chave; recusa de negócio acima de 10000</td></tr>
+      <tr><td><code>1002</code> <code>WALLET.BALANCE</code></td><td>consulta</td><td>sem log e sem chave</td></tr>
+      <tr><td><code>1003</code> <code>CARD.PAYMENT</code></td><td>duas fases, com etapa</td><td>bloqueia; confirma com <code>acquirerCode</code>; desfaz com <code>reason</code>, pela validação em C#; o pós registra cada fase</td></tr>
+      <tr><td><code>1004</code> <code>WALLET.DEPOSIT.REVERSE</code></td><td>estorno</td><td>lê a original no log pelo número de autorização</td></tr>
     </table>
   </div>
 </section>
@@ -1097,7 +1102,7 @@ dotnet run --launch-profile Bks.Engine.Sample.Api   <span class="c"># http://loc
         </ul>
       </div>
     </div>
-    <div class="callout">O roteiro está em <code>Bks.Engine.Sample.Api.http</code>: depósito, reenvio, consulta, preparar, confirmar, conflito no valor, desfazer sem e com motivo, estorno e leitura do log.</div>
+    <div class="callout">O <code>{code}</code> da rota é o número, como <code>/transactions/1001</code>. O roteiro está em <code>Bks.Engine.Sample.Api.http</code>: depósito, reenvio, consulta, preparar, confirmar, conflito no valor, desfazer sem e com motivo, estorno e leitura do log.</div>
   </div>
 </section>
 

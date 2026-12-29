@@ -16,7 +16,7 @@ internal sealed class BksSession(
     AsyncServiceScope scope, IEngineDatabase database, BksSecret? sensitiveKey, BksIdentity identity, Caller caller, StepPlans plans, WriteService write, DecisionService decide, QueryService query) : IBksSession
 {
 
-    public Task<BksResult<BksReply>> ExecuteAsync(string transactionCode, BksPayload payload, string idempotencyKey, CancellationToken ct)
+    public Task<BksResult<BksReply>> ExecuteAsync(int transactionCode, BksPayload payload, string idempotencyKey, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(payload);
         return string.IsNullOrWhiteSpace(idempotencyKey)
@@ -25,7 +25,7 @@ internal sealed class BksSession(
             : RunAsync("execute", transactionCode, steps => write.ExecuteAsync(database, sensitiveKey, caller, steps, transactionCode, payload, idempotencyKey, null, ct), ct);
     }
 
-    public Task<BksResult<BksReply>> ReverseAsync(string reversalCode, long authorizationCode, BksPayload payload, string idempotencyKey, CancellationToken ct)
+    public Task<BksResult<BksReply>> ReverseAsync(int reversalCode, long authorizationCode, BksPayload payload, string idempotencyKey, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(payload);
         return string.IsNullOrWhiteSpace(idempotencyKey)
@@ -45,22 +45,7 @@ internal sealed class BksSession(
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
         try
         {
-            var allowed = new List<BksPreparedEntry>();
-            var verdicts = new Dictionary<string, bool>(StringComparer.Ordinal);
-            foreach (var entry in await database.ListPreparedAsync(caller.TenantId, limit, ct).ConfigureAwait(false))
-            {
-                if (!verdicts.TryGetValue(entry.TransactionCode, out var open))
-                {
-                    open = verdicts[entry.TransactionCode] = await RefusalAsync(entry.TransactionCode, ct).ConfigureAwait(false) is null;
-                }
-
-                if (open)
-                {
-                    allowed.Add(entry);
-                }
-            }
-
-            return BksResult<IReadOnlyList<BksPreparedEntry>>.Success(allowed);
+            return BksResult<IReadOnlyList<BksPreparedEntry>>.Success(await database.ListPreparedAsync(caller.TenantId, limit, ct).ConfigureAwait(false));
         }
         catch (EngineDatabaseException failure)
         {
@@ -79,7 +64,7 @@ internal sealed class BksSession(
             : BksResult<TResponse>.Failure(result.Errors);
     }
 
-    public Task<BksResult<BksReply>> QueryAsync(string transactionCode, BksPayload payload, CancellationToken ct)
+    public Task<BksResult<BksReply>> QueryAsync(int transactionCode, BksPayload payload, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(payload);
         return RunAsync("query", transactionCode, steps => query.ExecuteAsync(database, caller, steps, transactionCode, payload, ct), ct);
@@ -121,9 +106,9 @@ internal sealed class BksSession(
         return result;
     }
 
-    private async Task<BksResult<BksReply>> RunAsync(string operation, string code, Func<StepSet, Task<BksResult<BksReply>>> run, CancellationToken ct)
+    private async Task<BksResult<BksReply>> RunAsync(string operation, int code, Func<StepSet, Task<BksResult<BksReply>>> run, CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(code);
         using var measure = EngineTelemetry.Start(operation, code, caller.Channel);
         BksResult<BksReply> result;
         try
@@ -140,7 +125,7 @@ internal sealed class BksSession(
         return result;
     }
 
-    private async Task<IReadOnlyList<BksError>?> RefusalAsync(string code, CancellationToken ct)
+    private async Task<IReadOnlyList<BksError>?> RefusalAsync(int code, CancellationToken ct)
     {
         var allowed = await scope.ServiceProvider.GetRequiredService<IBksAuthorizer>().AuthorizeAsync(identity, code, ct).ConfigureAwait(false);
         if (!allowed.IsSuccess)

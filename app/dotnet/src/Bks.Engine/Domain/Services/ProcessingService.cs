@@ -1,4 +1,3 @@
-using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Bks.Engine.Domain.Core.Contracts;
@@ -20,17 +19,21 @@ internal static class ProcessingService
             : StepSource.Mark(await transaction.GuardAsync(() => steps.Processing.RunAsync(
                 new(context, transaction.Connection, call is null ? null : token => CallAsync(transaction, call, token)), ct)).ConfigureAwait(false), steps.Processing);
 
-        if (output.IsSuccess && !output.Value!.IsObject)
-        {
-            throw new InvalidOperationException($"A saída de {context.TransactionCode} precisa ser um objeto JSON.");
-        }
-
-        return output;
+        return output.IsSuccess && !output.Value!.IsObject
+            ? BksResult<BksPayload>.Failure(ProcedureRefusal.OutputInvalid(steps.Processing?.GetType().Name ?? call!.ProcedureName))
+            : output;
     }
 
     private static async Task<BksResult<BksPayload>> CallAsync(IEngineTransaction transaction, ProcedureCall call, CancellationToken ct)
     {
         var reply = await transaction.CallAsync(call, ct).ConfigureAwait(false);
-        return reply.Refusal is null ? BksResult<BksPayload>.Success(reply.Output!) : BksResult<BksPayload>.Failure(ProcedureRefusal.Checked(reply.Refusal, call.ProcedureName));
+        if (reply.Refusal is not null)
+        {
+            return BksResult<BksPayload>.Failure(ProcedureRefusal.Checked(reply.Refusal, call.ProcedureName));
+        }
+
+        return reply.Output!.IsObject
+            ? BksResult<BksPayload>.Success(reply.Output)
+            : BksResult<BksPayload>.Failure(ProcedureRefusal.OutputInvalid(call.ProcedureName));
     }
 }

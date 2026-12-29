@@ -60,11 +60,11 @@ public sealed class EngineFixture : IAsyncLifetime
 
     /// <summary>Um tenant e um código de depósito só deste teste.</summary>
     /// <summary>Com <paramref name="withSensitiveKey"/> falso, o tenant não tem chave de HMAC.</summary>
-    public async Task<Scenario> NewScenarioAsync(Action<BksEngineBuilder, string>? extra = null, bool withSensitiveKey = true)
+    public async Task<Scenario> NewScenarioAsync(Action<BksEngineBuilder, int>? extra = null, bool withSensitiveKey = true)
     {
         var number = Interlocked.Increment(ref sequence);
         var tenant = withSensitiveKey ? $"tenant{number}" : $"tenant{number}{TestTenants.NoKeySuffix}";
-        var scenario = new Scenario(this, tenant, $"WALLET.DEPOSIT{number}", extra);
+        var scenario = new Scenario(this, tenant, number * 100, extra);
         await RunAsync("INSERT INTO wallet.account VALUES (@Tenant, '001', 100)", new { scenario.Tenant });
         await scenario.RegisterAsync(1, "wallet.sptDeposit");
         return scenario;
@@ -80,8 +80,13 @@ public sealed class EngineFixture : IAsyncLifetime
     }
 }
 
-public sealed class Scenario(EngineFixture fixture, string tenant, string code, Action<BksEngineBuilder, string>? extra) : IAsyncDisposable
+public sealed class Scenario(EngineFixture fixture, string tenant, int code, Action<BksEngineBuilder, int>? extra) : IAsyncDisposable
 {
+    public const string Tag = "WALLET.DEPOSIT";
+
+    /// <summary>Somados ao código do cenário, dão os códigos das outras linhas que o teste registra.</summary>
+    public const int Echo = 1, Pay = 2, Reverse = 3, Read = 4, Write = 5;
+
     public const string InputLayout = "account text(20), amount decimal, pin text(6) optional sensitive";
 
     private readonly ServiceProvider services = new ServiceCollection()
@@ -96,7 +101,7 @@ public sealed class Scenario(EngineFixture fixture, string tenant, string code, 
 
     public string Tenant { get; } = tenant;
 
-    public string Code { get; } = code;
+    public int Code { get; } = code;
 
     public IBksEngine Engine => services.GetRequiredService<IBksEngine>();
 
@@ -106,14 +111,14 @@ public sealed class Scenario(EngineFixture fixture, string tenant, string code, 
     public async Task UseCodeAsync(string? procedure = "wallet.sptDeposit", string contract = "BKS", bool requiresCode = true, string input = InputLayout)
     {
         await fixture.RunAsync(
-            "CALL bks.spxCatalogRegister(@Code, 2, 'SinglePhase', @procedure, bks.fcnLayout(@input), bks.fcnLayout('balance decimal'), @contract, @requiresCode)",
-            new { Code, procedure, contract, requiresCode, input });
+            "CALL bks.spxCatalogRegister(@Code, @Tag, 2, 'SinglePhase', @procedure, bks.fcnLayout(@input), bks.fcnLayout('balance decimal'), @contract, @requiresCode)",
+            new { Code, Tag, procedure, contract, requiresCode, input });
         await fixture.RunAsync("CALL bks.spxCatalogActivate(@Code, 2)", new { Code });
     }
 
     public Task RegisterAsync(int version, string procedure, string mode = "SinglePhase", int timeoutSeconds = 30, string input = InputLayout) => fixture.RunAsync(
-        "CALL bks.spxCatalogRegister(@Code, @version, @mode, @procedure, bks.fcnLayout(@input), bks.fcnLayout('balance decimal'), pTimeoutSeconds => @timeoutSeconds)",
-        new { Code, version, mode, procedure, input, timeoutSeconds });
+        "CALL bks.spxCatalogRegister(@Code, @Tag, @version, @mode, @procedure, bks.fcnLayout(@input), bks.fcnLayout('balance decimal'), pTimeoutSeconds => @timeoutSeconds)",
+        new { Code, Tag, version, mode, procedure, input, timeoutSeconds });
 
     public Task<IBksSession> OpenAsync(string user = "ana") => OpenAsync(new BksSessionRequest { TenantId = Tenant, UserId = user, Channel = "app" });
 
@@ -173,6 +178,6 @@ public sealed class TestIdentity : IBksIdentityResolver
 
 public sealed class TestAuthorizer : IBksAuthorizer
 {
-    public Task<BksResult<bool>> AuthorizeAsync(BksIdentity identity, string transactionCode, CancellationToken ct) =>
+    public Task<BksResult<bool>> AuthorizeAsync(BksIdentity identity, int transactionCode, CancellationToken ct) =>
         Task.FromResult(BksResult<bool>.Success(identity.UserId != "semacesso"));
 }

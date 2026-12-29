@@ -102,12 +102,12 @@ BEGIN
     pOutput := jsonb_build_object('balance', vBalance);
 END $$;
 
-CALL bks.spxCatalogRegister('LAB.DEPOSIT', 1, 'SinglePhase', 'wallet.sptDepositLab',
+CALL bks.spxCatalogRegister(9004, 'LAB.DEPOSIT', 1, 'SinglePhase', 'wallet.sptDepositLab',
     bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal'));
 ```
 
-**Exercício 1 — o mesmo depósito duas vezes.** Deposite `{"account":"001","amount":100}` duas vezes com a
-chave `m03-{{s}}-dep`. Na segunda, escreva o valor como `100.0`. Compare os dois `authorizationCode` e os
+**Exercício 1 — o mesmo depósito duas vezes.** Deposite `{"account":"001","amount":100}` em
+`POST {{api}}/transactions/1001` duas vezes com a chave `m03-{{s}}-dep`. Na segunda, escreva o valor como `100.0`. Compare os dois `authorizationCode` e os
 dois `isReplay`, e conte as linhas:
 
 ```sql
@@ -130,15 +130,15 @@ SELECT status, error ->> 'code' AS code FROM bks.transactionLog WHERE idempotenc
 
 **Exercício 5 — sem chave.** Deposite 10 sem o cabeçalho `Idempotency-Key`. Anote o status e o código.
 
-**Exercício 6 — a falha técnica libera a chave.** Deposite 13 em `LAB.DEPOSIT`, conta `002`, com a chave
+**Exercício 6 — a falha técnica libera a chave.** Deposite 13 pelo código `9004`, conta `002`, com a chave
 `m03-{{s}}-falha`. Anote o resultado, o saldo da `002` e a contagem de linhas da chave. Depois mande a
 mesma chave com o valor 5.
 
 **Exercício 7 — duas chamadas ao mesmo tempo.** Em dois terminais, mande quase juntas duas chamadas
-iguais a `LAB.DEPOSIT`, com `{"account":"002","amount":7}` e a chave `m03-{{s}}-junto`. Com `curl`:
+iguais pelo código `9004`, com `{"account":"002","amount":7}` e a chave `m03-{{s}}-junto`. Com `curl`:
 
 ```bash
-curl -s -X POST localhost:5080/transactions/LAB.DEPOSIT -H "X-Tenant: banco1" -H "X-User: ana" \
+curl -s -X POST localhost:5080/transactions/9004 -H "X-Tenant: banco1" -H "X-User: ana" \
   -H "X-Channel: caixa" -H "Content-Type: application/json" -H "Idempotency-Key: m03-a1-junto" \
   -d '{"account":"002","amount":7}'
 ```
@@ -164,11 +164,11 @@ Explique por que a sequência pula números.
 depósito:
 
 ```sql
-CALL bks.spxCatalogRegister('LAB.PIN', 1, 'SinglePhase', 'wallet.sptDeposit',
+CALL bks.spxCatalogRegister(9005, 'LAB.PIN', 1, 'SinglePhase', 'wallet.sptDeposit',
     bks.fcnLayout('account text(20), amount decimal, pin text(6) sensitive'), bks.fcnLayout('balance decimal'));
 ```
 
-Deposite `{"account":"001","amount":1,"pin":"123456"}` em `LAB.PIN` com a chave `m03-{{s}}-pin` e anote o
+Deposite `{"account":"001","amount":1,"pin":"123456"}` pelo código `9005` com a chave `m03-{{s}}-pin` e anote o
 resultado. Pare a API e suba de novo com uma chave de HMAC para o `banco1`, só de laboratório:
 
 ```bash
@@ -209,7 +209,7 @@ código do `RAISE EXCEPTION`. A `source` traz `wallet.sptDepositLab: SQLSTATE P0
 esperou no índice único e leu a linha que a primeira concluiu.
 
 **Exercício 8.** Faltam números entre os gravados. Cada reenvio dos exercícios 1, 2, 4 e 7 e a falha do
-exercício 6 tiraram um número da sequence sem deixar linha. O commit barrado do módulo 2 fez o mesmo. O número identifica a transação; não serve
+exercício 6 tiraram um número da sequence sem deixar linha. O commit barrado e a saída em lista do módulo 2 fizeram o mesmo. O número identifica a transação; não serve
 para contar transações.
 
 **Exercício 9.** Sem a chave de HMAC, `500` com `40406` `CATALOG.SENSITIVEKEYMISSING`: a recusa vem antes de

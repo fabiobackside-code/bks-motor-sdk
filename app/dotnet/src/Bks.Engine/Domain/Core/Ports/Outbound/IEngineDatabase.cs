@@ -14,10 +14,10 @@ internal interface IEngineDatabase
     /// <summary>Identifica o banco na memória do catálogo.</summary>
     string Name { get; }
 
-    Task<CatalogEntry?> ReadCatalogAsync(string code, CancellationToken ct);
+    Task<CatalogEntry?> ReadCatalogAsync(int code, CancellationToken ct);
 
     /// <summary>Uma versão qualquer, corrente ou não; a versão publicada não muda.</summary>
-    Task<CatalogEntry?> ReadCatalogVersionAsync(string code, int version, CancellationToken ct);
+    Task<CatalogEntry?> ReadCatalogVersionAsync(int code, int version, CancellationToken ct);
 
     /// <summary>As preparadas abertas do tenant, da mais antiga para a mais nova.</summary>
     Task<IReadOnlyList<BksPreparedEntry>> ListPreparedAsync(string tenantId, int limit, CancellationToken ct);
