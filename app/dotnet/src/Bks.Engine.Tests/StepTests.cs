@@ -82,6 +82,7 @@ public sealed class StepTests(EngineFixture fixture)
     [InlineData("71", BksErrorKind.Infrastructure)]
     [InlineData("72", BksErrorKind.System)]
     [InlineData("73", BksErrorKind.System)]
+    [InlineData("74", BksErrorKind.System)]
     public async Task FalhaTecnicaDoCodigoDesfazTudoELiberaAChave(string amount, BksErrorKind kind)
     {
         await using var scenario = await fixture.NewScenarioAsync(static (engine, code) => engine.Transaction(code, static t => t.Step<CodeDeposit>()));
@@ -151,10 +152,16 @@ public sealed class StepTests(EngineFixture fixture)
     public void RegistroRepetidoFalhaNaSubida()
     {
         static void Add(Action<BksEngineBuilder> configure) => new ServiceCollection().AddBksEngine(configure);
-        Assert.Throws<InvalidOperationException>(() => Add(static engine => engine.Transaction("A", static t => t.Step<EvenOnly>().Step<EvenOnly>())));
-        Assert.Throws<InvalidOperationException>(() => Add(static engine => engine.Transaction("A", static t => t.Step<EvenOnly>()).Transaction("A", static t => t.Step<EvenOnly>())));
-        Assert.Throws<InvalidOperationException>(() => Add(static engine => engine.Transaction("A", static _ => { })));
+        Assert.Throws<InvalidOperationException>(() => Add(static engine => engine.Transaction(1, static t => t.Step<EvenOnly>().Step<EvenOnly>())));
+        Assert.Throws<InvalidOperationException>(() => Add(static engine => engine.Transaction(1, static t => t.Step<EvenOnly>()).Transaction(1, static t => t.Step<EvenOnly>())));
+        Assert.Throws<InvalidOperationException>(() => Add(static engine => engine.Transaction(1, static _ => { })));
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void CodigoZeroOuNegativoRecusaNaSubida(int code) => Assert.Throws<ArgumentOutOfRangeException>(
+        () => new ServiceCollection().AddBksEngine(engine => engine.Transaction(code, static t => t.Step<EvenOnly>())));
 
     private static decimal Amount(BksPayload payload) => payload.To<JsonObject>()!["amount"]!.GetValue<decimal>();
 
@@ -194,6 +201,16 @@ public sealed class StepTests(EngineFixture fixture)
                     break;
                 case 73:
                     throw new FormatException("defeito da aplicação");
+                case 74:
+                    try
+                    {
+                        await context.Connection.ExecuteAsync("COMMIT");
+                    }
+                    catch (Npgsql.PostgresException)
+                    {
+                    }
+
+                    break;
                 case > 1000:
                     return BksResult<BksPayload>.Failure(
                         BksError.Business(61011, "LIMIT.DAY", "Limite do dia."), BksError.Business(61012, "LIMIT.MONTH", "Limite do mês.", "amount"));

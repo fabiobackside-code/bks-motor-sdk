@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Bks.Engine.Domain.Core.Pipeline;
 
 /// <summary>As etapas registradas para um código.</summary>
-internal sealed record StepPlan(string Code, IReadOnlyList<Type> Steps);
+internal sealed record StepPlan(int Code, IReadOnlyList<Type> Steps);
 
 /// <summary>As etapas de uma execução, já criadas no escopo da sessão.</summary>
 internal sealed record StepSet(
@@ -19,9 +19,9 @@ internal sealed record StepSet(
 
 internal sealed class StepPlans(IEnumerable<StepPlan> plans)
 {
-    private readonly Dictionary<string, StepPlan> byCode = plans.ToDictionary(static plan => plan.Code, StringComparer.Ordinal);
+    private readonly Dictionary<int, StepPlan> byCode = plans.ToDictionary(static plan => plan.Code);
 
-    public StepSet Resolve(string code, IServiceProvider services)
+    public StepSet Resolve(int code, IServiceProvider services)
     {
         if (!byCode.TryGetValue(code, out var plan))
         {

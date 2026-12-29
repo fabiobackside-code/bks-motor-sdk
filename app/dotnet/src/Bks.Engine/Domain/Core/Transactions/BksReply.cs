@@ -25,11 +25,11 @@ public enum BksTransactionStatus
 
 /// <summary>Uma linha do log, do tenant da sessão. Os JSON vêm como texto, sem os campos sensíveis.</summary>
 public sealed record BksLogEntry(
-    long AuthorizationCode, string TransactionCode, int Version, string Status, string Channel, string UserId, string IdempotencyKey,
+    long AuthorizationCode, int TransactionCode, string TransactionTag, int Version, string Status, string Channel, string UserId, string IdempotencyKey,
     string Context, string Input, string? CompletedInput, string? Output, string? Error, DateTime CreatedAt, DateTime? FinishedAt,
     string? Decision, string? DecidedBy, DateTime? DecidedAt, string? DecisionContext, string? DecisionInput, string? DecisionOutput,
     long? ReversesAuthorizationCode);
 
 /// <summary>Uma preparada aberta, à espera de decisão.</summary>
 public sealed record BksPreparedEntry(
-    long AuthorizationCode, string TransactionCode, string Channel, string IdempotencyKey, string UserId, DateTime CreatedAt);
+    long AuthorizationCode, int TransactionCode, string TransactionTag, string Channel, string IdempotencyKey, string UserId, DateTime CreatedAt);

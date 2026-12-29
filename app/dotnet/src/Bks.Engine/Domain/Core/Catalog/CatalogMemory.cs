@@ -10,11 +10,11 @@ namespace Bks.Engine.Domain.Core.Catalog;
 internal sealed class CatalogMemory(TimeProvider clock)
 {
     private static readonly TimeSpan QueryLifetime = TimeSpan.FromMinutes(1);
-    private readonly ConcurrentDictionary<(string Database, string Code), Remembered> entries = new();
-    private readonly ConcurrentDictionary<(string Database, string Code, int Version), CatalogEntry> versions = new();
+    private readonly ConcurrentDictionary<(string Database, int Code), Remembered> entries = new();
+    private readonly ConcurrentDictionary<(string Database, int Code, int Version), CatalogEntry> versions = new();
 
     /// <summary>A versão que preparou uma transação. Versão publicada não muda, então fica para sempre.</summary>
-    public async Task<CatalogEntry?> FindVersionAsync(IEngineDatabase database, string code, int version, CancellationToken ct)
+    public async Task<CatalogEntry?> FindVersionAsync(IEngineDatabase database, int code, int version, CancellationToken ct)
     {
         var key = (database.Name, code, version);
         if (versions.TryGetValue(key, out var known))
@@ -26,7 +26,7 @@ internal sealed class CatalogMemory(TimeProvider clock)
         return entry is null ? null : versions.GetOrAdd(key, entry);
     }
 
-    public async Task<CatalogEntry?> FindAsync(IEngineDatabase database, string code, bool reload, CancellationToken ct)
+    public async Task<CatalogEntry?> FindAsync(IEngineDatabase database, int code, bool reload, CancellationToken ct)
     {
         var key = (database.Name, code);
         if (!reload && entries.TryGetValue(key, out var known) && IsFresh(known))

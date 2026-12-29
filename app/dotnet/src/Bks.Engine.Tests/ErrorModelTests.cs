@@ -61,6 +61,44 @@ public sealed class ErrorModelTests(EngineFixture fixture)
         Assert.True((await scenario.DepositAsync("1", "k1")).IsSuccess);
     }
 
+    [Theory]
+    [InlineData("SinglePhase")]
+    [InlineData("Query")]
+    public async Task SaidaDaProcedureQueNaoEObjetoEErroDeSistemaENaoDeixaLog(string mode)
+    {
+        await using var scenario = await fixture.NewScenarioAsync();
+        await scenario.RegisterAsync(2, "wallet.sptList", mode);
+        await fixture.RunAsync("CALL bks.spxCatalogActivate(@Code, 2)", new { scenario.Code });
+        await using var session = await scenario.OpenAsync();
+        var payload = BksPayload.Parse("""{"account":"001","amount":1}""");
+        var ct = TestContext.Current.CancellationToken;
+        var result = mode == "Query" ? await session.QueryAsync(scenario.Code, payload, ct) : await session.ExecuteAsync(scenario.Code, payload, "k1", ct);
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal((40410, "CATALOG.OUTPUTINVALID", BksErrorKind.System, "wallet.sptList"), (error.Code, error.Tag, error.Kind, error.Source));
+        Assert.Equal((100m, 0), (await scenario.BalanceAsync(), await scenario.LogCountAsync()));
+    }
+
+    [Fact]
+    public async Task SaidaDaEtapaEmCodigoQueNaoEObjetoLevaONomeDaEtapa()
+    {
+        await using var scenario = await fixture.NewScenarioAsync(static (engine, code) => engine.Transaction(code, static t => t.Step<ArrayOutput>()));
+        await scenario.UseCodeAsync();
+        var error = Assert.Single((await scenario.DepositAsync("10", "k1")).Errors);
+
+        Assert.Equal((BksErrorCodes.OutputInvalid, nameof(ArrayOutput)), (error.Code, error.Source));
+        Assert.Equal((100m, 0), (await scenario.BalanceAsync(), await scenario.LogCountAsync()));
+    }
+
+    private sealed class ArrayOutput : BksProcessingStep
+    {
+        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
+        {
+            await context.CallProcedureAsync(ct);
+            return BksResult<BksPayload>.Success(BksPayload.Parse("[1]"));
+        }
+    }
+
     [Fact]
     public async Task ErroDeDadoNaProcedureEFalhaDaProcedureComSqlstate()
     {
@@ -119,7 +157,7 @@ public sealed class ErrorModelTests(EngineFixture fixture)
             Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
             ActivityStopped = activity =>
             {
-                if (activity.GetTagItem("bks.transaction.code") as string == scenario.Code)
+                if (activity.GetTagItem("bks.transaction.code") is int code && code == scenario.Code)
                 {
                     lock (events)
                     {

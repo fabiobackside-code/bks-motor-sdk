@@ -31,6 +31,6 @@ public sealed class DeclaredIdentity : IBksIdentityResolver
 public sealed class AllowAll : IBksAuthorizer
 {
     /// <inheritdoc />
-    public Task<BksResult<bool>> AuthorizeAsync(BksIdentity identity, string transactionCode, CancellationToken ct) =>
+    public Task<BksResult<bool>> AuthorizeAsync(BksIdentity identity, int transactionCode, CancellationToken ct) =>
         Task.FromResult(BksResult<bool>.Success(identity.UserId != "blocked"));
 }

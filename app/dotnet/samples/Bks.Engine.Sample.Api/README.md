@@ -12,7 +12,8 @@ dotnet run --launch-profile Bks.Engine.Sample.Api   # API em http://localhost:50
 
 O contêiner roda os scripts de `app/sql/postgresql` e depois `Sql/900-sample.sql`, que cria a carteira, as
 contas dos tenants `banco1` e `banco2` e as quatro linhas do catálogo. O banco aceita conexão sem senha e só
-escuta em `127.0.0.1`. Para recomeçar do zero: `docker compose -p bkssample down -v`.
+escuta em `127.0.0.1`. Para recomeçar do zero: `docker compose -p bkssample down -v`. O volume criado por uma prévia anterior precisa
+ser apagado assim antes de subir.
 
 O roteiro completo está em `Bks.Engine.Sample.Api.http`.
 
@@ -28,6 +29,8 @@ O roteiro completo está em `Bks.Engine.Sample.Api.http`.
 | `Idempotency-Key` | a chave das chamadas que gravam |
 
 ## Rotas
+
+O `{code}` é o código numérico da transação, maior que zero.
 
 | Rota | Chama |
 |---|---|
@@ -51,9 +54,9 @@ também `source` e `stackTrace`; fora dele, os dois vêm nulos, porque expõem a
 
 ## As transações da carteira
 
-| Código | Modo | O que mostra |
-|---|---|---|
-| `WALLET.DEPOSIT` | fase única | reenvio pela chave, recusa de negócio acima de 10000 |
-| `WALLET.BALANCE` | consulta | sem log e sem chave |
-| `CARD.PAYMENT` | duas fases, com etapa em código | a preparação bloqueia; a confirmação pede `acquirerCode` e debita o valor gravado na preparação; o desfazimento pede `reason`, pela validação em C#; o pós-processamento registra cada fase |
-| `WALLET.DEPOSIT.REVERSE` | estorno do depósito | lê a original no log pelo número de autorização |
+| Código | Tag | Modo | O que mostra |
+|---|---|---|---|
+| 1001 | `WALLET.DEPOSIT` | fase única | reenvio pela chave, recusa de negócio acima de 10000 |
+| 1002 | `WALLET.BALANCE` | consulta | sem log e sem chave |
+| 1003 | `CARD.PAYMENT` | duas fases, com etapa em código | a preparação bloqueia; a confirmação pede `acquirerCode` e debita o valor gravado na preparação; o desfazimento pede `reason`, pela validação em C#; o pós-processamento registra cada fase |
+| 1004 | `WALLET.DEPOSIT.REVERSE` | estorno do depósito | lê a original no log pelo número de autorização |

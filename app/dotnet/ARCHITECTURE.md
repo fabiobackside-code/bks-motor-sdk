@@ -15,6 +15,8 @@
 
 ## Regras que o código garante
 
+- A chave do catálogo é o código inteiro, maior que zero, com a versão. A tag é descrição: vai ao contexto, ao log
+  e à telemetria, e não localiza linha nem entra na comparação do reenvio.
 - O registro insere a chave antes de conferir a versão. A chave em andamento faz a segunda chamada esperar no índice único.
 - A versão em memória é conferida no registro. Se mudou, a transação é desfeita e a chamada recomeça uma vez, com o catálogo relido.
 - A recusa de negócio volta ao savepoint antes de concluir o log: o efeito da procedure some, e o log fica.
@@ -23,6 +25,9 @@
 - No reenvio, usuário, código e entrada precisam ser iguais. O campo sensível entra pelo resumo dele, descrito em "Campo sensível", porque o log não guarda o valor.
 - O reenvio compara a entrada recebida, e não a completada pelo pré-processamento. Um pré que gera valor novo não quebra a chave.
 - Um gatilho adiado recusa qualquer commit com a transação em andamento, inclusive o que uma etapa em código fizer.
+  A decisão não insere linha no log, então `bks.spxTransactionDecide` grava uma marca em
+  `bks.transactionDecisionMark`, com o mesmo tipo de gatilho, e `bks.spxTransactionConclude` a remove. A conclusão
+  sem a marca falha, mesmo que a etapa engula o erro do commit.
 - O pós-processamento não tem garantia de entrega: se o processo cair entre o commit e ele, a etapa não roda no reenvio.
 - As etapas são criadas no escopo da sessão. Duas chamadas ao mesmo tempo na mesma sessão dividem a mesma instância.
 
@@ -32,6 +37,7 @@
   a fase, a versão, o trace corrente e o relógio do `TimeProvider`.
 - O número de autorização entra no contexto depois do registro. A validação e o pré-processamento da
   gravação o veem nulo; o processamento e o pós-processamento o veem preenchido. Na decisão, ele já vem do log.
+- O código vai como número e a tag como texto, lida da linha do catálogo que roda.
 - O mesmo JSON serve à procedure e ao log. O log grava a versão sem o espaço do cliente.
 - O reenvio não compara o contexto: o trace e o momento mudam a cada chamada.
 - A coluna `context` guarda o contexto do momento do registro, antes de o número existir; o número é a própria
@@ -57,6 +63,9 @@ antes de `Succeeded` ou `Undone`, e a coluna `decision` diz como a preparada sai
   guarda essa versão sem prazo: versão publicada não muda.
 - Qualquer recusa na decisão desfaz a transação inteira, então a preparada fica como estava e a recusa não
   vai ao log.
+- O corpo da decisão que não é objeto JSON é recusado com `INPUT.NOTJSON` antes de qualquer leitura dele.
+- A leitura do log e a lista de preparadas filtram só pelo tenant e não passam pelo autorizador. Controlar quem lê
+  é da aplicação.
 - O estorno grava `reversesAuthorizationCode`. Um índice único parcial, só sobre estorno em andamento ou
   concluído, deixa um por original; o segundo espera o primeiro e recebe a recusa.
 - A preparação faz 4 idas e 1 commit. A decisão faz 5 idas e 1 commit: a leitura pelo localizador, o
@@ -72,6 +81,8 @@ antes de `Succeeded` ou `Undone`, e a coluna `decision` diz como a preparada sai
   `DETAIL` e o `HINT` não saem, porque podem levar valor de campo.
 - O tempo limite é o do comando no Npgsql, que cancela a procedure no servidor por outra conexão ao mesmo host.
 - O `pError` fora do contrato vira `CATALOG.REFUSALINVALID`, que é Sistema: tudo é desfeito, como na falha técnica.
+- A saída que não é objeto JSON vira `CATALOG.OUTPUTINVALID`, que é Sistema, com a origem no nome da procedure
+  ou, quando quem a montou foi a etapa em código, no nome da classe. Vale na gravação, na decisão e na consulta.
 - No processamento, só o erro de Negócio é recusa. Sistema e Infraestrutura desfazem tudo e liberam a chave.
 - O log guarda o erro inteiro, com origem e stack trace, para auditoria. A telemetria leva o código e a tag no
   evento, e marca o span como erro só em Infraestrutura e no erro nascido de exceção.

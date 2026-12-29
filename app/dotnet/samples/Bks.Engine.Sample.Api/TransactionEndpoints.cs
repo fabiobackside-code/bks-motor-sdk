@@ -22,10 +22,10 @@ public static class TransactionEndpoints
     public static void MapTransactions(this IEndpointRouteBuilder app)
     {
         showDiagnostics = app.ServiceProvider.GetRequiredService<IHostEnvironment>().IsDevelopment();
-        app.MapPost("/transactions/{code}", static (HttpContext http, IBksEngine engine, string code) =>
+        app.MapPost("/transactions/{code:int:min(1)}", static (HttpContext http, IBksEngine engine, int code) =>
             WithSessionAsync(http, engine, async (session, body, ct) => Reply(await session.ExecuteAsync(code, body, Key(http), ct))));
 
-        app.MapPost("/queries/{code}", static (HttpContext http, IBksEngine engine, string code) =>
+        app.MapPost("/queries/{code:int:min(1)}", static (HttpContext http, IBksEngine engine, int code) =>
             WithSessionAsync(http, engine, async (session, body, ct) => Reply(await session.QueryAsync(code, body, ct))));
 
         app.MapPost("/prepared/confirm", static (HttpContext http, IBksEngine engine, long? authorizationCode, string? key) =>
@@ -41,7 +41,7 @@ public static class TransactionEndpoints
                 return open.IsSuccess ? Results.Ok(open.Value) : Problem(open.Errors);
             }));
 
-        app.MapPost("/reversals/{code}/{authorizationCode:long}", static (HttpContext http, IBksEngine engine, string code, long authorizationCode) =>
+        app.MapPost("/reversals/{code:int:min(1)}/{authorizationCode:long}", static (HttpContext http, IBksEngine engine, int code, long authorizationCode) =>
             WithSessionAsync(http, engine, async (session, body, ct) => Reply(await session.ReverseAsync(code, authorizationCode, body, Key(http), ct))));
 
         app.MapGet("/transactions", static (HttpContext http, IBksEngine engine, long? authorizationCode, string? key) =>

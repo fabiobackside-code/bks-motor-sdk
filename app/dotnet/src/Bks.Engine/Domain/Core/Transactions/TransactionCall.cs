@@ -9,7 +9,7 @@ internal sealed record Caller(
     BksPayload? Custom, string SourceSystem, TimeProvider Clock)
 {
     public BksTransactionContext Context(
-        string code, int version, BksPhase phase, string? idempotencyKey, long? authorizationCode = null, long? reversesAuthorizationCode = null) => new()
+        int code, string tag, int version, BksPhase phase, string? idempotencyKey, long? authorizationCode = null, long? reversesAuthorizationCode = null) => new()
     {
         TenantId = TenantId,
         UserId = UserId,
@@ -18,6 +18,7 @@ internal sealed record Caller(
         DeviceId = DeviceId,
         SourceSystem = SourceSystem,
         TransactionCode = code,
+        TransactionTag = tag,
         Version = version,
         Phase = phase,
         IdempotencyKey = idempotencyKey,

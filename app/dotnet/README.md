@@ -1,6 +1,6 @@
 # Bks.Engine 2.0
 
-Motor de transações multitenant sobre procedures do PostgreSQL. Versão atual: `2.0.0-rc.2`.
+Motor de transações multitenant sobre procedures do PostgreSQL. Versão atual: `2.0.0-rc.3`.
 
 | Documento | Para quê |
 |---|---|
@@ -15,7 +15,8 @@ Motor de transações multitenant sobre procedures do PostgreSQL. Versão atual:
 - Sessão por tenant: tenant, banco e identidade são resolvidos ao abrir a sessão, e não no registro.
 - Transação em fase única: validação, log com chave, procedure e um commit.
 - Consulta em somente leitura, sem log.
-- Catálogo por código, com a versão 1 ativa desde o registro, e conferência do JSON pelo layout.
+- Catálogo por código numérico, com uma tag de descrição, a versão 1 ativa desde o registro e conferência do JSON
+  pelo layout.
 - Etapas em código, na ordem fixa do motor, em toda fase.
 - Contrato do cliente, para procedures que já têm outra assinatura.
 - Contexto da transação: um conjunto fixo do motor e um espaço do cliente, levados à procedure e às etapas.
@@ -35,13 +36,18 @@ Motor de transações multitenant sobre procedures do PostgreSQL. Versão atual:
 Rode os arquivos de `app/sql/postgresql` em ordem de nome. Depois registre cada transação:
 
 ```sql
-CALL bks.spxCatalogRegister('WALLET.DEPOSIT', 1, 'SinglePhase', 'wallet.sptDeposit',
+CALL bks.spxCatalogRegister(1001, 'WALLET.DEPOSIT', 1, 'SinglePhase', 'wallet.sptDeposit',
     bks.fcnLayout('account text(20), amount decimal'),
     bks.fcnLayout('balance decimal'));
 
 -- da versão 2 em diante, e para voltar atrás
-CALL bks.spxCatalogActivate('WALLET.DEPOSIT', 2);
+CALL bks.spxCatalogActivate(1001, 2);
 ```
+
+O código é um inteiro maior que zero e, com a versão, é a chave do catálogo. A tag (`WALLET.DEPOSIT`) é
+obrigatória, serve só para leitura humana, não tem formato nem unicidade e não localiza a linha. O motor a leva
+ao contexto, ao log e à telemetria. O banco criado por uma prévia anterior do 2.0 precisa ser recriado: o tipo das
+colunas do código mudou e não há migração de dados.
 
 O campo marcado `optional` no layout pode faltar ou vir nulo.
 
@@ -73,7 +79,7 @@ var opened = await engine.OpenSessionAsync(new BksSessionRequest
 }, ct);
 
 await using var session = opened.Value!;
-var result = await session.ExecuteAsync("WALLET.DEPOSIT", BksPayload.Parse(json), idempotencyKey, ct);
+var result = await session.ExecuteAsync(1001, BksPayload.Parse(json), idempotencyKey, ct);
 // result.Value.AuthorizationCode é o número de autorização da transação
 ```
 
@@ -87,7 +93,7 @@ etapas em código, em `BksStepContext.Transaction`.
 | `tenantId`, `userId` | a identidade confirmada na abertura da sessão |
 | `approverId`, `channel`, `deviceId`, `referenceDate`, `correlationId` | o `BksSessionRequest`; sem correlação, o motor gera uma |
 | `sourceSystem` | `SourceSystem(...)` no registro; o padrão é o nome do assembly de entrada |
-| `transactionCode`, `version` | a linha do catálogo |
+| `transactionCode` (número), `transactionTag`, `version` | a linha do catálogo |
 | `phase` | `Single`, `Query`, `Prepare`, `Confirm` ou `Undo` |
 | `idempotencyKey` | a chamada que grava; na decisão, a da preparação |
 | `authorizationCode` | o número de autorização; nulo antes do registro e na consulta |
@@ -115,10 +121,11 @@ var log = await session.FindTransactionAsync(BksTransactionLocator.ByKey(idempot
 
 ## Etapas em código
 
-A linha do catálogo leva `pRequiresCode => true`. A aplicação que não registrou as etapas recusa a chamada.
+A linha do catálogo leva `pRequiresCode => true`. A aplicação que não registrou as etapas recusa a chamada, e o
+código zero ou negativo no registro recusa a subida. O record tipado leva o código em `[BksCode(1001)]`.
 
 ```csharp
-.Transaction("WALLET.PAYMENT", t => t
+.Transaction(1005, t => t
     .Step<PaymentValidationStep>()
     .Step<PaymentNotifyStep>())
 ```
@@ -130,7 +137,9 @@ A linha do catálogo leva `pRequiresCode => true`. A aplicação que não regist
 | `BksProcessingStep` | [40] | efeito de negócio, na conexão da transação; pode chamar a procedure com `CallProcedureAsync` |
 | `BksPostProcessingStep` | [50] | depois do commit, uma vez, só no sucesso; a falha marca `PostProcessingFailed` |
 
-Na etapa [40], erro `Business` desfaz o efeito e fica no log. Outro tipo de erro, ou uma exceção, desfaz tudo e libera a chave. A exceção que não é do banco chega a quem chamou.
+Na etapa [40], erro `Business` desfaz o efeito e fica no log. Outro tipo de erro, ou uma exceção, desfaz tudo e libera a chave. A exceção que não é do banco chega a quem chamou. O `COMMIT` feito pela etapa é barrado pelo banco, na
+gravação, na confirmação e no desfazimento: a chamada devolve `40409` `DATABASE.ERROR`, nada é gravado e a
+preparada continua preparada.
 
 Sem procedure, registre a linha com `NULL` no lugar do nome dela.
 
@@ -156,7 +165,7 @@ que precisa no externo e depois confirma ou desfaz. Quando a sessão do canal ve
 desfazimento.
 
 ```sql
-CALL bks.spxCatalogRegister('CARD.PAYMENT', 1, 'TwoPhase', 'wallet.sptReserve',
+CALL bks.spxCatalogRegister(1003, 'CARD.PAYMENT', 1, 'TwoPhase', 'wallet.sptReserve',
     bks.fcnLayout('account text(20), amount decimal, reason text(20) optional'),
     bks.fcnLayout('balance decimal, blocked decimal'));
 ```
@@ -168,7 +177,7 @@ dessa comparação, e conferi-lo é da procedure. A mesma procedure atende as tr
 `pPayload` é a entrada nova; a da preparação a procedure lê no log, pelo `authorizationCode` do cabeçalho.
 
 ```csharp
-var prepared = await session.ExecuteAsync("CARD.PAYMENT", BksPayload.Parse(json), idempotencyKey, ct);
+var prepared = await session.ExecuteAsync(1003, BksPayload.Parse(json), idempotencyKey, ct);
 // prepared.Value.Status == BksTransactionStatus.Prepared
 
 var target = BksTransactionLocator.ByCode(prepared.Value.AuthorizationCode!.Value);
@@ -192,6 +201,7 @@ dia na preparação subtrai no desfazimento. O pós-processamento roda depois do
 | recusa de negócio ou de validação na decisão | o erro volta, e a preparada continua preparada |
 | reenvio da preparação | a primeira resposta, com o estado atual |
 | localizador de outro tenant, ou número e chave de transações diferentes | `TWOPHASE.NOTFOUND` |
+| corpo que não é objeto JSON na decisão | `INPUT.NOTJSON` |
 
 Decide qualquer identidade do tenant que o autorizador libere para o código, como o webhook ou o Worker com
 conta de serviço. O log grava quem preparou (`UserId`), quem decidiu (`DecidedBy`), e a entrada, a saída e o
@@ -204,22 +214,29 @@ aplique a sua regra de idade:
 var open = await session.ListPreparedAsync(limit: 100, ct);   // da mais antiga para a mais nova
 ```
 
+## Quem lê o log e as preparadas
+
+`FindTransactionAsync` não passa pelo autorizador: o motor filtra só pelo tenant da sessão. A aplicação que
+expõe essa leitura controla o acesso, porque a linha traz entrada, contexto e chave, e o número de autorização é
+sequencial. `ListPreparedAsync` também lê só pelo tenant, sem o autorizador; a aplicação que a expõe controla o
+acesso do mesmo modo.
+
 ## Estorno
 
 O estorno é outra linha do catálogo, de fase única, que declara o código que estorna. A procedure recebe
 `reversesAuthorizationCode` no cabeçalho e lê a original no log.
 
 ```sql
-CALL bks.spxCatalogRegister('WALLET.DEPOSIT.REVERSE', 1, 'SinglePhase', 'wallet.sptDepositReverse',
+CALL bks.spxCatalogRegister(1004, 'WALLET.DEPOSIT.REVERSE', 1, 'SinglePhase', 'wallet.sptDepositReverse',
     bks.fcnLayout('reason text(20) optional'), bks.fcnLayout('balance decimal'),
-    pReverses => 'WALLET.DEPOSIT');
+    pReverses => 1001);
 ```
 
 ```csharp
-var reversed = await session.ReverseAsync("WALLET.DEPOSIT.REVERSE", originalAuthorizationCode, BksPayload.Parse("{}"), idempotencyKey, ct);
+var reversed = await session.ReverseAsync(1004, originalAuthorizationCode, BksPayload.Parse("{}"), idempotencyKey, ct);
 ```
 
-A original precisa existir no tenant, ser do código declarado e estar confirmada. Cada original tem um
+A original precisa existir no tenant, ser do código numérico declarado e estar confirmada. Cada original tem um
 estorno só (`REVERSAL.ALREADYREVERSED`); o estorno recusado por negócio não conta. O código de estorno não
 roda por `ExecuteAsync`, e `ReverseAsync` não roda código comum: os dois casos dão `CATALOG.MODEMISMATCH`.
 
@@ -262,7 +279,8 @@ pError := '{"code": 61001, "tag": "BALANCE.INSUFFICIENT", "description": "Saldo 
 ```
 
 O `pError` sem código, sem tag ou sem descrição, ou com o código fora de 61000 a 69999, é `40407`
-`CATALOG.REFUSALINVALID`. A etapa em código recusa com `BksError.Business(61002, "REASON.REQUIRED", "...")`.
+`CATALOG.REFUSALINVALID`. A saída da procedure, ou da etapa em código, que não é objeto JSON é `40410`
+`CATALOG.OUTPUTINVALID`, tipo Sistema, e tudo é desfeito. A etapa em código recusa com `BksError.Business(61002, "REASON.REQUIRED", "...")`.
 
 ## Campo sensível e reenvio
 

@@ -98,12 +98,12 @@ BEGIN
     pOutput := jsonb_build_object('balance', vBalance, 'reverses', vOriginal.authorizationCode);
 END $$;
 
-CALL bks.spxCatalogRegister('WALLET.DEPOSIT', 1, 'SinglePhase', 'wallet.sptDeposit',
+CALL bks.spxCatalogRegister(1001, 'WALLET.DEPOSIT', 1, 'SinglePhase', 'wallet.sptDeposit',
     bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal'));
-CALL bks.spxCatalogRegister('WALLET.BALANCE', 1, 'Query', 'wallet.sptBalance',
+CALL bks.spxCatalogRegister(1002, 'WALLET.BALANCE', 1, 'Query', 'wallet.sptBalance',
     bks.fcnLayout('account text(20)'), bks.fcnLayout('balance decimal, blocked decimal'));
-CALL bks.spxCatalogRegister('CARD.PAYMENT', 1, 'TwoPhase', 'wallet.sptCardPayment',
+CALL bks.spxCatalogRegister(1003, 'CARD.PAYMENT', 1, 'TwoPhase', 'wallet.sptCardPayment',
     bks.fcnLayout('account text(20), amount decimal, acquirerCode text(20) optional, reason text(40) optional'),
     bks.fcnLayout('balance decimal, blocked decimal, phase text'), pRequiresCode => true);
-CALL bks.spxCatalogRegister('WALLET.DEPOSIT.REVERSE', 1, 'SinglePhase', 'wallet.sptDepositReverse',
-    bks.fcnLayout('reason text(40) optional'), bks.fcnLayout('balance decimal, reverses integer'), pReverses => 'WALLET.DEPOSIT');
+CALL bks.spxCatalogRegister(1004, 'WALLET.DEPOSIT.REVERSE', 1, 'SinglePhase', 'wallet.sptDepositReverse',
+    bks.fcnLayout('reason text(40) optional'), bks.fcnLayout('balance decimal, reverses integer'), pReverses => 1001);

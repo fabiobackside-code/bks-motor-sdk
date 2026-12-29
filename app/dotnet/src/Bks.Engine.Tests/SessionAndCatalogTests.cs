@@ -79,6 +79,30 @@ public sealed class SessionAndCatalogTests(EngineFixture fixture)
     }
 
     [Theory]
+    [InlineData(0, "'X'", "23514")]
+    [InlineData(-1, "'X'", "23514")]
+    [InlineData(800001, "NULL", "23502")]
+    public async Task OCatalogoRecusaCodigoNaoPositivoELinhaSemTag(int code, string tag, string sqlState)
+    {
+        var failure = await Assert.ThrowsAsync<PostgresException>(() => fixture.RunAsync(
+            $"CALL bks.spxCatalogRegister(@code, {tag}, 1, 'SinglePhase', 'wallet.sptDeposit', bks.fcnLayout(''), bks.fcnLayout(''))", new { code }));
+        Assert.Equal(sqlState, failure.SqlState);
+    }
+
+    [Fact]
+    public async Task AMesmaTagServeADoisCodigosEMudarATagDaVersaoPublicadaFalha()
+    {
+        await using var one = await fixture.NewScenarioAsync();
+        await using var two = await fixture.NewScenarioAsync();
+        Assert.True((await two.DepositAsync("10", "k1")).IsSuccess);
+
+        var failure = await Assert.ThrowsAsync<PostgresException>(() => fixture.RunAsync(
+            "CALL bks.spxCatalogRegister(@Code, 'OUTRA', 1, 'SinglePhase', 'wallet.sptDeposit', bks.fcnLayout(@layout), bks.fcnLayout('balance decimal'))",
+            new { one.Code, layout = Scenario.InputLayout }));
+        Assert.Equal("23505", failure.SqlState);
+    }
+
+    [Theory]
     [InlineData("wallet.sptWrong")]
     [InlineData("wallet.sptMissing")]
     public async Task ProcedureForaDaAssinaturaNaoEntraNoCatalogo(string procedure)
@@ -92,20 +116,20 @@ public sealed class SessionAndCatalogTests(EngineFixture fixture)
     {
         await using var scenario = await fixture.NewScenarioAsync();
         await fixture.RunAsync("""
-            CALL bks.spxCatalogRegister('Q.' || @Code, 1, 'Query', 'wallet.sptBalance', bks.fcnLayout('account text(20)'), bks.fcnLayout('balance decimal'));
-            CALL bks.spxCatalogRegister('W.' || @Code, 1, 'Query', 'wallet.sptDeposit', bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal'));
-            """, new { scenario.Code });
+            CALL bks.spxCatalogRegister(@Read, 'WALLET.BALANCE', 1, 'Query', 'wallet.sptBalance', bks.fcnLayout('account text(20)'), bks.fcnLayout('balance decimal'));
+            CALL bks.spxCatalogRegister(@Write, 'WALLET.WRITE', 1, 'Query', 'wallet.sptDeposit', bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal'));
+            """, new { Read = scenario.Code + Scenario.Read, Write = scenario.Code + Scenario.Write });
         await using var session = await scenario.OpenAsync();
         var ct = TestContext.Current.CancellationToken;
 
-        var writing = await session.QueryAsync("W." + scenario.Code, BksPayload.Parse("""{"account":"001","amount":1}"""), ct);
+        var writing = await session.QueryAsync(scenario.Code + Scenario.Write, BksPayload.Parse("""{"account":"001","amount":1}"""), ct);
         Assert.Contains("25006", Assert.Single(writing.Errors).Description, StringComparison.Ordinal);
-        var reading = await session.QueryAsync("Q." + scenario.Code, BksPayload.Parse("""{"account":"001"}"""), ct);
+        var reading = await session.QueryAsync(scenario.Code + Scenario.Read, BksPayload.Parse("""{"account":"001"}"""), ct);
         Assert.Equal("""{"balance": 100}""", reading.Value!.Output.Json);
         Assert.Equal(0, await scenario.LogCountAsync());
 
         Assert.Equal(BksErrorCodes.ModeMismatchTag, (await session.QueryAsync(scenario.Code, BksPayload.Parse("{}"), ct)).Errors[0].Tag);
-        Assert.Equal(BksErrorCodes.CodeNotFoundTag, (await session.QueryAsync("NADA", BksPayload.Parse("{}"), ct)).Errors[0].Tag);
+        Assert.Equal(BksErrorCodes.CodeNotFoundTag, (await session.QueryAsync(int.MaxValue, BksPayload.Parse("{}"), ct)).Errors[0].Tag);
         Assert.True((await session.ExecuteAsync(scenario.Code, BksPayload.Parse("""{"account":"001","amount":1}"""), "k1", ct)).IsSuccess);
     }
 

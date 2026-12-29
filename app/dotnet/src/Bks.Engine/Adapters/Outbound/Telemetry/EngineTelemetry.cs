@@ -18,7 +18,7 @@ internal sealed class EngineTelemetry : IDisposable
     private readonly string operation;
     private string outcome = "Failure";
 
-    private EngineTelemetry(string operation, string? code, string channel)
+    private EngineTelemetry(string operation, int? code, string channel)
     {
         this.operation = operation;
         activity = Source.StartActivity($"bks.transaction.{operation}");
@@ -26,7 +26,16 @@ internal sealed class EngineTelemetry : IDisposable
     }
 
     /// <summary>Sem o código quando a chamada só tem o localizador da transação.</summary>
-    public static EngineTelemetry Start(string operation, string? code, string channel) => new(operation, code, channel);
+    public static EngineTelemetry Start(string operation, int? code, string channel) => new(operation, code, channel);
+
+    /// <summary>O código e a tag da linha do catálogo, só no span do motor.</summary>
+    public static void Identify(int code, string tag)
+    {
+        if (Activity.Current is { } span && span.Source == Source)
+        {
+            span.SetTag("bks.transaction.code", code).SetTag("bks.transaction.tag", tag);
+        }
+    }
 
     /// <summary>Só o tipo da exceção; a mensagem pode ter dado do usuário.</summary>
     public static void PostProcessingFailed(Exception exception)

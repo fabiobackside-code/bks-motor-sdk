@@ -18,21 +18,22 @@ uma versão nova e ver por que o commit é do motor.
 **Uma transação é uma linha do catálogo.** `bks.spxCatalogRegister` grava a linha:
 
 ```sql
-CALL bks.spxCatalogRegister('WALLET.DEPOSIT', 1, 'SinglePhase', 'wallet.sptDeposit',
+CALL bks.spxCatalogRegister(1001, 'WALLET.DEPOSIT', 1, 'SinglePhase', 'wallet.sptDeposit',
     bks.fcnLayout('account text(20), amount decimal'),
     bks.fcnLayout('balance decimal'));
 ```
 
 | Parâmetro | O que diz |
 |---|---|
-| `pCode`, `pVersion` | o código e a versão |
+| `pCode`, `pVersion` | o código, um inteiro maior que zero, e a versão; os dois juntos são a chave da linha |
+| `pTag` | a tag, obrigatória, só para leitura humana: sem formato, sem unicidade, e não localiza a linha |
 | `pMode` | `SinglePhase`, `TwoPhase` ou `Query` |
 | `pProcedure` | a procedure, com o esquema; `NULL` quando a etapa principal é em código |
 | `pInputLayout`, `pOutputLayout` | o layout da entrada e da saída, em JSON Schema |
 | `pContract` | o contrato da procedure; o padrão é `BKS`, a assinatura de quatro parâmetros |
 | `pRequiresCode` | a transação tem etapa em código; o padrão é falso |
 | `pTimeoutSeconds` | o tempo limite de cada ida ao banco; o padrão é 30 |
-| `pReverses` | o código que esta linha estorna, assunto do módulo 6 |
+| `pReverses` | o código numérico que esta linha estorna, assunto do módulo 6 |
 
 **O layout é um atalho para JSON Schema.** `bks.fcnLayout` lê uma lista de campos separados por vírgula. Cada
 campo tem nome, tipo e, se quiser, tamanho e marcas:
@@ -56,9 +57,9 @@ CREATE PROCEDURE wallet.sptDeposit(pHeader jsonb, pPayload jsonb, INOUT pOutput 
 
 | Parâmetro | O que traz |
 |---|---|
-| `pHeader` | o contexto da transação: tenant, usuário, canal, fase, chave, número de autorização e o espaço do cliente em `custom` |
+| `pHeader` | o contexto da transação: tenant, usuário, canal, fase, código em `transactionCode`, tag em `transactionTag`, chave, número de autorização e o espaço do cliente em `custom` |
 | `pPayload` | a entrada, já conferida pelo layout |
-| `pOutput` | a saída, um objeto JSON |
+| `pOutput` | a saída, um objeto JSON; outra coisa é `40410` `CATALOG.OUTPUTINVALID`, e tudo é desfeito |
 | `pError` | a recusa de negócio: `code` de 61000 a 69999, `tag`, `description` e, se for de um campo, `field` |
 
 O registro confere a assinatura no `pg_proc`. A procedure com outra assinatura não entra no catálogo. A que
@@ -141,11 +142,11 @@ BEGIN
     pOutput := jsonb_build_object('balance', vBalance);
 END $$;
 
-CALL bks.spxCatalogRegister('WALLET.WITHDRAW', 1, 'SinglePhase', 'wallet.sptWithdraw',
+CALL bks.spxCatalogRegister(1005, 'WALLET.WITHDRAW', 1, 'SinglePhase', 'wallet.sptWithdraw',
     bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal'));
 ```
 
-Saque 30 da conta `002` com a chave `m02-{{s}}-saque`. Anote o saldo devolvido.
+Saque 30 da conta `002` por `POST {{api}}/transactions/1005` com a chave `m02-{{s}}-saque`. Anote o saldo devolvido.
 
 **Exercício 2 — a recusa fica no log.** Saque 3000 da conta `002` com a chave `m02-{{s}}-muito`. Anote o
 status HTTP, o código, a tag e a `source`. Depois rode:
@@ -164,20 +165,20 @@ BEGIN
     pOutput := jsonb_build_object('header', pHeader);
 END $$;
 
-CALL bks.spxCatalogRegister('LAB.HEADER', 1, 'SinglePhase', 'wallet.sptHeaderEcho',
+CALL bks.spxCatalogRegister(9001, 'LAB.HEADER', 1, 'SinglePhase', 'wallet.sptHeaderEcho',
     bks.fcnLayout('note text(40) optional'), bks.fcnLayout('header text'));
 ```
 
-Mande `POST {{api}}/transactions/LAB.HEADER` com a chave `m02-{{s}}-cab`, o corpo `{}` e mais estes
+Mande `POST {{api}}/transactions/9001` com a chave `m02-{{s}}-cab`, o corpo `{}` e mais estes
 cabeçalhos: `X-Agency: 12`, `X-Approver: sup`, `X-Device: pos-7` e `X-Reference-Date: 2026-12-28`. Anote
-`phase`, `authorizationCode`, `custom` e `sourceSystem`. Depois leia a linha por
+`phase`, `transactionCode`, `transactionTag`, `authorizationCode`, `custom` e `sourceSystem`. Depois leia a linha por
 `GET {{api}}/transactions?key=m02-{{s}}-cab` e compare o `context` com o cabeçalho.
 
 **Exercício 4 — a assinatura errada.** Tente registrar uma procedure com um parâmetro só:
 
 ```sql
 CREATE PROCEDURE wallet.sptWrong(pPayload jsonb) LANGUAGE plpgsql AS $$ BEGIN END $$;
-CALL bks.spxCatalogRegister('LAB.WRONG', 1, 'SinglePhase', 'wallet.sptWrong',
+CALL bks.spxCatalogRegister(9002, 'LAB.WRONG', 1, 'SinglePhase', 'wallet.sptWrong',
     bks.fcnLayout('account text(20)'), bks.fcnLayout('balance decimal'));
 ```
 
@@ -186,16 +187,16 @@ Anote a mensagem. Depois tente `SELECT bks.fcnLayout('account varchar(20)');`.
 **Exercício 5 — a versão 2.** Registre a versão 2 do saque com um campo opcional novo:
 
 ```sql
-CALL bks.spxCatalogRegister('WALLET.WITHDRAW', 2, 'SinglePhase', 'wallet.sptWithdraw',
+CALL bks.spxCatalogRegister(1005, 'WALLET.WITHDRAW', 2, 'SinglePhase', 'wallet.sptWithdraw',
     bks.fcnLayout('account text(20), amount decimal, note text(40) optional'), bks.fcnLayout('balance decimal'));
 ```
 
 Saque `{"account":"001","amount":1,"note":"caixa 3"}` com a chave `m02-{{s}}-v2a`. Rode
-`CALL bks.spxCatalogActivate('WALLET.WITHDRAW', 2);` e repita o saque com a chave `m02-{{s}}-v2b`. Anote
+`CALL bks.spxCatalogActivate(1005, 2);` e repita o saque com a chave `m02-{{s}}-v2b`. Anote
 os dois resultados.
 
 **Exercício 6 — a versão publicada.** Registre a versão 2 de novo, agora sem o campo `note`. Depois volte
-para a versão 1 com `CALL bks.spxCatalogActivate('WALLET.WITHDRAW', 1);` e repita o saque com `note`, com
+para a versão 1 com `CALL bks.spxCatalogActivate(1005, 1);` e repita o saque com `note`, com
 a chave `m02-{{s}}-v1`.
 
 **Exercício 7 — o commit da procedure.** Crie uma procedure que faz o próprio commit:
@@ -209,13 +210,30 @@ BEGIN
     pOutput := '{}';
 END $$;
 
-CALL bks.spxCatalogRegister('LAB.COMMIT', 1, 'SinglePhase', 'wallet.sptCommitDemo',
+CALL bks.spxCatalogRegister(9003, 'LAB.COMMIT', 1, 'SinglePhase', 'wallet.sptCommitDemo',
     bks.fcnLayout('account text(20)'), bks.fcnLayout(''));
 ```
 
-Mande `POST {{api}}/transactions/LAB.COMMIT` com `{"account":"001"}` e a chave `m02-{{s}}-commit`. Anote o
+Mande `POST {{api}}/transactions/9003` com `{"account":"001"}` e a chave `m02-{{s}}-commit`. Anote o
 status, o código, a tag, a descrição e a `source`, e veja se veio `stackTrace`. Confira o saldo da `001`
 antes e depois, e conte as linhas do log com essa chave.
+
+**Exercício 8 — a saída que não é objeto.** Crie uma procedure que soma 1 ao saldo e devolve uma lista:
+
+```sql
+CREATE OR REPLACE PROCEDURE wallet.sptArrayOut(pHeader jsonb, pPayload jsonb, INOUT pOutput jsonb, INOUT pError jsonb)
+LANGUAGE plpgsql AS $$
+BEGIN
+    UPDATE wallet.account SET balance = balance + 1 WHERE tenantId = pHeader->>'tenantId' AND number = pPayload->>'account';
+    pOutput := '[1]';
+END $$;
+
+CALL bks.spxCatalogRegister(9006, 'LAB.ARRAY', 1, 'SinglePhase', 'wallet.sptArrayOut',
+    bks.fcnLayout('account text(20)'), bks.fcnLayout(''));
+```
+
+Mande `POST {{api}}/transactions/9006` com `{"account":"001"}` e a chave `m02-{{s}}-lista`. Anote o status, o
+código, a tag e a `source`. Confira o saldo da `001` antes e depois, e conte as linhas do log com essa chave.
 
 ## Gabarito
 
@@ -226,23 +244,30 @@ e `source` igual a `wallet.sptWithdraw`. A linha do log tem `status` igual a `Re
 `error`: código, tag, tipo, descrição, campo e origem. O saldo continua o do exercício 1: o motor voltou ao
 savepoint, e o efeito sumiu.
 
-**Exercício 3.** `phase` é `Single`, `authorizationCode` é o número desta transação, `custom` é
+**Exercício 3.** `phase` é `Single`, `transactionCode` é o número `9001`, `transactionTag` é `LAB.HEADER`,
+`authorizationCode` é o número desta transação, `custom` é
 `{"agency":"12"}` e `sourceSystem` é `bks-engine-sample`, do `SourceSystem` do registro. O `context` do log
 não tem `custom` e traz `authorizationCode` nulo. O `custom` aparece no `output` do log só porque a
 procedure o devolveu na saída.
 
 **Exercício 4.** O registro falha com a mensagem
-`wallet.sptWrong não existe com a assinatura (pHeader jsonb, pPayload jsonb, INOUT pOutput jsonb, INOUT pError jsonb)`.
+`bks.spxCatalogRegister: wallet.sptWrong não existe com a assinatura (pHeader jsonb, pPayload jsonb, INOUT pOutput jsonb, INOUT pError jsonb)`.
 O atalho falha com "campo fora do formato": `varchar` não é um tipo do layout.
 
 **Exercício 5.** Antes da ativação, `400` com `40103` `INPUT.UNKNOWNFIELD` no campo `note`: a versão 1 continua
 corrente. Depois da ativação, `200`: a chamada usa a versão 2 sem reiniciar a API.
 
 **Exercício 6.** O registro falha com a mensagem
-`WALLET.WITHDRAW versão 2 já está publicada com outra definição; suba a versão`. Com a versão 1 de volta, o saque com `note` volta a dar `INPUT.UNKNOWNFIELD`. O motor percebeu
+`bks.spxCatalogRegister: 1005 versão 2 já está publicada com outra definição; suba a versão`. A mensagem cita
+o código, e não a tag. Com a versão 1 de volta, o saque com `note` volta a dar `INPUT.UNKNOWNFIELD`. O motor percebeu
 que a versão em memória não era mais a corrente, releu o catálogo e conferiu com a versão 1.
 
 **Exercício 7.** `500` com `40408` `PROCEDURE.FAILURE`, tipo `System`, e a descrição "A procedure falhou,
 SQLSTATE 2D000.". A `source` é `wallet.sptCommitDemo: SQLSTATE 2D000`, e o
 `stackTrace` vem preenchido, porque o erro nasceu de exceção. O saldo não muda e a contagem dá `0`: a falha
 técnica desfez o efeito e o log. Não é `Infrastructure`: o banco estava no ar, e quem errou foi a procedure.
+
+**Exercício 8.** `500` com `40410` `CATALOG.OUTPUTINVALID`, tipo `System`, e a descrição "A saída da transação
+precisa ser um objeto JSON.". A `source` é `wallet.sptArrayOut`, sem `stackTrace`: o motor recusou a saída sem
+exceção. O saldo não muda e a contagem dá `0`. Como no `pError` fora do contrato, a procedure quebrou o
+contrato, e o motor desfaz o efeito, o log e a chave.

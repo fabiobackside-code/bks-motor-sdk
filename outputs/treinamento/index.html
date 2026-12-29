@@ -65,14 +65,15 @@
   <p class="lead">
     Sete módulos de até uma hora para o desenvolvedor .NET que vai usar o motor. Cada módulo tem conceito,
     demonstração com a API de exemplo, exercícios com resultado verificável e gabarito. Os exercícios usam a
-    carteira da API de exemplo: depósito (<code>WALLET.DEPOSIT</code>), consulta de saldo
-    (<code>WALLET.BALANCE</code>), pagamento com cartão em duas fases (<code>CARD.PAYMENT</code>) e estorno do
-    depósito (<code>WALLET.DEPOSIT.REVERSE</code>).
+    carteira da API de exemplo, que chama cada transação pelo código numérico: depósito (<code>1001</code>,
+    <code>WALLET.DEPOSIT</code>), consulta de saldo (<code>1002</code>, <code>WALLET.BALANCE</code>), pagamento
+    com cartão em duas fases (<code>1003</code>, <code>CARD.PAYMENT</code>) e estorno do depósito
+    (<code>1004</code>, <code>WALLET.DEPOSIT.REVERSE</code>). O texto ao lado do número é a tag, só de descrição.
   </p>
   <ul class="facts">
     <li><strong>7</strong> módulos</li>
     <li><strong>6 h 50 min</strong> no total</li>
-    <li><strong>58</strong> exercícios</li>
+    <li><strong>59</strong> exercícios</li>
     <li>Pré-requisito: .NET 10 e Docker com <code>docker compose</code></li>
   </ul>
 

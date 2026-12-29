@@ -1,7 +1,7 @@
 @api = http://localhost:5080
 
 ### Depósito em fase única
-POST {{api}}/transactions/WALLET.DEPOSIT
+POST {{api}}/transactions/1001
 X-Tenant: banco1
 X-User: ana
 X-Channel: caixa
@@ -14,7 +14,7 @@ Content-Type: application/json
 {"account":"001","amount":100}
 
 ### O mesmo depósito de novo: a primeira resposta, com isReplay
-POST {{api}}/transactions/WALLET.DEPOSIT
+POST {{api}}/transactions/1001
 X-Tenant: banco1
 X-User: ana
 X-Channel: caixa
@@ -24,7 +24,7 @@ Content-Type: application/json
 {"account":"001","amount":100}
 
 ### Consulta de saldo
-POST {{api}}/queries/WALLET.BALANCE
+POST {{api}}/queries/1002
 X-Tenant: banco1
 X-User: ana
 Content-Type: application/json
@@ -32,7 +32,7 @@ Content-Type: application/json
 {"account":"001"}
 
 ### Preparar o pagamento: bloqueia 40
-POST {{api}}/transactions/CARD.PAYMENT
+POST {{api}}/transactions/1003
 X-Tenant: banco1
 X-User: ana
 X-Channel: caixa
@@ -65,7 +65,7 @@ Content-Type: application/json
 {"account":"001","amount":4000,"acquirerCode":"A1B2","reason":null}
 
 ### Outro pagamento, para desfazer
-POST {{api}}/transactions/CARD.PAYMENT
+POST {{api}}/transactions/1003
 X-Tenant: banco1
 X-User: ana
 X-Channel: caixa
@@ -93,7 +93,7 @@ Content-Type: application/json
 {"account":"001","amount":25,"acquirerCode":null,"reason":"SESSION_EXPIRED"}
 
 ### Estornar o depósito: troque 1 pelo authorizationCode devolvido no primeiro depósito
-POST {{api}}/reversals/WALLET.DEPOSIT.REVERSE/1
+POST {{api}}/reversals/1004/1
 X-Tenant: banco1
 X-User: ana
 X-Channel: caixa

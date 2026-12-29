@@ -13,11 +13,11 @@ public sealed class BksTransactionBuilder
     private static readonly Type[] Stages =
         [typeof(BksPreProcessingStep), typeof(BksValidationStep), typeof(BksProcessingStep), typeof(BksPostProcessingStep)];
 
-    private readonly string code;
+    private readonly int code;
     private readonly IServiceCollection services;
     private readonly Dictionary<Type, Type> steps = [];
 
-    internal BksTransactionBuilder(string code, IServiceCollection services) => (this.code, this.services) = (code, services);
+    internal BksTransactionBuilder(int code, IServiceCollection services) => (this.code, this.services) = (code, services);
 
     /// <summary>Acrescenta uma etapa; no máximo uma de cada tipo.</summary>
     public BksTransactionBuilder Step<T>() where T : BksStep

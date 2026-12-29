@@ -119,6 +119,12 @@ public static class BksErrorCodes
     /// <summary>A tag de <see cref="DatabaseError"/>.</summary>
     public const string DatabaseErrorTag = "DATABASE.ERROR";
 
+    /// <summary>40410: A saída da procedure ou da etapa em código não é um objeto JSON.</summary>
+    public const int OutputInvalid = 40410;
+
+    /// <summary>A tag de <see cref="OutputInvalid"/>.</summary>
+    public const string OutputInvalidTag = "CATALOG.OUTPUTINVALID";
+
     /// <summary>40501: O localizador não acha a transação no tenant.</summary>
     public const int TwoPhaseNotFound = 40501;
 
@@ -218,6 +224,7 @@ public static class BksErrorCodes
         [RefusalInvalid] = (RefusalInvalidTag, BksErrorKind.System),
         [ProcedureFailure] = (ProcedureFailureTag, BksErrorKind.System),
         [DatabaseError] = (DatabaseErrorTag, BksErrorKind.System),
+        [OutputInvalid] = (OutputInvalidTag, BksErrorKind.System),
         [TwoPhaseNotFound] = (TwoPhaseNotFoundTag, BksErrorKind.System),
         [TwoPhaseNotPrepared] = (TwoPhaseNotPreparedTag, BksErrorKind.System),
         [TwoPhaseAlreadyConfirmed] = (TwoPhaseAlreadyConfirmedTag, BksErrorKind.System),

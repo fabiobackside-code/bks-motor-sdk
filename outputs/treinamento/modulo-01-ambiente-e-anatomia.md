@@ -18,8 +18,8 @@ primeiro depósito e ler a resposta do motor, no sucesso e na recusa.
 ## Conceito
 
 **O `Bks.Engine` é uma biblioteca, não um serviço.** A aplicação registra o motor com `AddBksEngine`,
-abre uma sessão por tenant e pede a transação pelo código, como `WALLET.DEPOSIT`. O motor não tem host,
-rota nem tela.
+abre uma sessão por tenant e pede a transação pelo código, um inteiro maior que zero, como `1001`. O motor
+não tem host, rota nem tela.
 
 **A sessão resolve quem chama.** `OpenSessionAsync` recebe um `BksSessionRequest` com tenant, usuário,
 canal e o resto do contexto. Três portas da aplicação respondem na abertura:
@@ -33,8 +33,9 @@ canal e o resto do contexto. Três portas da aplicação respondem na abertura:
 `AddBksEngine` falha na subida se faltar banco, tenant, identidade ou autorização. Não há padrão que
 confie no host.
 
-**A transação nasce no banco.** Cada código é uma linha de `bks.transactionCatalog`, com o modo, a
-procedure e o layout da entrada e da saída. O C# só registra a transação que tem etapa em código, assunto
+**A transação nasce no banco.** Cada código é uma linha de `bks.transactionCatalog`, com a tag, o modo, a
+procedure e o layout da entrada e da saída. A tag, como `WALLET.DEPOSIT`, é só a descrição para quem lê:
+não tem formato, não precisa ser única e não localiza a linha. O C# só registra a transação que tem etapa em código, assunto
 do módulo 4.
 
 **O esquema `bks` tem duas tabelas.**
@@ -56,11 +57,13 @@ como modelo de segurança. O usuário `blocked` é o único que o autorizador de
 | Cabeçalho | Vai para |
 |---|---|
 | `X-Tenant` | o tenant da sessão; a conexão vem de `Tenants` no `appsettings.json` |
-| `X-User` | o usuário |
+| `X-User` | o usuário; `blocked` é recusado pelo autorizador |
 | `X-Channel` | o canal; o padrão é `api` |
 | `X-Approver`, `X-Device`, `X-Reference-Date`, `X-Correlation-Id` | o contexto da transação |
 | `X-Agency` | o espaço do cliente, como `{"agency": "12"}` |
 | `Idempotency-Key` | a chave das chamadas que gravam |
+
+O `{code}` das rotas é o código numérico da transação.
 
 | Rota | Chama |
 |---|---|
@@ -141,7 +144,7 @@ no tenant `banco2`.
 ## Demonstração
 
 Mostre o `Program.cs` da API: o registro tem banco, sistema de origem, as três portas e uma transação com
-etapa em código.
+etapa em código, a `1003`, o pagamento com cartão.
 
 ```csharp
 builder.Services.AddBksEngine(engine => engine
@@ -150,7 +153,7 @@ builder.Services.AddBksEngine(engine => engine
     .Tenants<ConfiguredTenants>()
     .Identity<DeclaredIdentity>()
     .Authorization<AllowAll>()
-    .Transaction("CARD.PAYMENT", static payment => payment
+    .Transaction(1003, static payment => payment
         .Step<UndoNeedsReason>()
         .Step<PaymentLog>()));
 ```
@@ -174,27 +177,28 @@ banco, troque o sufixo `a1` das chaves.
 **Exercício 1 — o catálogo.** No `psql`, liste as linhas do catálogo:
 
 ```sql
-SELECT code, version, mode, procedureName, requiresCode, reverses, isCurrent FROM bks.transactionCatalog ORDER BY code;
+SELECT code, tag, version, mode, procedureName, requiresCode, reverses, isCurrent FROM bks.transactionCatalog ORDER BY code;
 ```
 
-Anote o modo de cada código e qual deles tem `requiresCode` verdadeiro.
+Anote a tag e o modo de cada código e qual deles tem `requiresCode` verdadeiro.
 
-**Exercício 2 — o primeiro depósito.** Mande `POST {{api}}/transactions/WALLET.DEPOSIT` com a chave
+**Exercício 2 — o primeiro depósito.** Mande `POST {{api}}/transactions/1001` com a chave
 `m01-{{s}}-dep` e o corpo `{"account":"001","amount":100}`. Anote o status HTTP, o `authorizationCode`, o
 `status` e o `output`.
 
-**Exercício 3 — a consulta.** Mande `POST {{api}}/queries/WALLET.BALANCE` com `{"account":"001"}`, sem
+**Exercício 3 — a consulta.** Mande `POST {{api}}/queries/1002` com `{"account":"001"}`, sem
 chave. Anote o `authorizationCode` e o saldo. Depois rode:
 
 ```sql
-SELECT count(*) FROM bks.transactionLog WHERE transactionCode = 'WALLET.BALANCE';
+SELECT count(*) FROM bks.transactionLog WHERE transactionCode = 1002;
 ```
 
 **Exercício 4 — a recusa de negócio.** Deposite `{"account":"001","amount":20000}` com a chave
 `m01-{{s}}-alto`. Anote o status HTTP, o `code`, a `tag`, o `kind` e a `source`.
 
 **Exercício 5 — a linha do log.** Leia o depósito do exercício 2 por `GET {{api}}/transactions?key=m01-{{s}}-dep`.
-Anote o `status`, o `input` e o valor de `authorizationCode` dentro de `context`.
+Anote o `status`, o `transactionCode`, a `transactionTag`, o `input` e o valor de `authorizationCode` dentro
+de `context`.
 
 **Exercício 6 — o outro tenant.** Consulte o saldo da conta `001` com `X-Tenant: banco2`. Depois troque o
 tenant para `banco9`.
@@ -202,15 +206,15 @@ tenant para `banco9`.
 **Exercício 7 — o usuário barrado.** Consulte o saldo com `X-User: blocked`. Depois tire o cabeçalho
 `X-User`.
 
-**Exercício 8 — o código errado.** Mande `POST {{api}}/transactions/WALLET.BALANCE` com a chave
-`m01-{{s}}-errado` e `{"account":"001"}`. Depois mande `POST {{api}}/transactions/WALLET.NOPE` com a chave
-`m01-{{s}}-nope` e `{}`.
+**Exercício 8 — o código errado.** Mande `POST {{api}}/transactions/1002` com a chave `m01-{{s}}-errado` e
+`{"account":"001"}`. Depois mande `POST {{api}}/transactions/9999` com a chave `m01-{{s}}-nope` e `{}`. Por
+fim, mande `POST {{api}}/transactions/WALLET.DEPOSIT` com a chave `m01-{{s}}-texto` e `{}`.
 
 ## Gabarito
 
-**Exercício 1.** `WALLET.DEPOSIT` e `WALLET.DEPOSIT.REVERSE` são `SinglePhase`, `WALLET.BALANCE` é `Query` e
-`CARD.PAYMENT` é `TwoPhase`. Só `CARD.PAYMENT` tem `requiresCode` verdadeiro, porque a API registra etapas
-em código para ele. `WALLET.DEPOSIT.REVERSE` tem `reverses` igual a `WALLET.DEPOSIT`. As quatro estão na
+**Exercício 1.** `1001` `WALLET.DEPOSIT` e `1004` `WALLET.DEPOSIT.REVERSE` são `SinglePhase`, `1002`
+`WALLET.BALANCE` é `Query` e `1003` `CARD.PAYMENT` é `TwoPhase`. Só a `1003` tem `requiresCode` verdadeiro,
+porque a API registra etapas em código para ela. A `1004` tem `reverses` igual a `1001`. As quatro estão na
 versão 1, corrente.
 
 **Exercício 2.** `200`, um `authorizationCode` numérico, `status` igual a `Succeeded`, `isReplay` falso e
@@ -223,7 +227,8 @@ somente leitura.
 **Exercício 4.** `422`, `code` igual a `61001`, `tag` igual a `AMOUNT.LIMIT`, `kind` igual a `Business` e
 `source` igual a `wallet.sptDeposit`: a procedure devolveu a recusa em `pError`. O saldo não muda.
 
-**Exercício 5.** `status` igual a `Succeeded` e `input` igual à entrada recebida. Dentro de `context`,
+**Exercício 5.** `status` igual a `Succeeded`, `transactionCode` igual a `1001`, `transactionTag` igual a
+`WALLET.DEPOSIT` e `input` igual à entrada recebida. O `context` também traz o código e a tag. Dentro dele,
 `authorizationCode` é nulo: o log grava o contexto do momento do registro, antes de o número existir. O
 número é a própria chave da linha.
 
@@ -238,4 +243,5 @@ exercício 6.
 **Exercício 8.** O primeiro volta `500` com `40402` `CATALOG.MODEMISMATCH`: consulta roda por `QueryAsync`, e
 não por `ExecuteAsync`. O segundo volta `500` com `40401` `CATALOG.CODENOTFOUND`. Os dois erros de catálogo
 são do tipo `System`, e a API responde `500`: é a configuração que está errada, não o pedido do cliente, e
-não há recurso fora do ar para justificar o `503`.
+não há recurso fora do ar para justificar o `503`. O terceiro volta `404` sem corpo: a rota só aceita um
+inteiro maior que zero, e a chamada nem chega ao motor.

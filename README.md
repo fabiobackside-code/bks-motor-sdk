@@ -5,7 +5,7 @@ isolamento por tenant.** É uma biblioteca .NET 10 que a aplicação referencia,
 próprio. Cada transação é uma linha no catálogo do banco. O motor confere o JSON de entrada contra o layout
 daquela linha, roda as etapas em código que a aplicação registrou, chama a procedure e grava o resultado.
 
-A versão em construção é a `2.0.0-rc.2`, no branch `dev-2.0.0`. A `1.0.0` está publicada na tag `v1.0.0` e
+A versão em construção é a `2.0.0-rc.3`, no branch `dev-2.0.0`. A `1.0.0` está publicada na tag `v1.0.0` e
 no branch `dev-1.0.0`.
 
 ## O que o motor faz
@@ -21,15 +21,18 @@ no branch `dev-1.0.0`.
 - **Contexto da transação.** Usuário, canal, data de referência, correlação e um espaço livre da aplicação
   chegam à procedure e a cada etapa.
 
+A leitura de uma transação do log e a lista de preparadas não passam pelo autorizador: a aplicação que expõe essas
+consultas controla o acesso.
+
 O motor não chama sistema externo e não controla prazo. A perna externa da saga, o tempo de vida de uma
 transação preparada e a conciliação são da aplicação.
 
 ## Como uma transação chega ao banco
 
-A transação nasce por uma linha no catálogo:
+A transação nasce por uma linha no catálogo, com um código numérico e uma tag que a descreve:
 
 ```sql
-CALL bks.spxCatalogRegister('WALLET.DEPOSIT', 1, 'SinglePhase', 'wallet.sptDeposit',
+CALL bks.spxCatalogRegister(1001, 'WALLET.DEPOSIT', 1, 'SinglePhase', 'wallet.sptDeposit',
     bks.fcnLayout('account text(20), amount decimal'),
     bks.fcnLayout('balance decimal'));
 ```
@@ -43,7 +46,7 @@ var opened = await engine.OpenSessionAsync(new BksSessionRequest
 }, ct);
 await using var session = opened.Value!;
 
-var result = await session.ExecuteAsync("WALLET.DEPOSIT",
+var result = await session.ExecuteAsync(1001,
     BksPayload.Parse("""{"account":"001","amount":150.00}"""), idempotencyKey, ct);
 // result.Value.Output traz {"balance": ...}; result.Value.AuthorizationCode, o número de autorização
 ```

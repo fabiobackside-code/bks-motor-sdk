@@ -6,7 +6,7 @@
     <PackageId>Bks.Engine</PackageId>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>Transactional engine for multitenant APIs and services over PostgreSQL stored procedures.</Description>
-    <Version>2.0.0-rc.2</Version>
+    <Version>2.0.0-rc.3</Version>
     <Authors>BackSide</Authors>
   </PropertyGroup>
 

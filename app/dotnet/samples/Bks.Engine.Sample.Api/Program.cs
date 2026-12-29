@@ -11,7 +11,7 @@ builder.Services.AddBksEngine(engine => engine
     .Tenants<ConfiguredTenants>()
     .Identity<DeclaredIdentity>()
     .Authorization<AllowAll>()
-    .Transaction("CARD.PAYMENT", static payment => payment
+    .Transaction(1003, static payment => payment
         .Step<UndoNeedsReason>()
         .Step<PaymentLog>()));
 

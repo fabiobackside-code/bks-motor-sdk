@@ -49,7 +49,7 @@ public abstract class BksPostProcessingStep : BksStep
 public sealed record BksStepContext(BksTransactionContext Transaction, BksPayload Payload)
 {
     /// <summary>O código da transação.</summary>
-    public string TransactionCode => Transaction.TransactionCode;
+    public int TransactionCode => Transaction.TransactionCode;
 
     /// <summary>O tenant da sessão.</summary>
     public string TenantId => Transaction.TenantId;

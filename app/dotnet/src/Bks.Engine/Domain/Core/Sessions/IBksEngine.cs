@@ -16,13 +16,13 @@ public interface IBksEngine
 public interface IBksSession : IAsyncDisposable
 {
     /// <summary>Executa uma transação que grava. A mesma chave devolve a mesma resposta, sem repetir o efeito.</summary>
-    Task<BksResult<BksReply>> ExecuteAsync(string transactionCode, BksPayload payload, string idempotencyKey, CancellationToken ct = default);
+    Task<BksResult<BksReply>> ExecuteAsync(int transactionCode, BksPayload payload, string idempotencyKey, CancellationToken ct = default);
 
     /// <summary>Executa uma transação tipada, com o código em <see cref="BksCodeAttribute"/>.</summary>
     Task<BksResult<TResponse>> ExecuteAsync<TResponse>(BksTransaction<TResponse> transaction, string idempotencyKey, CancellationToken ct = default);
 
     /// <summary>Executa uma consulta: sem log, sem chave e com o banco em somente leitura.</summary>
-    Task<BksResult<BksReply>> QueryAsync(string transactionCode, BksPayload payload, CancellationToken ct = default);
+    Task<BksResult<BksReply>> QueryAsync(int transactionCode, BksPayload payload, CancellationToken ct = default);
 
     /// <summary>Confirma a preparada com a entrada no layout dela. A mesma confirmação com a mesma entrada devolve a primeira.</summary>
     Task<BksResult<BksReply>> ConfirmAsync(BksTransactionLocator target, BksPayload payload, CancellationToken ct = default);
@@ -32,7 +32,7 @@ public interface IBksSession : IAsyncDisposable
 
     /// <summary>Estorna a transação confirmada pelo código de estorno do catálogo. Um estorno por original.</summary>
     Task<BksResult<BksReply>> ReverseAsync(
-        string reversalCode, long authorizationCode, BksPayload payload, string idempotencyKey, CancellationToken ct = default);
+        int reversalCode, long authorizationCode, BksPayload payload, string idempotencyKey, CancellationToken ct = default);
 
     /// <summary>Até <paramref name="limit"/> preparadas abertas deste tenant, da mais antiga para a mais nova, dos códigos que o usuário pode chamar.</summary>
     Task<BksResult<IReadOnlyList<BksPreparedEntry>>> ListPreparedAsync(int limit = 100, CancellationToken ct = default);

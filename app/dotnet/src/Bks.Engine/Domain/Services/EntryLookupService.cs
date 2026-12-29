@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
+using Bks.Engine.Adapters.Outbound.Telemetry;
 using Bks.Engine.Domain.Core.Catalog;
 using Bks.Engine.Domain.Core.Contracts;
 using Bks.Engine.Domain.Core.Pipeline;
@@ -35,7 +36,7 @@ internal sealed record ReadyEntry(CatalogEntry Entry, BksTransactionContract Con
 internal sealed class EntryLookupService(CatalogMemory memory, ContractRegistry contracts)
 {
     public async Task<BksResult<ReadyEntry>> FindAsync(
-        IEngineDatabase database, string code, CallKind kind, StepSet steps, bool reload, CancellationToken ct)
+        IEngineDatabase database, int code, CallKind kind, StepSet steps, bool reload, CancellationToken ct)
     {
         var entry = await memory.FindAsync(database, code, reload, ct).ConfigureAwait(false);
         if (entry is null)
@@ -52,7 +53,7 @@ internal sealed class EntryLookupService(CatalogMemory memory, ContractRegistry 
     }
 
     /// <summary>A versão que preparou a transação, para a decisão.</summary>
-    public async Task<BksResult<ReadyEntry>> FindVersionAsync(IEngineDatabase database, string code, int version, StepSet steps, CancellationToken ct)
+    public async Task<BksResult<ReadyEntry>> FindVersionAsync(IEngineDatabase database, int code, int version, StepSet steps, CancellationToken ct)
     {
         var entry = await memory.FindVersionAsync(database, code, version, ct).ConfigureAwait(false);
         if (entry is null)
@@ -70,9 +71,13 @@ internal sealed class EntryLookupService(CatalogMemory memory, ContractRegistry 
         _ => entry.Mode != TransactionMode.Query && entry.Reverses is null,
     };
 
-    private BksResult<ReadyEntry> WithContract(CatalogEntry entry) => contracts.Find(entry.Contract) is { } contract
-        ? BksResult<ReadyEntry>.Success(new(entry, contract))
-        : Refuse(BksErrorCodes.NotSupported, "O contrato da transação não está registrado nesta aplicação.");
+    private BksResult<ReadyEntry> WithContract(CatalogEntry entry)
+    {
+        EngineTelemetry.Identify(entry.Code, entry.Tag);
+        return contracts.Find(entry.Contract) is { } contract
+            ? BksResult<ReadyEntry>.Success(new(entry, contract))
+            : Refuse(BksErrorCodes.NotSupported, "O contrato da transação não está registrado nesta aplicação.");
+    }
 
     private static string? CodeRefusal(CatalogEntry entry, StepSet steps) => entry switch
     {
