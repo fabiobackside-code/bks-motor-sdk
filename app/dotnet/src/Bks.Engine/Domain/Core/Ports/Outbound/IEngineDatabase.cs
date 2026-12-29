@@ -43,14 +43,18 @@ internal interface IEngineTransaction : IAsyncDisposable
     /// <summary>Roda código da aplicação traduzindo a falha do driver.</summary>
     Task<T> GuardAsync<T>(Func<Task<T>> run);
 
+    /// <summary>Falso quando a transação aberta no registro ou na trava já não existe.</summary>
+    Task<bool> IsOpenAsync(CancellationToken ct);
+
     /// <summary>Conclui o log; na recusa, desfaz antes o que a procedure gravou. <paramref name="prepare"/> grava a preparada.</summary>
     Task FinishAsync(string tenantId, long authorizationCode, string? safeOutput, string? refusal, bool prepare, CancellationToken ct);
 
-    /// <summary>Trava a linha do log e devolve o estado dela; <paramref name="safeInput"/> é comparada à da decisão gravada.</summary>
-    Task<Locked> LockAsync(string tenantId, long authorizationCode, string safeInput, CancellationToken ct);
+    /// <summary>Trava a linha do log e devolve o estado dela; a entrada, o resumo e o usuário são comparados aos da decisão gravada.</summary>
+    Task<Locked> LockAsync(BksTransactionContext context, DecisionInput input, int timeoutSeconds, CancellationToken ct);
 
     /// <summary>Grava a decisão na preparada travada.</summary>
-    Task ConcludeAsync(BksTransactionContext context, PreparedDecision decision, string safeInput, string? safeOutput, CancellationToken ct);
+    Task ConcludeAsync(
+        BksTransactionContext context, PreparedDecision decision, DecisionInput input, string? safeOutput, int timeoutSeconds, CancellationToken ct);
 
     Task CommitAsync();
 }

@@ -34,9 +34,9 @@ public interface IBksSession : IAsyncDisposable
     Task<BksResult<BksReply>> ReverseAsync(
         int reversalCode, long authorizationCode, BksPayload payload, string idempotencyKey, CancellationToken ct = default);
 
-    /// <summary>Até <paramref name="limit"/> preparadas abertas deste tenant, da mais antiga para a mais nova, dos códigos que o usuário pode chamar.</summary>
+    /// <summary>Até <paramref name="limit"/> preparadas abertas deste tenant, da mais antiga para a mais nova, sem passar pelo autorizador; quem expõe a lista controla o acesso.</summary>
     Task<BksResult<IReadOnlyList<BksPreparedEntry>>> ListPreparedAsync(int limit = 100, CancellationToken ct = default);
 
-    /// <summary>Lê uma linha do log deste tenant; nula quando não existe ou é de outro.</summary>
+    /// <summary>Lê uma linha do log deste tenant; nula quando não existe ou é de outro; não passa pelo autorizador.</summary>
     Task<BksResult<BksLogEntry?>> FindTransactionAsync(BksTransactionLocator target, CancellationToken ct = default);
 }

@@ -42,13 +42,21 @@ O `{code}` é o código numérico da transação, maior que zero.
 | `POST /reversals/{code}/{authorizationCode}` | `ReverseAsync` |
 | `GET /transactions?authorizationCode=&key=` | `FindTransactionAsync` |
 
-O erro volta com o status pelo tipo: entrada 400, acesso 403, conflito 409, negócio 422 e falha técnica 503.
-
 ## Erros
 
 Na falha, o corpo traz `errors`, com `code`, `tag`, `kind`, `description` e `field`. O status HTTP sai do código:
-entrada 400, chave 409 (sem chave, 400), acesso 403, catálogo 500, duas fases e estorno 409, transação não
-encontrada 404, negócio 422 e infraestrutura 503. Em `Development`, que é o perfil de `dotnet run`, o corpo traz
+
+| Erro | Status |
+|---|---|
+| entrada, chave ausente ou acima de 200 caracteres | 400 |
+| acesso | 403 |
+| transação não encontrada, nas duas fases ou no estorno | 404 |
+| conflito de chave, duas fases e estorno | 409 |
+| negócio | 422 |
+| catálogo, procedure, etapa e banco | 500 |
+| infraestrutura | 503 |
+
+Em `Development`, que é o perfil de `dotnet run`, o corpo traz
 também `source` e `stackTrace`; fora dele, os dois vêm nulos, porque expõem a estrutura interna. A consulta ao log,
 `GET /transactions`, segue a mesma regra no erro gravado.
 
@@ -56,7 +64,7 @@ também `source` e `stackTrace`; fora dele, os dois vêm nulos, porque expõem a
 
 | Código | Tag | Modo | O que mostra |
 |---|---|---|---|
-| 1001 | `WALLET.DEPOSIT` | fase única | reenvio pela chave, recusa de negócio acima de 10000 |
+| 1001 | `WALLET.DEPOSIT` | fase única | reenvio pela chave, recusa de negócio para valor acima de 10000 ou menor ou igual a zero |
 | 1002 | `WALLET.BALANCE` | consulta | sem log e sem chave |
-| 1003 | `CARD.PAYMENT` | duas fases, com etapa em código | a preparação bloqueia; a confirmação pede `acquirerCode` e debita o valor gravado na preparação; o desfazimento pede `reason`, pela validação em C#; o pós-processamento registra cada fase |
+| 1003 | `CARD.PAYMENT` | duas fases, com etapa em código | a preparação bloqueia e recusa valor menor ou igual a zero; a confirmação pede `acquirerCode` e debita o valor gravado na preparação; o desfazimento pede `reason`, pela validação em C#; o pós-processamento registra cada fase |
 | 1004 | `WALLET.DEPOSIT.REVERSE` | estorno do depósito | lê a original no log pelo número de autorização |

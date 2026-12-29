@@ -4,10 +4,11 @@ using System.Text.Json.Nodes;
 
 namespace Bks.Engine;
 
-/// <summary>O JSON de uma transação. JSON inválido não lança: a execução o recusa com <see cref="BksErrorCodes.InputNotJson"/>.</summary>
+/// <summary>O JSON de uma transação. JSON inválido ou com chave repetida não lança: a execução o recusa com <see cref="BksErrorCodes.InputNotJson"/>.</summary>
 public sealed class BksPayload
 {
     internal static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+    private static readonly JsonDocumentOptions Strict = new() { AllowDuplicateProperties = false };
 
     private BksPayload(string json, bool isObject) => (Json, IsObject) = (json, isObject);
 
@@ -21,7 +22,7 @@ public sealed class BksPayload
     {
         try
         {
-            using var document = JsonDocument.Parse(json ?? string.Empty);
+            using var document = JsonDocument.Parse(json ?? string.Empty, Strict);
             return new(json!, document.RootElement.ValueKind == JsonValueKind.Object);
         }
         catch (JsonException)

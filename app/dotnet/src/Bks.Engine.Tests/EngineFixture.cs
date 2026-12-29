@@ -166,14 +166,18 @@ public sealed class TestTenants(TestDatabase database) : IBksTenantDirectory
     public const string NoKeySuffix = "nokey";
 
     public Task<BksResult<BksTenant>> ResolveAsync(string tenantId, CancellationToken ct) => Task.FromResult(
-        BksResult<BksTenant>.Success(new(tenantId, new BksSecret(database.ConnectionString),
-            tenantId.EndsWith(NoKeySuffix, StringComparison.Ordinal) ? null : new BksSecret($"hmac-{tenantId}"))));
+        BksResult<BksTenant>.Success(new()
+        {
+            TenantId = tenantId,
+            ConnectionString = new BksSecret(database.ConnectionString),
+            SensitiveKey = tenantId.EndsWith(NoKeySuffix, StringComparison.Ordinal) ? null : new BksSecret($"hmac-{tenantId}"),
+        }));
 }
 
 public sealed class TestIdentity : IBksIdentityResolver
 {
     public Task<BksResult<BksIdentity>> ResolveAsync(BksSessionRequest request, CancellationToken ct) => Task.FromResult(
-        BksResult<BksIdentity>.Success(new(request.UserId == "intruso" ? "outro" : request.TenantId, request.UserId)));
+        BksResult<BksIdentity>.Success(new() { TenantId = request.UserId == "intruso" ? "outro" : request.TenantId, UserId = request.UserId }));
 }
 
 public sealed class TestAuthorizer : IBksAuthorizer

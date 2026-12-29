@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Bks.Engine.Domain.Core.Transactions;
 
 namespace Bks.Engine.Domain.Core.Catalog;
 
@@ -9,7 +10,16 @@ namespace Bks.Engine.Domain.Core.Catalog;
 internal static class SensitiveDigest
 {
     /// <summary>Nulo quando o layout não tem campo sensível.</summary>
-    public static string? Compute(Layout layout, string json, BksSecret key, BksTransactionContext transaction)
+    public static string? Compute(Layout layout, string json, BksSecret key, BksTransactionContext transaction) => Compute(
+        layout, json, key,
+        [transaction.TenantId, transaction.Channel, transaction.IdempotencyKey ?? string.Empty, transaction.UserId, Text(transaction.TransactionCode)]);
+
+    /// <summary>O da decisão, preso ao número de autorização e à decisão; nulo quando o layout não tem campo sensível.</summary>
+    public static string? Compute(Layout layout, string json, BksSecret key, BksTransactionContext transaction, PreparedDecision decision) => Compute(
+        layout, json, key,
+        [transaction.TenantId, Text(transaction.AuthorizationCode!.Value), decision.ToString(), transaction.UserId, Text(transaction.TransactionCode)]);
+
+    private static string? Compute(Layout layout, string json, BksSecret key, string[] binding)
     {
         if (!layout.HasSensitive)
         {
@@ -17,7 +27,7 @@ internal static class SensitiveDigest
         }
 
         var builder = new StringBuilder();
-        foreach (var part in new[] { transaction.TenantId, transaction.Channel, transaction.IdempotencyKey ?? string.Empty, transaction.UserId, transaction.TransactionCode.ToString(CultureInfo.InvariantCulture) })
+        foreach (var part in binding)
         {
             Append(builder, part);
         }
@@ -31,6 +41,8 @@ internal static class SensitiveDigest
         var hash = HMACSHA256.HashData(Encoding.UTF8.GetBytes(key.Reveal()), Encoding.UTF8.GetBytes(builder.ToString()));
         return Convert.ToHexStringLower(hash);
     }
+
+    private static string Text(long value) => value.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>O tamanho na frente impede que dois conjuntos de valores diferentes formem o mesmo texto.</summary>
     private static void Append(StringBuilder builder, string value) => builder.Append(value.Length).Append(':').Append(value);

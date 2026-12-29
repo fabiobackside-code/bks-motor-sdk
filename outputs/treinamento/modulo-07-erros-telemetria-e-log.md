@@ -38,10 +38,11 @@ Os códigos que o próprio motor emite estão em `BksErrorCodes`, com o número 
 | Família | Códigos |
 |---|---|
 | entrada | `40101` `INPUT.NOTJSON`, `40102` `INPUT.REQUIRED`, `40103` `INPUT.UNKNOWNFIELD`, `40104` `INPUT.TOOLONG`, `40105` `INPUT.WRONGTYPE`, `40106` `INPUT.INVALID` |
-| chave | `40201` `KEY.REQUIRED`, `40202` `KEY.CONFLICT` |
+| chave | `40201` `KEY.REQUIRED`, `40202` `KEY.CONFLICT`, `40203` `KEY.TOOLONG` |
 | acesso | `40301` `ACCESS.IDENTITYMISMATCH`, `40302` `ACCESS.DENIED` |
 | catálogo | `40401` `CATALOG.CODENOTFOUND`, `40402` `CATALOG.MODEMISMATCH`, `40403` `CATALOG.NOTSUPPORTED`, `40404` `CATALOG.LAYOUTUNREADABLE`, `40405` `CATALOG.CHANGED`, `40406` `CATALOG.SENSITIVEKEYMISSING`, `40407` `CATALOG.REFUSALINVALID`, `40410` `CATALOG.OUTPUTINVALID` |
 | erro do banco que não é de disponibilidade | `40408` `PROCEDURE.FAILURE`, na procedure; `40409` `DATABASE.ERROR`, nos comandos do motor |
+| etapa em código | `40411` `STEP.TRANSACTIONENDED`, a etapa fez `COMMIT` ou `ROLLBACK` e seguiu |
 | duas fases | `40501` `TWOPHASE.NOTFOUND`, `40502` `TWOPHASE.NOTPREPARED`, `40503` `TWOPHASE.ALREADYCONFIRMED`, `40504` `TWOPHASE.ALREADYUNDONE`, `40505` `TWOPHASE.CONFLICT` |
 | estorno | `40601` `REVERSAL.ORIGINALNOTFOUND`, `40602` `REVERSAL.ORIGINALNOTCONFIRMED`, `40603` `REVERSAL.ALREADYREVERSED` |
 | infraestrutura | `50101` `DATABASE.FAILURE`, `50102` `DATABASE.TIMEOUT`, `50103` `DATABASE.OUTCOMEUNKNOWN` |
@@ -49,6 +50,11 @@ Os códigos que o próprio motor emite estão em `BksErrorCodes`, com o número 
 
 `CATALOG.CHANGED` aparece quando o catálogo muda duas vezes durante a mesma chamada. A resposta é tentar de
 novo.
+
+`CATALOG.OUTPUTINVALID` cobre três casos: a saída que não é objeto JSON, a resposta da procedure sem `pOutput`
+ou sem `pError`, e, na chamada tipada, a saída que não converte para o `TResponse`. No último, a conversão
+acontece depois do commit: **a transação já foi gravada**, e quem chama consulta o log pela chave em vez de
+tratá-la como desfeita.
 
 **O erro do banco se classifica pelo SQLSTATE.** As classes 08, 53, 57 e 58 são `Infrastructure`, e o `57014`
 é o tempo esgotado. O resto é `System`: a procedure que falhou não é banco fora do ar.
@@ -73,9 +79,10 @@ Cada chamada de `ExecuteAsync`, `QueryAsync`, `ConfirmAsync`, `UndoAsync` e `Rev
 | `bks.transaction.tag` | depois que o motor acha a linha do catálogo; é só a descrição, para quem lê o trace |
 | `bks.authorization.code`, `bks.idempotency.replay`, `bks.transaction.status` | no sucesso |
 | `bks.outcome` | `Success` ou `Failure` |
-| evento `bks.error` | um por erro, com `bks.error.code`, `bks.error.tag`, `bks.error.kind` e, quando há, `bks.error.field` |
+| evento `bks.error` | um por erro, com `bks.error.code`, `bks.error.tag`, `bks.error.kind` e, quando há, `bks.error.field`; no `40103` `INPUT.UNKNOWNFIELD`, o campo fica fora, porque o nome vem de quem chama |
 | evento `bks.postprocessing.failed` | a [50] falhou, com o tipo da exceção em `bks.exception.type` |
 | evento `bks.rollback.failed` | o desfazimento da transação de banco falhou |
+| evento `bks.transaction.ended` | a etapa em código encerrou a transação do motor, junto com o `40411` |
 
 O span fica com status `Error` só no erro `Infrastructure` e no erro nascido de exceção, como o
 `PROCEDURE.FAILURE`. A recusa de negócio, de entrada ou de acesso não é falha da operação, e o span fica
@@ -111,6 +118,7 @@ ou pela chave, ou direto no banco.
 | `context` | o contexto fixo, sem o espaço do cliente |
 | `decision`, `decidedBy`, `decidedAt` | a decisão da preparada |
 | `decisionInput`, `decisionOutput`, `decisionContext` | a entrada, a saída e o contexto da decisão |
+| `decisionSensitiveDigest` | o HMAC-SHA256 dos campos sensíveis da entrada da decisão, para a decisão repetida conferir o valor |
 | `reversesAuthorizationCode` | a original, na linha do estorno |
 
 A falha técnica não deixa linha: o erro dela volta na chamada e vai à telemetria.

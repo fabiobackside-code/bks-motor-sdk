@@ -23,12 +23,21 @@
 - A falha técnica desfaz tudo, inclusive a chave.
 - O layout conta como ausente o campo opcional que chega nulo, para o campo que só ganha valor numa fase seguinte.
 - No reenvio, usuário, código e entrada precisam ser iguais. O campo sensível entra pelo resumo dele, descrito em "Campo sensível", porque o log não guarda o valor.
+- A chave de idempotência tem até 200 caracteres, conferidos antes do banco.
+- O JSON com chave repetida não conta como objeto, e a entrada é recusada antes de qualquer leitura dos campos.
 - O reenvio compara a entrada recebida, e não a completada pelo pré-processamento. Um pré que gera valor novo não quebra a chave.
 - Um gatilho adiado recusa qualquer commit com a transação em andamento, inclusive o que uma etapa em código fizer.
   A decisão não insere linha no log, então `bks.spxTransactionDecide` grava uma marca em
   `bks.transactionDecisionMark`, com o mesmo tipo de gatilho, e `bks.spxTransactionConclude` a remove. A conclusão
   sem a marca falha, mesmo que a etapa engula o erro do commit.
 - O pós-processamento não tem garantia de entrega: se o processo cair entre o commit e ele, a etapa não roda no reenvio.
+- Depois da etapa de processamento em código, o motor libera um savepoint criado no registro ou na trava. Se ele não
+  existe mais, a etapa encerrou a transação: a chamada devolve `STEP.TRANSACTIONENDED` e o span leva o evento
+  `bks.transaction.ended`. A conferência pergunta ao banco, e por isso pega também o `ROLLBACK` seguido de um `BEGIN`.
+  A chamada à procedure depois do encerramento dá o mesmo erro. A exceção que sai da etapa passa pela mesma
+  conferência: com a transação encerrada, inclusive pelo `COMMIT` barrado, vira `STEP.TRANSACTIONENDED`; aberta, segue.
+- Os tipos que só o motor cria não têm construtor público, e os que a aplicação cria usam `required init`. Um campo
+  novo neles não muda construtor nem `Deconstruct`.
 - As etapas são criadas no escopo da sessão. Duas chamadas ao mesmo tempo na mesma sessão dividem a mesma instância.
 
 ## Contexto da transação
@@ -69,7 +78,11 @@ antes de `Succeeded` ou `Undone`, e a coluna `decision` diz como a preparada sai
 - O estorno grava `reversesAuthorizationCode`. Um índice único parcial, só sobre estorno em andamento ou
   concluído, deixa um por original; o segundo espera o primeiro e recebe a recusa.
 - A preparação faz 4 idas e 1 commit. A decisão faz 5 idas e 1 commit: a leitura pelo localizador, o
-  início com a trava, a procedure, a conclusão e o commit.
+  início com a trava, a procedure, a conclusão e o commit. A etapa em código no processamento soma uma ida, a da
+  conferência de que a transação continua aberta.
+- A trava e a conclusão da decisão usam o tempo limite da linha do catálogo.
+- A decisão repetida só é reenvio com a mesma entrada sem os campos sensíveis, o mesmo HMAC (Hash-based Message Authentication Code) deles e o mesmo
+  usuário.
 
 ## Erros
 
@@ -83,6 +96,10 @@ antes de `Succeeded` ou `Undone`, e a coluna `decision` diz como a preparada sai
 - O `pError` fora do contrato vira `CATALOG.REFUSALINVALID`, que é Sistema: tudo é desfeito, como na falha técnica.
 - A saída que não é objeto JSON vira `CATALOG.OUTPUTINVALID`, que é Sistema, com a origem no nome da procedure
   ou, quando quem a montou foi a etapa em código, no nome da classe. Vale na gravação, na decisão e na consulta.
+  A resposta do contrato do motor sem `pOutput` ou sem `pError` segue a mesma regra.
+- Na chamada tipada, a saída que não converte para o tipo pedido vira o mesmo erro, com a origem no nome do tipo.
+  A conversão acontece depois do commit, então a transação já está gravada.
+- O evento do erro de campo desconhecido não leva o nome do campo, que vem de quem chama.
 - No processamento, só o erro de Negócio é recusa. Sistema e Infraestrutura desfazem tudo e liberam a chave.
 - O log guarda o erro inteiro, com origem e stack trace, para auditoria. A telemetria leva o código e a tag no
   evento, e marca o span como erro só em Infraestrutura e no erro nascido de exceção.
@@ -96,3 +113,6 @@ antes de `Succeeded` ou `Undone`, e a coluna `decision` diz como a preparada sai
 - A chave do HMAC é do tenant e só se revela na hora do cálculo. Tenants diferentes dão HMAC diferentes para o
   mesmo valor.
 - O reenvio compara o HMAC além de usuário, código e entrada sem o campo sensível.
+- Na decisão, o HMAC vai à coluna `decisionSensitiveDigest`, e a entrada dele começa pelo tenant, pelo número de
+  autorização, pela decisão, pelo usuário e pelo código. A linha com campo sensível pede a chave do tenant também
+  na decisão.

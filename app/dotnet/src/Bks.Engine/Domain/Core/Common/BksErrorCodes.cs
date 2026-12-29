@@ -53,6 +53,12 @@ public static class BksErrorCodes
     /// <summary>A tag de <see cref="KeyConflict"/>.</summary>
     public const string KeyConflictTag = "KEY.CONFLICT";
 
+    /// <summary>40203: A chave de idempotência passa de 200 caracteres.</summary>
+    public const int KeyTooLong = 40203;
+
+    /// <summary>A tag de <see cref="KeyTooLong"/>.</summary>
+    public const string KeyTooLongTag = "KEY.TOOLONG";
+
     /// <summary>40301: A identidade não pertence ao tenant pedido.</summary>
     public const int IdentityMismatch = 40301;
 
@@ -124,6 +130,12 @@ public static class BksErrorCodes
 
     /// <summary>A tag de <see cref="OutputInvalid"/>.</summary>
     public const string OutputInvalidTag = "CATALOG.OUTPUTINVALID";
+
+    /// <summary>40411: A etapa em código encerrou a transação do motor.</summary>
+    public const int TransactionEnded = 40411;
+
+    /// <summary>A tag de <see cref="TransactionEnded"/>.</summary>
+    public const string TransactionEndedTag = "STEP.TRANSACTIONENDED";
 
     /// <summary>40501: O localizador não acha a transação no tenant.</summary>
     public const int TwoPhaseNotFound = 40501;
@@ -213,6 +225,7 @@ public static class BksErrorCodes
         [InputInvalid] = (InputInvalidTag, BksErrorKind.System),
         [KeyRequired] = (KeyRequiredTag, BksErrorKind.System),
         [KeyConflict] = (KeyConflictTag, BksErrorKind.System),
+        [KeyTooLong] = (KeyTooLongTag, BksErrorKind.System),
         [IdentityMismatch] = (IdentityMismatchTag, BksErrorKind.System),
         [AccessDenied] = (AccessDeniedTag, BksErrorKind.System),
         [CodeNotFound] = (CodeNotFoundTag, BksErrorKind.System),
@@ -225,6 +238,7 @@ public static class BksErrorCodes
         [ProcedureFailure] = (ProcedureFailureTag, BksErrorKind.System),
         [DatabaseError] = (DatabaseErrorTag, BksErrorKind.System),
         [OutputInvalid] = (OutputInvalidTag, BksErrorKind.System),
+        [TransactionEnded] = (TransactionEndedTag, BksErrorKind.System),
         [TwoPhaseNotFound] = (TwoPhaseNotFoundTag, BksErrorKind.System),
         [TwoPhaseNotPrepared] = (TwoPhaseNotPreparedTag, BksErrorKind.System),
         [TwoPhaseAlreadyConfirmed] = (TwoPhaseAlreadyConfirmedTag, BksErrorKind.System),

@@ -36,6 +36,7 @@ internal sealed class PostgreSqlTransaction(NpgsqlConnection connection, NpgsqlT
                 .With(NpgsqlDbType.Bigint, context.ReversesAuthorizationCode)
                 .With(NpgsqlDbType.Text, sensitiveDigest));
             batch.BatchCommands.Add(new("SAVEPOINT bksProcess"));
+            batch.BatchCommands.Add(new("SAVEPOINT bksOpen"));
             var reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -65,6 +66,29 @@ internal sealed class PostgreSqlTransaction(NpgsqlConnection connection, NpgsqlT
 
     public Task<T> GuardAsync<T>(Func<Task<T>> run) => PostgreSqlFailures.GuardAsync(run);
 
+    /// <summary>Quem responde é o banco: o savepoint some com a transação, mesmo que outra tenha sido aberta depois.</summary>
+    public Task<bool> IsOpenAsync(CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
+    {
+        try
+        {
+            var batch = NewBatch(timeoutSeconds: 30);
+            await using (batch.ConfigureAwait(false))
+            {
+                batch.BatchCommands.Add(new("RELEASE SAVEPOINT bksOpen"));
+                await batch.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                return true;
+            }
+        }
+        catch (PostgresException exception) when (exception.SqlState is "25P01" or "3B001" or "25P02")
+        {
+            return exception.SqlState == "25P02";
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or EngineDatabaseException)
+        {
+            return false;
+        }
+    });
+
     public Task FinishAsync(string tenantId, long authorizationCode, string? safeOutput, string? refusal, bool prepare, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
     {
         var batch = NewBatch(timeoutSeconds: 30);
@@ -85,15 +109,18 @@ internal sealed class PostgreSqlTransaction(NpgsqlConnection connection, NpgsqlT
         }
     });
 
-    public Task<Locked> LockAsync(string tenantId, long authorizationCode, string safeInput, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
+    public Task<Locked> LockAsync(BksTransactionContext context, DecisionInput input, int timeoutSeconds, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
     {
-        var batch = NewBatch(timeoutSeconds: 30);
+        var batch = NewBatch(timeoutSeconds);
         await using (batch.ConfigureAwait(false))
         {
-            batch.BatchCommands.Add(new NpgsqlBatchCommand("CALL bks.spxTransactionDecide($1, $2, $3, NULL, NULL, NULL, NULL)")
-                .With(NpgsqlDbType.Text, tenantId)
-                .With(NpgsqlDbType.Bigint, authorizationCode)
-                .With(NpgsqlDbType.Jsonb, safeInput));
+            batch.BatchCommands.Add(new NpgsqlBatchCommand("CALL bks.spxTransactionDecide($1, $2, $3, $4, $5, NULL, NULL, NULL, NULL)")
+                .With(NpgsqlDbType.Text, context.TenantId)
+                .With(NpgsqlDbType.Bigint, context.AuthorizationCode!.Value)
+                .With(NpgsqlDbType.Text, context.UserId)
+                .With(NpgsqlDbType.Jsonb, input.Safe)
+                .With(NpgsqlDbType.Text, input.SensitiveDigest));
+            batch.BatchCommands.Add(new("SAVEPOINT bksOpen"));
             var reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -103,19 +130,21 @@ internal sealed class PostgreSqlTransaction(NpgsqlConnection connection, NpgsqlT
         }
     });
 
-    public Task ConcludeAsync(BksTransactionContext context, PreparedDecision decision, string safeInput, string? safeOutput, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
+    public Task ConcludeAsync(
+        BksTransactionContext context, PreparedDecision decision, DecisionInput input, string? safeOutput, int timeoutSeconds, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
     {
-        var batch = NewBatch(timeoutSeconds: 30);
+        var batch = NewBatch(timeoutSeconds);
         await using (batch.ConfigureAwait(false))
         {
-            batch.BatchCommands.Add(new NpgsqlBatchCommand("CALL bks.spxTransactionConclude($1, $2, $3, $4, $5, $6, $7)")
+            batch.BatchCommands.Add(new NpgsqlBatchCommand("CALL bks.spxTransactionConclude($1, $2, $3, $4, $5, $6, $7, $8)")
                 .With(NpgsqlDbType.Text, context.TenantId)
                 .With(NpgsqlDbType.Bigint, context.AuthorizationCode!.Value)
                 .With(NpgsqlDbType.Text, decision.ToString())
                 .With(NpgsqlDbType.Text, context.UserId)
                 .With(NpgsqlDbType.Jsonb, ContextJson.ForLog(context))
-                .With(NpgsqlDbType.Jsonb, safeInput)
-                .With(NpgsqlDbType.Jsonb, safeOutput));
+                .With(NpgsqlDbType.Jsonb, input.Safe)
+                .With(NpgsqlDbType.Jsonb, safeOutput)
+                .With(NpgsqlDbType.Text, input.SensitiveDigest));
             return await batch.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
     });
@@ -163,7 +192,7 @@ internal sealed class PostgreSqlTransaction(NpgsqlConnection connection, NpgsqlT
         catch (InvalidOperationException exception)
         {
             throw new EngineDatabaseException(
-                BksError.Engine(BksErrorCodes.DatabaseError, "A transação de banco foi encerrada antes da conclusão.", exception: exception), exception);
+                BksError.Engine(BksErrorCodes.TransactionEnded, "A transação de banco foi encerrada antes da conclusão.", exception: exception), exception);
         }
     }
 }

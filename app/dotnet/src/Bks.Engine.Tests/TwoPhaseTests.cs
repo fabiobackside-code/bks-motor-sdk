@@ -283,8 +283,8 @@ public sealed class TwoPhaseTests(EngineFixture fixture)
         var result = await DecideAsync(scenario, BksTransactionLocator.ByCode(id), confirm);
 
         var error = Assert.Single(result.Errors);
-        Assert.Equal((BksErrorCodes.DatabaseErrorTag, BksErrorKind.System), (error.Tag, error.Kind));
-        Assert.Contains(swallow ? "encerrada" : "25000", error.Description, StringComparison.Ordinal);
+        Assert.Equal((BksErrorCodes.TransactionEndedTag, BksErrorKind.System), (error.Tag, error.Kind));
+        Assert.Contains("encerrou", error.Description, StringComparison.Ordinal);
         Assert.Equal(("Prepared", (100m, 10m)), ((await FindAsync(scenario, id)).Status, await AccountAsync(scenario)));
         Assert.Equal(0, await fixture.ReadAsync<int>("SELECT count(*) FROM bks.transactionDecisionMark"));
     }

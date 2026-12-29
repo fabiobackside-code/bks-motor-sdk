@@ -101,8 +101,8 @@ A API escolhe o status HTTP pelo código do primeiro erro:
 | Código | Status |
 |---|---|
 | 40101 a 40199, entrada | 400 |
-| 40201 `KEY.REQUIRED` | 400 |
-| 40202 a 40299, chave | 409 |
+| 40201 `KEY.REQUIRED` e 40203 `KEY.TOOLONG`, a chave acima de 200 caracteres | 400 |
+| os demais de 40200 a 40299, chave, como 40202 `KEY.CONFLICT` | 409 |
 | 40301 a 40399, acesso | 403 |
 | 40501 `TWOPHASE.NOTFOUND` e 40601 `REVERSAL.ORIGINALNOTFOUND` | 404 |
 | os demais de 40501 a 40699, duas fases e estorno | 409 |
@@ -158,6 +158,10 @@ builder.Services.AddBksEngine(engine => engine
         .Step<PaymentLog>()));
 ```
 
+Mostre o `SamplePorts.cs`: a porta de tenants e a de identidade criam `BksTenant` e `BksIdentity` com
+inicializador de objeto, como `new BksIdentity { TenantId = request.TenantId, UserId = request.UserId }`.
+Os dois tipos não têm construtor com parâmetros.
+
 Mostre o `TransactionEndpoints.WithSessionAsync`: cada requisição abre uma sessão com os cabeçalhos,
 lê o corpo e chama a sessão. A rota não decide nada; só traduz o resultado para HTTP.
 
@@ -194,7 +198,8 @@ SELECT count(*) FROM bks.transactionLog WHERE transactionCode = 1002;
 ```
 
 **Exercício 4 — a recusa de negócio.** Deposite `{"account":"001","amount":20000}` com a chave
-`m01-{{s}}-alto`. Anote o status HTTP, o `code`, a `tag`, o `kind` e a `source`.
+`m01-{{s}}-alto`. Anote o status HTTP, o `code`, a `tag`, o `kind` e a `source`. Depois deposite
+`{"account":"001","amount":0}` com a chave `m01-{{s}}-zero` e anote o `code`, a `tag` e o `field`.
 
 **Exercício 5 — a linha do log.** Leia o depósito do exercício 2 por `GET {{api}}/transactions?key=m01-{{s}}-dep`.
 Anote o `status`, o `transactionCode`, a `transactionTag`, o `input` e o valor de `authorizationCode` dentro
@@ -225,7 +230,9 @@ num banco recém-criado. A contagem dá `0`: a consulta não grava log nem pede 
 somente leitura.
 
 **Exercício 4.** `422`, `code` igual a `61001`, `tag` igual a `AMOUNT.LIMIT`, `kind` igual a `Business` e
-`source` igual a `wallet.sptDeposit`: a procedure devolveu a recusa em `pError`. O saldo não muda.
+`source` igual a `wallet.sptDeposit`: a procedure devolveu a recusa em `pError`. O saldo não muda. O
+depósito de zero volta `422` com `61006` `AMOUNT.INVALID` no campo `amount`: a procedure recusa valor menor ou
+igual a zero antes de tocar no saldo.
 
 **Exercício 5.** `status` igual a `Succeeded`, `transactionCode` igual a `1001`, `transactionTag` igual a
 `WALLET.DEPOSIT` e `input` igual à entrada recebida. O `context` também traz o código e a tag. Dentro dele,

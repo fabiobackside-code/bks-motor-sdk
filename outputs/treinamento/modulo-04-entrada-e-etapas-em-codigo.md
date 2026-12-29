@@ -21,7 +21,7 @@ em `field`.
 
 | Código | Tag | Quando |
 |---|---|---|
-| 40101 | `INPUT.NOTJSON` | o corpo não é um objeto JSON |
+| 40101 | `INPUT.NOTJSON` | o corpo não é um objeto JSON, ou repete uma chave, como `{"amount":1,"amount":2}` |
 | 40102 | `INPUT.REQUIRED` | falta um campo obrigatório |
 | 40103 | `INPUT.UNKNOWNFIELD` | o campo não existe no layout |
 | 40104 | `INPUT.TOOLONG` | o texto passa do tamanho |
@@ -76,10 +76,17 @@ da etapa.
 | erro `System` ou `Infrastructure` | desfaz tudo e libera a chave |
 | exceção | desfaz tudo e libera a chave; a que não é do banco chega a quem chamou |
 
-O commit que a [40] mandar pela conexão é recusado pelo gatilho do log, e a falha desfaz tudo. Na confirmação
+O commit que a [40] mandar pela conexão é recusado pelo gatilho do log, a chamada volta `40411`, e a falha desfaz tudo. Na confirmação
 e no desfazimento, assunto do módulo 5, vale o mesmo: o commit da etapa é barrado, tudo é desfeito, e a
 preparada continua preparada. A saída da [40] que não é objeto JSON é `40410` `CATALOG.OUTPUTINVALID`, e
 também desfaz tudo.
+
+**A transação de banco é do motor.** A [40] não faz `COMMIT` nem `ROLLBACK`. Pense na etapa que engole o erro do
+commit barrado, ou faz `ROLLBACK`, e depois devolve um resultado, chama a procedure ou lança exceção. A chamada volta `40411`
+`STEP.TRANSACTIONENDED`, tipo `System`, com o nome da classe em `source`, e o span ganha o evento
+`bks.transaction.ended`. O log não é gravado, e a preparada continua preparada. O que a etapa gravou depois de
+encerrar a transação pode ter ficado fora do log, já confirmado no banco: confira e acerte à mão antes de
+reenviar.
 
 **A [50] não muda o resultado.** Ela roda depois do commit, uma vez por fase, e não roda no reenvio. Se ela
 lança exceção, a resposta continua de sucesso, com `postProcessingFailed` verdadeiro. Não há garantia de
@@ -94,7 +101,9 @@ Abra `PaymentSteps.cs` na API de exemplo. `UndoNeedsReason` é uma [20] que olha
 `context.Phase`. `PaymentLog` é uma [50] que registra a fase e o número, sem dado da conta.
 
 Mostre `StepTests.FalhaTecnicaDoCodigoDesfazTudoELiberaAChave` em `src/Bks.Engine.Tests`: os três casos
-são o erro técnico, o commit pela conexão e a exceção da aplicação.
+são o erro técnico, o commit pela conexão e a exceção da aplicação. Mostre também
+`EtapaQueEncerraATransacaoRecebeErroProprioEEvento`, na mesma pasta: a etapa que engole o commit e a que faz
+`ROLLBACK` recebem `40411`.
 
 ## Exercícios
 
@@ -108,7 +117,8 @@ Todas as chamadas levam `X-Tenant: banco1`, `X-User: ana`, `X-Channel: caixa` e
 
 **Exercício 1 — um erro por campo.** Deposite pelo código `1001`, com a chave `m04-{{s}}-erros`, o corpo
 `{"amount":"abc","extra":1,"account":"012345678901234567890"}`. Anote cada `code` com o seu `field`. Depois
-mande a mesma chave com `[1]` e, por fim, com `{"account":"001","amount":5}`.
+mande a mesma chave com `[1]`, com `{"account":"001","amount":5,"amount":6}` e, por fim, com
+`{"account":"001","amount":5}`.
 
 **Exercício 2 — o campo sensível.** Use a `9005` `LAB.PIN` do módulo 3, com a API no ar com a chave de HMAC do
 `banco1`. Deposite `{"account":"001","amount":1,"pin":"123456"}` com a chave `m04-{{s}}-pin`. Reenvie a
@@ -233,7 +243,8 @@ concluído". Conte quantas vezes ela aparece para os exercícios 4 a 8.
 ## Gabarito
 
 **Exercício 1.** `400` com três erros: `40105` `INPUT.WRONGTYPE` em `amount`, `40104` `INPUT.TOOLONG` em
-`account` e `40103` `INPUT.UNKNOWNFIELD` em `extra`. Com `[1]`, `400` com `40101` `INPUT.NOTJSON`. Com o corpo
+`account` e `40103` `INPUT.UNKNOWNFIELD` em `extra`. Com `[1]`, `400` com `40101` `INPUT.NOTJSON`. Com
+`amount` repetido, o mesmo `40101`, sem exceção: o JSON com chave repetida não conta como objeto. Com o corpo
 certo, `200`: as recusas do layout não gravaram log nem prenderam a chave.
 
 **Exercício 2.** O primeiro volta `200`. O reenvio com outro `pin` volta `409` com `40202` `KEY.CONFLICT`: o

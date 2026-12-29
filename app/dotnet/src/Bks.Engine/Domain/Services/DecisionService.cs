@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Bks.Engine.Domain.Core.Catalog;
 using Bks.Engine.Domain.Core.Pipeline;
 using Bks.Engine.Domain.Core.Ports.Outbound;
 using Bks.Engine.Domain.Core.Transactions;
@@ -15,7 +16,7 @@ internal delegate Task<IReadOnlyList<BksError>?> CodeAuthorization(int code, Can
 internal sealed class DecisionService(EntryLookupService lookup)
 {
     public async Task<BksResult<BksReply>> DecideAsync(
-        IEngineDatabase database, Caller caller, Func<int, StepSet> stepsOf, BksTransactionLocator target, PreparedDecision decision,
+        IEngineDatabase database, BksSecret? sensitiveKey, Caller caller, Func<int, StepSet> stepsOf, BksTransactionLocator target, PreparedDecision decision,
         BksPayload payload, CodeAuthorization authorize, CancellationToken ct)
     {
         var log = await database.FindLogAsync(caller.TenantId, caller.Channel, target, ct).ConfigureAwait(false);
@@ -47,6 +48,11 @@ internal sealed class DecisionService(EntryLookupService lookup)
         }
 
         var ready = found.Value!;
+        if (ready.Entry.Input.HasSensitive && sensitiveKey is null)
+        {
+            return Refuse(BksErrorCodes.SensitiveKeyMissing, "A transação tem campo sensível, e o tenant não tem chave de HMAC.");
+        }
+
         var safeInput = ready.Entry.Input.WithoutSensitive(payload.Json);
         if (PreparedFields.Changed(log.Input, safeInput) is { } field)
         {
@@ -62,19 +68,20 @@ internal sealed class DecisionService(EntryLookupService lookup)
             return BksResult<BksReply>.Failure(input.Errors);
         }
 
-        var (result, applied) = await ApplyAsync(database, ready, steps, input.Context, decision, safeInput, ct).ConfigureAwait(false);
+        var digest = sensitiveKey is null ? null : SensitiveDigest.Compute(ready.Entry.Input, payload.Json, sensitiveKey, context, decision);
+        var (result, applied) = await ApplyAsync(database, ready, steps, input.Context, decision, new(safeInput, digest), ct).ConfigureAwait(false);
         return applied ? BksResult<BksReply>.Success(await PostProcessing.RunAsync(steps, input.Context, result.Value!, ct).ConfigureAwait(false)) : result;
     }
 
     /// <summary>O verdadeiro diz que esta chamada decidiu, e o pós-processamento roda.</summary>
     private static async Task<(BksResult<BksReply> Result, bool Applied)> ApplyAsync(
-        IEngineDatabase database, ReadyEntry ready, StepSet steps, BksStepContext context, PreparedDecision decision, string safeInput, CancellationToken ct)
+        IEngineDatabase database, ReadyEntry ready, StepSet steps, BksStepContext context, PreparedDecision decision, DecisionInput input, CancellationToken ct)
     {
         var code = context.Transaction.AuthorizationCode!.Value;
         var transaction = await database.BeginAsync(ct).ConfigureAwait(false);
         await using (transaction.ConfigureAwait(false))
         {
-            var locked = await transaction.LockAsync(context.TenantId, code, safeInput, ct).ConfigureAwait(false);
+            var locked = await transaction.LockAsync(context.Transaction, input, ready.Entry.TimeoutSeconds, ct).ConfigureAwait(false);
             if (Settled(locked, decision, code) is { } settled)
             {
                 return (settled, false);
@@ -87,9 +94,9 @@ internal sealed class DecisionService(EntryLookupService lookup)
             }
 
             var safeOutput = ready.Entry.Output.WithoutSensitive(output.Value!.Json);
-            await transaction.ConcludeAsync(context.Transaction, decision, safeInput, safeOutput, ct).ConfigureAwait(false);
+            await transaction.ConcludeAsync(context.Transaction, decision, input, safeOutput, ready.Entry.TimeoutSeconds, ct).ConfigureAwait(false);
             await transaction.CommitAsync().ConfigureAwait(false);
-            return (BksResult<BksReply>.Success(new(output.Value, code, IsReplay: false, Status: StatusOf(decision))), true);
+            return (BksResult<BksReply>.Success(new(output.Value, code, isReplay: false, StatusOf(decision))), true);
         }
     }
 
@@ -113,8 +120,8 @@ internal sealed class DecisionService(EntryLookupService lookup)
         }
 
         return locked.SameInput
-            ? BksResult<BksReply>.Success(new(BksPayload.Parse(locked.DecisionOutput ?? "{}"), code, IsReplay: true, Status: StatusOf(asked)))
-            : Refuse(BksErrorCodes.TwoPhaseConflict, "A decisão já foi tomada com outra entrada.");
+            ? BksResult<BksReply>.Success(new(BksPayload.Parse(locked.DecisionOutput ?? "{}"), code, isReplay: true, StatusOf(asked)))
+            : Refuse(BksErrorCodes.TwoPhaseConflict, "A decisão já foi tomada com outra entrada ou por outro usuário.");
     }
 
     private static BksTransactionStatus StatusOf(PreparedDecision decision) =>

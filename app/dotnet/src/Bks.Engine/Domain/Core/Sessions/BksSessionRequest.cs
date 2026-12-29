@@ -31,7 +31,24 @@ public sealed record BksSessionRequest
 }
 
 /// <summary>A identidade confirmada.</summary>
-public sealed record BksIdentity(string TenantId, string UserId);
+public sealed record BksIdentity
+{
+    /// <summary>O tenant do usuário.</summary>
+    public required string TenantId { get; init; }
+
+    /// <summary>O usuário confirmado.</summary>
+    public required string UserId { get; init; }
+}
 
 /// <summary>Um tenant, a conexão do banco dele e a chave do HMAC dos campos sensíveis, quando houver.</summary>
-public sealed record BksTenant(string TenantId, BksSecret ConnectionString, BksSecret? SensitiveKey = null);
+public sealed record BksTenant
+{
+    /// <summary>O identificador do tenant.</summary>
+    public required string TenantId { get; init; }
+
+    /// <summary>A conexão do banco do tenant.</summary>
+    public required BksSecret ConnectionString { get; init; }
+
+    /// <summary>A chave do HMAC dos campos sensíveis; nula quando o tenant não tem.</summary>
+    public BksSecret? SensitiveKey { get; init; }
+}

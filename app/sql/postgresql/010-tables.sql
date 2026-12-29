@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS bks.transactionLog (
     decisionOutput  jsonb,
     reversesAuthorizationCode bigint,
     sensitiveDigest text,
+    decisionSensitiveDigest text,
     CONSTRAINT pkTransactionLog PRIMARY KEY (authorizationCode),
     CONSTRAINT uxTransactionLogKey UNIQUE (tenantId, channel, idempotencyKey),
     CONSTRAINT fkTransactionLogReverses FOREIGN KEY (reversesAuthorizationCode) REFERENCES bks.transactionLog (authorizationCode)
@@ -71,6 +72,7 @@ COMMENT ON TABLE bks.transactionLog IS 'Log de negócio e chave de idempotência
 COMMENT ON COLUMN bks.transactionLog.status IS 'A máquina de estados: Running, e então Succeeded ou Refused; nas duas fases, Prepared antes de Succeeded ou Undone.';
 COMMENT ON COLUMN bks.transactionLog.decision IS 'Como a preparada saiu de Prepared: Confirm ou Undo.';
 COMMENT ON COLUMN bks.transactionLog.decisionInput IS 'A entrada recebida na decisão; é ela que a decisão repetida compara.';
+COMMENT ON COLUMN bks.transactionLog.decisionSensitiveDigest IS 'O HMAC dos campos sensíveis da entrada da decisão; a decisão repetida o compara.';
 COMMENT ON COLUMN bks.transactionLog.reversesAuthorizationCode IS 'A transação confirmada que esta estorna; um estorno em andamento ou concluído por original.';
 
 -- Nenhum commit passa com a transação em andamento, nem o que uma etapa em código fizer por conta própria.

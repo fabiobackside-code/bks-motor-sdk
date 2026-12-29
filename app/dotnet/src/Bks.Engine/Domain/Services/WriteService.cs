@@ -105,13 +105,13 @@ internal sealed class WriteService(EntryLookupService lookup)
         await transaction.FinishAsync(context.TenantId, authorizationCode, safeOutput, refusal, prepare, ct).ConfigureAwait(false);
         await transaction.CommitAsync().ConfigureAwait(false);
         return output.IsSuccess
-            ? BksResult<BksReply>.Success(new(output.Value!, authorizationCode, IsReplay: false,
-                Status: prepare ? BksTransactionStatus.Prepared : BksTransactionStatus.Succeeded))
+            ? BksResult<BksReply>.Success(new(output.Value!, authorizationCode, isReplay: false,
+                prepare ? BksTransactionStatus.Prepared : BksTransactionStatus.Succeeded))
             : BksResult<BksReply>.Failure(output.Errors);
     }
 
     private static BksReply Replay(Registration registration, BksTransactionStatus status) =>
-        new(BksPayload.Parse(registration.Output ?? "{}"), registration.AuthorizationCode, IsReplay: true, Status: status);
+        new(BksPayload.Parse(registration.Output ?? "{}"), registration.AuthorizationCode, isReplay: true, status);
 
     private static BksResult<BksReply> Refuse(int code, string message) =>
         BksResult<BksReply>.Failure(BksError.Engine(code, message));

@@ -15,22 +15,21 @@ namespace Bks.Engine.Domain.Core.Sessions;
 internal sealed class BksSession(
     AsyncServiceScope scope, IEngineDatabase database, BksSecret? sensitiveKey, BksIdentity identity, Caller caller, StepPlans plans, WriteService write, DecisionService decide, QueryService query) : IBksSession
 {
+    private const int MaxKeyLength = 200;
 
     public Task<BksResult<BksReply>> ExecuteAsync(int transactionCode, BksPayload payload, string idempotencyKey, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(payload);
-        return string.IsNullOrWhiteSpace(idempotencyKey)
-            ? Task.FromResult(BksResult<BksReply>.Failure(
-                BksError.Engine(BksErrorCodes.KeyRequired, "A chave de idempotência é obrigatória.")))
+        return KeyRefusal(idempotencyKey) is { } refusal
+            ? Task.FromResult(BksResult<BksReply>.Failure(refusal))
             : RunAsync("execute", transactionCode, steps => write.ExecuteAsync(database, sensitiveKey, caller, steps, transactionCode, payload, idempotencyKey, null, ct), ct);
     }
 
     public Task<BksResult<BksReply>> ReverseAsync(int reversalCode, long authorizationCode, BksPayload payload, string idempotencyKey, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(payload);
-        return string.IsNullOrWhiteSpace(idempotencyKey)
-            ? Task.FromResult(BksResult<BksReply>.Failure(
-                BksError.Engine(BksErrorCodes.KeyRequired, "A chave de idempotência é obrigatória.")))
+        return KeyRefusal(idempotencyKey) is { } refusal
+            ? Task.FromResult(BksResult<BksReply>.Failure(refusal))
             : RunAsync("reverse", reversalCode, steps => write.ExecuteAsync(database, sensitiveKey, caller, steps, reversalCode, payload, idempotencyKey, authorizationCode, ct), ct);
     }
 
@@ -60,8 +59,34 @@ internal sealed class BksSession(
             ?? throw new InvalidOperationException($"{transaction.GetType().Name} não tem o atributo BksCode.");
         var result = await ExecuteAsync(code, BksPayload.From<object>(transaction), idempotencyKey, ct).ConfigureAwait(false);
         return result.IsSuccess
-            ? BksResult<TResponse>.Success(result.Value!.Output.To<TResponse>()!)
+            ? Typed<TResponse>(result.Value!.Output)
             : BksResult<TResponse>.Failure(result.Errors);
+    }
+
+    private static BksResult<TResponse> Typed<TResponse>(BksPayload output)
+    {
+        try
+        {
+            return BksResult<TResponse>.Success(output.To<TResponse>()!);
+        }
+        catch (Exception exception)
+        {
+            return BksResult<TResponse>.Failure(BksError.Engine(
+                BksErrorCodes.OutputInvalid, "A transação foi gravada, mas a saída não converte para o tipo pedido.",
+                source: typeof(TResponse).Name, exception: exception));
+        }
+    }
+
+    private static BksError? KeyRefusal(string idempotencyKey)
+    {
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return BksError.Engine(BksErrorCodes.KeyRequired, "A chave de idempotência é obrigatória.");
+        }
+
+        return idempotencyKey.Length > MaxKeyLength
+            ? BksError.Engine(BksErrorCodes.KeyTooLong, $"A chave de idempotência passa de {MaxKeyLength} caracteres.")
+            : null;
     }
 
     public Task<BksResult<BksReply>> QueryAsync(int transactionCode, BksPayload payload, CancellationToken ct)
@@ -95,7 +120,7 @@ internal sealed class BksSession(
         try
         {
             result = await decide.DecideAsync(
-                database, caller, code => plans.Resolve(code, scope.ServiceProvider), target, decision, payload, RefusalAsync, ct).ConfigureAwait(false);
+                database, sensitiveKey, caller, code => plans.Resolve(code, scope.ServiceProvider), target, decision, payload, RefusalAsync, ct).ConfigureAwait(false);
         }
         catch (EngineDatabaseException failure)
         {

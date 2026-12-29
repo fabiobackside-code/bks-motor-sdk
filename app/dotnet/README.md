@@ -1,6 +1,6 @@
 # Bks.Engine 2.0
 
-Motor de transações multitenant sobre procedures do PostgreSQL. Versão atual: `2.0.0-rc.3`.
+Motor de transações multitenant sobre procedures do PostgreSQL. Versão atual: `2.0.0-rc.4`.
 
 | Documento | Para quê |
 |---|---|
@@ -46,15 +46,15 @@ CALL bks.spxCatalogActivate(1001, 2);
 
 O código é um inteiro maior que zero e, com a versão, é a chave do catálogo. A tag (`WALLET.DEPOSIT`) é
 obrigatória, serve só para leitura humana, não tem formato nem unicidade e não localiza a linha. O motor a leva
-ao contexto, ao log e à telemetria. O banco criado por uma prévia anterior do 2.0 precisa ser recriado: o tipo das
-colunas do código mudou e não há migração de dados.
+ao contexto, ao log e à telemetria. O banco criado por uma prévia anterior à `2.0.0-rc.4` precisa ser recriado: o
+log ganhou a coluna `decisionSensitiveDigest` e não há migração de dados.
 
 O campo marcado `optional` no layout pode faltar ou vir nulo.
 
 O tempo limite da linha (`pTimeoutSeconds`) cancela a procedure no servidor. O cancelamento abre uma conexão
 nova ao mesmo host da conexão principal: use um host que o banco atenda, como `127.0.0.1` para um contêiner
 publicado só em IPv4. Se o cancelamento não chega, o Npgsql espera mais 2 segundos, e a procedure que termina
-nesse intervalo passa como sucesso.
+nesse intervalo passa como sucesso. A trava e a conclusão da decisão das duas fases usam o mesmo tempo limite.
 
 ## Usar
 
@@ -83,6 +83,20 @@ var result = await session.ExecuteAsync(1001, BksPayload.Parse(json), idempotenc
 // result.Value.AuthorizationCode é o número de autorização da transação
 ```
 
+A identidade e o tenant, que a sua aplicação cria, usam inicializador de objeto. `TenantId` e `UserId` são
+obrigatórios na identidade; `TenantId` e `ConnectionString`, no tenant:
+
+```csharp
+new BksIdentity { TenantId = tenantId, UserId = userId }
+new BksTenant { TenantId = tenantId, ConnectionString = new BksSecret(connection), SensitiveKey = new BksSecret(hmacKey) }
+```
+
+`BksReply`, `BksLogEntry` e `BksPreparedEntry` são criados só pelo motor. A sua aplicação os lê e, se precisar,
+copia com `with`.
+
+A sessão é descartada com `await using`. O contêiner de injeção de dependência pode ser descartado de forma
+assíncrona ou síncrona.
+
 ## Contexto da transação
 
 A cada chamada, o motor monta um `BksTransactionContext`. A procedure o recebe inteiro em `pHeader`, e as
@@ -109,7 +123,8 @@ salvo se a procedure o devolver na saída.
 
 A chave de idempotência vem de quem chama e marca a mensagem: o reenvio com a mesma chave devolve a mesma
 resposta, sucesso ou erro. O número de autorização é o número sequencial (NSU) que o log dá à transação
-gravada. Os dois ficam na mesma linha do log, e qualquer um deles localiza a transação:
+gravada. Os dois ficam na mesma linha do log, e qualquer um deles localiza a transação. A chave tem até 200
+caracteres; acima disso, a chamada devolve `40203` `KEY.TOOLONG` sem ir ao banco:
 
 ```csharp
 BksTransactionLocator.ByCode(authorizationCode)
@@ -137,9 +152,18 @@ código zero ou negativo no registro recusa a subida. O record tipado leva o có
 | `BksProcessingStep` | [40] | efeito de negócio, na conexão da transação; pode chamar a procedure com `CallProcedureAsync` |
 | `BksPostProcessingStep` | [50] | depois do commit, uma vez, só no sucesso; a falha marca `PostProcessingFailed` |
 
-Na etapa [40], erro `Business` desfaz o efeito e fica no log. Outro tipo de erro, ou uma exceção, desfaz tudo e libera a chave. A exceção que não é do banco chega a quem chamou. O `COMMIT` feito pela etapa é barrado pelo banco, na
-gravação, na confirmação e no desfazimento: a chamada devolve `40409` `DATABASE.ERROR`, nada é gravado e a
-preparada continua preparada.
+Na etapa [40], erro `Business` desfaz o efeito e fica no log. Outro tipo de erro, ou uma exceção, desfaz tudo e
+libera a chave. A exceção que não é do banco chega a quem chamou.
+
+A transação de banco é do motor: a etapa não faz `COMMIT` nem `ROLLBACK`. O `COMMIT` é barrado pelo banco, na
+gravação, na confirmação e no desfazimento. Como o `COMMIT` barrado encerra a transação, a chamada devolve
+`40411` `STEP.TRANSACTIONENDED`, nada do motor é gravado e a preparada continua preparada.
+
+Se a etapa engole esse erro, ou faz `ROLLBACK`, e depois devolve um resultado, chama a procedure ou lança exceção, a
+chamada devolve
+`40411` `STEP.TRANSACTIONENDED`, com o nome da classe em `Source`, e o span leva o evento `bks.transaction.ended`. O log da
+transação não é gravado e a preparada continua preparada. **O que a etapa gravou depois de encerrar a transação
+pode ter ficado fora do log, já confirmado no banco**: confira e acerte à mão antes de reenviar.
 
 Sem procedure, registre a linha com `NULL` no lugar do nome dela.
 
@@ -192,8 +216,9 @@ dia na preparação subtrai no desfazimento. O pós-processamento roda depois do
 
 | Situação | Resposta |
 |---|---|
-| a mesma decisão de novo, com a mesma entrada | a saída da primeira decisão, com `IsReplay` |
-| a mesma decisão de novo, com outra entrada | `TWOPHASE.CONFLICT` |
+| a mesma decisão de novo, com a mesma entrada e o mesmo usuário | a saída da primeira decisão, com `IsReplay` |
+| a mesma decisão de novo, com outra entrada, inclusive no campo sensível | `TWOPHASE.CONFLICT` |
+| a mesma decisão de novo, por outro usuário | `TWOPHASE.CONFLICT` |
 | decisão que muda ou tira um campo preenchido na preparação | `TWOPHASE.CONFLICT`, com o nome do campo |
 | desfazer a confirmada | `TWOPHASE.ALREADYCONFIRMED`; o caminho é o estorno |
 | confirmar a desfeita | `TWOPHASE.ALREADYUNDONE` |
@@ -280,21 +305,35 @@ pError := '{"code": 61001, "tag": "BALANCE.INSUFFICIENT", "description": "Saldo 
 
 O `pError` sem código, sem tag ou sem descrição, ou com o código fora de 61000 a 69999, é `40407`
 `CATALOG.REFUSALINVALID`. A saída da procedure, ou da etapa em código, que não é objeto JSON é `40410`
-`CATALOG.OUTPUTINVALID`, tipo Sistema, e tudo é desfeito. A etapa em código recusa com `BksError.Business(61002, "REASON.REQUIRED", "...")`.
+`CATALOG.OUTPUTINVALID`, tipo Sistema, e tudo é desfeito. O mesmo código vem quando a procedure do contrato do
+motor não devolve `pOutput` e `pError`.
+
+Na chamada tipada, a saída que não converte para o `TResponse` também é `40410`. Nesse caso **a transação já foi
+gravada**: não a trate como desfeita, e consulte o log pela chave.
+
+O JSON de entrada com chave repetida, como `{"amount":1,"amount":2}`, é `40101` `INPUT.NOTJSON`. O nome de um campo
+desconhecido volta em `Field`, mas não vai à telemetria.
+
+A etapa em código recusa com `BksError.Business(61002, "REASON.REQUIRED", "...")`.
 
 ## Campo sensível e reenvio
 
 O campo marcado `sensitive` no layout não vai ao log. Para o reenvio com outro valor nele não passar como
 reenvio, o motor guarda o HMAC (Hash-based Message Authentication Code) SHA-256 dos campos sensíveis, com uma
 chave por tenant. O cálculo inclui o tenant, o canal, a chave de idempotência, o usuário e o código da transação. O reenvio legítimo
-repete esses valores e dá o mesmo resumo; duas transações diferentes com o mesmo valor no campo sensível dão resumos diferentes. O
+repete esses valores e dá o mesmo resumo; duas transações diferentes com o mesmo valor no campo sensível dão resumos
+diferentes. Na decisão das duas fases, o resumo inclui o tenant, o número de autorização, a decisão, o usuário e o
+código, e a confirmação repetida com outro PIN (Personal Identification Number) dá `40505` `TWOPHASE.CONFLICT`. O
 diretório de tenants entrega a chave em `BksTenant.SensitiveKey`:
 
 ```csharp
-return BksResult<BksTenant>.Success(new BksTenant(tenantId, new BksSecret(connection), new BksSecret(hmacKey)));
+return BksResult<BksTenant>.Success(new BksTenant
+{
+    TenantId = tenantId, ConnectionString = new BksSecret(connection), SensitiveKey = new BksSecret(hmacKey),
+});
 ```
 
-A mesma chave com outro PIN (Personal Identification Number) dá `40202` `KEY.CONFLICT`. Sem a chave do tenant,
+A mesma chave com outro PIN dá `40202` `KEY.CONFLICT`. Sem a chave do tenant,
 a gravação de transação com campo sensível é `40406` `CATALOG.SENSITIVEKEYMISSING`. A transação sem campo
 sensível não exige a chave.
 

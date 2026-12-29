@@ -102,8 +102,9 @@ traz o nome da procedure, o SQLSTATE e a tabela, a coluna e a restrição, quand
 
 ## Demonstração
 
-Abra `Sql/900-sample.sql` e leia a `wallet.sptDeposit`: ela lê `tenantId` em `pHeader`, recusa acima de
-10000 com `61001` `AMOUNT.LIMIT`, recusa a conta que não existe com `61002` `ACCOUNT.NOTFOUND` no campo
+Abra `Sql/900-sample.sql` e leia a `wallet.sptDeposit`: ela lê `tenantId` em `pHeader` e recusa o valor menor
+ou igual a zero com `61006` `AMOUNT.INVALID` no campo `amount`. Também recusa acima de 10000 com `61001`
+`AMOUNT.LIMIT`, recusa a conta que não existe com `61002` `ACCOUNT.NOTFOUND` no campo
 `account` e devolve o saldo em `pOutput`. Mostre as quatro chamadas a
 `bks.spxCatalogRegister` no fim do arquivo.
 
