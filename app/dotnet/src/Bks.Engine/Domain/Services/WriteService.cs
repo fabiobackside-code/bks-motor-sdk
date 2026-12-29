@@ -13,14 +13,14 @@ namespace Bks.Engine.Domain.Services;
 internal sealed class WriteService(EntryLookupService lookup)
 {
     public async Task<BksResult<BksReply>> ExecuteAsync(
-        IEngineDatabase database, Caller caller, StepSet steps, string code, BksPayload payload, string idempotencyKey,
+        IEngineDatabase database, BksSecret? sensitiveKey, Caller caller, StepSet steps, string code, BksPayload payload, string idempotencyKey,
         long? reversesAuthorizationCode, CancellationToken ct)
     {
-        var request = new WriteRequest(database, caller, steps, code, payload, idempotencyKey, reversesAuthorizationCode);
+        var request = new WriteRequest(database, sensitiveKey, caller, steps, code, payload, idempotencyKey, reversesAuthorizationCode);
         var result = await AttemptAsync(request, reload: false, ct).ConfigureAwait(false)
             ?? await AttemptAsync(request, reload: true, ct).ConfigureAwait(false);
         return result ?? BksResult<BksReply>.Failure(
-            new BksError(BksErrorKind.Infrastructure, BksErrorCodes.CatalogChanged, "O catálogo mudou durante a chamada. Tente de novo."));
+            BksError.Engine(BksErrorCodes.CatalogChanged, "O catálogo mudou durante a chamada. Tente de novo."));
     }
 
     /// <summary>Nulo quando vale reler o catálogo: a versão em memória pode não ser mais a corrente. Nada foi gravado.</summary>
@@ -40,6 +40,11 @@ internal sealed class WriteService(EntryLookupService lookup)
         if (input.Errors.Count > 0)
         {
             return input.LayoutRefused && !reload ? null : BksResult<BksReply>.Failure(input.Errors);
+        }
+
+        if (ready.Entry.Input.HasSensitive && request.SensitiveKey is null)
+        {
+            return Refuse(BksErrorCodes.SensitiveKeyMissing, "A transação tem campo sensível, e o tenant não tem chave de HMAC.");
         }
 
         var (registration, reply) = await WriteAsync(request, ready, input.Context, ct).ConfigureAwait(false);
@@ -62,18 +67,19 @@ internal sealed class WriteService(EntryLookupService lookup)
     {
         var layout = ready.Entry.Input;
         var completed = request.Steps.PreProcessing is null ? null : layout.WithoutSensitive(context.Payload.Json);
+        var digest = request.SensitiveKey is null ? null : SensitiveDigest.Compute(layout, request.Payload.Json, request.SensitiveKey);
         var transaction = await request.Database.BeginAsync(ct).ConfigureAwait(false);
         await using (transaction.ConfigureAwait(false))
         {
             var registration = await transaction.RegisterAsync(
-                ready.Entry, context.Transaction, layout.WithoutSensitive(request.Payload.Json), completed, ct).ConfigureAwait(false);
+                ready.Entry, context.Transaction, layout.WithoutSensitive(request.Payload.Json), completed, digest, ct).ConfigureAwait(false);
             return (registration, registration.Outcome switch
             {
                 RegistrationOutcome.Stale => null,
-                RegistrationOutcome.Conflict => Refuse(BksErrorKind.Conflict, BksErrorCodes.KeyConflict, "A chave de idempotência já foi usada em outro pedido."),
-                RegistrationOutcome.OriginalNotFound => Refuse(BksErrorKind.Input, BksErrorCodes.ReversalOriginalNotFound, "A transação a estornar não existe neste tenant para este código."),
-                RegistrationOutcome.OriginalNotConfirmed => Refuse(BksErrorKind.Conflict, BksErrorCodes.ReversalOriginalNotConfirmed, "A transação a estornar não está confirmada."),
-                RegistrationOutcome.AlreadyReversed => Refuse(BksErrorKind.Conflict, BksErrorCodes.ReversalAlreadyReversed, "A transação já tem estorno."),
+                RegistrationOutcome.Conflict => Refuse(BksErrorCodes.KeyConflict, "A chave de idempotência já foi usada em outro pedido."),
+                RegistrationOutcome.OriginalNotFound => Refuse(BksErrorCodes.ReversalOriginalNotFound, "A transação a estornar não existe neste tenant para este código."),
+                RegistrationOutcome.OriginalNotConfirmed => Refuse(BksErrorCodes.ReversalOriginalNotConfirmed, "A transação a estornar não está confirmada."),
+                RegistrationOutcome.AlreadyReversed => Refuse(BksErrorCodes.ReversalAlreadyReversed, "A transação já tem estorno."),
                 RegistrationOutcome.Refused => BksResult<BksReply>.Failure(RefusalJson.Read(registration.Refusal!)),
                 RegistrationOutcome.Succeeded => BksResult<BksReply>.Success(Replay(registration, BksTransactionStatus.Succeeded)),
                 RegistrationOutcome.Prepared => BksResult<BksReply>.Success(Replay(registration, BksTransactionStatus.Prepared)),
@@ -107,9 +113,9 @@ internal sealed class WriteService(EntryLookupService lookup)
     private static BksReply Replay(Registration registration, BksTransactionStatus status) =>
         new(BksPayload.Parse(registration.Output ?? "{}"), registration.AuthorizationCode, IsReplay: true, Status: status);
 
-    private static BksResult<BksReply> Refuse(BksErrorKind kind, string code, string message) =>
-        BksResult<BksReply>.Failure(new BksError(kind, code, message));
+    private static BksResult<BksReply> Refuse(int code, string message) =>
+        BksResult<BksReply>.Failure(BksError.Engine(code, message));
 
     private sealed record WriteRequest(
-        IEngineDatabase Database, Caller Caller, StepSet Steps, string Code, BksPayload Payload, string IdempotencyKey, long? ReversesAuthorizationCode);
+        IEngineDatabase Database, BksSecret? SensitiveKey, Caller Caller, StepSet Steps, string Code, BksPayload Payload, string IdempotencyKey, long? ReversesAuthorizationCode);
 }

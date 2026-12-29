@@ -1,22 +1,23 @@
 # Módulo 3 — Idempotência: o reenvio pela chave
 
 **Objetivo:** prever a resposta de um reenvio pela mesma `Idempotency-Key`, no sucesso, na recusa e no
-conflito, e ver que a falha técnica libera a chave.
+conflito, ver que a falha técnica libera a chave e conferir o campo sensível no reenvio pelo HMAC (Hash-based Message
+Authentication Code).
 
-**Duração estimada:** 55 minutos.
+**Duração estimada:** 60 minutos.
 
 | Bloco | Minutos |
 |---|---|
-| Conceito | 15 |
+| Conceito | 16 |
 | Demonstração | 8 |
-| Exercícios | 32 |
+| Exercícios | 36 |
 
 **Pré-requisito:** módulos 1 e 2.
 
 ## Conceito
 
 **Toda gravação tem chave.** `ExecuteAsync` e `ReverseAsync` recebem a chave de idempotência, e a chave
-vazia volta `KEY.REQUIRED` antes de qualquer ida ao banco. A consulta não tem chave nem log.
+vazia volta `40201` `KEY.REQUIRED` antes de qualquer ida ao banco. A consulta não tem chave nem log.
 
 **A chave e o log moram na mesma linha.** O registro insere a linha de `bks.transactionLog` em `Running`
 antes de chamar a procedure. O índice único `uxTransactionLogKey`, sobre tenant, canal e chave, decide quem
@@ -27,24 +28,34 @@ chegou primeiro.
 | chave nova | a transação roda |
 | a mesma chave, concluída com sucesso | a primeira saída, o mesmo `authorizationCode` e `isReplay` verdadeiro |
 | a mesma chave, recusada por negócio | o mesmo erro, sem rodar a procedure de novo |
-| a mesma chave com outro código, outro usuário ou outra entrada | `KEY.CONFLICT`, tipo `Conflict` |
+| a mesma chave com outro código, outro usuário ou outra entrada | `40202` `KEY.CONFLICT`, tipo `System` |
+| a mesma chave com outro valor no campo sensível | `40202` `KEY.CONFLICT`, tipo `System` |
 | a mesma chave ainda em andamento | a segunda chamada espera no índice e depois recebe a primeira resposta |
 
 **O reenvio compara a entrada recebida.** A entrada vai ao log como chegou, depois de tirar o campo
-sensível, e o banco compara os dois JSON. `100` e `100.0` são o mesmo número. O campo sensível fica fora da
-comparação, porque o log não o guarda. O reenvio não compara o contexto: o trace e o momento mudam a cada
-chamada.
+sensível, e o banco compara os dois JSON. `100` e `100.0` são o mesmo número. O reenvio não compara o
+contexto: o trace e o momento mudam a cada chamada.
+
+**O campo sensível se confere pelo HMAC.** O valor do campo marcado `sensitive` nunca vai ao log. Para o
+reenvio com outro PIN (Personal Identification Number) não passar como reenvio, o motor guarda o HMAC SHA-256 dos campos sensíveis da entrada recebida, em ordem de nome, na coluna `sensitiveDigest`. No
+reenvio, ele compara o HMAC além de código, usuário e entrada: o mesmo valor devolve a primeira resposta, e
+outro valor dá `KEY.CONFLICT`. A chave do HMAC é do tenant, e o diretório de tenants a entrega em
+`BksTenant.SensitiveKey`; tenants diferentes dão HMAC diferentes para o mesmo valor. Sem a chave, a gravação
+de transação com campo sensível é `40406` `CATALOG.SENSITIVEKEYMISSING`, antes de abrir a transação. A
+transação sem campo sensível não exige a chave. Na API de exemplo, a chave vem da configuração
+`SensitiveKeys:{tenant}`, que o `appsettings.json` não traz.
 
 **A chave é do canal e do tenant.** A mesma chave em outro canal ou em outro tenant é outra chave. Dentro do
 canal, ela pertence a um código e a um usuário: quem reenvia com outro usuário recebe `KEY.CONFLICT`. Gere
 a chave do lado do cliente, uma por operação, como um GUID (identificador global único).
 
-**A falha técnica desfaz tudo, inclusive a chave.** Exceção do banco, tempo esgotado ou erro de tipo
-`Infrastructure` devolvem o erro e desfazem a transação inteira. Nenhuma linha fica no log, e o reenvio com
+**A falha técnica desfaz tudo, inclusive a chave.** Exceção do banco, tempo esgotado ou erro de tipo `System`
+ou `Infrastructure` no processamento devolvem o erro e desfazem a transação inteira. Só o erro de tipo
+`Business` é recusa. Nenhuma linha fica no log, e o reenvio com
 a mesma chave roda como chamada nova, com qualquer entrada. Não há estado "desconhecido" para encerrar
 depois.
 
-**`DATABASE.OUTCOMEUNKNOWN` é a exceção que pede reenvio.** Se a conexão cai durante o commit, o motor não
+**`50103` `DATABASE.OUTCOMEUNKNOWN` é a exceção que pede reenvio.** Se a conexão cai durante o commit, o motor não
 sabe se o banco gravou. A resposta é reenviar com a mesma chave. Se o commit passou, volta a primeira
 resposta com `isReplay`; se não passou, a transação roda.
 
@@ -149,25 +160,48 @@ SELECT authorizationCode, idempotencyKey, status FROM bks.transactionLog ORDER B
 
 Explique por que a sequência pula números.
 
+**Exercício 9 — o campo sensível no reenvio.** Registre uma transação com senha, que usa a procedure do
+depósito:
+
+```sql
+CALL bks.spxCatalogRegister('LAB.PIN', 1, 'SinglePhase', 'wallet.sptDeposit',
+    bks.fcnLayout('account text(20), amount decimal, pin text(6) sensitive'), bks.fcnLayout('balance decimal'));
+```
+
+Deposite `{"account":"001","amount":1,"pin":"123456"}` em `LAB.PIN` com a chave `m03-{{s}}-pin` e anote o
+resultado. Pare a API e suba de novo com uma chave de HMAC para o `banco1`, só de laboratório:
+
+```bash
+dotnet run --launch-profile Bks.Engine.Sample.Api -- --SensitiveKeys:banco1=chave-do-laboratorio
+```
+
+Repita o depósito, igual. Reenvie igual. Reenvie a mesma chave com `"pin":"999999"`. Por fim, mande o
+primeiro corpo com `X-Tenant: banco2`. Confira o log:
+
+```sql
+SELECT input, sensitiveDigest FROM bks.transactionLog WHERE idempotencyKey = 'm03-a1-pin';
+```
+
 ## Gabarito
 
 **Exercício 1.** Os dois `200` trazem o mesmo `authorizationCode`. O primeiro tem `isReplay` falso e o
 segundo, verdadeiro. A contagem dá `1`: `100` e `100.0` são a mesma entrada, e a procedure não rodou de
 novo.
 
-**Exercício 2.** As duas chamadas voltam `409` com `KEY.CONFLICT`. A chave já pertence a outro pedido: o
+**Exercício 2.** As duas chamadas voltam `409` com `40202` `KEY.CONFLICT`. A chave já pertence a outro pedido: o
 valor mudou na primeira, e o usuário mudou na segunda. O saldo da `001` subiu só 100 neste módulo.
 
 **Exercício 3.** As duas voltam `200` com `authorizationCode` novo e `isReplay` falso. A chave é única por
 tenant e canal, e as duas combinações são novas: cada uma é outra transação e outro depósito.
 
-**Exercício 4.** As duas chamadas voltam `422` com `AMOUNT.LIMIT`. A linha tem `status` igual a `Refused` e
-`code` igual a `AMOUNT.LIMIT`. O reenvio devolveu o erro gravado, sem chamar a procedure.
+**Exercício 4.** As duas chamadas voltam `422` com `61001` `AMOUNT.LIMIT`. A linha tem `status` igual a
+`Refused` e `code` igual a `61001`. O reenvio devolveu o erro gravado, sem chamar a procedure.
 
-**Exercício 5.** `400` com `KEY.REQUIRED`, tipo `Input`. Nada vai ao banco.
+**Exercício 5.** `400` com `40201` `KEY.REQUIRED`, tipo `System`. Nada vai ao banco.
 
-**Exercício 6.** `503` com `DATABASE.FAILURE` e `SQLSTATE P0001` na mensagem, o código do `RAISE EXCEPTION`. O saldo
-da `002` não muda e a contagem dá `0`. A mesma chave com o valor 5 volta `200` e um número novo, sem
+**Exercício 6.** `500` com `40408` `PROCEDURE.FAILURE`, tipo `System`, e `SQLSTATE P0001` na descrição, o
+código do `RAISE EXCEPTION`. A `source` traz `wallet.sptDepositLab: SQLSTATE P0001 falha simulada`. O saldo da
+`002` não muda e a contagem dá `0`. A mesma chave com o valor 5 volta `200` e um número novo, sem
 `KEY.CONFLICT`: a falha desfez a chave junto com o resto.
 
 **Exercício 7.** A consulta mostra a primeira chamada parada em `PgSleep`. As duas respostas trazem o mesmo
@@ -177,3 +211,11 @@ esperou no índice único e leu a linha que a primeira concluiu.
 **Exercício 8.** Faltam números entre os gravados. Cada reenvio dos exercícios 1, 2, 4 e 7 e a falha do
 exercício 6 tiraram um número da sequence sem deixar linha. O commit barrado do módulo 2 fez o mesmo. O número identifica a transação; não serve
 para contar transações.
+
+**Exercício 9.** Sem a chave de HMAC, `500` com `40406` `CATALOG.SENSITIVEKEYMISSING`: a recusa vem antes de
+abrir a transação, e nada fica no log. Com a chave, o depósito volta `200` com `isReplay` falso, e o reenvio
+igual volta o mesmo número com `isReplay` verdadeiro. Com outro `pin`, `409` com `40202` `KEY.CONFLICT`: o
+HMAC do valor novo não bate com o gravado. O `banco2` volta `500` com `40406`, porque só o `banco1` ganhou
+chave. A coluna `input` tem só `amount` e `account`, e `sensitiveDigest` traz o HMAC em 64 dígitos
+hexadecimais, sem o PIN. Na aplicação real, a chave vem do cofre pelo diretório de tenants, nunca da linha de
+comando.

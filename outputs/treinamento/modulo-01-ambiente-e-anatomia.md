@@ -73,18 +73,43 @@ como modelo de segurança. O usuário `blocked` é o único que o autorizador de
 | `GET /transactions?authorizationCode=&key=` | `FindTransactionAsync` |
 
 **A resposta de sucesso** traz `authorizationCode`, `status`, `isReplay`, `postProcessingFailed` e
-`output`. **A de erro** traz a lista `errors`, e cada item tem `kind`, `code`, `message` e `field`. A API
-escolhe o status HTTP pelo tipo do primeiro erro:
+`output`. **A de erro** traz a lista `errors`, e cada item tem `code`, `tag`, `kind`, `description`,
+`field`, `source` e `stackTrace`:
 
-| `kind` | Status |
+```json
+{"errors":[{"code":61001,"tag":"AMOUNT.LIMIT","kind":"Business","description":"Valor acima do limite do depósito.",
+  "field":null,"source":"wallet.sptDeposit","stackTrace":null}]}
+```
+
+O `code` é numérico, e a `tag` é o mesmo erro em texto estável. O tipo sai da faixa do código:
+
+| `kind` | Faixa | O que é |
+|---|---|---|
+| `Business` | 60000 a 69999 | a regra de negócio, que o usuário entende; o motor reserva 60000 a 60999, e a procedure e as etapas usam 61000 a 69999 |
+| `System` | 40000 a 49999 | o resto: entrada fora do layout, chave, acesso, catálogo, duas fases, estorno e defeito |
+| `Infrastructure` | 50000 a 59999 | só o recurso indisponível: banco fora, conexão caída, tempo esgotado |
+
+A `source` diz de onde o erro veio: `Bks.Engine`, o nome da procedure ou o nome da classe da etapa em código.
+O `stackTrace` vem só no erro nascido de exceção. A API de exemplo mostra os dois só no ambiente
+`Development`, que é o do `dotnet run`; fora dele, os dois vêm nulos, porque expõem a estrutura interna.
+
+A API escolhe o status HTTP pelo código do primeiro erro:
+
+| Código | Status |
 |---|---|
-| `Input` | 400 |
-| `Access` | 403 |
-| `Conflict` | 409 |
-| `Business` | 422 |
-| `Infrastructure` | 503 |
+| 40101 a 40199, entrada | 400 |
+| 40201 `KEY.REQUIRED` | 400 |
+| 40202 a 40299, chave | 409 |
+| 40301 a 40399, acesso | 403 |
+| 40501 `TWOPHASE.NOTFOUND` e 40601 `REVERSAL.ORIGINALNOTFOUND` | 404 |
+| os demais de 40501 a 40699, duas fases e estorno | 409 |
+| 60000 a 69999, negócio | 422 |
+| 50000 a 59999, infraestrutura | 503 |
+| qualquer outro, como o catálogo e o defeito | 500 |
 
-Os códigos do motor são texto, como `KEY.REQUIRED`. Os de negócio vêm da procedure, como `AMOUNT.LIMIT`.
+Os códigos do motor estão em `BksErrorCodes`, com o número e a tag lado a lado: `BksErrorCodes.KeyRequired`
+vale `40201`, e `BksErrorCodes.KeyRequiredTag` vale `KEY.REQUIRED`. Os de negócio vêm da procedure, como
+`61001` `AMOUNT.LIMIT`.
 
 ## Preparação do ambiente
 
@@ -166,7 +191,7 @@ SELECT count(*) FROM bks.transactionLog WHERE transactionCode = 'WALLET.BALANCE'
 ```
 
 **Exercício 4 — a recusa de negócio.** Deposite `{"account":"001","amount":20000}` com a chave
-`m01-{{s}}-alto`. Anote o status HTTP, o `kind` e o `code`.
+`m01-{{s}}-alto`. Anote o status HTTP, o `code`, a `tag`, o `kind` e a `source`.
 
 **Exercício 5 — a linha do log.** Leia o depósito do exercício 2 por `GET {{api}}/transactions?key=m01-{{s}}-dep`.
 Anote o `status`, o `input` e o valor de `authorizationCode` dentro de `context`.
@@ -195,19 +220,22 @@ versão 1, corrente.
 num banco recém-criado. A contagem dá `0`: a consulta não grava log nem pede chave, e roda numa transação
 somente leitura.
 
-**Exercício 4.** `422`, `kind` igual a `Business` e `code` igual a `AMOUNT.LIMIT`, que a procedure devolveu
-em `pError`. O saldo não muda.
+**Exercício 4.** `422`, `code` igual a `61001`, `tag` igual a `AMOUNT.LIMIT`, `kind` igual a `Business` e
+`source` igual a `wallet.sptDeposit`: a procedure devolveu a recusa em `pError`. O saldo não muda.
 
 **Exercício 5.** `status` igual a `Succeeded` e `input` igual à entrada recebida. Dentro de `context`,
 `authorizationCode` é nulo: o log grava o contexto do momento do registro, antes de o número existir. O
 número é a própria chave da linha.
 
 **Exercício 6.** Com `banco2`, `200` e saldo 300: a mesma conta `001` é outra conta em outro tenant. Com
-`banco9`, `403` com `SAMPLE.TENANTUNKNOWN`, a recusa da porta de tenants da API de exemplo.
+`banco9`, `500` com `49001` `SAMPLE.TENANTUNKNOWN`, tipo `System`: a recusa vem da porta de tenants da API de
+exemplo, que usa um código próprio fora das faixas que o mapa de status conhece.
 
-**Exercício 7.** Com `blocked`, `403` com `ACCESS.DENIED`, do motor, depois que o autorizador negou. Sem
-`X-User`, `403` com `SAMPLE.USERREQUIRED`, da porta de identidade da API.
+**Exercício 7.** Com `blocked`, `403` com `40302` `ACCESS.DENIED`, do motor, depois que o autorizador negou.
+Sem `X-User`, `500` com `49002` `SAMPLE.USERREQUIRED`, da porta de identidade da API, pelo mesmo motivo do
+exercício 6.
 
-**Exercício 8.** O primeiro volta `503` com `CATALOG.MODEMISMATCH`: consulta roda por `QueryAsync`, e não
-por `ExecuteAsync`. O segundo volta `503` com `CATALOG.CODENOTFOUND`. Os dois erros de catálogo são do
-tipo `Infrastructure`, por isso o `503`: é a configuração que está errada, não o pedido do cliente.
+**Exercício 8.** O primeiro volta `500` com `40402` `CATALOG.MODEMISMATCH`: consulta roda por `QueryAsync`, e
+não por `ExecuteAsync`. O segundo volta `500` com `40401` `CATALOG.CODENOTFOUND`. Os dois erros de catálogo
+são do tipo `System`, e a API responde `500`: é a configuração que está errada, não o pedido do cliente, e
+não há recurso fora do ar para justificar o `503`.

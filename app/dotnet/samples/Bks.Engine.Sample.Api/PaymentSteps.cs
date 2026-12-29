@@ -12,7 +12,7 @@ public sealed class UndoNeedsReason : BksValidationStep
     /// <inheritdoc />
     public override Task<IReadOnlyList<BksError>> RunAsync(BksStepContext context, CancellationToken ct) => Task.FromResult<IReadOnlyList<BksError>>(
         context.Phase == BksPhase.Undo && context.Payload.To<JsonObject>()?["reason"] is null
-            ? [new(BksErrorKind.Input, "REASON.REQUIRED", "O desfazimento pede o motivo.", "reason")]
+            ? [BksError.Business(61005, "REASON.REQUIRED", "O desfazimento pede o motivo.", "reason")]
             : []);
 }
 

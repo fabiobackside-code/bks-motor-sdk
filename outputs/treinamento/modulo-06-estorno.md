@@ -33,19 +33,19 @@ var reversed = await session.ReverseAsync("WALLET.DEPOSIT.REVERSE", originalAuth
 ```
 
 O código de estorno não roda por `ExecuteAsync`, e `ReverseAsync` não roda código comum. Os dois casos voltam
-`CATALOG.MODEMISMATCH`.
+`40402` `CATALOG.MODEMISMATCH`.
 
 **A procedure lê a original no log.** O cabeçalho traz `reversesAuthorizationCode`. A
 `wallet.sptDepositReverse` busca a linha da original em `bks.transactionLog`, lê a conta e o valor em
-`input` e devolve o efeito. Se o saldo não cobre, ela recusa com `BALANCE.INSUFFICIENT`.
+`input` e devolve o efeito. Se o saldo não cobre, ela recusa com `61003` `BALANCE.INSUFFICIENT`.
 
 **O registro confere a original antes da procedure.**
 
 | A original | Resposta |
 |---|---|
-| não existe no tenant, ou é de outro código | `REVERSAL.ORIGINALNOTFOUND`, tipo `Input` |
-| existe, mas não está confirmada: recusada, preparada ou desfeita | `REVERSAL.ORIGINALNOTCONFIRMED`, tipo `Conflict` |
-| já tem estorno em andamento ou concluído | `REVERSAL.ALREADYREVERSED`, tipo `Conflict` |
+| não existe no tenant, ou é de outro código | `40601` `REVERSAL.ORIGINALNOTFOUND`, tipo `System`; `404` na API de exemplo |
+| existe, mas não está confirmada: recusada, preparada ou desfeita | `40602` `REVERSAL.ORIGINALNOTCONFIRMED`, tipo `System`; `409` |
+| já tem estorno em andamento ou concluído | `40603` `REVERSAL.ALREADYREVERSED`, tipo `System`; `409` |
 
 **Cada original tem um estorno só.** O log grava `reversesAuthorizationCode` na linha do estorno. O índice
 único parcial `uxTransactionLogReversal` cobre só o estorno em `Running` ou `Succeeded`. O segundo estorno
@@ -145,22 +145,23 @@ antes do depósito. A linha do estorno tem `reversesAuthorizationCode` igual a `
 nulo.
 
 **Exercício 2.** O reenvio igual volta `200` com `isReplay` verdadeiro e o mesmo número. A chave nova volta
-`409` com `REVERSAL.ALREADYREVERSED`. A chave `rev1` para outra original volta `409` com `KEY.CONFLICT`:
+`409` com `40603` `REVERSAL.ALREADYREVERSED`. A chave `rev1` para outra original volta `409` com `40202` `KEY.CONFLICT`:
 o reenvio compara a original junto com o código, o usuário e a entrada.
 
-**Exercício 3.** `409` com `REVERSAL.ORIGINALNOTCONFIRMED`. A original existe, mas está `Refused`.
+**Exercício 3.** `409` com `40602` `REVERSAL.ORIGINALNOTCONFIRMED`. A original existe, mas está `Refused`.
 
-**Exercício 4.** Os três voltam `400` com `REVERSAL.ORIGINALNOTFOUND`. O pagamento é de outro código, o
+**Exercício 4.** Os três voltam `404` com `40601` `REVERSAL.ORIGINALNOTFOUND`. O pagamento é de outro código, o
 estorno também é de outro código, e o tenant `banco2` não enxerga a linha do `banco1`.
 
-**Exercício 5.** O primeiro estorno volta `422` com `BALANCE.INSUFFICIENT`: a `002` tinha menos do que os
+**Exercício 5.** O primeiro estorno volta `422` com `61003` `BALANCE.INSUFFICIENT` e `source` igual a
+`wallet.sptDepositReverse`: a `002` tinha menos do que os
 100 do depósito. A linha dele fica `Refused`, com `reversesAuthorizationCode` igual a `{n2}`. Depois do
 depósito de 200, o segundo estorno volta `200`. A recusa de negócio ficou fora do índice único, então não
 contou como o estorno da original.
 
-**Exercício 6.** Os dois primeiros voltam `503` com `CATALOG.MODEMISMATCH`. O terceiro volta `400` com
-`KEY.REQUIRED`.
+**Exercício 6.** Os dois primeiros voltam `500` com `40402` `CATALOG.MODEMISMATCH`, tipo `System`. O terceiro
+volta `400` com `40201` `KEY.REQUIRED`.
 
 **Exercício 7.** O estorno do pagamento confirmado volta `200`, com `reverses` igual ao número dele, e o
-saldo da `001` sobe 40. O do pagamento desfeito volta `409` com `REVERSAL.ORIGINALNOTCONFIRMED`: a desfeita
+saldo da `001` sobe 40. O do pagamento desfeito volta `409` com `40602` `REVERSAL.ORIGINALNOTCONFIRMED`: a desfeita
 não está confirmada, e não há efeito para estornar.

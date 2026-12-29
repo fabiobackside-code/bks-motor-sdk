@@ -8,15 +8,20 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Bks.Engine.Sample.Api;
 
 /// <summary>Rotas genéricas sobre a sessão do motor: o código da transação vem na rota, a entrada no corpo.</summary>
 public static class TransactionEndpoints
 {
+    private static bool showDiagnostics;
+
     /// <summary>Mapeia as rotas de execução, consulta, decisão, estorno e leitura do log.</summary>
     public static void MapTransactions(this IEndpointRouteBuilder app)
     {
+        showDiagnostics = app.ServiceProvider.GetRequiredService<IHostEnvironment>().IsDevelopment();
         app.MapPost("/transactions/{code}", static (HttpContext http, IBksEngine engine, string code) =>
             WithSessionAsync(http, engine, async (session, body, ct) => Reply(await session.ExecuteAsync(code, body, Key(http), ct))));
 
@@ -89,13 +94,27 @@ public static class TransactionEndpoints
         : Problem(result.Errors);
 
     private static IResult Problem(IReadOnlyList<BksError> errors) => Results.Json(
-        new { Errors = errors.Select(static error => new { Kind = error.Kind.ToString(), error.Code, error.Message, error.Field }) },
-        statusCode: errors[0].Kind switch
+        new
         {
-            BksErrorKind.Input => StatusCodes.Status400BadRequest,
-            BksErrorKind.Access => StatusCodes.Status403Forbidden,
-            BksErrorKind.Conflict => StatusCodes.Status409Conflict,
-            BksErrorKind.Business => StatusCodes.Status422UnprocessableEntity,
-            _ => StatusCodes.Status503ServiceUnavailable,
-        });
+            Errors = errors.Select(static error => new
+            {
+                error.Code, error.Tag, Kind = error.Kind.ToString(), error.Description, error.Field,
+                Source = showDiagnostics ? error.Source : null,
+                StackTrace = showDiagnostics ? error.StackTrace : null,
+            }),
+        },
+        statusCode: StatusOf(errors[0]));
+
+    private static int StatusOf(BksError error) => error.Code switch
+    {
+        BksErrorCodes.KeyRequired => StatusCodes.Status400BadRequest,
+        BksErrorCodes.TwoPhaseNotFound or BksErrorCodes.ReversalOriginalNotFound => StatusCodes.Status404NotFound,
+        >= 40100 and <= 40199 => StatusCodes.Status400BadRequest,
+        >= 40200 and <= 40299 => StatusCodes.Status409Conflict,
+        >= 40300 and <= 40399 => StatusCodes.Status403Forbidden,
+        >= 40500 and <= 40699 => StatusCodes.Status409Conflict,
+        >= 60000 and <= 69999 => StatusCodes.Status422UnprocessableEntity,
+        >= 50000 and <= 59999 => StatusCodes.Status503ServiceUnavailable,
+        _ => StatusCodes.Status500InternalServerError,
+    };
 }

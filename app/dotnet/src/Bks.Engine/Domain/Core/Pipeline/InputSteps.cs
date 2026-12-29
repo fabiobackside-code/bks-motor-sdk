@@ -23,7 +23,7 @@ internal static class InputSteps
                 return new(context, early, LayoutRefused: true);
             }
 
-            var completed = await steps.PreProcessing.RunAsync(context, ct).ConfigureAwait(false);
+            var completed = StepSource.Mark(await steps.PreProcessing.RunAsync(context, ct).ConfigureAwait(false), steps.PreProcessing);
             if (!completed.IsSuccess)
             {
                 return new(context, completed.Errors, LayoutRefused: false);
@@ -38,6 +38,6 @@ internal static class InputSteps
             return new(context, errors, LayoutRefused: true);
         }
 
-        return new(context, steps.Validation is null ? [] : await steps.Validation.RunAsync(context, ct).ConfigureAwait(false), LayoutRefused: false);
+        return new(context, steps.Validation is null ? [] : StepSource.Mark(await steps.Validation.RunAsync(context, ct).ConfigureAwait(false), steps.Validation), LayoutRefused: false);
     }
 }

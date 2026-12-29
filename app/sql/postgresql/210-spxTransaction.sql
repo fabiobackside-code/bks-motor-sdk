@@ -1,9 +1,11 @@
+DROP PROCEDURE IF EXISTS bks.spxTransactionRegister(text, text, text, text, text, integer, jsonb, jsonb, jsonb, bigint, text, bigint, jsonb, jsonb);
+
 -- Etapa [30]: grava log e chave numa linha só. A mesma chave em andamento espera a primeira terminar.
 -- pOutcome: Registered, Stale (o catálogo mudou), Conflict (chave de outro pedido), o status gravado no reenvio,
 -- ou, no estorno, OriginalNotFound, OriginalNotConfirmed e AlreadyReversed.
 CREATE OR REPLACE PROCEDURE bks.spxTransactionRegister(
     pTenantId text, pUserId text, pChannel text, pIdempotencyKey text, pCode text, pVersion integer, pContext jsonb, pInput jsonb,
-    pCompletedInput jsonb, pReversesAuthorizationCode bigint,
+    pCompletedInput jsonb, pReversesAuthorizationCode bigint, pSensitiveDigest text,
     INOUT pOutcome text, INOUT pAuthorizationCode bigint, INOUT pOutput jsonb, INOUT pError jsonb)
 LANGUAGE plpgsql
 AS $$
@@ -26,8 +28,10 @@ BEGIN
 
     BEGIN
         INSERT INTO bks.transactionLog
-            (tenantId, channel, idempotencyKey, userId, transactionCode, version, status, context, input, completedInput, reversesAuthorizationCode)
-        VALUES (pTenantId, pChannel, pIdempotencyKey, pUserId, pCode, pVersion, 'Running', pContext, pInput, pCompletedInput, pReversesAuthorizationCode)
+            (tenantId, channel, idempotencyKey, userId, transactionCode, version, status, context, input, completedInput, reversesAuthorizationCode,
+             sensitiveDigest)
+        VALUES (pTenantId, pChannel, pIdempotencyKey, pUserId, pCode, pVersion, 'Running', pContext, pInput, pCompletedInput, pReversesAuthorizationCode,
+                pSensitiveDigest)
         ON CONFLICT ON CONSTRAINT uxTransactionLogKey DO NOTHING
         RETURNING authorizationCode INTO pAuthorizationCode;
     EXCEPTION WHEN unique_violation THEN
@@ -46,7 +50,8 @@ BEGIN
     WHERE l.tenantId = pTenantId AND l.channel = pChannel AND l.idempotencyKey = pIdempotencyKey;
 
     IF vStored.transactionCode <> pCode OR vStored.userId <> pUserId OR vStored.input <> pInput
-        OR vStored.reversesAuthorizationCode IS DISTINCT FROM pReversesAuthorizationCode THEN
+        OR vStored.reversesAuthorizationCode IS DISTINCT FROM pReversesAuthorizationCode
+        OR vStored.sensitiveDigest IS DISTINCT FROM pSensitiveDigest THEN
         pOutcome := 'Conflict';
         RETURN;
     END IF;

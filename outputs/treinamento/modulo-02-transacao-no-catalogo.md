@@ -42,7 +42,7 @@ campo tem nome, tipo e, se quiser, tamanho e marcas:
 | tipo | `text`, `decimal`, `integer`, `boolean`, `date`, `timestamp`, `uuid` |
 | tamanho | só em `text`, como `text(20)` |
 | `optional` | o campo pode faltar ou vir nulo |
-| `sensitive` | o campo não vai ao log, assunto do módulo 4 |
+| `sensitive` | o campo não vai ao log, assunto dos módulos 3 e 4 |
 
 O layout gerado não aceita campo que não declarou. O motor confere a entrada pelo layout antes de abrir a
 transação de banco. O layout de saída não recusa a saída: o motor o usa para tirar o campo sensível antes de
@@ -59,7 +59,7 @@ CREATE PROCEDURE wallet.sptDeposit(pHeader jsonb, pPayload jsonb, INOUT pOutput 
 | `pHeader` | o contexto da transação: tenant, usuário, canal, fase, chave, número de autorização e o espaço do cliente em `custom` |
 | `pPayload` | a entrada, já conferida pelo layout |
 | `pOutput` | a saída, um objeto JSON |
-| `pError` | a recusa de negócio: `code`, `message` e `field` |
+| `pError` | a recusa de negócio: `code` de 61000 a 69999, `tag`, `description` e, se for de um campo, `field` |
 
 O registro confere a assinatura no `pg_proc`. A procedure com outra assinatura não entra no catálogo. A que
 já existe com outra assinatura entra por um contrato do cliente, `BksTransactionContract`, registrado com
@@ -67,7 +67,15 @@ já existe com outra assinatura entra por um contrato do cliente, `BksTransactio
 
 **A recusa de negócio desfaz o efeito e fica no log.** O motor abre um savepoint antes da procedure. Se
 ela preenche `pError`, o motor volta ao savepoint, conclui o log como `Refused` e faz o commit. O efeito
-some; a linha do log e o erro ficam. Sem `code`, o erro vira `BUSINESS.REFUSED`.
+some; a linha do log e o erro ficam. O erro volta com tipo `Business` e com o nome da procedure em `source`.
+
+```sql
+pError := '{"code": 61001, "tag": "AMOUNT.LIMIT", "description": "Valor acima do limite do depósito."}';
+```
+
+**A recusa fora do contrato desfaz tudo.** O `pError` sem `code`, sem `tag` ou sem `description`, ou com o
+código fora de 61000 a 69999, é `40407` `CATALOG.REFUSALINVALID`, do tipo `System`. O motor trata como falha
+técnica: desfaz o efeito, o log e a chave.
 
 **A versão 1 entra corrente; as seguintes esperam a ativação.** `bks.spxCatalogActivate` torna uma versão
 corrente, e voltar atrás é a mesma chamada com a versão antiga. Versão publicada não muda: registrar de
@@ -85,10 +93,17 @@ O gatilho `tgTransactionLogGuard` é adiado até o commit e recusa qualquer comm
 `Running`. Ele pega o commit que uma etapa em código mandar pela conexão. Nos dois casos, a falha é técnica
 e desfaz tudo, inclusive o log.
 
+**O erro do banco que não é de disponibilidade é `System`.** Só o SQLSTATE das classes 08, 53, 57 e 58 é
+`Infrastructure`, e o `57014` é `50102` `DATABASE.TIMEOUT`. O resto é `40408` `PROCEDURE.FAILURE` quando veio da
+procedure, e `40409` `DATABASE.ERROR` nos comandos do próprio motor. A descrição traz só o SQLSTATE. A `source`
+traz o nome da procedure, o SQLSTATE e o texto da mensagem do banco, nunca o `DETAIL` nem o `HINT`, que podem
+levar valor de linha.
+
 ## Demonstração
 
 Abra `Sql/900-sample.sql` e leia a `wallet.sptDeposit`: ela lê `tenantId` em `pHeader`, recusa acima de
-10000 com `AMOUNT.LIMIT` e devolve o saldo em `pOutput`. Mostre as quatro chamadas a
+10000 com `61001` `AMOUNT.LIMIT`, recusa a conta que não existe com `61002` `ACCOUNT.NOTFOUND` no campo
+`account` e devolve o saldo em `pOutput`. Mostre as quatro chamadas a
 `bks.spxCatalogRegister` no fim do arquivo.
 
 No `psql`, mostre o JSON Schema que o atalho gera:
@@ -120,7 +135,7 @@ BEGIN
       AND balance - blocked >= (pPayload->>'amount')::numeric
     RETURNING balance INTO vBalance;
     IF NOT FOUND THEN
-        pError := jsonb_build_object('code', 'BALANCE.INSUFFICIENT', 'message', 'Saldo insuficiente.', 'field', 'amount');
+        pError := jsonb_build_object('code', 61003, 'tag', 'BALANCE.INSUFFICIENT', 'description', 'Saldo insuficiente.', 'field', 'amount');
         RETURN;
     END IF;
     pOutput := jsonb_build_object('balance', vBalance);
@@ -133,7 +148,7 @@ CALL bks.spxCatalogRegister('WALLET.WITHDRAW', 1, 'SinglePhase', 'wallet.sptWith
 Saque 30 da conta `002` com a chave `m02-{{s}}-saque`. Anote o saldo devolvido.
 
 **Exercício 2 — a recusa fica no log.** Saque 3000 da conta `002` com a chave `m02-{{s}}-muito`. Anote o
-status HTTP e o código. Depois rode:
+status HTTP, o código, a tag e a `source`. Depois rode:
 
 ```sql
 SELECT status, error FROM bks.transactionLog WHERE idempotencyKey = 'm02-a1-muito';
@@ -199,16 +214,17 @@ CALL bks.spxCatalogRegister('LAB.COMMIT', 1, 'SinglePhase', 'wallet.sptCommitDem
 ```
 
 Mande `POST {{api}}/transactions/LAB.COMMIT` com `{"account":"001"}` e a chave `m02-{{s}}-commit`. Anote o
-status, o código e a mensagem. Confira o saldo da `001` antes e depois, e conte as linhas do log com essa
-chave.
+status, o código, a tag, a descrição e a `source`, e veja se veio `stackTrace`. Confira o saldo da `001`
+antes e depois, e conte as linhas do log com essa chave.
 
 ## Gabarito
 
 **Exercício 1.** `200` com `{"balance":20}` num banco recém-criado: a conta `002` tinha 50.
 
-**Exercício 2.** `422` com `BALANCE.INSUFFICIENT` e `field` igual a `amount`. A linha do log tem `status`
-igual a `Refused` e o erro em `error`. O saldo continua o do exercício 1: o motor voltou ao savepoint, e o
-efeito sumiu.
+**Exercício 2.** `422` com `61003` `BALANCE.INSUFFICIENT`, `kind` igual a `Business`, `field` igual a `amount`
+e `source` igual a `wallet.sptWithdraw`. A linha do log tem `status` igual a `Refused` e o erro inteiro em
+`error`: código, tag, tipo, descrição, campo e origem. O saldo continua o do exercício 1: o motor voltou ao
+savepoint, e o efeito sumiu.
 
 **Exercício 3.** `phase` é `Single`, `authorizationCode` é o número desta transação, `custom` é
 `{"agency":"12"}` e `sourceSystem` é `bks-engine-sample`, do `SourceSystem` do registro. O `context` do log
@@ -219,13 +235,14 @@ procedure o devolveu na saída.
 `wallet.sptWrong não existe com a assinatura (pHeader jsonb, pPayload jsonb, INOUT pOutput jsonb, INOUT pError jsonb)`.
 O atalho falha com "campo fora do formato": `varchar` não é um tipo do layout.
 
-**Exercício 5.** Antes da ativação, `400` com `INPUT.UNKNOWNFIELD` no campo `note`: a versão 1 continua
+**Exercício 5.** Antes da ativação, `400` com `40103` `INPUT.UNKNOWNFIELD` no campo `note`: a versão 1 continua
 corrente. Depois da ativação, `200`: a chamada usa a versão 2 sem reiniciar a API.
 
 **Exercício 6.** O registro falha com a mensagem
 `WALLET.WITHDRAW versão 2 já está publicada com outra definição; suba a versão`. Com a versão 1 de volta, o saque com `note` volta a dar `INPUT.UNKNOWNFIELD`. O motor percebeu
 que a versão em memória não era mais a corrente, releu o catálogo e conferiu com a versão 1.
 
-**Exercício 7.** `503` com `DATABASE.FAILURE` e a mensagem "Falha do banco, SQLSTATE 2D000.". O saldo não
-muda e a contagem dá `0`: a falha técnica desfez o efeito e o log. A mensagem do banco não sai do motor;
-só o SQLSTATE.
+**Exercício 7.** `500` com `40408` `PROCEDURE.FAILURE`, tipo `System`, e a descrição "A procedure falhou,
+SQLSTATE 2D000.". A `source` é `wallet.sptCommitDemo: SQLSTATE 2D000 invalid transaction termination`, e o
+`stackTrace` vem preenchido, porque o erro nasceu de exceção. O saldo não muda e a contagem dá `0`: a falha
+técnica desfez o efeito e o log. Não é `Infrastructure`: o banco estava no ar, e quem errou foi a procedure.

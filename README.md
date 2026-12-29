@@ -5,7 +5,7 @@ isolamento por tenant.** É uma biblioteca .NET 10 que a aplicação referencia,
 próprio. Cada transação é uma linha no catálogo do banco. O motor confere o JSON de entrada contra o layout
 daquela linha, roda as etapas em código que a aplicação registrou, chama a procedure e grava o resultado.
 
-A versão em construção é a `2.0.0-alpha.3`, no branch `dev-2.0.0`. A `1.0.0` está publicada na tag `v1.0.0` e
+A versão em construção é a `2.0.0-rc.1`, no branch `dev-2.0.0`. A `1.0.0` está publicada na tag `v1.0.0` e
 no branch `dev-1.0.0`.
 
 ## O que o motor faz

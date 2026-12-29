@@ -45,7 +45,7 @@ Com os dois, eles precisam ser da mesma transação.
 
 **As três fases usam o mesmo layout.** Quem chama passa o conjunto inteiro toda vez, e o campo que só ganha
 valor depois vai nulo na preparação. O campo preenchido na preparação fica fixo: a decisão que o muda ou o
-tira volta `TWOPHASE.CONFLICT`, com o nome do campo, antes de qualquer etapa. O número vale pelo valor, não
+tira volta `40505` `TWOPHASE.CONFLICT`, com o nome do campo, antes de qualquer etapa. O número vale pelo valor, não
 pela grafia. O campo sensível fica fora dessa comparação, e conferi-lo é da procedure.
 
 **A mesma procedure atende as três fases.** Ela lê a fase em `pHeader->>'phase'`: `Prepare`, `Confirm` ou
@@ -64,13 +64,16 @@ transação de banco. Depois trava a linha com `bks.spxTransactionDecide` até o
 | Situação | Resposta |
 |---|---|
 | a mesma decisão de novo, com a mesma entrada | a saída da primeira decisão, com `isReplay` |
-| a mesma decisão de novo, com outra entrada | `TWOPHASE.CONFLICT`, sem campo |
-| decisão que muda ou tira um campo preenchido na preparação | `TWOPHASE.CONFLICT`, com o campo |
-| desfazer a confirmada | `TWOPHASE.ALREADYCONFIRMED`; o caminho é o estorno |
-| confirmar a desfeita | `TWOPHASE.ALREADYUNDONE` |
-| decidir a fase única, a recusada ou o estorno | `TWOPHASE.NOTPREPARED` |
-| localizador de outro tenant, ou número e chave de transações diferentes | `TWOPHASE.NOTFOUND` |
+| a mesma decisão de novo, com outra entrada | `40505` `TWOPHASE.CONFLICT`, sem campo |
+| decisão que muda ou tira um campo preenchido na preparação | `40505` `TWOPHASE.CONFLICT`, com o campo |
+| desfazer a confirmada | `40503` `TWOPHASE.ALREADYCONFIRMED`; o caminho é o estorno |
+| confirmar a desfeita | `40504` `TWOPHASE.ALREADYUNDONE` |
+| decidir a fase única, a recusada ou o estorno | `40502` `TWOPHASE.NOTPREPARED` |
+| localizador de outro tenant, ou número e chave de transações diferentes | `40501` `TWOPHASE.NOTFOUND` |
 | recusa de negócio ou de validação na decisão | o erro volta, e a preparada continua preparada |
+
+Todos os erros `TWOPHASE.*` são do tipo `System`. Na API de exemplo, `TWOPHASE.NOTFOUND` volta `404`, e os
+demais, `409`.
 | reenvio da preparação | a primeira resposta, com o estado atual |
 
 A recusa na decisão desfaz a transação inteira, então não vai ao log. Decisões simultâneas sobre a mesma
@@ -87,7 +90,7 @@ mais antiga para a mais nova, só dos códigos que o autorizador libera. A regra
 ## Demonstração
 
 Leia a `wallet.sptCardPayment` em `Sql/900-sample.sql`: a leitura do valor no log fora da preparação, os
-três ramos por fase e a recusa `ACQUIRER.REQUIRED` na confirmação sem código da adquirente.
+três ramos por fase e a recusa `61004` `ACQUIRER.REQUIRED` na confirmação sem código da adquirente.
 
 Rode no `Bks.Engine.Sample.Api.http` a sequência "Preparar o pagamento", "Preparadas abertas do tenant" e
 "Confirmar pela chave, com o código da adquirente".
@@ -161,10 +164,11 @@ saldo e o bloqueado. O saldo não muda; só o `blocked` sobe 40.
 **Exercício 2.** Com `worker`, a lista traz a preparada com o número, o código, o canal, a chave, o usuário
 que preparou e o momento. Com `blocked`, a lista vem vazia: o autorizador não libera o código.
 
-**Exercício 3.** `422` com `ACQUIRER.REQUIRED` no campo `acquirerCode`, devolvido pela procedure. A linha
+**Exercício 3.** `422` com `61004` `ACQUIRER.REQUIRED` no campo `acquirerCode` e `source` igual a
+`wallet.sptCardPayment`, devolvido pela procedure. A linha
 continua `Prepared` e `decision` nulo: a recusa desfez a decisão inteira e não foi ao log.
 
-**Exercício 4.** As duas chamadas voltam `409` com `TWOPHASE.CONFLICT`. O `field` é `amount` na primeira e
+**Exercício 4.** As duas chamadas voltam `409` com `40505` `TWOPHASE.CONFLICT`. O `field` é `amount` na primeira e
 `account` na segunda. Nenhuma etapa rodou.
 
 **Exercício 5.** `200` com `status` igual a `Succeeded` e `output` com `phase` igual a `Confirm`. O saldo
@@ -173,22 +177,22 @@ cai 40 e o bloqueado volta. A linha mostra `userId` igual a `ana`, `decision` ig
 valor.
 
 **Exercício 6.** A repetição igual volta `200` com `isReplay` verdadeiro e a mesma saída, sem debitar de
-novo. Com outro `acquirerCode`, `409` com `TWOPHASE.CONFLICT`, sem campo: a mesma decisão veio com outra
-entrada. O desfazimento volta `409` com `TWOPHASE.ALREADYCONFIRMED`; o caminho é o estorno.
+novo. Com outro `acquirerCode`, `409` com `40505` `TWOPHASE.CONFLICT`, sem campo: a mesma decisão veio com outra
+entrada. O desfazimento volta `409` com `40503` `TWOPHASE.ALREADYCONFIRMED`; o caminho é o estorno.
 
 **Exercício 7.** `200` com `isReplay` verdadeiro, o mesmo número e `status` igual a `Succeeded`: o estado
 de agora. O `output` é o da preparação, com `phase` igual a `Prepare`.
 
-**Exercício 8.** O desfazimento sem motivo volta `400` com `REASON.REQUIRED`, da [20] `UndoNeedsReason`. A
-preparada continua aberta. Com motivo, `200` com `status` igual a `Undone`, e o bloqueado volta. A
-confirmação depois volta `409` com `TWOPHASE.ALREADYUNDONE`.
+**Exercício 8.** O desfazimento sem motivo volta `422` com `61005` `REASON.REQUIRED`, tipo `Business`, e
+`source` igual a `UndoNeedsReason`, a [20]. A preparada continua aberta. Com motivo, `200` com `status` igual
+a `Undone`, e o bloqueado volta. A confirmação depois volta `409` com `40504` `TWOPHASE.ALREADYUNDONE`.
 
-**Exercício 9.** O depósito volta `409` com `TWOPHASE.NOTPREPARED`. Os outros três voltam `400` com
-`TWOPHASE.NOTFOUND`. A chave vale no canal da sessão, número e chave de transações diferentes não acham
-nada, e outro tenant não enxerga a preparada.
+**Exercício 9.** O depósito volta `409` com `40502` `TWOPHASE.NOTPREPARED`. Os outros três voltam `404` com
+`40501` `TWOPHASE.NOTFOUND`. A chave vale no canal da sessão, número e chave de transações diferentes não
+acham nada, e outro tenant não enxerga a preparada.
 
-**Exercício 10.** A preparação volta `422` com `BALANCE.INSUFFICIENT`, e a linha fica `Refused`. A
-confirmação volta `409` com `TWOPHASE.NOTPREPARED`: a recusada não é uma preparada.
+**Exercício 10.** A preparação volta `422` com `61003` `BALANCE.INSUFFICIENT`, e a linha fica `Refused`. A
+confirmação volta `409` com `40502` `TWOPHASE.NOTPREPARED`: a recusada não é uma preparada.
 
 **Exercício 11.** `Prepare` e `Confirm` para `m05-a1-p1`, e `Prepare` e `Undo` para `m05-a1-p2`. As
 recusas e os reenvios não geram linha.

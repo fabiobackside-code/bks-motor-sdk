@@ -77,7 +77,9 @@ public sealed record BksProcedureReply
         return new(output, null);
     }
 
-    /// <summary>Cria a recusa de negócio, que desfaz a procedure e fica no log.</summary>
-    public static BksProcedureReply Refused(string code, string message, string? field = null) =>
-        new(null, new(BksErrorKind.Business, code, message, field));
+    /// <summary>Cria a recusa de negócio, com código de 61000 a 69999; desfaz a procedure e fica no log.</summary>
+    public static BksProcedureReply Refused(int code, string tag, string description, string? field = null) =>
+        new(null, new(code, tag, BksErrorKind.Business, description, field));
+
+    internal static BksProcedureReply Refused(BksError refusal) => new(null, refusal);
 }

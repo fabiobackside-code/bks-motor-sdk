@@ -28,7 +28,7 @@ public sealed class ReversalTests(EngineFixture fixture)
         await ReverseAsync(scenario, original, "r1");
         var second = await ReverseAsync(scenario, original, "r2");
 
-        Assert.Equal((BksErrorKind.Conflict, BksErrorCodes.ReversalAlreadyReversed), (second.Errors[0].Kind, second.Errors[0].Code));
+        Assert.Equal((BksErrorKind.System, BksErrorCodes.ReversalAlreadyReversedTag), (second.Errors[0].Kind, second.Errors[0].Tag));
         Assert.Equal(100, await scenario.BalanceAsync());
     }
 
@@ -55,13 +55,13 @@ public sealed class ReversalTests(EngineFixture fixture)
         var refused = await fixture.ReadAsync<long>(
             "SELECT authorizationCode FROM bks.transactionLog WHERE tenantId = @Tenant AND status = 'Refused'", new { scenario.Tenant });
 
-        Assert.Equal(BksErrorCodes.ReversalOriginalNotFound, (await ReverseAsync(scenario, foreign, "r1")).Errors[0].Code);
-        Assert.Equal(BksErrorCodes.ReversalOriginalNotConfirmed, (await ReverseAsync(scenario, refused, "r2")).Errors[0].Code);
+        Assert.Equal(BksErrorCodes.ReversalOriginalNotFoundTag, (await ReverseAsync(scenario, foreign, "r1")).Errors[0].Tag);
+        Assert.Equal(BksErrorCodes.ReversalOriginalNotConfirmedTag, (await ReverseAsync(scenario, refused, "r2")).Errors[0].Tag);
         Assert.Equal(110, await other.BalanceAsync());
 
         var deposit = (await scenario.DepositAsync("10", "k3")).Value!.AuthorizationCode!.Value;
         var reversal = (await ReverseAsync(scenario, deposit, "r3")).Value!.AuthorizationCode!.Value;
-        Assert.Equal(BksErrorCodes.ReversalOriginalNotFound, (await ReverseAsync(scenario, reversal, "r4")).Errors[0].Code);
+        Assert.Equal(BksErrorCodes.ReversalOriginalNotFoundTag, (await ReverseAsync(scenario, reversal, "r4")).Errors[0].Tag);
     }
 
     [Fact]
@@ -75,8 +75,8 @@ public sealed class ReversalTests(EngineFixture fixture)
         var asExecute = await session.ExecuteAsync(reversal, BksPayload.Parse("{}"), "r1", TestContext.Current.CancellationToken);
         var asReverse = await session.ReverseAsync(scenario.Code, original, BksPayload.Parse("""{"account":"001","amount":1}"""), "r2", TestContext.Current.CancellationToken);
 
-        Assert.Equal(BksErrorCodes.ModeMismatch, asExecute.Errors[0].Code);
-        Assert.Equal(BksErrorCodes.ModeMismatch, asReverse.Errors[0].Code);
+        Assert.Equal(BksErrorCodes.ModeMismatchTag, asExecute.Errors[0].Tag);
+        Assert.Equal(BksErrorCodes.ModeMismatchTag, asReverse.Errors[0].Tag);
         Assert.Equal(110, await scenario.BalanceAsync());
     }
 
@@ -88,7 +88,7 @@ public sealed class ReversalTests(EngineFixture fixture)
         var refused = await ReverseAsync(scenario, original, "r1", """{"reason":"no"}""");
         var accepted = await ReverseAsync(scenario, original, "r2");
 
-        Assert.Equal("REVERSAL.REFUSED", refused.Errors[0].Code);
+        Assert.Equal("REVERSAL.REFUSED", refused.Errors[0].Tag);
         Assert.True(accepted.IsSuccess);
         Assert.Equal(100, await scenario.BalanceAsync());
     }

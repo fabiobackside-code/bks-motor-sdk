@@ -59,10 +59,12 @@ public sealed class EngineFixture : IAsyncLifetime
     }
 
     /// <summary>Um tenant e um código de depósito só deste teste.</summary>
-    public async Task<Scenario> NewScenarioAsync(Action<BksEngineBuilder, string>? extra = null)
+    /// <summary>Com <paramref name="withSensitiveKey"/> falso, o tenant não tem chave de HMAC.</summary>
+    public async Task<Scenario> NewScenarioAsync(Action<BksEngineBuilder, string>? extra = null, bool withSensitiveKey = true)
     {
         var number = Interlocked.Increment(ref sequence);
-        var scenario = new Scenario(this, $"tenant{number}", $"WALLET.DEPOSIT{number}", extra);
+        var tenant = withSensitiveKey ? $"tenant{number}" : $"tenant{number}{TestTenants.NoKeySuffix}";
+        var scenario = new Scenario(this, tenant, $"WALLET.DEPOSIT{number}", extra);
         await RunAsync("INSERT INTO wallet.account VALUES (@Tenant, '001', 100)", new { scenario.Tenant });
         await scenario.RegisterAsync(1, "wallet.sptDeposit");
         return scenario;
@@ -156,8 +158,11 @@ public sealed record TestDatabase(string ConnectionString);
 
 public sealed class TestTenants(TestDatabase database) : IBksTenantDirectory
 {
+    public const string NoKeySuffix = "nokey";
+
     public Task<BksResult<BksTenant>> ResolveAsync(string tenantId, CancellationToken ct) => Task.FromResult(
-        BksResult<BksTenant>.Success(new(tenantId, new BksSecret(database.ConnectionString))));
+        BksResult<BksTenant>.Success(new(tenantId, new BksSecret(database.ConnectionString),
+            tenantId.EndsWith(NoKeySuffix, StringComparison.Ordinal) ? null : new BksSecret($"hmac-{tenantId}"))));
 }
 
 public sealed class TestIdentity : IBksIdentityResolver

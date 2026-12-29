@@ -36,7 +36,7 @@ public sealed class StepTests(EngineFixture fixture)
         await using var scenario = await fixture.NewScenarioAsync(static (engine, code) => engine.Transaction(code, static t => t.Step<AddNote>()));
         await scenario.UseCodeAsync(input: NoteLayout);
         var result = await scenario.DepositAsync("0", "k1", json: """{"account":"001","amount":1,"extra":1}""");
-        Assert.Equal(("extra", BksErrorCodes.InputUnknownField), (result.Errors.Single().Field, result.Errors.Single().Code));
+        Assert.Equal(("extra", BksErrorCodes.InputUnknownFieldTag), (result.Errors.Single().Field, result.Errors.Single().Tag));
         Assert.Equal(0, scenario.Probe.Calls);
     }
 
@@ -47,7 +47,7 @@ public sealed class StepTests(EngineFixture fixture)
         await scenario.UseCodeAsync();
         var refused = await scenario.DepositAsync("3", "k1");
 
-        Assert.Equal("AMOUNT.ODD", Assert.Single(refused.Errors).Code);
+        Assert.Equal(("AMOUNT.ODD", "EvenOnly"), (Assert.Single(refused.Errors).Tag, refused.Errors[0].Source));
         Assert.Equal(0, await scenario.LogCountAsync());
         Assert.True((await scenario.DepositAsync("4", "k1")).IsSuccess);
         Assert.Equal(104, await scenario.BalanceAsync());
@@ -73,16 +73,16 @@ public sealed class StepTests(EngineFixture fixture)
         var first = await scenario.DepositAsync("5000", "k1");
         var second = await scenario.DepositAsync("5000", "k1");
 
-        Assert.Equal(["LIMIT.DAY", "LIMIT.MONTH"], first.Errors.Select(static error => error.Code));
+        Assert.Equal(["LIMIT.DAY", "LIMIT.MONTH"], first.Errors.Select(static error => error.Tag));
         Assert.Equal(first.Errors, second.Errors);
         Assert.Equal((100m, 1, 1), (await scenario.BalanceAsync(), await scenario.LogCountAsync(), scenario.Probe.Calls));
     }
 
     [Theory]
-    [InlineData("71")]
-    [InlineData("72")]
-    [InlineData("73")]
-    public async Task FalhaTecnicaDoCodigoDesfazTudoELiberaAChave(string amount)
+    [InlineData("71", BksErrorKind.Infrastructure)]
+    [InlineData("72", BksErrorKind.System)]
+    [InlineData("73", BksErrorKind.System)]
+    public async Task FalhaTecnicaDoCodigoDesfazTudoELiberaAChave(string amount, BksErrorKind kind)
     {
         await using var scenario = await fixture.NewScenarioAsync(static (engine, code) => engine.Transaction(code, static t => t.Step<CodeDeposit>()));
         await scenario.UseCodeAsync(procedure: null);
@@ -92,7 +92,7 @@ public sealed class StepTests(EngineFixture fixture)
         }
         else
         {
-            Assert.Equal(BksErrorKind.Infrastructure, (await scenario.DepositAsync(amount, "k1")).Errors[0].Kind);
+            Assert.Equal(kind, (await scenario.DepositAsync(amount, "k1")).Errors[0].Kind);
         }
 
         Assert.Equal((100m, 0), (await scenario.BalanceAsync(), await scenario.LogCountAsync()));
@@ -105,7 +105,7 @@ public sealed class StepTests(EngineFixture fixture)
         await using var scenario = await fixture.NewScenarioAsync(static (engine, code) => engine.Transaction(code, static t => t.Step<AroundProcedure>()));
         await scenario.UseCodeAsync();
         Assert.True((await scenario.DepositAsync("10", "k1")).IsSuccess);
-        Assert.Equal("ACCOUNT.NOTFOUND", (await scenario.DepositAsync("0", "k2", json: """{"account":"999","amount":1}""")).Errors[0].Code);
+        Assert.Equal("ACCOUNT.NOTFOUND", (await scenario.DepositAsync("0", "k2", json: """{"account":"999","amount":1}""")).Errors[0].Tag);
         Assert.Equal((110m, 2), (await scenario.BalanceAsync(), await scenario.LogCountAsync()));
     }
 
@@ -136,7 +136,7 @@ public sealed class StepTests(EngineFixture fixture)
     {
         await using var scenario = await fixture.NewScenarioAsync();
         await scenario.UseCodeAsync();
-        Assert.Equal(BksErrorCodes.NotSupported, (await scenario.DepositAsync("10", "k1")).Errors[0].Code);
+        Assert.Equal(BksErrorCodes.NotSupportedTag, (await scenario.DepositAsync("10", "k1")).Errors[0].Tag);
         Assert.Equal(100, await scenario.BalanceAsync());
     }
 
@@ -144,7 +144,7 @@ public sealed class StepTests(EngineFixture fixture)
     public async Task EtapaSemAMarcaNoCatalogoERecusada()
     {
         await using var scenario = await fixture.NewScenarioAsync(static (engine, code) => engine.Transaction(code, static t => t.Step<EvenOnly>()));
-        Assert.Contains("requiresCode", (await scenario.DepositAsync("10", "k1")).Errors[0].Message, StringComparison.Ordinal);
+        Assert.Contains("requiresCode", (await scenario.DepositAsync("10", "k1")).Errors[0].Description, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public sealed class StepTests(EngineFixture fixture)
     {
         public override Task<IReadOnlyList<BksError>> RunAsync(BksStepContext context, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<BksError>>(
-                Amount(context.Payload) % 2 == 0 ? [] : [new(BksErrorKind.Input, "AMOUNT.ODD", "Só valor par.", "amount")]);
+                Amount(context.Payload) % 2 == 0 ? [] : [BksError.Business(61010, "AMOUNT.ODD", "Só valor par.", "amount")]);
     }
 
     private sealed class CodeDeposit(StepProbe probe) : BksProcessingStep
@@ -188,7 +188,7 @@ public sealed class StepTests(EngineFixture fixture)
             switch (amount)
             {
                 case 71:
-                    return BksResult<BksPayload>.Failure(new BksError(BksErrorKind.Infrastructure, "ACQUIRER.DOWN", "Fora do ar."));
+                    return BksResult<BksPayload>.Failure(new BksError(59001, "ACQUIRER.DOWN", BksErrorKind.Infrastructure, "Fora do ar."));
                 case 72:
                     await context.Connection.ExecuteAsync("COMMIT");
                     break;
@@ -196,7 +196,7 @@ public sealed class StepTests(EngineFixture fixture)
                     throw new FormatException("defeito da aplicação");
                 case > 1000:
                     return BksResult<BksPayload>.Failure(
-                        new BksError(BksErrorKind.Business, "LIMIT.DAY", "Limite do dia."), new BksError(BksErrorKind.Business, "LIMIT.MONTH", "Limite do mês.", "amount"));
+                        BksError.Business(61011, "LIMIT.DAY", "Limite do dia."), BksError.Business(61012, "LIMIT.MONTH", "Limite do mês.", "amount"));
             }
 
             return BksResult<BksPayload>.Success(BksPayload.From(new { balance }));

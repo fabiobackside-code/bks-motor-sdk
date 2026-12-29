@@ -114,7 +114,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
   <div class="kicker">Bks.Engine 2.0 · Manual de uso em aplicações</div>
   <h1>Uma transação nasce numa linha do catálogo e roda por uma sessão</h1>
   <p class="lead">Como pôr o motor numa API ou num Worker: instalar o banco, registrar a transação, escrever a procedure, abrir a sessão, tratar o resultado e, quando precisar, acrescentar etapas em código, duas fases e estorno.</p>
-  <p class="lead">Versão <code>2.0.0-alpha.3</code>, .NET 10 e PostgreSQL.</p>
+  <p class="lead">Versão <code>2.0.0-rc.1</code>, .NET 10 e PostgreSQL.</p>
   <p><span class="tag">treinamento para quem vai usar o motor numa aplicação</span></p>
 </section>
 
@@ -140,7 +140,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
         <li>A API de exemplo e o checklist de produção</li>
       </ul>
     </div>
-    <div class="callout">Duas trilhas no mesmo arquivo. A essencial tem 33 slides. A completa tem 50 e acrescenta os marcados como aprofundamento. A tecla <code>E</code> alterna; a <code>O</code> abre a visão geral.</div>
+    <div class="callout">Duas trilhas no mesmo arquivo. A essencial tem 35 slides. A completa tem 53 e acrescenta os marcados como aprofundamento. A tecla <code>E</code> alterna; a <code>O</code> abre a visão geral.</div>
   </div>
 </section>
 
@@ -241,7 +241,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
       <table>
         <tr><th>Marca</th><th>Efeito</th></tr>
         <tr><td><code>optional</code></td><td>o campo pode faltar ou vir nulo</td></tr>
-        <tr><td><code>sensitive</code></td><td>o campo não vai ao log nem volta no reenvio</td></tr>
+        <tr><td><code>sensitive</code></td><td>o campo não vai ao log nem volta no reenvio; o reenvio o confere pelo HMAC</td></tr>
         <tr><td>nenhuma</td><td>o campo é obrigatório</td></tr>
         <tr><td>campo fora do layout</td><td>recusado: o layout fecha o objeto</td></tr>
       </table>
@@ -309,7 +309,7 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
 <span class="k">DECLARE</span> vBalance <span class="t">numeric</span>;
 <span class="k">BEGIN</span>
     <span class="k">IF</span> (pPayload-&gt;&gt;<span class="s">'amount'</span>)::<span class="t">numeric</span> &gt; 10000 <span class="k">THEN</span>
-        pError := <span class="s">'{"code":"AMOUNT.LIMIT","message":"Valor acima do limite do depósito."}'</span>;
+        pError := <span class="s">'{"code":61001,"tag":"AMOUNT.LIMIT","description":"Valor acima do limite do depósito."}'</span>;
         <span class="k">RETURN</span>;
     <span class="k">END IF</span>;
     <span class="k">UPDATE</span> wallet.account <span class="k">SET</span> balance = balance + (pPayload-&gt;&gt;<span class="s">'amount'</span>)::<span class="t">numeric</span>
@@ -347,15 +347,16 @@ th{color:var(--muted);font-weight:600;font-size:15px;text-transform:uppercase;le
   <div class="kicker">Recusa de negócio</div>
   <h2>A recusa de negócio é um <code>pError</code> preenchido, e não uma exceção</h2>
   <div class="corpo">
-<pre class="code">pError := <span class="s">'{"code":"ACCOUNT.NOTFOUND","message":"Conta não encontrada.","field":"account"}'</span>;
+<pre class="code pequeno">pError := <span class="s">'{"code":61002,"tag":"ACCOUNT.NOTFOUND","description":"Conta não encontrada.","field":"account"}'</span>;
 <span class="k">RETURN</span>;</pre>
     <ul>
       <li>O motor volta ao ponto anterior à procedure: o efeito dela some.</li>
-      <li>O log fica, com o estado <code>Refused</code> e o erro gravado.</li>
-      <li>A aplicação recebe <code>BksErrorKind.Business</code> com o código que a procedure deu.</li>
+      <li>O log fica, com o estado <code>Refused</code> e o erro gravado inteiro.</li>
+      <li>A aplicação recebe <code>BksErrorKind.Business</code> com o código, a tag e a descrição que a procedure deu, e o nome dela em <code>Source</code>.</li>
+      <li>O código vai de 61000 a 69999. Sem código, tag ou descrição, ou fora da faixa, é <code>40407</code> <code>CATALOG.REFUSALINVALID</code>, e tudo é desfeito.</li>
       <li>O reenvio com a mesma chave devolve a mesma recusa, sem chamar a procedure de novo.</li>
     </ul>
-    <div class="callout alerta">Uma exceção (<code>RAISE</code>) na procedure é falha técnica: desfaz tudo, inclusive a chave, e volta como <code>DATABASE.FAILURE</code>.</div>
+    <div class="callout alerta">Uma exceção (<code>RAISE</code>) na procedure é falha técnica: desfaz tudo, inclusive a chave, e volta como <code>40408</code> <code>PROCEDURE.FAILURE</code>, do tipo <code>System</code>.</div>
   </div>
 </section>
 
@@ -416,7 +417,7 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
 <span class="c">-- no catálogo: pContract =&gt; 'WALLET.OLD'</span></pre>
     <ul>
       <li><code>Write</code> monta os parâmetros a partir de <code>request.Context</code> e <code>request.Payload</code>.</li>
-      <li><code>Read</code> devolve <code>BksProcedureReply.Success(...)</code> ou <code>Refused(code, message, field)</code>.</li>
+      <li><code>Read</code> devolve <code>BksProcedureReply.Success(...)</code> ou <code>Refused(code, tag, description, field)</code>, com o código de 61000 a 69999.</li>
       <li>Contrato não registrado na aplicação volta <code>CATALOG.NOTSUPPORTED</code>; registrado duas vezes, falha na subida.</li>
     </ul>
   </div>
@@ -567,20 +568,20 @@ builder.Services.AddBksEngine(engine =&gt; engine <span class="c">/* ... */</spa
 {"account": 1, "amount": "dez", "obs": "x"}
 
 <span class="c">// erros, um por campo</span>
-INPUT.WRONGTYPE     field: account
-INPUT.WRONGTYPE     field: amount
-INPUT.UNKNOWNFIELD  field: obs</pre>
+40105 INPUT.WRONGTYPE     field: account
+40105 INPUT.WRONGTYPE     field: amount
+40103 INPUT.UNKNOWNFIELD  field: obs</pre>
       <table>
         <tr><th>Código</th><th>Quando</th></tr>
-        <tr><td><code>INPUT.NOTJSON</code></td><td>o corpo não é objeto JSON</td></tr>
-        <tr><td><code>INPUT.REQUIRED</code></td><td>falta campo obrigatório</td></tr>
-        <tr><td><code>INPUT.UNKNOWNFIELD</code></td><td>o layout não tem o campo</td></tr>
-        <tr><td><code>INPUT.TOOLONG</code></td><td>texto acima do tamanho</td></tr>
-        <tr><td><code>INPUT.WRONGTYPE</code></td><td>tipo diferente</td></tr>
-        <tr><td><code>INPUT.INVALID</code></td><td>outra regra do layout</td></tr>
+        <tr><td><code>40101</code> <code>INPUT.NOTJSON</code></td><td>o corpo não é objeto JSON</td></tr>
+        <tr><td><code>40102</code> <code>INPUT.REQUIRED</code></td><td>falta campo obrigatório</td></tr>
+        <tr><td><code>40103</code> <code>INPUT.UNKNOWNFIELD</code></td><td>o layout não tem o campo</td></tr>
+        <tr><td><code>40104</code> <code>INPUT.TOOLONG</code></td><td>texto acima do tamanho</td></tr>
+        <tr><td><code>40105</code> <code>INPUT.WRONGTYPE</code></td><td>tipo diferente</td></tr>
+        <tr><td><code>40106</code> <code>INPUT.INVALID</code></td><td>outra regra do layout</td></tr>
       </table>
     </div>
-    <div class="callout ok">A recusa do layout não grava log e não prende a chave: corrigido o JSON, a mesma chave serve. A mensagem não traz o valor recebido.</div>
+    <div class="callout ok">A recusa do layout é do tipo <code>System</code>, não grava log e não prende a chave: corrigido o JSON, a mesma chave serve. A descrição não traz o valor recebido.</div>
   </div>
 </section>
 
@@ -621,36 +622,55 @@ INPUT.UNKNOWNFIELD  field: obs</pre>
 
 <section class="slide" data-depth="essencial" data-parte="Erros">
   <div class="kicker">Tipos de erro</div>
-  <h2>O tipo do erro decide a resposta que a aplicação dá</h2>
+  <h2>O erro tem código, tag e tipo, e o tipo sai da faixa do código</h2>
   <div class="corpo">
-<pre class="code"><span class="k">public sealed record</span> <span class="t">BksError</span>(<span class="t">BksErrorKind</span> Kind, <span class="k">string</span> Code, <span class="k">string</span> Message, <span class="k">string</span>? Field = <span class="k">null</span>);</pre>
+<pre class="code pequeno"><span class="k">public sealed record</span> <span class="t">BksError</span>(<span class="k">int</span> Code, <span class="k">string</span> Tag, <span class="t">BksErrorKind</span> Kind, <span class="k">string</span> Description,
+    <span class="k">string</span>? Field = <span class="k">null</span>, <span class="k">string</span>? Source = <span class="k">null</span>, <span class="k">string</span>? StackTrace = <span class="k">null</span>);</pre>
     <table>
-      <tr><th><code>BksErrorKind</code></th><th>Significa</th><th>Na API de exemplo</th></tr>
-      <tr><td><code>Input</code></td><td>entrada fora do layout ou chamada malformada</td><td>400</td></tr>
-      <tr><td><code>Access</code></td><td>tenant, identidade ou autorização recusados</td><td>403</td></tr>
-      <tr><td><code>Conflict</code></td><td>a chave ou a preparada já foram usadas de outro jeito</td><td>409</td></tr>
-      <tr><td><code>Business</code></td><td>recusa da procedure ou da etapa</td><td>422</td></tr>
-      <tr><td><code>Infrastructure</code></td><td>falha técnica, ou catálogo que esta aplicação não atende</td><td>503</td></tr>
+      <tr><th><code>BksErrorKind</code></th><th>Faixa</th><th>Significa</th><th>Na API de exemplo</th></tr>
+      <tr><td><code>Business</code></td><td>60000 a 69999</td><td>a regra de negócio, que o usuário entende; a procedure e as etapas usam 61000 a 69999</td><td>422</td></tr>
+      <tr><td><code>System</code></td><td>40000 a 49999</td><td>entrada, chave, acesso, catálogo, duas fases, estorno e defeito</td><td>400, 403, 404, 409 ou 500, pelo código</td></tr>
+      <tr><td><code>Infrastructure</code></td><td>50000 a 59999</td><td>só o recurso indisponível: banco fora, conexão caída, tempo esgotado</td><td>503</td></tr>
     </table>
-    <div class="callout">A mensagem não traz dado do usuário. O <code>Field</code> aponta o campo, quando o erro é de um campo.</div>
+    <div class="callout">Leia pelo código ou pela tag e classifique pelo tipo. A descrição não traz dado do usuário. O <code>Field</code> aponta o campo, quando o erro é de um campo.</div>
   </div>
 </section>
 
 <section class="slide" data-depth="essencial" data-parte="Erros">
   <div class="kicker">Os códigos</div>
-  <h2>Os códigos do motor são texto estável, agrupados pelo assunto</h2>
+  <h2>Os códigos do motor são números com uma tag estável, agrupados pelo assunto</h2>
+  <div class="corpo">
+    <table style="font-size:15px">
+      <tr><th>Grupo</th><th>Códigos em <code>BksErrorCodes</code></th></tr>
+      <tr><td>entrada</td><td><code>40101</code> <code>INPUT.NOTJSON</code> · <code>40102</code> <code>REQUIRED</code> · <code>40103</code> <code>UNKNOWNFIELD</code> · <code>40104</code> <code>TOOLONG</code> · <code>40105</code> <code>WRONGTYPE</code> · <code>40106</code> <code>INVALID</code></td></tr>
+      <tr><td>chave</td><td><code>40201</code> <code>KEY.REQUIRED</code> · <code>40202</code> <code>KEY.CONFLICT</code></td></tr>
+      <tr><td>acesso</td><td><code>40301</code> <code>ACCESS.IDENTITYMISMATCH</code> · <code>40302</code> <code>ACCESS.DENIED</code></td></tr>
+      <tr><td>catálogo</td><td><code>40401</code> <code>CATALOG.CODENOTFOUND</code> · <code>40402</code> <code>MODEMISMATCH</code> · <code>40403</code> <code>NOTSUPPORTED</code> · <code>40404</code> <code>LAYOUTUNREADABLE</code> · <code>40405</code> <code>CHANGED</code> · <code>40406</code> <code>SENSITIVEKEYMISSING</code> · <code>40407</code> <code>REFUSALINVALID</code></td></tr>
+      <tr><td>erro do banco</td><td><code>40408</code> <code>PROCEDURE.FAILURE</code> · <code>40409</code> <code>DATABASE.ERROR</code></td></tr>
+      <tr><td>duas fases</td><td><code>40501</code> <code>TWOPHASE.NOTFOUND</code> · <code>40502</code> <code>NOTPREPARED</code> · <code>40503</code> <code>ALREADYCONFIRMED</code> · <code>40504</code> <code>ALREADYUNDONE</code> · <code>40505</code> <code>CONFLICT</code></td></tr>
+      <tr><td>estorno</td><td><code>40601</code> <code>REVERSAL.ORIGINALNOTFOUND</code> · <code>40602</code> <code>ORIGINALNOTCONFIRMED</code> · <code>40603</code> <code>ALREADYREVERSED</code></td></tr>
+      <tr><td>infraestrutura</td><td><code>50101</code> <code>DATABASE.FAILURE</code> · <code>50102</code> <code>TIMEOUT</code> · <code>50103</code> <code>OUTCOMEUNKNOWN</code></td></tr>
+    </table>
+    <div class="callout">Compare pela constante: <code>BksErrorCodes.KeyConflict</code> vale <code>40202</code>, e <code>KeyConflictTag</code>, <code>KEY.CONFLICT</code>. Os de negócio vão de 61000 a 69999.</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="profundo" data-parte="Erros">
+  <div class="kicker">Origem e stack trace</div>
+  <h2>A origem diz de onde o erro veio, e o stack trace vem só da exceção</h2>
   <div class="corpo">
     <table>
-      <tr><th>Grupo</th><th>Códigos em <code>BksErrorCodes</code></th></tr>
-      <tr><td>entrada</td><td><code>INPUT.NOTJSON</code> · <code>REQUIRED</code> · <code>UNKNOWNFIELD</code> · <code>TOOLONG</code> · <code>WRONGTYPE</code> · <code>INVALID</code></td></tr>
-      <tr><td>chave</td><td><code>KEY.REQUIRED</code> · <code>KEY.CONFLICT</code></td></tr>
-      <tr><td>acesso</td><td><code>ACCESS.IDENTITYMISMATCH</code> · <code>ACCESS.DENIED</code></td></tr>
-      <tr><td>catálogo</td><td><code>CATALOG.CODENOTFOUND</code> · <code>MODEMISMATCH</code> · <code>NOTSUPPORTED</code> · <code>LAYOUTUNREADABLE</code> · <code>CHANGED</code></td></tr>
-      <tr><td>banco</td><td><code>DATABASE.FAILURE</code> · <code>TIMEOUT</code> · <code>OUTCOMEUNKNOWN</code></td></tr>
-      <tr><td>duas fases</td><td><code>TWOPHASE.NOTFOUND</code> · <code>NOTPREPARED</code> · <code>ALREADYCONFIRMED</code> · <code>ALREADYUNDONE</code> · <code>CONFLICT</code></td></tr>
-      <tr><td>estorno</td><td><code>REVERSAL.ORIGINALNOTFOUND</code> · <code>ORIGINALNOTCONFIRMED</code> · <code>ALREADYREVERSED</code></td></tr>
+      <tr><th>O erro veio de</th><th><code>Source</code></th></tr>
+      <tr><td>o motor</td><td><code>Bks.Engine</code></td></tr>
+      <tr><td>a recusa da procedure</td><td>o nome dela, como <code>wallet.sptDeposit</code></td></tr>
+      <tr><td>um erro do banco no retorno da procedure</td><td>o nome dela, o SQLSTATE e a mensagem, sem <code>DETAIL</code> e sem <code>HINT</code></td></tr>
+      <tr><td>a recusa de uma etapa em código</td><td>o nome da classe, como <code>UndoNeedsReason</code></td></tr>
     </table>
-    <div class="callout">Compare pela constante, como <code>BksErrorCodes.KeyConflict</code>. Os códigos de negócio são os que a sua procedure e as suas etapas definem.</div>
+    <ul>
+      <li>O erro do banco que não é de disponibilidade é <code>System</code>: só as classes de SQLSTATE 08, 53, 57 e 58 são <code>Infrastructure</code>.</li>
+      <li>O log guarda o erro inteiro, com origem e stack trace, para auditoria.</li>
+    </ul>
+    <div class="callout alerta">A origem e o stack trace expõem a estrutura interna. Filtre os dois antes de responder ao usuário final: a API de exemplo só os mostra em <code>Development</code>.</div>
   </div>
 </section>
 
@@ -660,16 +680,17 @@ INPUT.UNKNOWNFIELD  field: obs</pre>
   <div class="corpo">
     <ul>
       <li>O commit foi pedido e a resposta não voltou: o motor não sabe se gravou.</li>
-      <li>O erro é <code>DATABASE.OUTCOMEUNKNOWN</code>, do tipo <code>Infrastructure</code>.</li>
+      <li>O erro é <code>50103</code> <code>DATABASE.OUTCOMEUNKNOWN</code>, do tipo <code>Infrastructure</code>.</li>
       <li>Reenvie com a mesma chave e a mesma entrada. Se gravou, volta a resposta com <code>IsReplay</code>; se não gravou, a transação roda.</li>
     </ul>
     <table>
       <tr><th>Falha técnica</th><th>Código</th><th>O que ficou gravado</th></tr>
-      <tr><td>erro do banco, como um <code>RAISE</code></td><td><code>DATABASE.FAILURE</code>, com o SQLSTATE</td><td>nada</td></tr>
-      <tr><td>tempo limite esgotado</td><td><code>DATABASE.TIMEOUT</code></td><td>nada</td></tr>
-      <tr><td>conexão perdida no commit</td><td><code>DATABASE.OUTCOMEUNKNOWN</code></td><td>não se sabe; reenvie</td></tr>
+      <tr><td>erro do banco na procedure, como um <code>RAISE</code></td><td><code>40408</code> <code>PROCEDURE.FAILURE</code>, do tipo <code>System</code></td><td>nada</td></tr>
+      <tr><td>banco fora ou conexão recusada</td><td><code>50101</code> <code>DATABASE.FAILURE</code></td><td>nada</td></tr>
+      <tr><td>tempo limite esgotado</td><td><code>50102</code> <code>DATABASE.TIMEOUT</code></td><td>nada</td></tr>
+      <tr><td>conexão perdida no commit</td><td><code>50103</code> <code>DATABASE.OUTCOMEUNKNOWN</code></td><td>não se sabe; reenvie</td></tr>
     </table>
-    <div class="callout">A mensagem do banco nunca sai para quem chamou. O cancelamento pedido por quem chamou propaga como exceção.</div>
+    <div class="callout">A descrição traz só o SQLSTATE; a origem traz a mensagem do banco, nunca o <code>DETAIL</code> nem o <code>HINT</code>. O cancelamento pedido por quem chamou propaga como exceção.</div>
   </div>
 </section>
 
@@ -680,11 +701,28 @@ INPUT.UNKNOWNFIELD  field: obs</pre>
     <table>
       <tr><th>Chamada repetida</th><th>Resposta</th></tr>
       <tr><td>mesma chave, mesmo usuário, código e entrada</td><td>a primeira resposta, sucesso ou recusa, sem repetir o efeito</td></tr>
-      <tr><td>mesma chave com outra entrada, outro usuário ou outro código</td><td><code>KEY.CONFLICT</code></td></tr>
+      <tr><td>mesma chave com outra entrada, outro usuário ou outro código</td><td><code>40202</code> <code>KEY.CONFLICT</code></td></tr>
+      <tr><td>mesma chave com outro valor no campo sensível</td><td><code>40202</code> <code>KEY.CONFLICT</code>, pelo HMAC</td></tr>
       <tr><td>mesma chave enquanto a primeira ainda roda</td><td>espera a primeira terminar e recebe a resposta dela</td></tr>
       <tr><td>mesma chave em outro tenant ou outro canal</td><td>outra transação: a chave é única por tenant e canal</td></tr>
     </table>
     <div class="callout ok">A chave vive no log, na mesma linha da transação, sob um índice único. Quarenta chamadas simultâneas com a mesma chave dão um efeito só.</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="essencial" data-parte="Idempotência">
+  <div class="kicker">Campo sensível e reenvio</div>
+  <h2>O reenvio confere o campo sensível pelo HMAC, sem guardar o valor</h2>
+  <div class="corpo">
+<pre class="code pequeno"><span class="c">// o diretório de tenants entrega a chave do HMAC junto com a conexão</span>
+<span class="k">return</span> <span class="t">BksResult</span>&lt;<span class="t">BksTenant</span>&gt;.Success(<span class="k">new</span> <span class="t">BksTenant</span>(tenantId, <span class="k">new</span> <span class="t">BksSecret</span>(connection), <span class="k">new</span> <span class="t">BksSecret</span>(hmacKey)));</pre>
+    <ul>
+      <li>O motor grava em <code>sensitiveDigest</code> o HMAC-SHA256 dos campos sensíveis da entrada, em ordem de nome. O valor nunca vai ao log.</li>
+      <li>No reenvio, compara o HMAC além de usuário, código e entrada: o mesmo PIN devolve a primeira resposta; outro PIN dá <code>40202</code> <code>KEY.CONFLICT</code>.</li>
+      <li>A chave é do tenant, em <code>BksTenant.SensitiveKey</code>, e só se revela na hora do cálculo. Tenants diferentes dão HMAC diferentes para o mesmo valor.</li>
+      <li>Sem a chave, a gravação com campo sensível é <code>40406</code> <code>CATALOG.SENSITIVEKEYMISSING</code>, antes de abrir a transação. Sem campo sensível, a chave não é exigida.</li>
+    </ul>
+    <div class="callout">HMAC é o Hash-based Message Authentication Code: sem a chave do tenant, o valor guardado não permite testar senhas por força bruta.</div>
   </div>
 </section>
 
@@ -769,12 +807,12 @@ INPUT.UNKNOWNFIELD  field: obs</pre>
     <span class="k">public override</span> <span class="t">Task</span>&lt;<span class="t">IReadOnlyList</span>&lt;<span class="t">BksError</span>&gt;&gt; RunAsync(<span class="t">BksStepContext</span> context, <span class="t">CancellationToken</span> ct) =&gt;
         <span class="t">Task</span>.FromResult&lt;<span class="t">IReadOnlyList</span>&lt;<span class="t">BksError</span>&gt;&gt;(
             context.Phase == <span class="t">BksPhase</span>.Undo &amp;&amp; context.Payload.To&lt;<span class="t">JsonObject</span>&gt;()?[<span class="s">"reason"</span>] <span class="k">is null</span>
-                ? [<span class="k">new</span>(<span class="t">BksErrorKind</span>.Input, <span class="s">"REASON.REQUIRED"</span>, <span class="s">"O desfazimento pede o motivo."</span>, <span class="s">"reason"</span>)]
+                ? [<span class="t">BksError</span>.Business(61005, <span class="s">"REASON.REQUIRED"</span>, <span class="s">"O desfazimento pede o motivo."</span>, <span class="s">"reason"</span>)]
                 : []);
 }</pre>
     <ul>
       <li>Roda depois do layout: a entrada já tem os tipos certos.</li>
-      <li>A recusa da validação não grava log e não prende a chave.</li>
+      <li>A recusa da validação não grava log e não prende a chave. O motor põe o nome da classe em <code>Source</code>.</li>
       <li>Regra de saldo, de limite do dia ou de hora fica no processamento, onde o dado está travado.</li>
     </ul>
   </div>
@@ -812,7 +850,7 @@ INPUT.UNKNOWNFIELD  field: obs</pre>
     {
         <span class="c">// context.Connection já está dentro da transação; context.AuthorizationCode já existe</span>
         <span class="k">if</span> (<span class="k">await</span> OverLimitAsync(context.Connection, context.Call, ct))
-            <span class="k">return</span> <span class="t">BksResult</span>&lt;<span class="t">BksPayload</span>&gt;.Failure(<span class="k">new</span> <span class="t">BksError</span>(<span class="t">BksErrorKind</span>.Business, <span class="s">"LIMIT.DAILY"</span>, <span class="s">"Limite do dia."</span>));
+            <span class="k">return</span> <span class="t">BksResult</span>&lt;<span class="t">BksPayload</span>&gt;.Failure(<span class="t">BksError</span>.Business(61020, <span class="s">"LIMIT.DAILY"</span>, <span class="s">"Limite do dia."</span>));
         <span class="k">return await</span> context.CallProcedureAsync(ct);
     }
 }</pre>
@@ -820,7 +858,7 @@ INPUT.UNKNOWNFIELD  field: obs</pre>
       <tr><th>A etapa devolve</th><th>Efeito</th></tr>
       <tr><td>sucesso, com um objeto JSON</td><td>conclui o log e faz o commit</td></tr>
       <tr><td>erro <code>Business</code></td><td>desfaz o efeito; o log fica <code>Refused</code> com todos os erros</td></tr>
-      <tr><td>outro tipo de erro, ou exceção</td><td>desfaz tudo e libera a chave; a exceção que não é do banco chega a quem chamou</td></tr>
+      <tr><td>erro <code>System</code> ou <code>Infrastructure</code>, ou exceção</td><td>desfaz tudo e libera a chave; a exceção que não é do banco chega a quem chamou</td></tr>
     </table>
   </div>
 </section>
@@ -890,12 +928,12 @@ INPUT.UNKNOWNFIELD  field: obs</pre>
   <div class="corpo">
 <pre class="code"><span class="c">// preparação</span>  {"account":"001","amount":40,  "acquirerCode":null}
 <span class="c">// decisão</span>     {"account":"001","amount":4000,"acquirerCode":"A1B2"}
-<span class="c">// resposta</span>    TWOPHASE.CONFLICT   field: amount</pre>
+<span class="c">// resposta</span>    40505 TWOPHASE.CONFLICT   field: amount</pre>
     <ul>
       <li>A comparação acontece antes de qualquer etapa e antes de abrir a transação de banco.</li>
       <li>Tirar um campo preenchido também é conflito.</li>
       <li>O número vale pelo valor, não pela grafia: <code>40</code> e <code>40.00</code> são o mesmo campo.</li>
-      <li>O campo sensível fica fora da comparação, porque o log não o guarda. Conferi-lo é da procedure.</li>
+      <li>O campo sensível fica fora da comparação dos campos fixos. Conferi-lo na decisão é da procedure.</li>
     </ul>
   </div>
 </section>
@@ -907,13 +945,13 @@ INPUT.UNKNOWNFIELD  field: obs</pre>
     <table>
       <tr><th>Situação</th><th>Resposta</th></tr>
       <tr><td>a mesma decisão de novo, com a mesma entrada</td><td>a saída da primeira decisão, com <code>IsReplay</code></td></tr>
-      <tr><td>a mesma decisão de novo, com outra entrada</td><td><code>TWOPHASE.CONFLICT</code></td></tr>
-      <tr><td>desfazer a confirmada</td><td><code>TWOPHASE.ALREADYCONFIRMED</code>; o caminho é o estorno</td></tr>
-      <tr><td>confirmar a desfeita</td><td><code>TWOPHASE.ALREADYUNDONE</code></td></tr>
-      <tr><td>decidir uma transação de fase única</td><td><code>TWOPHASE.NOTPREPARED</code></td></tr>
+      <tr><td>a mesma decisão de novo, com outra entrada</td><td><code>40505</code> <code>TWOPHASE.CONFLICT</code></td></tr>
+      <tr><td>desfazer a confirmada</td><td><code>40503</code> <code>TWOPHASE.ALREADYCONFIRMED</code>; o caminho é o estorno</td></tr>
+      <tr><td>confirmar a desfeita</td><td><code>40504</code> <code>TWOPHASE.ALREADYUNDONE</code></td></tr>
+      <tr><td>decidir uma transação de fase única</td><td><code>40502</code> <code>TWOPHASE.NOTPREPARED</code></td></tr>
       <tr><td>recusa de negócio ou de validação na decisão</td><td>o erro volta, e a preparada continua preparada</td></tr>
       <tr><td>reenvio da preparação</td><td>a primeira resposta, com o estado atual</td></tr>
-      <tr><td>localizador de outro tenant, ou número e chave de transações diferentes</td><td><code>TWOPHASE.NOTFOUND</code></td></tr>
+      <tr><td>localizador de outro tenant, ou número e chave de transações diferentes</td><td><code>40501</code> <code>TWOPHASE.NOTFOUND</code></td></tr>
     </table>
     <div class="callout">Decisões simultâneas sobre a mesma preparada dão um desfecho só.</div>
   </div>
@@ -946,9 +984,9 @@ INPUT.UNKNOWNFIELD  field: obs</pre>
     <span class="t">BksPayload</span>.Parse(<span class="s">"""{"reason":"pedido do cliente"}"""</span>), idempotencyKey, ct);</pre>
     <table>
       <tr><th>A original</th><th>Resposta</th></tr>
-      <tr><td>não existe no tenant, ou é de outro código</td><td><code>REVERSAL.ORIGINALNOTFOUND</code></td></tr>
-      <tr><td>não está confirmada</td><td><code>REVERSAL.ORIGINALNOTCONFIRMED</code></td></tr>
-      <tr><td>já tem estorno em andamento ou concluído</td><td><code>REVERSAL.ALREADYREVERSED</code>; o estorno recusado por negócio não conta</td></tr>
+      <tr><td>não existe no tenant, ou é de outro código</td><td><code>40601</code> <code>REVERSAL.ORIGINALNOTFOUND</code></td></tr>
+      <tr><td>não está confirmada</td><td><code>40602</code> <code>REVERSAL.ORIGINALNOTCONFIRMED</code></td></tr>
+      <tr><td>já tem estorno em andamento ou concluído</td><td><code>40603</code> <code>REVERSAL.ALREADYREVERSED</code>; o estorno recusado por negócio não conta</td></tr>
     </table>
   </div>
 </section>
@@ -967,7 +1005,7 @@ INPUT.UNKNOWNFIELD  field: obs</pre>
 <span class="k">RETURNING</span> balance <span class="k">INTO</span> vBalance;</pre>
     <ul>
       <li>O motor já conferiu que a original existe, é do código declarado e está confirmada.</li>
-      <li>O código de estorno não roda por <code>ExecuteAsync</code>, e <code>ReverseAsync</code> não roda código comum: os dois dão <code>CATALOG.MODEMISMATCH</code>.</li>
+      <li>O código de estorno não roda por <code>ExecuteAsync</code>, e <code>ReverseAsync</code> não roda código comum: os dois dão <code>40402</code> <code>CATALOG.MODEMISMATCH</code>.</li>
       <li>O reenvio do estorno com a mesma chave devolve a primeira resposta.</li>
     </ul>
   </div>
@@ -995,6 +1033,25 @@ INPUT.UNKNOWNFIELD  field: obs</pre>
       </table>
     </div>
     <div class="callout ok">Nenhum valor de campo entra na telemetria: o span leva código da transação, canal, número de autorização, estado e códigos de erro.</div>
+  </div>
+</section>
+
+<section class="slide" data-depth="essencial" data-parte="Telemetria">
+  <div class="kicker">O erro na telemetria</div>
+  <h2>Cada erro vira um evento no span, e o span só fica em erro na falha da operação</h2>
+  <div class="corpo">
+    <table>
+      <tr><th>Evento <code>bks.error</code>, um por erro</th><th>O que leva</th></tr>
+      <tr><td><code>bks.error.code</code></td><td>o código numérico, como <code>61001</code></td></tr>
+      <tr><td><code>bks.error.tag</code></td><td>a tag, como <code>AMOUNT.LIMIT</code></td></tr>
+      <tr><td><code>bks.error.kind</code></td><td><code>Business</code>, <code>System</code> ou <code>Infrastructure</code></td></tr>
+      <tr><td><code>bks.error.field</code></td><td>o campo, quando o erro é de um campo</td></tr>
+    </table>
+    <ul>
+      <li>O span fica com status <code>Error</code> só no erro <code>Infrastructure</code> e no erro nascido de exceção, como o <code>PROCEDURE.FAILURE</code>.</li>
+      <li>A recusa de negócio, de entrada ou de acesso deixa o span em <code>Unset</code>, com <code>bks.outcome=Failure</code>.</li>
+    </ul>
+    <div class="callout">A telemetria não leva a descrição, a origem nem o stack trace. O erro inteiro fica no log, quando a transação deixa linha.</div>
   </div>
 </section>
 
@@ -1053,7 +1110,7 @@ dotnet run --launch-profile Bks.Engine.Sample.Api   <span class="c"># http://loc
         <h3>No banco</h3>
         <ul>
           <li>a procedure com os quatro <code>jsonb</code>, sem <code>COMMIT</code>, filtrando por tenant</li>
-          <li>recusa de negócio em <code>pError</code>, com código estável</li>
+          <li>recusa de negócio em <code>pError</code>, com código de 61000 a 69999 e tag estável</li>
           <li>campo sensível marcado no layout</li>
           <li>a linha registrada; versão nova pela ativação</li>
         </ul>
@@ -1063,7 +1120,8 @@ dotnet run --launch-profile Bks.Engine.Sample.Api   <span class="c"># http://loc
         <ul>
           <li>as três portas com credencial de verdade</li>
           <li>uma chave de idempotência por mensagem, reusada no reenvio</li>
-          <li>a resposta pelo <code>BksErrorKind</code>; reenvio em <code>DATABASE.OUTCOMEUNKNOWN</code></li>
+          <li>a resposta pelo código e pelo <code>BksErrorKind</code>; reenvio em <code>50103</code> <code>DATABASE.OUTCOMEUNKNOWN</code></li>
+          <li>a chave de HMAC por tenant, se houver campo sensível; origem e stack trace filtrados na resposta</li>
           <li>duas fases: a saga com prazo e a varredura das preparadas</li>
           <li>o exportador de telemetria ligado</li>
         </ul>
@@ -1083,7 +1141,7 @@ dotnet run --launch-profile Bks.Engine.Sample.Api   <span class="c"># http://loc
       <tr><td><code>ApplyRuleAsync</code></td><td><code>BksValidationStep</code> ou <code>BksProcessingStep</code></td></tr>
       <tr><td>procedure de vinte parâmetros, com <code>COMMIT</code></td><td>quatro <code>jsonb</code>; o commit é do motor</td></tr>
       <tr><td>chave opcional, cache da chave</td><td>chave obrigatória, na linha do log</td></tr>
-      <tr><td>códigos numéricos, oito estados</td><td>códigos em texto; <code>Running</code>, <code>Prepared</code>, <code>Succeeded</code>, <code>Refused</code>, <code>Undone</code></td></tr>
+      <tr><td>códigos numéricos, oito estados</td><td>códigos numéricos novos, com tag e tipo; <code>Running</code>, <code>Prepared</code>, <code>Succeeded</code>, <code>Refused</code>, <code>Undone</code></td></tr>
       <tr><td>recuperação e fechamento de desconhecida</td><td>a falha técnica desfaz tudo; o reenvio refaz</td></tr>
     </table>
     <div class="callout alerta">O log do 1.0.0 não migra. Conclua as transações em andamento e as pendentes no 1.0.0 antes de virar o canal. O passo a passo está em <code>app/dotnet/MIGRATION.md</code>.</div>

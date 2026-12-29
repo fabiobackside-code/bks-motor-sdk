@@ -1,6 +1,6 @@
 # Bks.Engine 2.0
 
-Motor de transações multitenant sobre procedures do PostgreSQL. Versão atual: `2.0.0-alpha.3`.
+Motor de transações multitenant sobre procedures do PostgreSQL. Versão atual: `2.0.0-rc.1`.
 
 | Documento | Para quê |
 |---|---|
@@ -44,6 +44,11 @@ CALL bks.spxCatalogActivate('WALLET.DEPOSIT', 2);
 ```
 
 O campo marcado `optional` no layout pode faltar ou vir nulo.
+
+O tempo limite da linha (`pTimeoutSeconds`) cancela a procedure no servidor. O cancelamento abre uma conexão
+nova ao mesmo host da conexão principal: use um host que o banco atenda, como `127.0.0.1` para um contêiner
+publicado só em IPv4. Se o cancelamento não chega, o Npgsql espera mais 2 segundos, e a procedure que termina
+nesse intervalo passa como sucesso.
 
 ## Usar
 
@@ -217,6 +222,60 @@ var reversed = await session.ReverseAsync("WALLET.DEPOSIT.REVERSE", originalAuth
 A original precisa existir no tenant, ser do código declarado e estar confirmada. Cada original tem um
 estorno só (`REVERSAL.ALREADYREVERSED`); o estorno recusado por negócio não conta. O código de estorno não
 roda por `ExecuteAsync`, e `ReverseAsync` não roda código comum: os dois casos dão `CATALOG.MODEMISMATCH`.
+
+## Erros
+
+Toda chamada devolve `BksResult<T>`. Na falha, `Errors` traz um ou mais `BksError`, com o código numérico, a tag
+em texto estável, o tipo e a descrição. O campo, a origem e o stack trace vêm quando há.
+
+```csharp
+public sealed record BksError(
+    int Code, string Tag, BksErrorKind Kind, string Description, string? Field = null, string? Source = null, string? StackTrace = null);
+```
+
+| Tipo | Faixa | O que é |
+|---|---|---|
+| `Business` | 60000 a 69999 | o erro que o usuário entende e que tem relação com o negócio; o motor reserva 60000 a 60999, e a procedure e as etapas usam 61000 a 69999 |
+| `System` | 40000 a 49999 | os demais: entrada fora do layout, chave, acesso, catálogo, duas fases, estorno e defeito |
+| `Infrastructure` | 50000 a 59999 | só o recurso indisponível ou a falha dele: banco fora, conexão caída, tempo esgotado |
+
+Leia o erro pelo código ou pela tag, e classifique pelo tipo. Os códigos do motor estão em `BksErrorCodes`, com o
+número e a tag lado a lado: `BksErrorCodes.KeyConflict` vale `40202`, e `BksErrorCodes.KeyConflictTag` vale
+`KEY.CONFLICT`.
+
+A origem diz de onde o erro veio:
+
+- **o motor:** `Bks.Engine`;
+- **a recusa da procedure:** o nome dela;
+- **um erro no retorno da procedure:** o nome dela, o SQLSTATE e a mensagem do banco, sem o `DETAIL` e sem o
+  `HINT`, que podem levar valor de linha;
+- **a recusa de uma etapa em código:** o nome da classe.
+
+O stack trace vem só no erro nascido de exceção. Uma API que repassa o erro inteiro expõe a estrutura interna:
+filtre `Source` e `StackTrace` antes de responder ao usuário final.
+
+A procedure recusa preenchendo `pError` com o código, a tag e a descrição:
+
+```sql
+pError := '{"code": 61001, "tag": "BALANCE.INSUFFICIENT", "description": "Saldo insuficiente.", "field": "amount"}';
+```
+
+O `pError` sem código, sem tag ou sem descrição, ou com o código fora de 61000 a 69999, é `40407`
+`CATALOG.REFUSALINVALID`. A etapa em código recusa com `BksError.Business(61002, "REASON.REQUIRED", "...")`.
+
+## Campo sensível e reenvio
+
+O campo marcado `sensitive` no layout não vai ao log. Para o reenvio com outro valor nele não passar como
+reenvio, o motor guarda o HMAC (Hash-based Message Authentication Code) SHA-256 dos campos sensíveis, com uma
+chave por tenant. O diretório de tenants entrega a chave em `BksTenant.SensitiveKey`:
+
+```csharp
+return BksResult<BksTenant>.Success(new BksTenant(tenantId, new BksSecret(connection), new BksSecret(hmacKey)));
+```
+
+A mesma chave com outro PIN (Personal Identification Number) dá `40202` `KEY.CONFLICT`. Sem a chave do tenant,
+a gravação de transação com campo sensível é `40406` `CATALOG.SENSITIVEKEYMISSING`. A transação sem campo
+sensível não exige a chave.
 
 ## Testar
 

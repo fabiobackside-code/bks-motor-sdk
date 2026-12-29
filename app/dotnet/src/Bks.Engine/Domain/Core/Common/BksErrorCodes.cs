@@ -1,83 +1,234 @@
+using System.Collections.Generic;
+
 namespace Bks.Engine;
 
-/// <summary>Os códigos de erro que o próprio motor emite.</summary>
+/// <summary>Os erros que o próprio motor emite: o código numérico e a tag em texto estável de cada um.</summary>
 public static class BksErrorCodes
 {
-    /// <summary>O corpo não é um objeto JSON.</summary>
-    public const string InputNotJson = "INPUT.NOTJSON";
+    /// <summary>40101: O corpo não é um objeto JSON.</summary>
+    public const int InputNotJson = 40101;
 
-    /// <summary>Campo obrigatório ausente.</summary>
-    public const string InputRequired = "INPUT.REQUIRED";
+    /// <summary>A tag de <see cref="InputNotJson"/>.</summary>
+    public const string InputNotJsonTag = "INPUT.NOTJSON";
 
-    /// <summary>Campo que o layout não tem.</summary>
-    public const string InputUnknownField = "INPUT.UNKNOWNFIELD";
+    /// <summary>40102: Campo obrigatório ausente.</summary>
+    public const int InputRequired = 40102;
 
-    /// <summary>Texto acima do tamanho do layout.</summary>
-    public const string InputTooLong = "INPUT.TOOLONG";
+    /// <summary>A tag de <see cref="InputRequired"/>.</summary>
+    public const string InputRequiredTag = "INPUT.REQUIRED";
 
-    /// <summary>Tipo diferente do layout.</summary>
-    public const string InputWrongType = "INPUT.WRONGTYPE";
+    /// <summary>40103: Campo que o layout não tem.</summary>
+    public const int InputUnknownField = 40103;
 
-    /// <summary>Outra regra do layout não atendida.</summary>
-    public const string InputInvalid = "INPUT.INVALID";
+    /// <summary>A tag de <see cref="InputUnknownField"/>.</summary>
+    public const string InputUnknownFieldTag = "INPUT.UNKNOWNFIELD";
 
-    /// <summary>Chave de idempotência vazia.</summary>
-    public const string KeyRequired = "KEY.REQUIRED";
+    /// <summary>40104: Texto acima do tamanho do layout.</summary>
+    public const int InputTooLong = 40104;
 
-    /// <summary>A chave já foi usada em outro pedido.</summary>
-    public const string KeyConflict = "KEY.CONFLICT";
+    /// <summary>A tag de <see cref="InputTooLong"/>.</summary>
+    public const string InputTooLongTag = "INPUT.TOOLONG";
 
-    /// <summary>A identidade não é do tenant pedido.</summary>
-    public const string IdentityMismatch = "ACCESS.IDENTITYMISMATCH";
+    /// <summary>40105: Tipo diferente do layout.</summary>
+    public const int InputWrongType = 40105;
 
-    /// <summary>O usuário não pode chamar o código.</summary>
-    public const string AccessDenied = "ACCESS.DENIED";
+    /// <summary>A tag de <see cref="InputWrongType"/>.</summary>
+    public const string InputWrongTypeTag = "INPUT.WRONGTYPE";
 
-    /// <summary>O código não tem versão corrente no catálogo.</summary>
-    public const string CodeNotFound = "CATALOG.CODENOTFOUND";
+    /// <summary>40106: Outra violação do layout.</summary>
+    public const int InputInvalid = 40106;
 
-    /// <summary>O modo do catálogo não combina com a chamada.</summary>
-    public const string ModeMismatch = "CATALOG.MODEMISMATCH";
+    /// <summary>A tag de <see cref="InputInvalid"/>.</summary>
+    public const string InputInvalidTag = "INPUT.INVALID";
 
-    /// <summary>A linha do catálogo pede algo que esta versão do motor ou esta aplicação não oferece.</summary>
-    public const string NotSupported = "CATALOG.NOTSUPPORTED";
+    /// <summary>40201: Gravação sem chave de idempotência.</summary>
+    public const int KeyRequired = 40201;
 
-    /// <summary>O layout do catálogo não pode ser lido.</summary>
-    public const string LayoutUnreadable = "CATALOG.LAYOUTUNREADABLE";
+    /// <summary>A tag de <see cref="KeyRequired"/>.</summary>
+    public const string KeyRequiredTag = "KEY.REQUIRED";
 
-    /// <summary>O catálogo mudou duas vezes durante a mesma chamada.</summary>
-    public const string CatalogChanged = "CATALOG.CHANGED";
+    /// <summary>40202: A chave já pertence a outro pedido, inclusive com outro valor no campo sensível.</summary>
+    public const int KeyConflict = 40202;
 
-    /// <summary>Falha do banco ou da conexão.</summary>
-    public const string DatabaseFailure = "DATABASE.FAILURE";
+    /// <summary>A tag de <see cref="KeyConflict"/>.</summary>
+    public const string KeyConflictTag = "KEY.CONFLICT";
 
-    /// <summary>Tempo limite esgotado.</summary>
-    public const string DatabaseTimeout = "DATABASE.TIMEOUT";
+    /// <summary>40301: A identidade não pertence ao tenant pedido.</summary>
+    public const int IdentityMismatch = 40301;
 
-    /// <summary>A conexão caiu durante o commit; reenvie com a mesma chave para saber o desfecho.</summary>
-    public const string OutcomeUnknown = "DATABASE.OUTCOMEUNKNOWN";
+    /// <summary>A tag de <see cref="IdentityMismatch"/>.</summary>
+    public const string IdentityMismatchTag = "ACCESS.IDENTITYMISMATCH";
 
-    /// <summary>O localizador não acha transação neste tenant, ou o número e a chave são de transações diferentes.</summary>
-    public const string TwoPhaseNotFound = "TWOPHASE.NOTFOUND";
+    /// <summary>40302: O autorizador não libera o código.</summary>
+    public const int AccessDenied = 40302;
 
-    /// <summary>A transação não é uma preparada: é de fase única, foi recusada ou é um estorno.</summary>
-    public const string TwoPhaseNotPrepared = "TWOPHASE.NOTPREPARED";
+    /// <summary>A tag de <see cref="AccessDenied"/>.</summary>
+    public const string AccessDeniedTag = "ACCESS.DENIED";
 
-    /// <summary>Desfazer a preparada já confirmada; o caminho é o estorno.</summary>
-    public const string TwoPhaseAlreadyConfirmed = "TWOPHASE.ALREADYCONFIRMED";
+    /// <summary>40401: O código não tem versão corrente no catálogo do tenant.</summary>
+    public const int CodeNotFound = 40401;
 
-    /// <summary>Confirmar a preparada já desfeita.</summary>
-    public const string TwoPhaseAlreadyUndone = "TWOPHASE.ALREADYUNDONE";
+    /// <summary>A tag de <see cref="CodeNotFound"/>.</summary>
+    public const string CodeNotFoundTag = "CATALOG.CODENOTFOUND";
 
-    /// <summary>A mesma decisão repetida com outra entrada.</summary>
-    public const string TwoPhaseConflict = "TWOPHASE.CONFLICT";
+    /// <summary>40402: O modo da linha não bate com a chamada.</summary>
+    public const int ModeMismatch = 40402;
 
-    /// <summary>A original do estorno não existe neste tenant ou é de outro código.</summary>
-    public const string ReversalOriginalNotFound = "REVERSAL.ORIGINALNOTFOUND";
+    /// <summary>A tag de <see cref="ModeMismatch"/>.</summary>
+    public const string ModeMismatchTag = "CATALOG.MODEMISMATCH";
 
-    /// <summary>A original do estorno não está confirmada.</summary>
-    public const string ReversalOriginalNotConfirmed = "REVERSAL.ORIGINALNOTCONFIRMED";
+    /// <summary>40403: A linha do catálogo e as etapas registradas não combinam.</summary>
+    public const int NotSupported = 40403;
 
-    /// <summary>A original já tem estorno em andamento ou concluído.</summary>
-    public const string ReversalAlreadyReversed = "REVERSAL.ALREADYREVERSED";
+    /// <summary>A tag de <see cref="NotSupported"/>.</summary>
+    public const string NotSupportedTag = "CATALOG.NOTSUPPORTED";
+
+    /// <summary>40404: O layout gravado no catálogo não se lê.</summary>
+    public const int LayoutUnreadable = 40404;
+
+    /// <summary>A tag de <see cref="LayoutUnreadable"/>.</summary>
+    public const string LayoutUnreadableTag = "CATALOG.LAYOUTUNREADABLE";
+
+    /// <summary>40405: A versão do catálogo mudou durante a chamada.</summary>
+    public const int CatalogChanged = 40405;
+
+    /// <summary>A tag de <see cref="CatalogChanged"/>.</summary>
+    public const string CatalogChangedTag = "CATALOG.CHANGED";
+
+    /// <summary>40406: A linha tem campo sensível e o tenant não tem chave de HMAC.</summary>
+    public const int SensitiveKeyMissing = 40406;
+
+    /// <summary>A tag de <see cref="SensitiveKeyMissing"/>.</summary>
+    public const string SensitiveKeyMissingTag = "CATALOG.SENSITIVEKEYMISSING";
+
+    /// <summary>40407: A recusa da procedure fere o contrato.</summary>
+    public const int RefusalInvalid = 40407;
+
+    /// <summary>A tag de <see cref="RefusalInvalid"/>.</summary>
+    public const string RefusalInvalidTag = "CATALOG.REFUSALINVALID";
+
+    /// <summary>40408: A procedure falhou com erro do banco que não é de disponibilidade.</summary>
+    public const int ProcedureFailure = 40408;
+
+    /// <summary>A tag de <see cref="ProcedureFailure"/>.</summary>
+    public const string ProcedureFailureTag = "PROCEDURE.FAILURE";
+
+    /// <summary>40409: O banco recusou um comando do motor com erro que não é de disponibilidade.</summary>
+    public const int DatabaseError = 40409;
+
+    /// <summary>A tag de <see cref="DatabaseError"/>.</summary>
+    public const string DatabaseErrorTag = "DATABASE.ERROR";
+
+    /// <summary>40501: O localizador não acha a transação no tenant.</summary>
+    public const int TwoPhaseNotFound = 40501;
+
+    /// <summary>A tag de <see cref="TwoPhaseNotFound"/>.</summary>
+    public const string TwoPhaseNotFoundTag = "TWOPHASE.NOTFOUND";
+
+    /// <summary>40502: A transação não é uma preparada.</summary>
+    public const int TwoPhaseNotPrepared = 40502;
+
+    /// <summary>A tag de <see cref="TwoPhaseNotPrepared"/>.</summary>
+    public const string TwoPhaseNotPreparedTag = "TWOPHASE.NOTPREPARED";
+
+    /// <summary>40503: Desfazer a confirmada.</summary>
+    public const int TwoPhaseAlreadyConfirmed = 40503;
+
+    /// <summary>A tag de <see cref="TwoPhaseAlreadyConfirmed"/>.</summary>
+    public const string TwoPhaseAlreadyConfirmedTag = "TWOPHASE.ALREADYCONFIRMED";
+
+    /// <summary>40504: Confirmar a desfeita.</summary>
+    public const int TwoPhaseAlreadyUndone = 40504;
+
+    /// <summary>A tag de <see cref="TwoPhaseAlreadyUndone"/>.</summary>
+    public const string TwoPhaseAlreadyUndoneTag = "TWOPHASE.ALREADYUNDONE";
+
+    /// <summary>40505: A decisão muda campo fixo ou repete com outra entrada.</summary>
+    public const int TwoPhaseConflict = 40505;
+
+    /// <summary>A tag de <see cref="TwoPhaseConflict"/>.</summary>
+    public const string TwoPhaseConflictTag = "TWOPHASE.CONFLICT";
+
+    /// <summary>40601: A original não existe no tenant ou é de outro código.</summary>
+    public const int ReversalOriginalNotFound = 40601;
+
+    /// <summary>A tag de <see cref="ReversalOriginalNotFound"/>.</summary>
+    public const string ReversalOriginalNotFoundTag = "REVERSAL.ORIGINALNOTFOUND";
+
+    /// <summary>40602: A original não está confirmada.</summary>
+    public const int ReversalOriginalNotConfirmed = 40602;
+
+    /// <summary>A tag de <see cref="ReversalOriginalNotConfirmed"/>.</summary>
+    public const string ReversalOriginalNotConfirmedTag = "REVERSAL.ORIGINALNOTCONFIRMED";
+
+    /// <summary>40603: A original já tem estorno.</summary>
+    public const int ReversalAlreadyReversed = 40603;
+
+    /// <summary>A tag de <see cref="ReversalAlreadyReversed"/>.</summary>
+    public const string ReversalAlreadyReversedTag = "REVERSAL.ALREADYREVERSED";
+
+    /// <summary>50101: Banco indisponível ou conexão recusada.</summary>
+    public const int DatabaseFailure = 50101;
+
+    /// <summary>A tag de <see cref="DatabaseFailure"/>.</summary>
+    public const string DatabaseFailureTag = "DATABASE.FAILURE";
+
+    /// <summary>50102: O tempo limite se esgotou.</summary>
+    public const int DatabaseTimeout = 50102;
+
+    /// <summary>A tag de <see cref="DatabaseTimeout"/>.</summary>
+    public const string DatabaseTimeoutTag = "DATABASE.TIMEOUT";
+
+    /// <summary>50103: A conexão caiu no commit; o reenvio com a mesma chave diz o desfecho.</summary>
+    public const int OutcomeUnknown = 50103;
+
+    /// <summary>A tag de <see cref="OutcomeUnknown"/>.</summary>
+    public const string OutcomeUnknownTag = "DATABASE.OUTCOMEUNKNOWN";
+
+    /// <summary>60001: Reservado ao motor; nenhum uso nesta versão.</summary>
+    public const int BusinessRefused = 60001;
+
+    /// <summary>A tag de <see cref="BusinessRefused"/>.</summary>
+    public const string BusinessRefusedTag = "BUSINESS.REFUSED";
+
+    /// <summary>A primeira faixa de código livre para a procedure e as etapas do consumidor.</summary>
+    public const int ConsumerBusinessFirst = 61000;
+
+    /// <summary>A última faixa de código livre para a procedure e as etapas do consumidor.</summary>
+    public const int ConsumerBusinessLast = 69999;
+
+    internal static IReadOnlyDictionary<int, (string Tag, BksErrorKind Kind)> All { get; } = new Dictionary<int, (string, BksErrorKind)>
+    {
+        [InputNotJson] = (InputNotJsonTag, BksErrorKind.System),
+        [InputRequired] = (InputRequiredTag, BksErrorKind.System),
+        [InputUnknownField] = (InputUnknownFieldTag, BksErrorKind.System),
+        [InputTooLong] = (InputTooLongTag, BksErrorKind.System),
+        [InputWrongType] = (InputWrongTypeTag, BksErrorKind.System),
+        [InputInvalid] = (InputInvalidTag, BksErrorKind.System),
+        [KeyRequired] = (KeyRequiredTag, BksErrorKind.System),
+        [KeyConflict] = (KeyConflictTag, BksErrorKind.System),
+        [IdentityMismatch] = (IdentityMismatchTag, BksErrorKind.System),
+        [AccessDenied] = (AccessDeniedTag, BksErrorKind.System),
+        [CodeNotFound] = (CodeNotFoundTag, BksErrorKind.System),
+        [ModeMismatch] = (ModeMismatchTag, BksErrorKind.System),
+        [NotSupported] = (NotSupportedTag, BksErrorKind.System),
+        [LayoutUnreadable] = (LayoutUnreadableTag, BksErrorKind.System),
+        [CatalogChanged] = (CatalogChangedTag, BksErrorKind.System),
+        [SensitiveKeyMissing] = (SensitiveKeyMissingTag, BksErrorKind.System),
+        [RefusalInvalid] = (RefusalInvalidTag, BksErrorKind.System),
+        [ProcedureFailure] = (ProcedureFailureTag, BksErrorKind.System),
+        [DatabaseError] = (DatabaseErrorTag, BksErrorKind.System),
+        [TwoPhaseNotFound] = (TwoPhaseNotFoundTag, BksErrorKind.System),
+        [TwoPhaseNotPrepared] = (TwoPhaseNotPreparedTag, BksErrorKind.System),
+        [TwoPhaseAlreadyConfirmed] = (TwoPhaseAlreadyConfirmedTag, BksErrorKind.System),
+        [TwoPhaseAlreadyUndone] = (TwoPhaseAlreadyUndoneTag, BksErrorKind.System),
+        [TwoPhaseConflict] = (TwoPhaseConflictTag, BksErrorKind.System),
+        [ReversalOriginalNotFound] = (ReversalOriginalNotFoundTag, BksErrorKind.System),
+        [ReversalOriginalNotConfirmed] = (ReversalOriginalNotConfirmedTag, BksErrorKind.System),
+        [ReversalAlreadyReversed] = (ReversalAlreadyReversedTag, BksErrorKind.System),
+        [DatabaseFailure] = (DatabaseFailureTag, BksErrorKind.Infrastructure),
+        [DatabaseTimeout] = (DatabaseTimeoutTag, BksErrorKind.Infrastructure),
+        [OutcomeUnknown] = (OutcomeUnknownTag, BksErrorKind.Infrastructure),
+        [BusinessRefused] = (BusinessRefusedTag, BksErrorKind.Business),
+    };
 }

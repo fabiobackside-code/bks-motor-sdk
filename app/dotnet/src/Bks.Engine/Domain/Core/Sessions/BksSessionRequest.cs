@@ -33,5 +33,5 @@ public sealed record BksSessionRequest
 /// <summary>A identidade confirmada.</summary>
 public sealed record BksIdentity(string TenantId, string UserId);
 
-/// <summary>Um tenant e a conexão do banco dele.</summary>
-public sealed record BksTenant(string TenantId, BksSecret ConnectionString);
+/// <summary>Um tenant, a conexão do banco dele e a chave do HMAC dos campos sensíveis, quando houver.</summary>
+public sealed record BksTenant(string TenantId, BksSecret ConnectionString, BksSecret? SensitiveKey = null);

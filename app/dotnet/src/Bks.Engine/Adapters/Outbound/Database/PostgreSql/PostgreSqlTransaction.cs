@@ -17,12 +17,12 @@ internal sealed class PostgreSqlTransaction(NpgsqlConnection connection, NpgsqlT
     public DbConnection Connection => connection;
 
     public Task<Registration> RegisterAsync(
-        CatalogEntry entry, BksTransactionContext context, string safeInput, string? safeCompletedInput, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
+        CatalogEntry entry, BksTransactionContext context, string safeInput, string? safeCompletedInput, string? sensitiveDigest, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
     {
         var batch = NewBatch(entry.TimeoutSeconds);
         await using (batch.ConfigureAwait(false))
         {
-            batch.BatchCommands.Add(new NpgsqlBatchCommand("CALL bks.spxTransactionRegister($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL, NULL, NULL, NULL)")
+            batch.BatchCommands.Add(new NpgsqlBatchCommand("CALL bks.spxTransactionRegister($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL, NULL, NULL, NULL)")
                 .With(NpgsqlDbType.Text, context.TenantId)
                 .With(NpgsqlDbType.Text, context.UserId)
                 .With(NpgsqlDbType.Text, context.Channel)
@@ -32,7 +32,8 @@ internal sealed class PostgreSqlTransaction(NpgsqlConnection connection, NpgsqlT
                 .With(NpgsqlDbType.Jsonb, ContextJson.ForLog(context))
                 .With(NpgsqlDbType.Jsonb, safeInput)
                 .With(NpgsqlDbType.Jsonb, safeCompletedInput)
-                .With(NpgsqlDbType.Bigint, context.ReversesAuthorizationCode));
+                .With(NpgsqlDbType.Bigint, context.ReversesAuthorizationCode)
+                .With(NpgsqlDbType.Text, sensitiveDigest));
             batch.BatchCommands.Add(new("SAVEPOINT bksProcess"));
             var reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -59,7 +60,7 @@ internal sealed class PostgreSqlTransaction(NpgsqlConnection connection, NpgsqlT
                 return await reader.ReadReplyAsync(call, ct).ConfigureAwait(false);
             }
         }
-    });
+    }, call.ProcedureName);
 
     public Task<T> GuardAsync<T>(Func<Task<T>> run) => PostgreSqlFailures.GuardAsync(run);
 
@@ -126,13 +127,12 @@ internal sealed class PostgreSqlTransaction(NpgsqlConnection connection, NpgsqlT
         }
         catch (PostgresException exception) when (!exception.SqlState.StartsWith("57P", StringComparison.Ordinal))
         {
-            throw new EngineDatabaseException(
-                new(BksErrorKind.Infrastructure, BksErrorCodes.DatabaseFailure, $"Falha do banco, SQLSTATE {exception.SqlState}."), exception);
+            throw new EngineDatabaseException(PostgreSqlFailures.ToError(exception, procedureName: null), exception);
         }
         catch (Exception exception) when (exception is NpgsqlException or TimeoutException)
         {
             throw new EngineDatabaseException(
-                new(BksErrorKind.Infrastructure, BksErrorCodes.OutcomeUnknown, "A conexão caiu no commit. Reenvie com a mesma chave."), exception);
+                BksError.Engine(BksErrorCodes.OutcomeUnknown, "A conexão caiu no commit. Reenvie com a mesma chave.", exception: exception), exception);
         }
     }
 

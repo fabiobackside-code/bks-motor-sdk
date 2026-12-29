@@ -48,10 +48,13 @@ internal sealed class EngineTelemetry : IDisposable
         foreach (var error in result.Errors)
         {
             activity?.AddEvent(new ActivityEvent("bks.error", tags: new ActivityTagsCollection(
-                [new("bks.error.code", error.Code), new("bks.error.field", error.Field)])));
+                [new("bks.error.code", error.Code), new("bks.error.tag", error.Tag), new("bks.error.kind", error.Kind.ToString()),
+                    new("bks.error.field", error.Field)])));
         }
 
-        activity?.SetStatus(result.Errors[0].Kind == BksErrorKind.Infrastructure ? ActivityStatusCode.Error : ActivityStatusCode.Unset);
+        activity?.SetStatus(result.Errors[0].Kind == BksErrorKind.Infrastructure || result.Errors[0].StackTrace is not null
+            ? ActivityStatusCode.Error
+            : ActivityStatusCode.Unset);
     }
 
     public void Dispose()
