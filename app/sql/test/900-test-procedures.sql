@@ -41,6 +41,9 @@ END $$;
 
 CALL bks.spxCatalogRegister(9300, 'TEST.SENSITIVE', 1, 'SinglePhase', 'wallet.sptDeposit',
     bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal sensitive'));
+CALL bks.spxCatalogRegister(9303, 'TEST.REF', 1, 'SinglePhase', 'wallet.sptDeposit',
+    bks.fcnLayout('account text(20), amount decimal'),
+    '{"type":"object","$defs":{"secret":{"type":"number","x-sensitive":true}},"properties":{"balance":{"$ref":"#/$defs/secret"}}}');
 CALL bks.spxCatalogRegister(9301, 'TEST.TIMEOUT', 1, 'SinglePhase', 'wallet.sptDeposit',
     bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal'), pTimeoutSeconds => 1);
 CALL bks.spxCatalogRegister(9302, 'TEST.STALE', 1, 'SinglePhase', 'wallet.sptDeposit',

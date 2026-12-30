@@ -41,17 +41,21 @@ check "desfazer depois de confirmar" "$(call wallet.sptCardPayment 1003 Undo p1 
 call wallet.sptCardPayment 1003 Prepare p2 "$P50" >/dev/null
 check "prepara e desfaz" "$(call wallet.sptCardPayment 1003 Undo p2 "$P50" "$(num p2)" | field status)" "Undone"
 check "saldo liberado" "$(bal)" "1050/0"
+call wallet.sptCardPayment 1003 Prepare p3 "$P50" >/dev/null
+B2=$(bal 002)
+check "confirmar com outra conta na entrada" "$(call wallet.sptCardPayment 1003 Confirm p3 '{"account":"002","amount":50,"acquirerCode":"A1"}' "$(num p3)" | field status)" "Succeeded"
+check "debita a conta da preparação" "$(bal)/$(bal 002)" "1000/0/$B2"
 check "decisão com outro código não acha a preparada" "$(call wallet.sptCardPayment 1001 Confirm p1x "$C50" "$N" | field outcome)" "NotFound"
 
 echo "## estorno"
 check "estorna" "$(call wallet.sptDepositReverse 1004 Single r1 '{}' NULL "$(num k1)" | field status)" "Succeeded"
-check "saldo estornado" "$(bal)" "950/0"
+check "saldo estornado" "$(bal)" "900/0"
 check "segundo estorno" "$(call wallet.sptDepositReverse 1004 Single r2 '{}' NULL "$(num k1)" | field outcome)" "AlreadyReversed"
 check "estorno de original errada" "$(call wallet.sptDepositReverse 1004 Single r3 '{}' NULL "$N" | field outcome)" "OriginalNotFound"
 
 echo "## fluxo 1 na transação de duas fases"
 check "tudo numa chamada" "$(call wallet.sptCardPayment 1003 Single f1 "$C50" | field status)" "Succeeded"
-check "saldo debitado sem bloqueio" "$(bal)" "900/0"
+check "saldo debitado sem bloqueio" "$(bal)" "850/0"
 check "mesma chave em outro fluxo" "$(call wallet.sptCardPayment 1003 Prepare f1 "$C50" | field outcome)" "Conflict"
 
 echo "## fluxo 2: validar não grava; o saldo que muda no meio recusa a execução"
@@ -59,8 +63,8 @@ L0=$(logs '%')
 check "validação aceita" "$(call wallet.sptCardPayment 1003 Validate '' "$C50" | field status)" "Valid"
 check "validação recusa" "$(call wallet.sptCardPayment 1003 Validate '' '{"account":"001","amount":999999}' | field status)" "Refused"
 check "validação não grava log" "$(logs '%')" "$L0"
-check "validação não mexe no saldo" "$(bal)" "900/0"
-T='{"account":"001","amount":900,"acquirerCode":"A1"}'
+check "validação não mexe no saldo" "$(bal)" "850/0"
+T='{"account":"001","amount":850,"acquirerCode":"A1"}'
 check "valida o saldo inteiro" "$(call wallet.sptCardPayment 1003 Validate '' "$T" | field status)" "Valid"
 call wallet.sptCardPayment 1003 Single f2x "$C50" >/dev/null
 check "outro pagamento entrou; executa recusa" "$(call wallet.sptCardPayment 1003 Single f2y "$T" | field tag)" "BALANCE.INSUFFICIENT"
@@ -77,6 +81,9 @@ R=$(call wallet.sptDeposit 9300 Single s1 '{"account":"002","amount":10}')
 check "saída sensível volta na primeira" "$(echo "$R" | field balance)" "60"
 check "saída sensível não fica no log" "$(q "SELECT output::text FROM bks.transactionLog WHERE idempotencyKey='s1'")" "{}"
 check "reenvio sem o campo sensível" "$(call wallet.sptDeposit 9300 Single s1 '{"account":"002","amount":10}' | field balance)" ""
+B=$(bal 002)
+check "layout de saída com \$ref é recusado" "$(call wallet.sptDeposit 9303 Single ref1 '{"account":"002","amount":10}' | sqlerr)" "0A000"
+check "nada gravado com o layout recusado" "$(bal 002)/$(logs ref1)" "$B/0"
 psql -qAtX -c "BEGIN; SELECT 1 FROM wallet.account WHERE tenantId='banco1' AND number='002' FOR UPDATE; SELECT pg_sleep(3); COMMIT;" >/dev/null 2>&1 &
 sleep 0.5
 check "conta travada esgota o tempo" "$(call wallet.sptDeposit 9301 Single t1 '{"account":"002","amount":1}' | sqlerr)" "55P03"

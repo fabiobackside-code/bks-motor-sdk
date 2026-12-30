@@ -237,12 +237,13 @@ BEGIN
     COMMIT;
 END $$;
 
--- Duas fases no template. Confirmar 77 é recusado; na decisão, o valor vem do log da preparação.
+-- Duas fases no template. Confirmar 77 é recusado; na decisão, conta e valor vêm do log da preparação.
 CREATE PROCEDURE wallet.sptReserve(pHeader jsonb, pPayload jsonb, pRequest jsonb, INOUT pState jsonb, INOUT pOutput jsonb, INOUT pError jsonb)
 LANGUAGE plpgsql AS $$
 DECLARE
     vActions jsonb   := pHeader->'actions';
     vTenant  text    := pHeader->>'tenantId';
+    vNumber  text    := pPayload->>'account';
     vAmount  numeric := (pPayload->>'amount')::numeric;
     vAccount wallet.account;
 BEGIN
@@ -250,18 +251,18 @@ BEGIN
     IF pState->>'outcome' = 'Run' THEN
         BEGIN
             IF pHeader->>'phase' IN ('Confirm', 'Undo') THEN
-                SELECT (l.input->>'amount')::numeric INTO vAmount FROM bks.transactionLog AS l
+                SELECT (l.input->>'amount')::numeric, l.input->>'account' INTO vAmount, vNumber FROM bks.transactionLog AS l
                 WHERE l.tenantId = vTenant AND l.authorizationCode = (pState->>'authorizationCode')::bigint;
             END IF;
 
             IF vActions ? 'Validate' AND NOT EXISTS (
-                SELECT 1 FROM wallet.account WHERE tenantId = vTenant AND number = pPayload->>'account' AND balance - blocked >= vAmount) THEN
+                SELECT 1 FROM wallet.account WHERE tenantId = vTenant AND number = vNumber AND balance - blocked >= vAmount) THEN
                 pError := '{"code":61003,"tag":"BALANCE.INSUFFICIENT","description":"Saldo insuficiente."}';
             END IF;
 
             IF pError IS NULL AND vActions ? 'Prepare' THEN
                 UPDATE wallet.account SET blocked = blocked + vAmount
-                WHERE tenantId = vTenant AND number = pPayload->>'account' AND balance - blocked >= vAmount
+                WHERE tenantId = vTenant AND number = vNumber AND balance - blocked >= vAmount
                 RETURNING * INTO vAccount;
                 IF NOT FOUND THEN
                     pError := '{"code":61003,"tag":"BALANCE.INSUFFICIENT","description":"Saldo insuficiente."}';
@@ -270,15 +271,20 @@ BEGIN
 
             IF pError IS NULL AND vActions ? 'Confirm' THEN
                 UPDATE wallet.account SET balance = balance - vAmount, blocked = blocked - vAmount
-                WHERE tenantId = vTenant AND number = pPayload->>'account' RETURNING * INTO vAccount;
-                IF vAmount = 77 THEN
+                WHERE tenantId = vTenant AND number = vNumber AND blocked >= vAmount RETURNING * INTO vAccount;
+                IF NOT FOUND THEN
+                    RAISE EXCEPTION 'wallet.sptReserve: a reserva da conta não cobre o valor';
+                ELSIF vAmount = 77 THEN
                     pError := '{"code":61004,"tag":"CONFIRM.REFUSED","description":"Confirmação recusada."}';
                 END IF;
             END IF;
 
             IF vActions ? 'Undo' THEN
                 UPDATE wallet.account SET blocked = blocked - vAmount
-                WHERE tenantId = vTenant AND number = pPayload->>'account' RETURNING * INTO vAccount;
+                WHERE tenantId = vTenant AND number = vNumber AND blocked >= vAmount RETURNING * INTO vAccount;
+                IF NOT FOUND THEN
+                    RAISE EXCEPTION 'wallet.sptReserve: a reserva da conta não cobre o valor';
+                END IF;
             END IF;
 
             pOutput := jsonb_build_object('balance', vAccount.balance, 'blocked', vAccount.blocked, 'phase', pHeader->>'phase');

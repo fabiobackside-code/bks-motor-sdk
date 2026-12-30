@@ -141,7 +141,8 @@ AS $$
     END, false);
 $$;
 
--- Tira os campos marcados com x-sensitive, em qualquer nível de objeto ou lista. Não segue $ref.
+-- Tira os campos marcados com x-sensitive, em qualquer nível de objeto ou lista.
+-- Layout com $ref ou composição é recusado: o campo sensível escondido nele iria para o log.
 CREATE OR REPLACE FUNCTION bks.fcnWithoutSensitive(pLayout jsonb, pJson jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -152,6 +153,9 @@ DECLARE
     vRule  jsonb;
     vItems jsonb;
 BEGIN
+    IF pLayout::text ~ '"(\$ref|allOf|anyOf|oneOf|patternProperties)":' THEN
+        RAISE EXCEPTION 'bks.fcnWithoutSensitive: o layout usa $ref ou composição, que o filtro do campo sensível não percorre' USING ERRCODE = '0A000';
+    END IF;
     IF jsonb_typeof(pJson) = 'object' THEN
         FOR vName, vRule IN SELECT f.name, f.rule FROM jsonb_each(coalesce(pLayout->'properties', '{}')) AS f(name, rule) LOOP
             CONTINUE WHEN NOT pJson ? vName;
