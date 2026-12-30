@@ -168,7 +168,7 @@ BEGIN
 END $$;
 
 -- Tira os campos marcados com x-sensitive, em qualquer nível de objeto ou lista.
--- Recusa o layout com marca fora do alcance do filtro, como por $ref ou composição: o campo iria para o log.
+-- Recusa referência, que o filtro não resolve, e marca fora do alcance dele: o campo iria para o log.
 CREATE OR REPLACE FUNCTION bks.fcnWithoutSensitive(pLayout jsonb, pJson jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -179,8 +179,9 @@ DECLARE
     vRule  jsonb;
     vItems jsonb;
 BEGIN
-    IF (SELECT count(*) FROM jsonb_path_query(pLayout, 'strict $.** ? (@."x-sensitive" == true)') AS m(node))
-        <> bks.fcnSensitiveReached(pLayout) THEN
+    IF jsonb_path_exists(pLayout, 'strict $.** ? (exists(@."$ref") || exists(@."$dynamicRef") || exists(@."$recursiveRef"))')
+        OR (SELECT count(*) FROM jsonb_path_query(pLayout, 'strict $.** ? (@."x-sensitive" == true)') AS m(node))
+           <> bks.fcnSensitiveReached(pLayout) THEN
         RAISE EXCEPTION 'bks.fcnWithoutSensitive: o layout marca campo sensível fora de properties e items, onde o filtro não chega' USING ERRCODE = '0A000';
     END IF;
     IF jsonb_typeof(pJson) = 'object' THEN

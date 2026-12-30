@@ -84,6 +84,9 @@ check "reenvio sem o campo sensível" "$(call wallet.sptDeposit 9300 Single s1 '
 B=$(bal 002)
 check "layout de saída com \$ref é recusado" "$(call wallet.sptDeposit 9303 Single ref1 '{"account":"002","amount":10}' | sqlerr)" "0A000"
 check "nada gravado com o layout recusado" "$(bal 002)/$(logs ref1)" "$B/0"
+check "\$ref para campo marcado ao lado" "$(q "SELECT bks.fcnWithoutSensitive('{\"type\":\"object\",\"properties\":{\"pin\":{\"x-sensitive\":true},\"copy\":{\"\$ref\":\"#/properties/pin\"}}}', '{\"pin\":1,\"copy\":1}')" | sqlerr)" "0A000"
+check "\$ref recursivo" "$(q "SELECT bks.fcnWithoutSensitive('{\"type\":\"object\",\"properties\":{\"pin\":{\"x-sensitive\":true},\"next\":{\"\$ref\":\"#\"}}}', '{\"next\":{\"pin\":1}}')" | sqlerr)" "0A000"
+check "\$ref externo" "$(q "SELECT bks.fcnWithoutSensitive('{\"type\":\"object\",\"properties\":{\"card\":{\"\$ref\":\"https://example.com/card.json\"}}}', '{\"card\":{\"pin\":1}}')" | sqlerr)" "0A000"
 check "marca em additionalProperties" "$(q "SELECT bks.fcnWithoutSensitive('{\"type\":\"object\",\"additionalProperties\":{\"x-sensitive\":true}}', '{\"pin\":1}')" | sqlerr)" "0A000"
 check "marca em if/then" "$(q "SELECT bks.fcnWithoutSensitive('{\"type\":\"object\",\"if\":{},\"then\":{\"properties\":{\"pin\":{\"x-sensitive\":true}}}}', '{\"pin\":1}')" | sqlerr)" "0A000"
 check "marca aninhada no alcance" "$(q "SELECT bks.fcnWithoutSensitive('{\"type\":\"object\",\"properties\":{\"card\":{\"type\":\"object\",\"properties\":{\"pin\":{\"x-sensitive\":true},\"last\":{}}},\"list\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"cvv\":{\"x-sensitive\":true}}}}}}', '{\"card\":{\"pin\":1,\"last\":2},\"list\":[{\"cvv\":3,\"n\":4}]}')::text")" '{"card": {"last": 2}, "list": [{"n": 4}]}'
