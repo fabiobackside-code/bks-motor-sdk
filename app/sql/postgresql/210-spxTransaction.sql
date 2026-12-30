@@ -122,3 +122,247 @@ BEGIN
         RAISE EXCEPTION 'bks.spxTransactionConclude: transação % não está preparada', pAuthorizationCode USING ERRCODE = '22023';
     END IF;
 END $$;
+
+-- A transação no banco: a procedure de negócio chama bks.spxTransactionOpen, faz o efeito, chama
+-- bks.spxTransactionClose e comita. As procedures acima atendem quem ainda roda a forma em que o motor abre e comita.
+
+-- As cinco chamadas da máquina de estados: as ações e os estados que cada uma admite.
+CREATE OR REPLACE FUNCTION bks.fcnFlowFits(pHeader jsonb)
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+AS $$
+    SELECT coalesce(CASE pHeader->>'phase'
+        WHEN 'Validate' THEN pHeader->'actions' = '["Validate"]' AND pHeader->>'toStatus' IS NULL
+        WHEN 'Single'   THEN pHeader->'actions' = '["Validate","Prepare","Confirm"]' AND pHeader->>'toStatus' = 'Succeeded'
+        WHEN 'Prepare'  THEN pHeader->'actions' = '["Validate","Prepare"]' AND pHeader->>'toStatus' = 'Prepared'
+        WHEN 'Confirm'  THEN pHeader->'actions' = '["Confirm"]' AND pHeader->>'fromStatus' = 'Prepared' AND pHeader->>'toStatus' = 'Succeeded'
+        WHEN 'Undo'     THEN pHeader->'actions' = '["Undo"]' AND pHeader->>'fromStatus' = 'Prepared' AND pHeader->>'toStatus' = 'Undone'
+    END, false);
+$$;
+
+-- Tira os campos marcados com x-sensitive, em qualquer nível de objeto ou lista. Não segue $ref.
+CREATE OR REPLACE FUNCTION bks.fcnWithoutSensitive(pLayout jsonb, pJson jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+IMMUTABLE
+AS $$
+DECLARE
+    vName  text;
+    vRule  jsonb;
+    vItems jsonb;
+BEGIN
+    IF jsonb_typeof(pJson) = 'object' THEN
+        FOR vName, vRule IN SELECT f.name, f.rule FROM jsonb_each(coalesce(pLayout->'properties', '{}')) AS f(name, rule) LOOP
+            CONTINUE WHEN NOT pJson ? vName;
+            IF (vRule->'x-sensitive') = 'true' THEN
+                pJson := pJson - vName;
+            ELSE
+                pJson := jsonb_set(pJson, ARRAY[vName], bks.fcnWithoutSensitive(vRule, pJson->vName));
+            END IF;
+        END LOOP;
+    ELSIF jsonb_typeof(pJson) = 'array' AND pLayout ? 'items' THEN
+        SELECT coalesce(jsonb_agg(bks.fcnWithoutSensitive(pLayout->'items', i.value) ORDER BY i.ordinality), '[]') INTO vItems
+        FROM jsonb_array_elements(pJson) WITH ORDINALITY AS i;
+        pJson := vItems;
+    END IF;
+    RETURN pJson;
+END $$;
+
+-- Confere a chave e abre o estado. outcome Run manda fazer o efeito; qualquer outro valor já é a resposta.
+-- Na decisão, trava a preparada; na validação, põe a transação em somente leitura e não grava nada.
+CREATE OR REPLACE PROCEDURE bks.spxTransactionOpen(
+    pHeader jsonb, pRequest jsonb, INOUT pState jsonb, INOUT pOutput jsonb, INOUT pError jsonb)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    vTenant   text    := pHeader->>'tenantId';
+    vCode     integer := (pHeader->>'transactionCode')::integer;
+    vVersion  integer := (pHeader->>'version')::integer;
+    vPhase    text    := pHeader->>'phase';
+    vDecision text    := CASE WHEN pHeader->>'phase' IN ('Confirm', 'Undo') THEN pHeader->>'phase' END;
+    vNumber   bigint  := (pHeader->>'authorizationCode')::bigint;
+    vReverses bigint  := (pHeader->>'reversesAuthorizationCode')::bigint;
+    vCatalog  bks.transactionCatalog;
+    vStored   bks.transactionLog;
+    vSame     boolean;
+BEGIN
+    pOutput := NULL;
+    pError := NULL;
+    SELECT * INTO vCatalog FROM bks.transactionCatalog AS c WHERE c.code = vCode AND c.version = vVersion;
+    PERFORM set_config('lock_timeout', coalesce(vCatalog.timeoutSeconds, 30) || 's', true);
+
+    IF NOT bks.fcnFlowFits(pHeader) THEN
+        RAISE EXCEPTION 'bks.spxTransactionOpen: ações ou estados não combinam com a chamada %', vPhase USING ERRCODE = 'BKS09';
+    END IF;
+    IF vPhase = 'Prepare' AND vCatalog.mode IS DISTINCT FROM 'TwoPhase' THEN
+        RAISE EXCEPTION 'bks.spxTransactionOpen: a transação % não é de duas fases e não pode ficar preparada', vCode USING ERRCODE = 'BKS09';
+    END IF;
+
+    IF vPhase = 'Validate' THEN
+        IF NOT coalesce(vCatalog.isCurrent, false) THEN
+            pState := jsonb_build_object('outcome', 'Stale');
+            RETURN;
+        END IF;
+        PERFORM set_config('transaction_read_only', 'on', true);
+        pState := jsonb_build_object('outcome', 'Run');
+        RETURN;
+    END IF;
+
+    IF vDecision IS NOT NULL THEN
+        SELECT * INTO vStored FROM bks.transactionLog AS l
+        WHERE l.tenantId = vTenant AND l.authorizationCode = vNumber AND l.transactionCode = vCode
+        FOR UPDATE;
+        IF NOT FOUND THEN
+            pState := jsonb_build_object('outcome', 'NotFound');
+            RETURN;
+        END IF;
+        IF vStored.status = pHeader->>'fromStatus' THEN
+            INSERT INTO bks.transactionDecisionMark (authorizationCode) VALUES (vNumber);
+            pState := jsonb_build_object('outcome', 'Run', 'status', vStored.status, 'authorizationCode', vNumber);
+            RETURN;
+        END IF;
+        vSame := vStored.decisionInput = pRequest->'input' AND vStored.decidedBy = pHeader->>'userId'
+             AND vStored.decisionSensitiveDigest IS NOT DISTINCT FROM pRequest->>'sensitiveDigest';
+        pState := jsonb_build_object('status', vStored.status, 'authorizationCode', vNumber, 'outcome', CASE
+            WHEN vStored.decision IS NULL THEN 'NotPrepared'
+            WHEN vStored.decision <> vDecision THEN 'AlreadyDecided'
+            WHEN vSame THEN 'Replay'
+            ELSE 'Conflict' END);
+        IF pState->>'outcome' = 'Replay' THEN
+            pOutput := vStored.decisionOutput;
+        END IF;
+        RETURN;
+    END IF;
+
+    IF vReverses IS NOT NULL THEN
+        SELECT * INTO vStored FROM bks.transactionLog AS l WHERE l.tenantId = vTenant AND l.authorizationCode = vReverses;
+        IF NOT FOUND OR vStored.transactionCode IS DISTINCT FROM vCatalog.reverses THEN
+            pState := jsonb_build_object('outcome', 'OriginalNotFound');
+            RETURN;
+        END IF;
+        IF vStored.status <> 'Succeeded' THEN
+            pState := jsonb_build_object('outcome', 'OriginalNotConfirmed');
+            RETURN;
+        END IF;
+    END IF;
+
+    -- O catálogo mudou e a chave é nova: nada é gravado e o motor relê a linha.
+    IF NOT coalesce(vCatalog.isCurrent, false) AND NOT EXISTS (
+        SELECT 1 FROM bks.transactionLog AS l
+        WHERE l.tenantId = vTenant AND l.channel = pHeader->>'channel' AND l.idempotencyKey = pHeader->>'idempotencyKey') THEN
+        pState := jsonb_build_object('outcome', 'Stale');
+        RETURN;
+    END IF;
+
+    BEGIN
+        INSERT INTO bks.transactionLog
+            (tenantId, channel, idempotencyKey, userId, transactionCode, transactionTag, version, status, context, input, completedInput,
+             reversesAuthorizationCode, sensitiveDigest)
+        VALUES (vTenant, pHeader->>'channel', pHeader->>'idempotencyKey', pHeader->>'userId', vCode, pHeader->>'transactionTag', vVersion,
+                'Running', pHeader - 'custom', pRequest->'input', nullif(pRequest->'completedInput', 'null'), vReverses, pRequest->>'sensitiveDigest')
+        ON CONFLICT ON CONSTRAINT uxTransactionLogKey DO NOTHING
+        RETURNING authorizationCode INTO vNumber;
+    EXCEPTION WHEN unique_violation THEN
+        pState := jsonb_build_object('outcome', 'AlreadyReversed');
+        RETURN;
+    END;
+
+    IF vNumber IS NOT NULL THEN
+        pState := jsonb_build_object('outcome', 'Run', 'status', 'Running', 'authorizationCode', vNumber);
+        RETURN;
+    END IF;
+
+    SELECT * INTO vStored FROM bks.transactionLog AS l
+    WHERE l.tenantId = vTenant AND l.channel = pHeader->>'channel' AND l.idempotencyKey = pHeader->>'idempotencyKey';
+    IF vStored.transactionCode <> vCode OR vStored.userId <> pHeader->>'userId' OR vStored.input <> pRequest->'input'
+        OR vStored.context->>'phase' <> vPhase
+        OR vStored.reversesAuthorizationCode IS DISTINCT FROM vReverses
+        OR vStored.sensitiveDigest IS DISTINCT FROM pRequest->>'sensitiveDigest' THEN
+        pState := jsonb_build_object('outcome', 'Conflict');
+        RETURN;
+    END IF;
+    pState := jsonb_build_object('outcome', 'Replay', 'status', vStored.status, 'authorizationCode', vStored.authorizationCode);
+    pOutput := vStored.output;
+    pError := vStored.error;
+END $$;
+
+-- Fecha o estado, na mesma transação do efeito. Saída ou recusa fora do contrato levanta erro e desfaz tudo.
+CREATE OR REPLACE PROCEDURE bks.spxTransactionClose(
+    pHeader jsonb, pRequest jsonb, INOUT pState jsonb, INOUT pOutput jsonb, INOUT pError jsonb)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    vPhase   text   := pHeader->>'phase';
+    vNumber  bigint := (pState->>'authorizationCode')::bigint;
+    vCatalog bks.transactionCatalog;
+    vSafe    jsonb;
+    vStatus  text;
+BEGIN
+    IF coalesce(pState->>'outcome', '') NOT IN ('Run', 'Refused') THEN
+        RAISE EXCEPTION 'bks.spxTransactionClose: o estado não foi aberto para execução' USING ERRCODE = 'BKS09';
+    END IF;
+    -- Só o bloco EXCEPTION põe Refused: a recusa sem ele deixaria o efeito gravado.
+    IF (pError IS NOT NULL) <> (pState->>'outcome' = 'Refused') THEN
+        RAISE EXCEPTION 'bks.spxTransactionClose: a recusa não passou pelo bloco que desfaz o efeito' USING ERRCODE = 'BKS08';
+    END IF;
+    SELECT * INTO vCatalog FROM bks.transactionCatalog AS c
+    WHERE c.code = (pHeader->>'transactionCode')::integer AND c.version = (pHeader->>'version')::integer;
+
+    IF pError IS NOT NULL THEN
+        IF NOT coalesce(jsonb_typeof(pError->'code') = 'number' AND (pError->>'code')::numeric BETWEEN 61000 AND 69999
+            AND btrim(pError->>'tag') <> '' AND btrim(pError->>'description') <> '', false) THEN
+            RAISE EXCEPTION 'bks.spxTransactionClose: recusa fora do contrato' USING ERRCODE = 'BKS07';
+        END IF;
+        pOutput := NULL;
+        pError := jsonb_strip_nulls(jsonb_build_object('code', (pError->>'code')::integer, 'tag', pError->>'tag', 'kind', 'Business',
+            'description', pError->>'description', 'field', pError->>'field', 'source', vCatalog.procedureName));
+    ELSE
+        IF vPhase = 'Validate' THEN
+            pOutput := coalesce(pOutput, '{}');
+        END IF;
+        IF jsonb_typeof(pOutput) IS DISTINCT FROM 'object' THEN
+            RAISE EXCEPTION 'bks.spxTransactionClose: a saída precisa ser um objeto JSON' USING ERRCODE = 'BKS10';
+        END IF;
+        vSafe := bks.fcnWithoutSensitive(vCatalog.outputLayout, pOutput);
+    END IF;
+
+    IF vPhase = 'Validate' THEN
+        pState := jsonb_build_object('outcome', 'Done', 'status', CASE WHEN pError IS NULL THEN 'Valid' ELSE 'Refused' END);
+        RETURN;
+    END IF;
+
+    IF vPhase IN ('Confirm', 'Undo') THEN
+        DELETE FROM bks.transactionDecisionMark AS m WHERE m.authorizationCode = vNumber;
+        vStatus := CASE WHEN pError IS NOT NULL THEN pHeader->>'fromStatus' ELSE pHeader->>'toStatus' END;
+        IF pError IS NULL THEN
+            UPDATE bks.transactionLog AS l
+            SET status = vStatus, decision = vPhase, decidedBy = pHeader->>'userId', decidedAt = clock_timestamp(),
+                decisionContext = pHeader - 'custom', decisionInput = pRequest->'input', decisionOutput = vSafe,
+                decisionSensitiveDigest = pRequest->>'sensitiveDigest'
+            WHERE l.tenantId = pHeader->>'tenantId' AND l.authorizationCode = vNumber AND l.status = 'Prepared';
+        END IF;
+    ELSE
+        vStatus := CASE WHEN pError IS NOT NULL THEN 'Refused' ELSE pHeader->>'toStatus' END;
+        UPDATE bks.transactionLog AS l
+        SET status = vStatus, output = vSafe, error = pError, finishedAt = clock_timestamp()
+        WHERE l.tenantId = pHeader->>'tenantId' AND l.authorizationCode = vNumber AND l.status = 'Running';
+    END IF;
+    pState := jsonb_build_object('outcome', 'Done', 'status', vStatus, 'authorizationCode', vNumber);
+END $$;
+
+-- Consulta em somente leitura, sem chave e sem estado, numa CALL só.
+CREATE OR REPLACE PROCEDURE bks.spxQueryRun(pHeader jsonb, pPayload jsonb, INOUT pOutput jsonb, INOUT pError jsonb)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    vProcedure text;
+BEGIN
+    SET TRANSACTION READ ONLY;
+    SELECT c.procedureName INTO vProcedure FROM bks.transactionCatalog AS c
+    WHERE c.code = (pHeader->>'transactionCode')::integer AND c.version = (pHeader->>'version')::integer AND c.mode = 'Query';
+    IF vProcedure IS NULL THEN
+        RAISE EXCEPTION 'bks.spxQueryRun: % versão % não é consulta no catálogo', pHeader->>'transactionCode', pHeader->>'version' USING ERRCODE = '22023';
+    END IF;
+    EXECUTE format('CALL %s($1, $2, $3, $4)', vProcedure) INTO pOutput, pError USING pHeader, pPayload, NULL::jsonb, NULL::jsonb;
+END $$;

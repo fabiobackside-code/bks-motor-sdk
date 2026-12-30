@@ -1,6 +1,57 @@
 DROP PROCEDURE IF EXISTS bks.spxCatalogRegister(text, integer, text, text, jsonb, jsonb, text, boolean, integer, text);
 DROP PROCEDURE IF EXISTS bks.spxCatalogActivate(text, integer);
 
+-- Os defeitos de template que o texto da procedure de seis parâmetros mostra. Vazio quando ela serve.
+CREATE OR REPLACE FUNCTION bks.fcnProcedureDefects(pProcedure text, pMode text)
+RETURNS text[]
+LANGUAGE plpgsql
+STABLE
+AS $$
+DECLARE
+    vProcedure pg_proc;
+    vSource    text;
+    vDefects   text[] := '{}';
+BEGIN
+    SELECT p.* INTO vProcedure
+    FROM pg_proc AS p
+    JOIN pg_namespace AS n ON n.oid = p.pronamespace
+    WHERE lower(n.nspname || '.' || p.proname) = lower(pProcedure)
+      AND p.prokind = 'p'
+      AND p.proallargtypes::oid[] = array_fill('jsonb'::regtype::oid, ARRAY[6])
+      AND p.proargmodes = ARRAY['i', 'i', 'i', 'b', 'b', 'b']::"char"[]
+      AND p.proargnames = ARRAY['pheader', 'ppayload', 'prequest', 'pstate', 'poutput', 'perror'];
+    IF NOT FOUND THEN
+        RETURN ARRAY['não existe com a assinatura de seis parâmetros'];
+    END IF;
+
+    vSource := lower(regexp_replace(regexp_replace(vProcedure.prosrc, '/\*.*?\*/', '', 'g'), '--[^\n]*', '', 'g'));
+    IF vProcedure.prosecdef OR vProcedure.proconfig IS NOT NULL THEN
+        vDefects := vDefects || 'tem SECURITY DEFINER ou SET, que impedem o COMMIT'::text;
+    END IF;
+    IF vSource !~ 'bks\.spxtransactionopen.*bks\.spxtransactionclose.*\mcommit\s*;' THEN
+        vDefects := vDefects || 'não chama Open, Close e COMMIT nesta ordem'::text;
+    END IF;
+    IF vSource !~ 'exception\s+when\s+sqlstate\s+''bks01''' THEN
+        vDefects := vDefects || 'não tem o bloco que desfaz o efeito na recusa'::text;
+    END IF;
+    IF vSource !~ '''validate''' OR vSource !~ '''prepare''' OR (pMode = 'TwoPhase' AND (vSource !~ '''confirm''' OR vSource !~ '''undo''')) THEN
+        vDefects := vDefects || 'não trata todas as ações do modo dela'::text;
+    END IF;
+    RETURN vDefects;
+END $$;
+
+-- As linhas correntes com defeito de template. Roda na pipeline, porque CREATE OR REPLACE muda a procedure depois do registro.
+CREATE OR REPLACE FUNCTION bks.fcnCatalogDefects()
+RETURNS TABLE (code integer, version integer, procedureName text, defects text[])
+LANGUAGE sql
+STABLE
+AS $$
+    SELECT c.code, c.version, c.procedureName, d.defects
+    FROM bks.transactionCatalog AS c
+    CROSS JOIN LATERAL (SELECT bks.fcnProcedureDefects(c.procedureName, c.mode) AS defects) AS d
+    WHERE c.isCurrent AND c.mode <> 'Query' AND cardinality(d.defects) > 0;
+$$;
+
 -- Registra uma versão. Sem procedure (nulo), a etapa principal é em código e pRequiresCode é obrigatório. A versão 1 já entra corrente; da 2 em diante, só depois de bks.spxCatalogActivate.
 -- pReverses diz qual código a transação estorna.
 CREATE OR REPLACE PROCEDURE bks.spxCatalogRegister(
