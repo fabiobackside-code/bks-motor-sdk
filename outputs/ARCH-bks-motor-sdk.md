@@ -85,7 +85,7 @@ as etapas com a fase `Confirm` ou `Undo` e manda uma `CALL`, cujo `Open` trava a
 
 ## O que ainda não fecha
 
-- A pipeline de publicação no repositório é do GitLab e ficou sem uso; a publicação do 2.0 precisa de uma do
-  GitHub Actions.
+- A publicação não é automática. A release `v2.0.0`, com o pacote e os scripts SQL, foi montada à mão; publicar
+  pela tag pede um workflow do GitHub Actions.
 - O número de autorização sai de uma sequence e tem lacunas: o reenvio e a falha técnica consomem um número sem
   gravar linha.
