@@ -124,6 +124,25 @@ echo "## catálogo do exemplo no template"
 check "nenhuma procedure do exemplo com defeito" "$(q 'SELECT count(*) FROM bks.fcnCatalogDefects() WHERE code IN (1001, 1003, 1004)')" "0"
 check "as plantadas aparecem na pipeline" "$(q 'SELECT count(*) FROM bks.fcnCatalogDefects() WHERE code BETWEEN 9101 AND 9111')" "5"
 
+echo "## antes de publicar: nada no catálogo fora do template"
+check "linha corrente sem procedure ou de outro contrato" "$(q "SELECT count(*) FROM bks.transactionCatalog WHERE isCurrent AND (procedureName IS NULL OR contract <> 'BKS')")" "0"
+check "preparada de versão fora do template" "$(q "SELECT count(*) FROM bks.transactionLog AS l JOIN bks.transactionCatalog AS c ON c.code = l.transactionCode AND c.version = l.version WHERE l.status = 'Prepared' AND (c.procedureName IS NULL OR c.contract <> 'BKS')")" "0"
+
+echo "## registro no catálogo"
+L="bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal')"
+check "transação sem procedure" "$(q "CALL bks.spxCatalogRegister(9401, 'T', 1, 'SinglePhase', NULL, $L, pRequiresCode => true)" | sqlerr)" "22023"
+check "outro contrato" "$(q "CALL bks.spxCatalogRegister(9402, 'T', 1, 'SinglePhase', 'wallet.sptDeposit', $L, pContract => 'TEST')" | sqlerr)" "22023"
+check "procedure sem Open" "$(q "CALL bks.spxCatalogRegister(9403, 'T', 1, 'SinglePhase', 'bkstest.sptBadNoOpen', $L)" | sqlerr)" "42883"
+check "duas fases sem Confirm e Undo" "$(q "CALL bks.spxCatalogRegister(9404, 'T', 1, 'TwoPhase', 'wallet.sptDeposit', $L)" | sqlerr)" "42883"
+check "consulta de seis parâmetros" "$(q "CALL bks.spxCatalogRegister(9405, 'T', 1, 'Query', 'bkstest.sptSlow', $L)" | sqlerr)" "42883"
+check "procedure no template entra" "$(q "CALL bks.spxCatalogRegister(9406, 'T', 1, 'SinglePhase', 'wallet.sptDeposit', $L)")" ""
+check "nada recusado ficou no catálogo" "$(q 'SELECT count(*) FROM bks.transactionCatalog WHERE code BETWEEN 9401 AND 9405')" "0"
+
+echo "## consulta que tenta comitar para gravar"
+B=$(bal)
+check "COMMIT dentro da consulta" "$(q "CALL bks.spxQueryRun(bkstest.fcnHeader(9407,'Query',NULL),'{}',NULL,NULL)" | sqlerr)" "2D000"
+check "a consulta não gravou" "$(bal)" "$B"
+
 echo "## dentro de BEGIN da aplicação"
 check "CALL com COMMIT dentro de BEGIN" "$(psql -qAtX -v VERBOSITY=sqlstate -c "BEGIN" -c "CALL wallet.sptDeposit(bkstest.fcnHeader(1001,'Single','tx'),'$D',jsonb_build_object('input','$D'::jsonb),NULL,NULL,NULL)" -c "ROLLBACK" 2>&1 | sqlerr)" "2D000"
 check "nada ficou" "$(logs tx)" "0"

@@ -37,7 +37,6 @@ internal sealed class EngineTelemetry : IDisposable
         }
     }
 
-    public static void TransactionEnded() => Activity.Current?.AddEvent(new ActivityEvent("bks.transaction.ended"));
 
     /// <summary>Só o tipo da exceção; a mensagem pode ter dado do usuário.</summary>
     public static void PostProcessingFailed(Exception exception)

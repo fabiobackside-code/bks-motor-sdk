@@ -11,7 +11,7 @@ namespace Bks.Engine;
 public sealed class BksTransactionBuilder
 {
     private static readonly Type[] Stages =
-        [typeof(BksPreProcessingStep), typeof(BksValidationStep), typeof(BksProcessingStep), typeof(BksPostProcessingStep)];
+        [typeof(BksPreProcessingStep), typeof(BksValidationStep), typeof(BksPostProcessingStep)];
 
     private readonly int code;
     private readonly IServiceCollection services;

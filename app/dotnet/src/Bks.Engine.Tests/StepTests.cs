@@ -54,63 +54,6 @@ public sealed class StepTests(EngineFixture fixture)
     }
 
     [Fact]
-    public async Task ProcessamentoEmCodigoGravaNaMesmaTransacaoSemProcedure()
-    {
-        await using var scenario = await fixture.NewScenarioAsync(static (engine, code) => engine.Transaction(code, static t => t.Step<CodeDeposit>()));
-        await scenario.UseCodeAsync(procedure: null);
-        var result = await scenario.DepositAsync("25", "k1");
-
-        Assert.Equal("""{"balance":125}""", result.Value!.Output.Json);
-        Assert.True((await scenario.DepositAsync("25", "k1")).Value!.IsReplay);
-        Assert.Equal((125m, 1), (await scenario.BalanceAsync(), scenario.Probe.Calls));
-    }
-
-    [Fact]
-    public async Task RecusaDoCodigoDesfazOEfeitoEGuardaTodosOsErros()
-    {
-        await using var scenario = await fixture.NewScenarioAsync(static (engine, code) => engine.Transaction(code, static t => t.Step<CodeDeposit>()));
-        await scenario.UseCodeAsync(procedure: null);
-        var first = await scenario.DepositAsync("5000", "k1");
-        var second = await scenario.DepositAsync("5000", "k1");
-
-        Assert.Equal(["LIMIT.DAY", "LIMIT.MONTH"], first.Errors.Select(static error => error.Tag));
-        Assert.Equal(first.Errors, second.Errors);
-        Assert.Equal((100m, 1, 1), (await scenario.BalanceAsync(), await scenario.LogCountAsync(), scenario.Probe.Calls));
-    }
-
-    [Theory]
-    [InlineData("71", BksErrorKind.Infrastructure)]
-    [InlineData("72", BksErrorKind.System)]
-    [InlineData("73", BksErrorKind.System)]
-    [InlineData("74", BksErrorKind.System)]
-    public async Task FalhaTecnicaDoCodigoDesfazTudoELiberaAChave(string amount, BksErrorKind kind)
-    {
-        await using var scenario = await fixture.NewScenarioAsync(static (engine, code) => engine.Transaction(code, static t => t.Step<CodeDeposit>()));
-        await scenario.UseCodeAsync(procedure: null);
-        if (amount == "73")
-        {
-            await Assert.ThrowsAsync<FormatException>(() => scenario.DepositAsync(amount, "k1"));
-        }
-        else
-        {
-            Assert.Equal(kind, (await scenario.DepositAsync(amount, "k1")).Errors[0].Kind);
-        }
-
-        Assert.Equal((100m, 0), (await scenario.BalanceAsync(), await scenario.LogCountAsync()));
-        Assert.True((await scenario.DepositAsync("1", "k1")).IsSuccess);
-    }
-
-    [Fact]
-    public async Task CodigoPodeChamarAProcedureDoCatalogo()
-    {
-        await using var scenario = await fixture.NewScenarioAsync(static (engine, code) => engine.Transaction(code, static t => t.Step<AroundProcedure>()));
-        await scenario.UseCodeAsync();
-        Assert.True((await scenario.DepositAsync("10", "k1")).IsSuccess);
-        Assert.Equal("ACCOUNT.NOTFOUND", (await scenario.DepositAsync("0", "k2", json: """{"account":"999","amount":1}""")).Errors[0].Tag);
-        Assert.Equal((110m, 2), (await scenario.BalanceAsync(), await scenario.LogCountAsync()));
-    }
-
-    [Fact]
     public async Task PosRodaUmaVezDepoisDoCommitESoNoSucesso()
     {
         await using var scenario = await fixture.NewScenarioAsync(static (engine, code) => engine.Transaction(code, static t => t.Step<AfterCommit>()));
@@ -181,48 +124,6 @@ public sealed class StepTests(EngineFixture fixture)
         public override Task<IReadOnlyList<BksError>> RunAsync(BksStepContext context, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<BksError>>(
                 Amount(context.Payload) % 2 == 0 ? [] : [BksError.Business(61010, "AMOUNT.ODD", "Só valor par.", "amount")]);
-    }
-
-    private sealed class CodeDeposit(StepProbe probe) : BksProcessingStep
-    {
-        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
-        {
-            probe.Hit();
-            var amount = Amount(context.Call.Payload);
-            var balance = await context.Connection.ExecuteScalarAsync<decimal>(new CommandDefinition(
-                "UPDATE wallet.account SET balance = balance + @amount WHERE tenantId = @TenantId AND number = '001' RETURNING balance",
-                new { amount, context.Call.TenantId }, cancellationToken: ct));
-            switch (amount)
-            {
-                case 71:
-                    return BksResult<BksPayload>.Failure(new BksError(59001, "ACQUIRER.DOWN", BksErrorKind.Infrastructure, "Fora do ar."));
-                case 72:
-                    await context.Connection.ExecuteAsync("COMMIT");
-                    break;
-                case 73:
-                    throw new FormatException("defeito da aplicação");
-                case 74:
-                    try
-                    {
-                        await context.Connection.ExecuteAsync("COMMIT");
-                    }
-                    catch (Npgsql.PostgresException)
-                    {
-                    }
-
-                    break;
-                case > 1000:
-                    return BksResult<BksPayload>.Failure(
-                        BksError.Business(61011, "LIMIT.DAY", "Limite do dia."), BksError.Business(61012, "LIMIT.MONTH", "Limite do mês.", "amount"));
-            }
-
-            return BksResult<BksPayload>.Success(BksPayload.From(new { balance }));
-        }
-    }
-
-    private sealed class AroundProcedure : BksProcessingStep
-    {
-        public override Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct) => context.CallProcedureAsync(ct);
     }
 
     private sealed class AfterCommit(StepProbe probe, TestDatabase database) : BksPostProcessingStep

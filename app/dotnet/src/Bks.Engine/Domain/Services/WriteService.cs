@@ -10,10 +10,7 @@ using Bks.Engine.Domain.Core.Transactions;
 
 namespace Bks.Engine.Domain.Services;
 
-/// <summary>
-/// A gravação: fase única, preparação de duas fases, estorno ou só a validação. A procedure no template recebe uma CALL só,
-/// que grava o estado e comita; a transação com etapa em código ou de outro contrato segue com o motor abrindo e comitando.
-/// </summary>
+/// <summary>A gravação: fase única, preparação de duas fases, estorno ou só a validação, numa CALL só que grava o estado e comita.</summary>
 internal sealed class WriteService(EntryLookupService lookup)
 {
     public Task<BksResult<BksReply>> ExecuteAsync(
@@ -55,14 +52,6 @@ internal sealed class WriteService(EntryLookupService lookup)
         }
 
         var ready = found.Value!;
-        var inDatabase = TemplateCall.Fits(ready, request.Steps);
-        if (!inDatabase && (request.Flow == TransactionFlow.Validate || (request.Flow == TransactionFlow.Single && ready.Entry.Mode == TransactionMode.TwoPhase)))
-        {
-            return Refuse(BksErrorCodes.NotSupported, request.Flow == TransactionFlow.Validate
-                ? "A validação em separado pede a procedure no template, sem etapa de processamento em código."
-                : "A transação de duas fases com etapa de processamento em código só prepara: use PrepareAsync.");
-        }
-
         var transaction = request.Caller.Context(
             ready.Entry.Code, ready.Entry.Tag, ready.Entry.Version, request.Flow.Phase, request.IdempotencyKey, reversesAuthorizationCode: request.ReversesAuthorizationCode);
         var input = await InputSteps.RunAsync(ready.Entry, transaction, request.Steps, request.Payload, ct).ConfigureAwait(false);
@@ -76,72 +65,7 @@ internal sealed class WriteService(EntryLookupService lookup)
             return Refuse(BksErrorCodes.SensitiveKeyMissing, "A transação tem campo sensível, e o tenant não tem chave de HMAC.");
         }
 
-        if (inDatabase)
-        {
-            return await RunAsync(request, ready, input.Context, ct).ConfigureAwait(false);
-        }
-
-        var (registration, reply) = await WriteAsync(request, ready, input.Context, ct).ConfigureAwait(false);
-        if (registration.Outcome == RegistrationOutcome.Stale)
-        {
-            return null;
-        }
-
-        if (registration.Outcome != RegistrationOutcome.Registered || !reply!.IsSuccess)
-        {
-            return reply;
-        }
-
-        var done = input.Context with { Transaction = input.Context.Transaction with { AuthorizationCode = registration.AuthorizationCode } };
-        return BksResult<BksReply>.Success(await PostProcessing.RunAsync(request.Steps, done, reply.Value!, ct).ConfigureAwait(false));
-    }
-
-    private static async Task<(Registration Registration, BksResult<BksReply>? Reply)> WriteAsync(
-        WriteRequest request, ReadyEntry ready, BksStepContext context, CancellationToken ct)
-    {
-        var layout = ready.Entry.Input;
-        var completed = request.Steps.PreProcessing is null ? null : layout.WithoutSensitive(context.Payload.Json);
-        var digest = request.SensitiveKey is null ? null : SensitiveDigest.Compute(layout, request.Payload.Json, request.SensitiveKey, context.Transaction);
-        var transaction = await request.Database.BeginAsync(ct).ConfigureAwait(false);
-        await using (transaction.ConfigureAwait(false))
-        {
-            var registration = await transaction.RegisterAsync(
-                ready.Entry, context.Transaction, layout.WithoutSensitive(request.Payload.Json), completed, digest, ct).ConfigureAwait(false);
-            return (registration, registration.Outcome switch
-            {
-                RegistrationOutcome.Stale => null,
-                RegistrationOutcome.Conflict => Refuse(BksErrorCodes.KeyConflict, "A chave de idempotência já foi usada em outro pedido."),
-                RegistrationOutcome.OriginalNotFound => Refuse(BksErrorCodes.ReversalOriginalNotFound, "A transação a estornar não existe neste tenant para este código."),
-                RegistrationOutcome.OriginalNotConfirmed => Refuse(BksErrorCodes.ReversalOriginalNotConfirmed, "A transação a estornar não está confirmada."),
-                RegistrationOutcome.AlreadyReversed => Refuse(BksErrorCodes.ReversalAlreadyReversed, "A transação já tem estorno."),
-                RegistrationOutcome.Refused => BksResult<BksReply>.Failure(RefusalJson.Read(registration.Refusal!)),
-                RegistrationOutcome.Succeeded => BksResult<BksReply>.Success(Replay(registration, BksTransactionStatus.Succeeded)),
-                RegistrationOutcome.Prepared => BksResult<BksReply>.Success(Replay(registration, BksTransactionStatus.Prepared)),
-                RegistrationOutcome.Undone => BksResult<BksReply>.Success(Replay(registration, BksTransactionStatus.Undone)),
-                _ => await ProcessAsync(transaction, request, ready, context, registration.AuthorizationCode, ct).ConfigureAwait(false),
-            });
-        }
-    }
-
-    private static async Task<BksResult<BksReply>> ProcessAsync(
-        IEngineTransaction transaction, WriteRequest request, ReadyEntry ready, BksStepContext context, long authorizationCode, CancellationToken ct)
-    {
-        var registered = context with { Transaction = context.Transaction with { AuthorizationCode = authorizationCode } };
-        var output = await ProcessingService.RunAsync(transaction, ready, request.Steps, registered, ct).ConfigureAwait(false);
-        if (output.Errors.Any(static error => error.Kind != BksErrorKind.Business))
-        {
-            return BksResult<BksReply>.Failure(output.Errors);
-        }
-
-        var prepare = request.Flow == TransactionFlow.Prepare;
-        var safeOutput = output.IsSuccess ? ready.Entry.Output.WithoutSensitive(output.Value!.Json) : null;
-        var refusal = output.IsSuccess ? null : RefusalJson.Write(output.Errors);
-        await transaction.FinishAsync(context.TenantId, authorizationCode, safeOutput, refusal, prepare, ct).ConfigureAwait(false);
-        await transaction.CommitAsync().ConfigureAwait(false);
-        return output.IsSuccess
-            ? BksResult<BksReply>.Success(new(output.Value!, authorizationCode, isReplay: false,
-                prepare ? BksTransactionStatus.Prepared : BksTransactionStatus.Succeeded))
-            : BksResult<BksReply>.Failure(output.Errors);
+        return await RunAsync(request, ready, input.Context, ct).ConfigureAwait(false);
     }
 
     /// <summary>Nulo quando o catálogo mudou: a procedure não gravou nada e o motor relê a linha.</summary>
@@ -176,9 +100,6 @@ internal sealed class WriteService(EntryLookupService lookup)
         var done = context with { Transaction = context.Transaction with { AuthorizationCode = state.AuthorizationCode } };
         return BksResult<BksReply>.Success(await PostProcessing.RunAsync(request.Steps, done, answer.Value!, ct).ConfigureAwait(false));
     }
-
-    private static BksReply Replay(Registration registration, BksTransactionStatus status) =>
-        new(BksPayload.Parse(registration.Output ?? "{}"), registration.AuthorizationCode, isReplay: true, status);
 
     private static BksResult<BksReply> Refuse(int code, string message) =>
         BksResult<BksReply>.Failure(BksError.Engine(code, message));

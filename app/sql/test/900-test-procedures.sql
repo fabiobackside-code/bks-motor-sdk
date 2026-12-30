@@ -25,19 +25,12 @@ CREATE OR REPLACE PROCEDURE bkstest.sptBadDefiner(pHeader jsonb, pPayload jsonb,
 CREATE OR REPLACE PROCEDURE bkstest.sptSlow(pHeader jsonb, pPayload jsonb, pRequest jsonb, INOUT pState jsonb, INOUT pOutput jsonb, INOUT pError jsonb) LANGUAGE plpgsql AS $$ BEGIN IF pHeader->'actions' ? 'Validate' THEN NULL; END IF; IF pHeader->'actions' ? 'Prepare' THEN NULL; END IF; CALL bks.spxTransactionOpen(pHeader, pRequest, pState, pOutput, pError); IF pState->>'outcome'='Run' THEN BEGIN UPDATE wallet.account SET balance = balance + 1 WHERE tenantId = pHeader->>'tenantId' AND number = '001'; PERFORM pg_sleep(1.5); pOutput:='{"balance":1}'; EXCEPTION WHEN SQLSTATE 'BKS01' THEN pState := pState || '{"outcome":"Refused"}'; END; CALL bks.spxTransactionClose(pHeader, pRequest, pState, pOutput, pError); END IF; COMMIT; END $$;
 CREATE OR REPLACE PROCEDURE bkstest.sptCrash(pHeader jsonb, pPayload jsonb, pRequest jsonb, INOUT pState jsonb, INOUT pOutput jsonb, INOUT pError jsonb) LANGUAGE plpgsql AS $$ BEGIN IF pHeader->'actions' ? 'Validate' THEN NULL; END IF; IF pHeader->'actions' ? 'Prepare' THEN NULL; END IF; CALL bks.spxTransactionOpen(pHeader, pRequest, pState, pOutput, pError); IF pState->>'outcome'='Run' THEN BEGIN UPDATE wallet.account SET balance = balance + 1 WHERE tenantId = pHeader->>'tenantId' AND number = '001'; PERFORM 1/0; EXCEPTION WHEN SQLSTATE 'BKS01' THEN pState := pState || '{"outcome":"Refused"}'; END; CALL bks.spxTransactionClose(pHeader, pRequest, pState, pOutput, pError); END IF; COMMIT; END $$;
 
--- O registro desta etapa ainda pede a procedure de quatro parâmetros; as plantadas entram com outro contrato.
-DO $$
-DECLARE
-    vName text;
-    vCode integer := 9100;
-BEGIN
-    FOREACH vName IN ARRAY ARRAY['sptBadNoRaise', 'sptBadNoCheck', 'sptBadReturn', 'sptBadHandler', 'sptBadNoOpen', 'sptBadNoClose',
-                                 'sptBadNoBlock', 'sptBadNoCommit', 'sptBadDefiner', 'sptSlow', 'sptCrash'] LOOP
-        vCode := vCode + 1;
-        CALL bks.spxCatalogRegister(vCode, 'TEST', 1, 'SinglePhase', 'bkstest.' || vName,
-            bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal optional'), pContract => 'TEST');
-    END LOOP;
-END $$;
+-- O registro recusa as plantadas; elas entram direto na tabela, como a procedure trocada depois do registro.
+INSERT INTO bks.transactionCatalog (code, tag, version, mode, contract, procedureName, inputLayout, outputLayout, requiresCode, timeoutSeconds, isCurrent)
+SELECT 9100 + n, 'TEST', 1, 'SinglePhase', 'BKS', 'bkstest.' || name,
+       bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal optional'), false, 30, true
+FROM unnest(ARRAY['sptBadNoRaise', 'sptBadNoCheck', 'sptBadReturn', 'sptBadHandler', 'sptBadNoOpen', 'sptBadNoClose',
+                  'sptBadNoBlock', 'sptBadNoCommit', 'sptBadDefiner', 'sptSlow', 'sptCrash']) WITH ORDINALITY AS t(name, n);
 
 CALL bks.spxCatalogRegister(9300, 'TEST.SENSITIVE', 1, 'SinglePhase', 'wallet.sptDeposit',
     bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal sensitive'));
@@ -51,3 +44,14 @@ CALL bks.spxCatalogRegister(9302, 'TEST.STALE', 1, 'SinglePhase', 'wallet.sptDep
 CALL bks.spxCatalogRegister(9302, 'TEST.STALE', 2, 'SinglePhase', 'wallet.sptDeposit',
     bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal'));
 CALL bks.spxCatalogActivate(9302, 2);
+
+-- Consulta que comita para sair do somente leitura e gravar.
+CREATE OR REPLACE PROCEDURE bkstest.sptQueryCommit(pHeader jsonb, pPayload jsonb, INOUT pOutput jsonb, INOUT pError jsonb)
+LANGUAGE plpgsql AS $$
+BEGIN
+    COMMIT;
+    UPDATE wallet.account SET balance = balance + 1000 WHERE tenantId = pHeader->>'tenantId' AND number = '001';
+    pOutput := '{}';
+END $$;
+CALL bks.spxCatalogRegister(9407, 'TEST.QUERYCOMMIT', 1, 'Query', 'bkstest.sptQueryCommit',
+    bks.fcnLayout('account text(20) optional'), bks.fcnLayout('balance decimal optional'));

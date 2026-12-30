@@ -59,18 +59,13 @@ END $$;
 
 CREATE PROCEDURE wallet.sptWrong(pPayload jsonb) LANGUAGE plpgsql AS $$ BEGIN END $$;
 
--- Procedure antiga, com outra assinatura e nomes com sublinhado: o contrato do cliente a atende sem mudança.
-CREATE PROCEDURE wallet.old_deposit(p_empresa varchar, p_conta varchar, p_valor numeric, INOUT p_saldo numeric, INOUT p_retorno smallint)
+-- Seis parâmetros sem Open nem Close: grava e comita por fora do template, e o registro a recusa.
+CREATE PROCEDURE wallet.sptNoOpen(pHeader jsonb, pPayload jsonb, pRequest jsonb, INOUT pState jsonb, INOUT pOutput jsonb, INOUT pError jsonb)
 LANGUAGE plpgsql AS $$
 BEGIN
-    UPDATE wallet.account SET balance = balance + p_valor WHERE tenantId = p_empresa AND number = p_conta RETURNING balance INTO p_saldo;
-    p_retorno := CASE WHEN NOT FOUND THEN 7 WHEN p_valor > 1000 THEN 9 ELSE 0 END;
-END $$;
-
-CREATE PROCEDURE wallet.old_commit(p_empresa varchar, p_conta varchar, p_valor numeric, INOUT p_saldo numeric, INOUT p_retorno smallint)
-LANGUAGE plpgsql AS $$
-BEGIN
-    UPDATE wallet.account SET balance = balance + p_valor WHERE tenantId = p_empresa AND number = p_conta;
+    IF pHeader->'actions' ? 'Validate' OR pHeader->'actions' ? 'Prepare' THEN
+        UPDATE wallet.account SET balance = balance + 1 WHERE tenantId = pHeader->>'tenantId';
+    END IF;
     COMMIT;
 END $$;
 
@@ -126,9 +121,6 @@ BEGIN
     RETURNING balance INTO vBalance;
     pOutput := jsonb_build_object('balance', vBalance, 'reverses', (pHeader->>'reversesAuthorizationCode')::bigint);
 END $$;
-
--- O limite do dia que o processamento em código dos testes soma na preparação e subtrai no desfazimento.
-CREATE TABLE wallet.daily (tenantId text PRIMARY KEY, used numeric NOT NULL);
 
 -- Grava e devolve uma lista no lugar do objeto de saída.
 CREATE PROCEDURE wallet.sptList(pHeader jsonb, pPayload jsonb, INOUT pOutput jsonb, INOUT pError jsonb)

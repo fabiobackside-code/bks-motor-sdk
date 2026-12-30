@@ -111,6 +111,30 @@ public sealed class SessionAndCatalogTests(EngineFixture fixture)
         Assert.Equal("42883", (await Assert.ThrowsAsync<PostgresException>(() => scenario.RegisterAsync(2, procedure))).SqlState);
     }
 
+    [Theory]
+    [InlineData(null, "BKS", "22023")]
+    [InlineData("wallet.sptDeposit", "OLD", "22023")]
+    [InlineData("wallet.sptNoOpen", "BKS", "42883")]
+    public async Task RegistroRecusaATransacaoForaDoTemplate(string? procedure, string contract, string sqlState)
+    {
+        await using var scenario = await fixture.NewScenarioAsync();
+        var failure = await Assert.ThrowsAsync<PostgresException>(() => fixture.RunAsync(
+            "CALL bks.spxCatalogRegister(@Code, 'FORA', 2, 'SinglePhase', @procedure, bks.fcnLayout('amount decimal'), bks.fcnLayout('balance decimal'), @contract, true)",
+            new { scenario.Code, procedure, contract }));
+
+        Assert.Equal(sqlState, failure.SqlState);
+        Assert.Equal(0, await fixture.ReadAsync<int>("SELECT count(*) FROM bks.transactionCatalog WHERE code = @Code AND version = 2", new { scenario.Code }));
+    }
+
+    [Fact]
+    public async Task CatalogoNaoTemProcedureDeGravacaoForaDoTemplate()
+    {
+        var defects = await fixture.ReadAsync<int>(
+            "SELECT count(*) FROM bks.fcnCatalogDefects() WHERE procedureName NOT LIKE 'wallet.sptGone%'");
+
+        Assert.Equal(0, defects);
+    }
+
     [Fact]
     public async Task ConsultaNaoGravaLogENaoConsegueEscrever()
     {

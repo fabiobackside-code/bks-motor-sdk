@@ -21,6 +21,21 @@ public sealed class ReviewCorrectionTests(EngineFixture fixture)
     private const string OtherPin = """{"account":"001","amount":10,"pin":"654321"}""";
     private const int TypedCode = 999001;
 
+    private const string TemplateBody = """
+        (pHeader jsonb, pPayload jsonb, pRequest jsonb, INOUT pState jsonb, INOUT pOutput jsonb, INOUT pError jsonb) LANGUAGE plpgsql AS $$
+        BEGIN
+            CALL bks.spxTransactionOpen(pHeader, pRequest, pState, pOutput, pError);
+            IF pState->>'outcome' = 'Run' THEN
+                BEGIN
+                    IF pHeader->'actions' ? 'Validate' OR pHeader->'actions' ? 'Prepare' THEN pOutput := '{}'; END IF;
+                EXCEPTION WHEN SQLSTATE 'BKS01' THEN pState := pState || '{"outcome":"Refused"}';
+                END;
+                CALL bks.spxTransactionClose(pHeader, pRequest, pState, pOutput, pError);
+            END IF;
+            COMMIT;
+        END $$
+        """;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
@@ -75,110 +90,6 @@ public sealed class ReviewCorrectionTests(EngineFixture fixture)
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task EtapaQueEncerraATransacaoRecebeErroProprioEEvento(bool rollback)
-    {
-        await using var scenario = await fixture.NewScenarioAsync(rollback
-            ? static (engine, code) => engine.Transaction(code, static t => t.Step<RollsBack>())
-            : static (engine, code) => engine.Transaction(code, static t => t.Step<SwallowsCommit>()));
-        await scenario.UseCodeAsync();
-        var events = new List<string>();
-        using var listener = Listen(scenario.Code, events);
-
-        var result = await scenario.DepositAsync("10", "k1");
-
-        var error = Assert.Single(result.Errors);
-        var step = rollback ? nameof(RollsBack) : nameof(SwallowsCommit);
-        Assert.Equal((40411, "STEP.TRANSACTIONENDED", BksErrorKind.System, step), (error.Code, error.Tag, error.Kind, error.Source));
-        Assert.Contains(events, static item => item.StartsWith("bks.transaction.ended", StringComparison.Ordinal));
-        Assert.Equal((100m, 0), (await scenario.BalanceAsync(), await scenario.LogCountAsync()));
-        Assert.Equal(7, await fixture.ReadAsync<decimal>("SELECT used FROM wallet.daily WHERE tenantId = @Tenant", new { scenario.Tenant }));
-    }
-
-    [Fact]
-    public async Task EtapaQueEncerraATransacaoEDepoisLancaExcecaoRecebeErroProprio()
-    {
-        await using var scenario = await fixture.NewScenarioAsync(
-            static (engine, code) => engine.Transaction(code, static t => t.Step<RollsBackThenThrows>()));
-        await scenario.UseCodeAsync();
-        var events = new List<string>();
-        var statuses = new List<ActivityStatusCode>();
-        using var listener = Listen(scenario.Code, events, statuses);
-
-        var error = Assert.Single((await scenario.DepositAsync("10", "k1")).Errors);
-
-        Assert.Equal((40411, nameof(RollsBackThenThrows)), (error.Code, error.Source));
-        Assert.Contains(nameof(RollsBackThenThrows), error.StackTrace, StringComparison.Ordinal);
-        Assert.Equal(ActivityStatusCode.Error, Assert.Single(statuses));
-        Assert.Contains(events, static item => item.StartsWith("bks.transaction.ended", StringComparison.Ordinal));
-        Assert.Equal((100m, 0), (await scenario.BalanceAsync(), await scenario.LogCountAsync()));
-    }
-
-    [Theory]
-    [InlineData(Drop.Throws)]
-    [InlineData(Drop.Swallowed)]
-    [InlineData(Drop.SwallowedThenCalls)]
-    [InlineData(Drop.SwallowedThenThrows)]
-    public async Task QuedaDaConexaoNaEtapaEInfraestruturaESemEventoDeTransacaoEncerrada(Drop drop)
-    {
-        await using var scenario = await fixture.NewScenarioAsync((engine, code) => engine.Transaction(code, t => _ = drop switch
-        {
-            Drop.Throws => t.Step<LosesConnection>(),
-            Drop.Swallowed => t.Step<LosesConnectionAndReturns>(),
-            Drop.SwallowedThenCalls => t.Step<LosesConnectionThenCalls>(),
-            _ => t.Step<LosesConnectionThenThrows>(),
-        }));
-        await scenario.UseCodeAsync();
-        var events = new List<string>();
-        using var listener = Listen(scenario.Code, events);
-
-        var error = Assert.Single((await scenario.DepositAsync("10", "k1")).Errors);
-
-        Assert.Equal((50101, BksErrorKind.Infrastructure), (error.Code, error.Kind));
-        Assert.Contains(events, static item => item.StartsWith("bks.error", StringComparison.Ordinal));
-        Assert.DoesNotContain(events, static item => item.StartsWith("bks.transaction.ended", StringComparison.Ordinal));
-        Assert.Equal((100m, 0), (await scenario.BalanceAsync(), await scenario.LogCountAsync()));
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ProcedureChamadaDepoisDeEncerrarATransacaoNaoFica(bool restart)
-    {
-        await using var scenario = await fixture.NewScenarioAsync(restart
-            ? static (engine, code) => engine.Transaction(code, static t => t.Step<RestartsThenCalls>())
-            : static (engine, code) => engine.Transaction(code, static t => t.Step<EndsThenCalls>()));
-        await scenario.UseCodeAsync();
-        var events = new List<string>();
-        using var listener = Listen(scenario.Code, events);
-
-        var result = await scenario.DepositAsync("10", "k1");
-
-        var error = Assert.Single(result.Errors);
-        Assert.Equal((40411, restart ? nameof(RestartsThenCalls) : nameof(EndsThenCalls)), (error.Code, error.Source));
-        Assert.Contains(events, static item => item.StartsWith("bks.transaction.ended", StringComparison.Ordinal));
-        Assert.Equal((100m, 0), (await scenario.BalanceAsync(), await scenario.LogCountAsync()));
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task EtapaQueEncerraATransacaoNaDecisaoMantemAPreparada(bool confirm)
-    {
-        await using var scenario = await fixture.NewScenarioAsync(static (engine, code) =>
-            engine.Transaction(code + Scenario.Pay, static t => t.Step<RollsBackDecision>()));
-        var (_, target) = await PrepareAsync(scenario, requiresCode: true);
-
-        var result = await DecideAsync(scenario, target, confirm, Pay);
-
-        var error = Assert.Single(result.Errors);
-        Assert.Equal((40411, nameof(RollsBackDecision)), (error.Code, error.Source));
-        Assert.Equal("Prepared", await fixture.ReadAsync<string>("SELECT status FROM bks.transactionLog WHERE tenantId = @Tenant", new { scenario.Tenant }));
-        Assert.Equal(0, await fixture.ReadAsync<int>("SELECT count(*) FROM bks.transactionDecisionMark"));
-    }
-
-    [Theory]
     [InlineData("""{"account":"001","amount":1,"amount":2}""")]
     [InlineData("""{"account":"001","account":"001","amount":2}""")]
     public async Task ChaveRepetidaNoJsonERecusaDeEntrada(string json)
@@ -226,25 +137,28 @@ public sealed class ReviewCorrectionTests(EngineFixture fixture)
     [Theory]
     [InlineData("SinglePhase")]
     [InlineData("Query")]
-    public async Task ProcedureSemOsParametrosDeSaidaESaidaInvalida(string mode)
+    public async Task ProcedureTrocadaDepoisDoRegistroSemOsParametrosDeSaida(string mode)
     {
         await using var scenario = await fixture.NewScenarioAsync();
         var name = $"wallet.sptGone{scenario.Code}";
-        const string Body = "(pHeader jsonb, pPayload jsonb, {0} pOutput jsonb, {0} pError jsonb) LANGUAGE plpgsql AS $$ BEGIN END $$";
-        await fixture.RunAsync($"CREATE PROCEDURE {name}{string.Format(Body, "INOUT")}");
+        await fixture.RunAsync(mode == "Query"
+            ? $"CREATE PROCEDURE {name}(pHeader jsonb, pPayload jsonb, INOUT pOutput jsonb, INOUT pError jsonb) LANGUAGE plpgsql AS $$ BEGIN END $$"
+            : $"CREATE PROCEDURE {name}{TemplateBody}");
         await scenario.RegisterAsync(2, name, mode);
         await fixture.RunAsync("CALL bks.spxCatalogActivate(@Code, 2)", new { scenario.Code });
-        await fixture.RunAsync($"DROP PROCEDURE {name}; CREATE PROCEDURE {name}{string.Format(Body, "IN")}");
-        await fixture.RunAsync(
-            $"CREATE PROCEDURE {name}(pHeader jsonb, pPayload jsonb, pRequest jsonb, pState jsonb, pOutput jsonb, pError jsonb) LANGUAGE plpgsql AS $$ BEGIN END $$");
+        await fixture.RunAsync(mode == "Query"
+            ? $"DROP PROCEDURE {name}; CREATE PROCEDURE {name}(pHeader jsonb, pPayload jsonb, pOutput jsonb, pError jsonb) LANGUAGE plpgsql AS $$ BEGIN END $$"
+            : $"DROP PROCEDURE {name}; CREATE PROCEDURE {name}(pHeader jsonb, pPayload jsonb, pRequest jsonb, pState jsonb, pOutput jsonb, pError jsonb) LANGUAGE plpgsql AS $$ BEGIN END $$");
 
         await using var session = await scenario.OpenAsync();
         var payload = BksPayload.Parse(Pay);
         var result = mode == "Query" ? await session.QueryAsync(scenario.Code, payload, Ct) : await session.ExecuteAsync(scenario.Code, payload, "k1", Ct);
 
         var error = Assert.Single(result.Errors);
-        Assert.Equal((mode == "Query" ? BksErrorCodes.OutputInvalid : BksErrorCodes.StateMissing, name), (error.Code, error.Source));
+        Assert.Equal(mode == "Query" ? BksErrorCodes.ProcedureFailure : BksErrorCodes.StateMissing, error.Code);
+        Assert.StartsWith(name, error.Source, StringComparison.Ordinal);
         Assert.Equal(0, await scenario.LogCountAsync());
+        await fixture.RunAsync($"DROP PROCEDURE {name}");
     }
 
     [Fact]
@@ -378,142 +292,6 @@ public sealed class ReviewCorrectionTests(EngineFixture fixture)
         await using var session = await scenario.OpenAsync(user);
         var payload = BksPayload.Parse(json);
         return confirm ? await session.ConfirmAsync(target, payload, Ct) : await session.UndoAsync(target, payload, Ct);
-    }
-
-    private static Task WriteOutsideAsync(BksProcessingContext context, CancellationToken ct) => context.Connection.ExecuteAsync(
-        new CommandDefinition("INSERT INTO wallet.daily VALUES (@TenantId, 7)", new { context.Call.TenantId }, cancellationToken: ct));
-
-    private sealed class SwallowsCommit : BksProcessingStep
-    {
-        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
-        {
-            var output = await context.CallProcedureAsync(ct);
-            try
-            {
-                await context.Connection.ExecuteAsync(new CommandDefinition("COMMIT", cancellationToken: ct));
-            }
-            catch (PostgresException)
-            {
-            }
-
-            await WriteOutsideAsync(context, ct);
-            return output;
-        }
-    }
-
-    private sealed class RollsBack : BksProcessingStep
-    {
-        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
-        {
-            var output = await context.CallProcedureAsync(ct);
-            await context.Connection.ExecuteAsync(new CommandDefinition("ROLLBACK", cancellationToken: ct));
-            await WriteOutsideAsync(context, ct);
-            return output;
-        }
-    }
-
-    private sealed class RollsBackThenThrows : BksProcessingStep
-    {
-        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
-        {
-            await context.CallProcedureAsync(ct);
-            await context.Connection.ExecuteAsync(new CommandDefinition("ROLLBACK", cancellationToken: ct));
-            await WriteOutsideAsync(context, ct);
-            throw new FormatException("defeito da aplicação");
-        }
-    }
-
-    private sealed class EndsThenCalls : BksProcessingStep
-    {
-        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
-        {
-            await context.Connection.ExecuteAsync(new CommandDefinition("ROLLBACK", cancellationToken: ct));
-            return await context.CallProcedureAsync(ct);
-        }
-    }
-
-    private sealed class RestartsThenCalls : BksProcessingStep
-    {
-        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
-        {
-            await context.Connection.ExecuteAsync(new CommandDefinition("ROLLBACK", cancellationToken: ct));
-            await context.Connection.ExecuteAsync(new CommandDefinition("BEGIN TRANSACTION", cancellationToken: ct));
-            return await context.CallProcedureAsync(ct);
-        }
-    }
-
-    private sealed class RollsBackDecision : BksProcessingStep
-    {
-        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
-        {
-            var output = await context.CallProcedureAsync(ct);
-            if (context.Call.Phase != BksPhase.Prepare)
-            {
-                await context.Connection.ExecuteAsync(new CommandDefinition("ROLLBACK", cancellationToken: ct));
-            }
-
-            return output;
-        }
-    }
-
-    public enum Drop
-    {
-        Throws,
-        Swallowed,
-        SwallowedThenCalls,
-        SwallowedThenThrows,
-    }
-
-    private static Task TerminateAsync(BksProcessingContext context, CancellationToken ct) => context.Connection.ExecuteAsync(
-        new CommandDefinition("SELECT pg_terminate_backend(pg_backend_pid())", cancellationToken: ct));
-
-    private static async Task TerminateQuietlyAsync(BksProcessingContext context, CancellationToken ct)
-    {
-        try
-        {
-            await TerminateAsync(context, ct);
-        }
-        catch (NpgsqlException)
-        {
-        }
-    }
-
-    private sealed class LosesConnection : BksProcessingStep
-    {
-        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
-        {
-            var output = await context.CallProcedureAsync(ct);
-            await TerminateAsync(context, ct);
-            return output;
-        }
-    }
-
-    private sealed class LosesConnectionAndReturns : BksProcessingStep
-    {
-        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
-        {
-            var output = await context.CallProcedureAsync(ct);
-            await TerminateQuietlyAsync(context, ct);
-            return output;
-        }
-    }
-
-    private sealed class LosesConnectionThenCalls : BksProcessingStep
-    {
-        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
-        {
-            await TerminateQuietlyAsync(context, ct);
-            return await context.CallProcedureAsync(ct);
-        }
-    }
-
-    private sealed class LosesConnectionThenThrows : BksProcessingStep
-    {
-        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
-        {
-            await TerminateQuietlyAsync(context, ct);
-            throw new FormatException("defeito da aplicação");
-        }
     }
 
     private sealed class KeySwitch

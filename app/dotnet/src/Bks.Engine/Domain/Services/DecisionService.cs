@@ -12,7 +12,7 @@ namespace Bks.Engine.Domain.Services;
 /// <summary>A recusa de acesso ao código, ou nula quando o autorizador libera.</summary>
 internal delegate Task<IReadOnlyList<BksError>?> CodeAuthorization(int code, CancellationToken ct);
 
-/// <summary>Confirma ou desfaz uma preparada pelas mesmas etapas da preparação. A linha fica travada da leitura ao commit.</summary>
+/// <summary>Confirma ou desfaz uma preparada pelas mesmas etapas da preparação. A procedure trava a linha, roda a ação e comita.</summary>
 internal sealed class DecisionService(EntryLookupService lookup)
 {
     public async Task<BksResult<BksReply>> DecideAsync(
@@ -69,9 +69,7 @@ internal sealed class DecisionService(EntryLookupService lookup)
         }
 
         var digest = sensitiveKey is null ? null : SensitiveDigest.Compute(ready.Entry.Input, payload.Json, sensitiveKey, context, decision);
-        var (result, applied) = TemplateCall.Fits(ready, steps)
-            ? await RunAsync(database, ready, input.Context, decision, safeInput, digest, ct).ConfigureAwait(false)
-            : await ApplyAsync(database, ready, steps, input.Context, decision, new(safeInput, digest), ct).ConfigureAwait(false);
+        var (result, applied) = await RunAsync(database, ready, input.Context, decision, safeInput, digest, ct).ConfigureAwait(false);
         return applied ? BksResult<BksReply>.Success(await PostProcessing.RunAsync(steps, input.Context, result.Value!, ct).ConfigureAwait(false)) : result;
     }
 
@@ -96,33 +94,6 @@ internal sealed class DecisionService(EntryLookupService lookup)
 
     private static (BksResult<BksReply> Result, bool Applied) Decided(BksResult<BksReply> answer) => (answer, answer.IsSuccess);
 
-    /// <summary>O verdadeiro diz que esta chamada decidiu, e o pós-processamento roda.</summary>
-    private static async Task<(BksResult<BksReply> Result, bool Applied)> ApplyAsync(
-        IEngineDatabase database, ReadyEntry ready, StepSet steps, BksStepContext context, PreparedDecision decision, DecisionInput input, CancellationToken ct)
-    {
-        var code = context.Transaction.AuthorizationCode!.Value;
-        var transaction = await database.BeginAsync(ct).ConfigureAwait(false);
-        await using (transaction.ConfigureAwait(false))
-        {
-            var locked = await transaction.LockAsync(context.Transaction, input, ready.Entry.TimeoutSeconds, ct).ConfigureAwait(false);
-            if (Settled(locked, decision, code) is { } settled)
-            {
-                return (settled, false);
-            }
-
-            var output = await ProcessingService.RunAsync(transaction, ready, steps, context, ct).ConfigureAwait(false);
-            if (!output.IsSuccess)
-            {
-                return (BksResult<BksReply>.Failure(output.Errors), false);
-            }
-
-            var safeOutput = ready.Entry.Output.WithoutSensitive(output.Value!.Json);
-            await transaction.ConcludeAsync(context.Transaction, decision, input, safeOutput, ready.Entry.TimeoutSeconds, ct).ConfigureAwait(false);
-            await transaction.CommitAsync().ConfigureAwait(false);
-            return (BksResult<BksReply>.Success(new(output.Value, code, isReplay: false, StatusOf(decision))), true);
-        }
-    }
-
     /// <summary>A recusa que não depende da entrada: a transação não é preparada, ou já teve a decisão contrária.</summary>
     private static BksResult<BksReply>? Contrary(string? status, string? decided, PreparedDecision asked) => (status, decided) switch
     {
@@ -132,23 +103,6 @@ internal sealed class DecisionService(EntryLookupService lookup)
         ("Succeeded", _) => Refuse(BksErrorCodes.TwoPhaseAlreadyConfirmed, "A transação já foi confirmada; use o estorno."),
         _ => Refuse(BksErrorCodes.TwoPhaseAlreadyUndone, "A transação já foi desfeita."),
     };
-
-    /// <summary>Nulo quando a preparada ainda está aberta. Com a mesma decisão já tomada, o reenvio ou o conflito.</summary>
-    private static BksResult<BksReply>? Settled(Locked locked, PreparedDecision asked, long code)
-    {
-        var contrary = Contrary(locked.Status, locked.Decision, asked);
-        if (contrary is not null || locked.Status == "Prepared")
-        {
-            return contrary;
-        }
-
-        return locked.SameInput
-            ? BksResult<BksReply>.Success(new(BksPayload.Parse(locked.DecisionOutput ?? "{}"), code, isReplay: true, StatusOf(asked)))
-            : Refuse(BksErrorCodes.TwoPhaseConflict, "A decisão já foi tomada com outra entrada ou por outro usuário.");
-    }
-
-    private static BksTransactionStatus StatusOf(PreparedDecision decision) =>
-        decision == PreparedDecision.Confirm ? BksTransactionStatus.Succeeded : BksTransactionStatus.Undone;
 
     private static BksResult<BksReply> Refuse(int code, string message) =>
         BksResult<BksReply>.Failure(BksError.Engine(code, message));

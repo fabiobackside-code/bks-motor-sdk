@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Bks.Engine.Domain.Core.Catalog;
@@ -28,15 +29,17 @@ internal sealed class QueryService(EntryLookupService lookup)
             return BksResult<BksReply>.Failure(input.Errors);
         }
 
-        var answer = await database.QueryAsync(ready.Call(input.Context)!, ct).ConfigureAwait(false);
-        var procedure = ready.Entry.ProcedureName ?? BksError.EngineSource;
-        if (answer.Refusal is not null)
+        var call = new QueryCall(
+            ready.ProcedureName, ready.Entry.TimeoutSeconds, ContextJson.Header(input.Context.Transaction).ToJsonString(), input.Context.Payload.Json);
+        var answer = await database.QueryAsync(call, ct).ConfigureAwait(false);
+        if (answer.Error is { } refusal && refusal != "null")
         {
-            return BksResult<BksReply>.Failure(ProcedureRefusal.Checked(answer.Refusal, procedure));
+            return BksResult<BksReply>.Failure(ProcedureRefusal.Checked(RefusalJson.FromProcedure(JsonNode.Parse(refusal)), ready.ProcedureName));
         }
 
-        return answer.Output!.IsObject
-            ? BksResult<BksReply>.Success(await PostProcessing.RunAsync(steps, input.Context, new(answer.Output, null, isReplay: false), ct).ConfigureAwait(false))
-            : BksResult<BksReply>.Failure(ProcedureRefusal.OutputInvalid(procedure));
+        var output = BksPayload.Parse(answer.Output ?? string.Empty);
+        return output.IsObject
+            ? BksResult<BksReply>.Success(await PostProcessing.RunAsync(steps, input.Context, new(output, null, isReplay: false), ct).ConfigureAwait(false))
+            : BksResult<BksReply>.Failure(ProcedureRefusal.OutputInvalid(ready.ProcedureName));
     }
 }

@@ -32,6 +32,29 @@ test:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
+sql:
+  stage: test
+  image: postgres:18-alpine
+  services:
+    - name: postgres:18-alpine
+      alias: db
+  variables:
+    POSTGRES_DB: bks
+    POSTGRES_PASSWORD: bks
+    PGHOST: db
+    PGUSER: postgres
+    PGPASSWORD: bks
+    PGDATABASE: bks
+  script:
+    - until pg_isready -q; do sleep 1; done
+    - for f in app/sql/postgresql/*.sql app/dotnet/samples/Bks.Engine.Sample.Api/Sql/900-sample.sql app/sql/test/900-test-procedures.sql; do psql -qX -v ON_ERROR_STOP=1 -f "$f"; done
+    - test "$(psql -qAtX -c "SELECT count(*) FROM bks.fcnCatalogDefects() WHERE code NOT BETWEEN 9101 AND 9111")" = "0"
+    - sh app/sql/test/run.sh
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
 pack:
   stage: pack
   script:

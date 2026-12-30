@@ -26,7 +26,6 @@ public static class BksEngineServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(new EngineSource(Assembly.GetEntryAssembly()?.GetName().Name ?? "unknown"));
         services.AddSingleton<CatalogMemory>();
-        services.AddSingleton<ContractRegistry>();
         services.AddSingleton<StepPlans>();
         services.AddSingleton<EntryLookupService>();
         services.AddSingleton<WriteService>();
@@ -67,13 +66,6 @@ public sealed class BksEngineBuilder
 
     /// <summary>Quem autoriza cada código.</summary>
     public BksEngineBuilder Authorization<T>() where T : class, IBksAuthorizer => Port<IBksAuthorizer, T>();
-
-    /// <summary>Registra o contrato de procedures que já existem com outra assinatura.</summary>
-    public BksEngineBuilder Contract<T>() where T : BksTransactionContract
-    {
-        services.AddSingleton<BksTransactionContract, T>();
-        return this;
-    }
 
     /// <summary>Registra as etapas em código de uma transação, que no catálogo leva a marca <c>requiresCode</c>.</summary>
     public BksEngineBuilder Transaction(int code, Action<BksTransactionBuilder> configure)

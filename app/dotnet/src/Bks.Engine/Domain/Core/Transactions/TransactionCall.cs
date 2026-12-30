@@ -33,23 +33,6 @@ internal sealed record Caller(
     };
 }
 
-internal enum RegistrationOutcome
-{
-    Registered,
-    Stale,
-    Conflict,
-    Prepared,
-    Succeeded,
-    Refused,
-    Undone,
-    OriginalNotFound,
-    OriginalNotConfirmed,
-    AlreadyReversed,
-}
-
-/// <summary>O que o registro achou.</summary>
-internal sealed record Registration(RegistrationOutcome Outcome, long AuthorizationCode, string? Output, string? Refusal);
-
 /// <summary>A decisão sobre uma preparada.</summary>
 internal enum PreparedDecision
 {
@@ -57,17 +40,14 @@ internal enum PreparedDecision
     Undo,
 }
 
-/// <summary>A entrada da decisão sem os campos sensíveis e o resumo deles.</summary>
-internal sealed record DecisionInput(string Safe, string? SensitiveDigest);
-
-/// <summary>A linha travada para a decisão. <c>SameInput</c> diz se a decisão já gravada teve a mesma entrada e o mesmo usuário.</summary>
-internal sealed record Locked(string? Status, string? Decision, bool SameInput, string? DecisionOutput);
-
 /// <summary>A CALL única da procedure no template: cabeçalho, entrada conferida e o pedido sem campo sensível, com o HMAC.</summary>
 internal sealed record RunCall(string ProcedureName, int TimeoutSeconds, string Header, string Payload, string Request);
 
 /// <summary>O que a procedure devolveu nos três parâmetros de saída, em JSON.</summary>
 internal sealed record RunReply(string? State, string? Output, string? Error);
 
-/// <summary>A procedure do catálogo, o contrato dela e o pedido.</summary>
-internal sealed record ProcedureCall(string ProcedureName, int TimeoutSeconds, BksTransactionContract Contract, BksProcedureRequest Request);
+/// <summary>A consulta: o nome da procedure fica no catálogo, e bks.spxQueryRun o acha pelo código e pela versão do cabeçalho.</summary>
+internal sealed record QueryCall(string ProcedureName, int TimeoutSeconds, string Header, string Payload);
+
+/// <summary>O pOutput e o pError da consulta, em JSON.</summary>
+internal sealed record QueryReply(string? Output, string? Error);

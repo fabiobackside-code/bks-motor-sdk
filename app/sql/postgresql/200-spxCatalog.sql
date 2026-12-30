@@ -52,8 +52,8 @@ AS $$
     WHERE c.isCurrent AND c.mode <> 'Query' AND cardinality(d.defects) > 0;
 $$;
 
--- Registra uma versão. Sem procedure (nulo), a etapa principal é em código e pRequiresCode é obrigatório. A versão 1 já entra corrente; da 2 em diante, só depois de bks.spxCatalogActivate.
--- pReverses diz qual código a transação estorna.
+-- Registra uma versão. A gravação pede a procedure no template de seis parâmetros, sem defeito; a consulta, a de quatro.
+-- A versão 1 já entra corrente; da 2 em diante, só depois de bks.spxCatalogActivate. pReverses diz qual código a transação estorna.
 CREATE OR REPLACE PROCEDURE bks.spxCatalogRegister(
     pCode           integer,
     pTag            text,
@@ -69,9 +69,13 @@ CREATE OR REPLACE PROCEDURE bks.spxCatalogRegister(
 LANGUAGE plpgsql
 AS $$
 DECLARE
-    vStored bks.transactionCatalog;
+    vStored  bks.transactionCatalog;
+    vDefects text[];
 BEGIN
-    IF pProcedure IS NOT NULL AND pContract = 'BKS' AND NOT EXISTS (
+    IF pProcedure IS NULL OR pContract IS DISTINCT FROM 'BKS' THEN
+        RAISE EXCEPTION 'bks.spxCatalogRegister: % pede uma procedure no contrato BKS', pCode USING ERRCODE = '22023';
+    END IF;
+    IF pMode = 'Query' AND NOT EXISTS (
         SELECT 1
         FROM pg_proc AS p
         JOIN pg_namespace AS n ON n.oid = p.pronamespace
@@ -82,6 +86,13 @@ BEGIN
           AND p.proargnames = ARRAY['pheader', 'ppayload', 'poutput', 'perror']) THEN
         RAISE EXCEPTION 'bks.spxCatalogRegister: % não existe com a assinatura (pHeader jsonb, pPayload jsonb, INOUT pOutput jsonb, INOUT pError jsonb)', pProcedure
             USING ERRCODE = '42883';
+    END IF;
+    IF pMode <> 'Query' THEN
+        vDefects := bks.fcnProcedureDefects(pProcedure, pMode);
+        IF cardinality(vDefects) > 0 THEN
+            RAISE EXCEPTION 'bks.spxCatalogRegister: % não segue o template: %', pProcedure, array_to_string(vDefects, '; ')
+                USING ERRCODE = '42883';
+        END IF;
     END IF;
 
     INSERT INTO bks.transactionCatalog

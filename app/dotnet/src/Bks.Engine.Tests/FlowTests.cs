@@ -52,7 +52,6 @@ public sealed class FlowTests(EngineFixture fixture)
             Assert.True((await counted.Session.ConfirmAsync(BksTransactionLocator.ByCode(id), BksPayload.Parse(Pay), Ct)).IsSuccess);
             Assert.Equal("FindLogAsync", calls.Seen.First());
             Assert.Single(calls.Seen, static name => name == "RunAsync");
-            Assert.DoesNotContain("BeginAsync", calls.Seen);
         }
 
         Assert.Equal((90m, 0m), await AccountAsync(scenario));
@@ -139,19 +138,6 @@ public sealed class FlowTests(EngineFixture fixture)
     }
 
     [Fact]
-    public async Task ExecutarADeDuasFasesComProcessamentoEmCodigoERecusado()
-    {
-        await using var scenario = await fixture.NewScenarioAsync(static (engine, code) => engine.Transaction(code + Scenario.Pay, static t => t.Step<Passthrough>()));
-        var code = await TwoPhaseAsync(scenario, requiresCode: true);
-        await using var session = await scenario.OpenAsync();
-        var result = await session.ExecuteAsync(code, BksPayload.Parse(Pay), "k1", Ct);
-
-        Assert.Equal(BksErrorCodes.NotSupported, Assert.Single(result.Errors).Code);
-        Assert.True((await session.PrepareAsync(code, BksPayload.Parse(Pay), "k1", Ct)).IsSuccess);
-        Assert.Equal((100m, 10m), await AccountAsync(scenario));
-    }
-
-    [Fact]
     public async Task ValidarNaoGravaNadaENaoDaNumero()
     {
         await using var scenario = await fixture.NewScenarioAsync();
@@ -192,18 +178,6 @@ public sealed class FlowTests(EngineFixture fixture)
         Assert.Equal(0m, await fixture.ReadAsync<decimal>("SELECT blocked FROM wallet.account WHERE tenantId = @Tenant", new { scenario.Tenant }));
     }
 
-    [Fact]
-    public async Task ValidarTransacaoComEtapaDeProcessamentoEmCodigoERecusado()
-    {
-        await using var scenario = await fixture.NewScenarioAsync(static (engine, code) => engine.Transaction(code, static t => t.Step<Passthrough>()));
-        await scenario.UseCodeAsync();
-        await using var session = await scenario.OpenAsync();
-        var result = await session.ValidateAsync(scenario.Code, BksPayload.Parse("""{"account":"001","amount":20}"""), Ct);
-
-        Assert.Equal(BksErrorCodes.NotSupported, Assert.Single(result.Errors).Code);
-        Assert.Equal(0, await scenario.LogCountAsync());
-    }
-
     private async Task<int> TwoPhaseAsync(Scenario scenario, bool requiresCode = false)
     {
         var code = scenario.Code + Scenario.Pay;
@@ -238,11 +212,6 @@ public sealed class FlowTests(EngineFixture fixture)
         }
     }
 
-    private sealed class Passthrough : BksProcessingStep
-    {
-        public override Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct) => context.CallProcedureAsync(ct);
-    }
-
     /// <summary>Anota cada ida ao banco pelo nome do método da porta.</summary>
     private sealed class CountingDatabaseFactory : IEngineDatabaseFactory, IAsyncDisposable
     {
@@ -267,9 +236,7 @@ public sealed class FlowTests(EngineFixture fixture)
         public Task<IReadOnlyList<BksPreparedEntry>> ListPreparedAsync(string tenantId, int limit, CancellationToken ct) =>
             Seen(nameof(ListPreparedAsync), inner.ListPreparedAsync(tenantId, limit, ct));
 
-        public Task<BksProcedureReply> QueryAsync(ProcedureCall call, CancellationToken ct) => Seen(nameof(QueryAsync), inner.QueryAsync(call, ct));
-
-        public Task<IEngineTransaction> BeginAsync(CancellationToken ct) => Seen(nameof(BeginAsync), inner.BeginAsync(ct));
+        public Task<QueryReply> QueryAsync(QueryCall call, CancellationToken ct) => Seen(nameof(QueryAsync), inner.QueryAsync(call, ct));
 
         public Task<RunReply> RunAsync(RunCall call, CancellationToken ct) => Seen(nameof(RunAsync), inner.RunAsync(call, ct));
 

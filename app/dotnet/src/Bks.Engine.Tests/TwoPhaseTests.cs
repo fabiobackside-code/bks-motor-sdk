@@ -239,20 +239,6 @@ public sealed class TwoPhaseTests(EngineFixture fixture)
     }
 
     [Fact]
-    public async Task ProcessamentoEmCodigoRodaNasTresFasesEODesfazimentoDesfazOQueAPreparacaoFez()
-    {
-        await using var scenario = await fixture.NewScenarioAsync(static (engine, code) => engine.Transaction(code + Scenario.Pay, static t => t.Step<DailyLimit>()));
-        var undone = await PreparedAsync(scenario, key: "k1", requiresCode: true);
-        Assert.Equal(10, await DailyAsync(scenario));
-        await DecideAsync(scenario, BksTransactionLocator.ByCode(undone), confirm: false);
-        Assert.Equal((0m, 100m, 0m), (await DailyAsync(scenario), (await AccountAsync(scenario)).Balance, (await AccountAsync(scenario)).Blocked));
-
-        var confirmed = await PreparedAsync(scenario, key: "k2", requiresCode: true);
-        await DecideAsync(scenario, BksTransactionLocator.ByCode(confirmed), confirm: true);
-        Assert.Equal((10m, 90m), (await DailyAsync(scenario), (await AccountAsync(scenario)).Balance));
-    }
-
-    [Fact]
     public async Task ValidacaoRecusaADecisaoAntesDoBancoEOPosRodaUmaVezPorFase()
     {
         await using var scenario = await fixture.NewScenarioAsync(static (engine, code) =>
@@ -267,26 +253,6 @@ public sealed class TwoPhaseTests(EngineFixture fixture)
         Assert.True((await DecideAsync(scenario, target, confirm: true)).IsSuccess);
         Assert.True((await DecideAsync(scenario, target, confirm: true)).Value!.IsReplay);
         Assert.Equal([BksPhase.Prepare, BksPhase.Confirm], scenario.Probe.Seen.Select(static context => context.Phase));
-    }
-
-    [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    [InlineData(false, true)]
-    public async Task CommitDaEtapaNaDecisaoEBarradoEAPreparadaFica(bool confirm, bool swallow)
-    {
-        await using var scenario = await fixture.NewScenarioAsync(swallow
-            ? static (engine, code) => engine.Transaction(code + Scenario.Pay, static t => t.Step<SwallowedCommit>())
-            : static (engine, code) => engine.Transaction(code + Scenario.Pay, static t => t.Step<CommitOnDecision>()));
-        var id = await PreparedAsync(scenario, requiresCode: true);
-        var result = await DecideAsync(scenario, BksTransactionLocator.ByCode(id), confirm);
-
-        var error = Assert.Single(result.Errors);
-        Assert.Equal((BksErrorCodes.TransactionEndedTag, BksErrorKind.System), (error.Tag, error.Kind));
-        Assert.Contains("encerrou", error.Description, StringComparison.Ordinal);
-        Assert.Equal(("Prepared", (100m, 10m)), ((await FindAsync(scenario, id)).Status, await AccountAsync(scenario)));
-        Assert.Equal(0, await fixture.ReadAsync<int>("SELECT count(*) FROM bks.transactionDecisionMark"));
     }
 
     [Theory]
@@ -336,9 +302,6 @@ public sealed class TwoPhaseTests(EngineFixture fixture)
         await fixture.ReadAsync<decimal>("SELECT balance FROM wallet.account WHERE tenantId = @Tenant", new { scenario.Tenant }),
         await fixture.ReadAsync<decimal>("SELECT blocked FROM wallet.account WHERE tenantId = @Tenant", new { scenario.Tenant }));
 
-    private Task<decimal> DailyAsync(Scenario scenario) =>
-        fixture.ReadAsync<decimal>("SELECT coalesce((SELECT used FROM wallet.daily WHERE tenantId = @Tenant), 0)", new { scenario.Tenant });
-
     private static async Task<BksLogEntry> FindAsync(Scenario scenario, long id)
     {
         await using var session = await scenario.OpenAsync();
@@ -346,57 +309,6 @@ public sealed class TwoPhaseTests(EngineFixture fixture)
     }
 
     private static decimal Amount(BksPayload payload) => payload.To<JsonObject>()!["amount"]!.GetValue<decimal>();
-
-    private sealed class DailyLimit : BksProcessingStep
-    {
-        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
-        {
-            var delta = context.Call.Phase switch
-            {
-                BksPhase.Prepare => Amount(context.Call.Payload),
-                BksPhase.Undo => -Amount(context.Call.Payload),
-                _ => 0m,
-            };
-            await context.Connection.ExecuteAsync(new CommandDefinition(
-                "INSERT INTO wallet.daily VALUES (@TenantId, @delta) ON CONFLICT (tenantId) DO UPDATE SET used = wallet.daily.used + @delta",
-                new { context.Call.TenantId, delta }, cancellationToken: ct));
-            return await context.CallProcedureAsync(ct);
-        }
-    }
-
-    private sealed class CommitOnDecision : BksProcessingStep
-    {
-        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
-        {
-            var output = await context.CallProcedureAsync(ct);
-            if (context.Call.Phase != BksPhase.Prepare)
-            {
-                await context.Connection.ExecuteAsync(new CommandDefinition("COMMIT", cancellationToken: ct));
-            }
-
-            return output;
-        }
-    }
-
-    private sealed class SwallowedCommit : BksProcessingStep
-    {
-        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
-        {
-            var output = await context.CallProcedureAsync(ct);
-            if (context.Call.Phase != BksPhase.Prepare)
-            {
-                try
-                {
-                    await context.Connection.ExecuteAsync(new CommandDefinition("COMMIT", cancellationToken: ct));
-                }
-                catch (Npgsql.PostgresException)
-                {
-                }
-            }
-
-            return output;
-        }
-    }
 
     private sealed class ReasonOnConfirm : BksValidationStep
     {

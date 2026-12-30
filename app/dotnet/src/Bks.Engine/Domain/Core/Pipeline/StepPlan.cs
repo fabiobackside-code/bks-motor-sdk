@@ -10,9 +10,9 @@ internal sealed record StepPlan(int Code, IReadOnlyList<Type> Steps);
 
 /// <summary>As etapas de uma execução, já criadas no escopo da sessão.</summary>
 internal sealed record StepSet(
-    BksPreProcessingStep? PreProcessing, BksValidationStep? Validation, BksProcessingStep? Processing, BksPostProcessingStep? PostProcessing)
+    BksPreProcessingStep? PreProcessing, BksValidationStep? Validation, BksPostProcessingStep? PostProcessing)
 {
-    public static readonly StepSet None = new(null, null, null, null);
+    public static readonly StepSet None = new(null, null, null);
 
     public bool HasCode => this != None;
 }
@@ -32,7 +32,6 @@ internal sealed class StepPlans(IEnumerable<StepPlan> plans)
         return new(
             steps.OfType<BksPreProcessingStep>().SingleOrDefault(),
             steps.OfType<BksValidationStep>().SingleOrDefault(),
-            steps.OfType<BksProcessingStep>().SingleOrDefault(),
             steps.OfType<BksPostProcessingStep>().SingleOrDefault());
     }
 }

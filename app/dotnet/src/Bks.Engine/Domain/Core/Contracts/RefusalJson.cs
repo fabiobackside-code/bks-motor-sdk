@@ -8,10 +8,6 @@ namespace Bks.Engine.Domain.Core.Contracts;
 /// <summary>O erro em JSON: o <c>pError</c> que a procedure devolve e o erro que o log guarda.</summary>
 internal static class RefusalJson
 {
-    public static string Write(IReadOnlyList<BksError> errors) => errors.Count == 1
-        ? ToNode(errors[0]).ToJsonString()
-        : new JsonArray([.. errors.Select(ToNode)]).ToJsonString();
-
     public static IReadOnlyList<BksError> Read(string json) => JsonNode.Parse(json) is JsonArray items
         ? [.. items.Select(FromLog)]
         : [FromLog(JsonNode.Parse(json))];
@@ -37,29 +33,6 @@ internal static class RefusalJson
         var kind = BksError.KindOf(code) ?? BksErrorKind.Business;
         return new(code, Text(fields, "tag") ?? BksErrorCodes.BusinessRefusedTag, kind, Text(fields, "description") ?? string.Empty,
             Text(fields, "field"), Text(fields, "source"), Text(fields, "stackTrace"));
-    }
-
-    private static JsonObject ToNode(BksError error)
-    {
-        var node = new JsonObject
-        {
-            ["code"] = error.Code,
-            ["tag"] = error.Tag,
-            ["kind"] = error.Kind.ToString(),
-            ["description"] = error.Description,
-        };
-        Add(node, "field", error.Field);
-        Add(node, "source", error.Source);
-        Add(node, "stackTrace", error.StackTrace);
-        return node;
-    }
-
-    private static void Add(JsonObject node, string name, string? value)
-    {
-        if (value is not null)
-        {
-            node[name] = value;
-        }
     }
 
     private static string? Text(JsonObject? fields, string name) => fields?[name] is not JsonValue value

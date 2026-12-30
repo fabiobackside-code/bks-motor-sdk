@@ -125,17 +125,11 @@ public static class BksErrorCodes
     /// <summary>A tag de <see cref="DatabaseError"/>.</summary>
     public const string DatabaseErrorTag = "DATABASE.ERROR";
 
-    /// <summary>40410: A saída da procedure ou da etapa em código não é um objeto JSON.</summary>
+    /// <summary>40410: A saída da procedure não é um objeto JSON.</summary>
     public const int OutputInvalid = 40410;
 
     /// <summary>A tag de <see cref="OutputInvalid"/>.</summary>
     public const string OutputInvalidTag = "CATALOG.OUTPUTINVALID";
-
-    /// <summary>40411: A etapa em código encerrou a transação do motor.</summary>
-    public const int TransactionEnded = 40411;
-
-    /// <summary>A tag de <see cref="TransactionEnded"/>.</summary>
-    public const string TransactionEndedTag = "STEP.TRANSACTIONENDED";
 
     /// <summary>40412: A transação foi gravada, mas a saída não converte para o tipo pedido.</summary>
     public const int ResponseUnreadable = 40412;
@@ -250,7 +244,6 @@ public static class BksErrorCodes
         [ProcedureFailure] = (ProcedureFailureTag, BksErrorKind.System),
         [DatabaseError] = (DatabaseErrorTag, BksErrorKind.System),
         [OutputInvalid] = (OutputInvalidTag, BksErrorKind.System),
-        [TransactionEnded] = (TransactionEndedTag, BksErrorKind.System),
         [ResponseUnreadable] = (ResponseUnreadableTag, BksErrorKind.System),
         [StateMissing] = (StateMissingTag, BksErrorKind.System),
         [TwoPhaseNotFound] = (TwoPhaseNotFoundTag, BksErrorKind.System),

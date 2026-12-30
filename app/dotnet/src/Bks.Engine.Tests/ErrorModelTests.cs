@@ -80,26 +80,6 @@ public sealed class ErrorModelTests(EngineFixture fixture)
     }
 
     [Fact]
-    public async Task SaidaDaEtapaEmCodigoQueNaoEObjetoLevaONomeDaEtapa()
-    {
-        await using var scenario = await fixture.NewScenarioAsync(static (engine, code) => engine.Transaction(code, static t => t.Step<ArrayOutput>()));
-        await scenario.UseCodeAsync();
-        var error = Assert.Single((await scenario.DepositAsync("10", "k1")).Errors);
-
-        Assert.Equal((BksErrorCodes.OutputInvalid, nameof(ArrayOutput)), (error.Code, error.Source));
-        Assert.Equal((100m, 0), (await scenario.BalanceAsync(), await scenario.LogCountAsync()));
-    }
-
-    private sealed class ArrayOutput : BksProcessingStep
-    {
-        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
-        {
-            await context.CallProcedureAsync(ct);
-            return BksResult<BksPayload>.Success(BksPayload.Parse("[1]"));
-        }
-    }
-
-    [Fact]
     public async Task ErroDeDadoNaProcedureEFalhaDaProcedureComSqlstate()
     {
         await using var scenario = await fixture.NewScenarioAsync();

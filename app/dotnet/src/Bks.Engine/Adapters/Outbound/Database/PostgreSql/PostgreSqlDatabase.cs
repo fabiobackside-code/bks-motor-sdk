@@ -88,39 +88,24 @@ internal sealed class PostgreSqlDatabase(NpgsqlDataSource source) : IEngineDatab
         }
     });
 
-    public Task<BksProcedureReply> QueryAsync(ProcedureCall call, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
+    public Task<QueryReply> QueryAsync(QueryCall call, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
     {
         var connection = await source.OpenConnectionAsync(ct).ConfigureAwait(false);
         await using (connection.ConfigureAwait(false))
         {
-            var batch = new NpgsqlBatch(connection) { Timeout = call.TimeoutSeconds };
-            await using (batch.ConfigureAwait(false))
+            var command = new NpgsqlCommand("CALL bks.spxQueryRun($1, $2, NULL, NULL)", connection) { CommandTimeout = call.TimeoutSeconds };
+            await using (command.ConfigureAwait(false))
             {
-                batch.BatchCommands.Add(new("BEGIN READ ONLY"));
-                batch.BatchCommands.Add(PostgreSqlCommands.ToCommand(call));
-                batch.BatchCommands.Add(new("COMMIT"));
-                var reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Jsonb, Value = call.Header });
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Jsonb, Value = call.Payload });
+                var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
-                    return await reader.ReadReplyAsync(call, ct).ConfigureAwait(false);
+                    return await reader.ReadAsync(ct).ConfigureAwait(false) ? new QueryReply(reader.Text(0), reader.Text(1)) : new QueryReply(null, null);
                 }
             }
         }
     }, call.ProcedureName);
-
-    public Task<IEngineTransaction> BeginAsync(CancellationToken ct) => PostgreSqlFailures.GuardAsync<IEngineTransaction>(async () =>
-    {
-        var connection = await source.OpenConnectionAsync(ct).ConfigureAwait(false);
-        try
-        {
-            return new PostgreSqlTransaction(connection, await connection.BeginTransactionAsync(ct).ConfigureAwait(false));
-        }
-        catch
-        {
-            await connection.DisposeAsync().ConfigureAwait(false);
-            throw;
-        }
-    });
 
     /// <summary>Um comando sozinho: em lote, o Npgsql abriria uma transação implícita, e o COMMIT da procedure falharia nela.</summary>
     public Task<RunReply> RunAsync(RunCall call, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>

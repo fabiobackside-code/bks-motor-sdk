@@ -12,10 +12,6 @@ namespace Bks.Engine.Domain.Services;
 /// <summary>A CALL única da procedure no template: monta o pedido, chama e lê o pState.</summary>
 internal static class TemplateCall
 {
-    /// <summary>A procedure da transação tem o template e nenhuma etapa de processamento em código.</summary>
-    public static bool Fits(ReadyEntry ready, StepSet steps) =>
-        ready.Entry.Contract == BksContract.ContractName && ready.Entry.ProcedureName is not null && steps.Processing is null;
-
     public static async Task<(RunReply Reply, RunState State)> RunAsync(
         IEngineDatabase database, ReadyEntry ready, BksStepContext context, TransactionFlow flow, string input, string? completedInput, string? digest,
         CancellationToken ct)
@@ -27,7 +23,7 @@ internal static class TemplateCall
             ["sensitiveDigest"] = digest,
         };
         var call = new RunCall(
-            ready.Entry.ProcedureName!, ready.Entry.TimeoutSeconds, ContextJson.Header(context.Transaction, flow), context.Payload.Json, received.ToJsonString());
+            ready.ProcedureName, ready.Entry.TimeoutSeconds, ContextJson.Header(context.Transaction, flow), context.Payload.Json, received.ToJsonString());
         var reply = await database.RunAsync(call, ct).ConfigureAwait(false);
         return (reply, RunState.Read(reply.State));
     }
@@ -43,7 +39,7 @@ internal static class TemplateCall
         }));
 
     public static BksResult<BksReply> StateMissing(ReadyEntry ready) => BksResult<BksReply>.Failure(BksError.Engine(
-        BksErrorCodes.StateMissing, "A procedure voltou sem o estado do template em pState.", source: ready.Entry.ProcedureName!));
+        BksErrorCodes.StateMissing, "A procedure voltou sem o estado do template em pState.", source: ready.ProcedureName));
 }
 
 /// <summary>O pState do template: outcome, status e o número de autorização.</summary>
