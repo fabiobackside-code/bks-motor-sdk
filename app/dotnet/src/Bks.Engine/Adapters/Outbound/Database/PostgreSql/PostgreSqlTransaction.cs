@@ -1,5 +1,7 @@
 using System;
+using System.Data;
 using System.Data.Common;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Bks.Engine.Domain.Core.Catalog;
@@ -11,7 +13,10 @@ using NpgsqlTypes;
 
 namespace Bks.Engine.Adapters.Outbound.Database.PostgreSql;
 
-/// <summary>Quatro idas ao banco: registro ou decisão (com o BEGIN), procedure, conclusão do log e commit.</summary>
+/// <summary>
+/// Na gravação, 4 idas: registro (com o BEGIN), procedure, conclusão do log e commit. A decisão tem 5, com a leitura
+/// do localizador antes da transação. A etapa em código soma a ida da conferência.
+/// </summary>
 internal sealed class PostgreSqlTransaction(NpgsqlConnection connection, NpgsqlTransaction transaction) : IEngineTransaction
 {
     public DbConnection Connection => connection;
@@ -67,8 +72,9 @@ internal sealed class PostgreSqlTransaction(NpgsqlConnection connection, NpgsqlT
     public Task<T> GuardAsync<T>(Func<Task<T>> run) => PostgreSqlFailures.GuardAsync(run);
 
     /// <summary>Quem responde é o banco: o savepoint some com a transação, mesmo que outra tenha sido aberta depois.</summary>
-    public Task<bool> IsOpenAsync(CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
+    public Task<bool> IsOpenAsync(Exception? cause, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
     {
+        ThrowIfDisconnected(cause);
         try
         {
             var batch = NewBatch(timeoutSeconds: 30);
@@ -85,6 +91,7 @@ internal sealed class PostgreSqlTransaction(NpgsqlConnection connection, NpgsqlT
         }
         catch (Exception exception) when (exception is InvalidOperationException or EngineDatabaseException)
         {
+            ThrowIfDisconnected(cause ?? exception);
             return false;
         }
     });
@@ -180,6 +187,23 @@ internal sealed class PostgreSqlTransaction(NpgsqlConnection connection, NpgsqlT
         {
             await connection.DisposeAsync().ConfigureAwait(false);
         }
+    }
+
+    /// <summary>Sem conexão não se sabe se a etapa encerrou nada: sai o erro de Infraestrutura, o da causa se ela for um.</summary>
+    private void ThrowIfDisconnected(Exception? cause)
+    {
+        if (connection.State == ConnectionState.Open)
+        {
+            return;
+        }
+
+        if (cause is EngineDatabaseException { Error.Kind: BksErrorKind.Infrastructure } original)
+        {
+            ExceptionDispatchInfo.Throw(original);
+        }
+
+        var error = BksError.Engine(BksErrorCodes.DatabaseFailure, "A conexão com o banco caiu durante a etapa.", exception: cause);
+        throw new EngineDatabaseException(error, cause ?? new InvalidOperationException(error.Description));
     }
 
     /// <summary>A etapa que engole o erro do próprio commit deixa a transação encerrada: nada mais roda nela.</summary>

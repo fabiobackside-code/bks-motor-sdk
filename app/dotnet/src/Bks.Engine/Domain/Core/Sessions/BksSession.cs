@@ -59,21 +59,22 @@ internal sealed class BksSession(
             ?? throw new InvalidOperationException($"{transaction.GetType().Name} não tem o atributo BksCode.");
         var result = await ExecuteAsync(code, BksPayload.From<object>(transaction), idempotencyKey, ct).ConfigureAwait(false);
         return result.IsSuccess
-            ? Typed<TResponse>(result.Value!.Output)
+            ? Typed<TResponse>(result.Value!)
             : BksResult<TResponse>.Failure(result.Errors);
     }
 
-    private static BksResult<TResponse> Typed<TResponse>(BksPayload output)
+    private static BksResult<TResponse> Typed<TResponse>(BksReply reply)
     {
         try
         {
-            return BksResult<TResponse>.Success(output.To<TResponse>()!);
+            return BksResult<TResponse>.Success(reply.Output.To<TResponse>()!);
         }
         catch (Exception exception)
         {
-            return BksResult<TResponse>.Failure(BksError.Engine(
-                BksErrorCodes.OutputInvalid, "A transação foi gravada, mas a saída não converte para o tipo pedido.",
-                source: typeof(TResponse).Name, exception: exception));
+            var error = BksError.Engine(
+                BksErrorCodes.ResponseUnreadable, "A transação foi gravada, mas a saída não converte para o tipo pedido.",
+                source: typeof(TResponse).Name, exception: exception);
+            return BksResult<TResponse>.Failure(error with { AuthorizationCode = reply.AuthorizationCode });
         }
     }
 

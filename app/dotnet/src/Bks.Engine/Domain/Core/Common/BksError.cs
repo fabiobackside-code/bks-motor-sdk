@@ -22,6 +22,9 @@ public sealed record BksError(
     /// <summary>O nome que o motor usa como origem dos erros dele.</summary>
     public const string EngineSource = "Bks.Engine";
 
+    /// <summary>O número da transação já gravada, quando o erro vem depois do commit.</summary>
+    public long? AuthorizationCode { get; init; }
+
     /// <summary>O tipo que a faixa do código indica; nulo fora das três faixas.</summary>
     public static BksErrorKind? KindOf(int code) => code switch
     {

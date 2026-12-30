@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Dapper;
@@ -49,14 +50,28 @@ public sealed class ReviewCorrectionTests(EngineFixture fixture)
     [InlineData(typeof(BksPreparedEntry), false)]
     [InlineData(typeof(BksIdentity), true)]
     [InlineData(typeof(BksTenant), true)]
-    public void TipoPublicoCresceSemQuebrarQuemConsome(Type type, bool createdByApplication)
+    public void TipoPublicoCresceSemQuebrarQuemConsome(Type type, bool hasRequiredMembers)
     {
-        Assert.Equal(createdByApplication, type.GetConstructors().Length > 0);
-        Assert.All(type.GetConstructors(), static constructor => Assert.Empty(constructor.GetParameters()));
+        Assert.Empty(Assert.Single(type.GetConstructors()).GetParameters());
         Assert.Null(type.GetMethod("Deconstruct"));
         Assert.All(type.GetProperties(), static property =>
             Assert.Contains(typeof(IsExternalInit), property.SetMethod!.ReturnParameter.GetRequiredCustomModifiers()));
-        Assert.Equal(createdByApplication, type.GetProperties().Any(static property => property.IsDefined(typeof(RequiredMemberAttribute))));
+        Assert.Equal(hasRequiredMembers, type.GetProperties().Any(static property => property.IsDefined(typeof(RequiredMemberAttribute))));
+    }
+
+    [Fact]
+    public void TiposDeRespostaSaoCriadosForaDoMotorEOLogDesserializa()
+    {
+        var reply = (BksReply)Activator.CreateInstance(typeof(BksReply))!;
+        var prepared = (BksPreparedEntry)Activator.CreateInstance(typeof(BksPreparedEntry))!;
+        var entry = (BksLogEntry)Activator.CreateInstance(typeof(BksLogEntry))!;
+        var written = entry with { AuthorizationCode = 42, TransactionTag = "WALLET.DEPOSIT", CreatedAt = new DateTime(2026, 12, 29), DecidedBy = "ana" };
+
+        var read = JsonSerializer.Deserialize<BksLogEntry>(JsonSerializer.Serialize(written));
+
+        Assert.Equal(written, read);
+        Assert.True(reply.Output.IsObject);
+        Assert.Equal(0, prepared.AuthorizationCode);
     }
 
     [Theory]
@@ -88,12 +103,41 @@ public sealed class ReviewCorrectionTests(EngineFixture fixture)
             static (engine, code) => engine.Transaction(code, static t => t.Step<RollsBackThenThrows>()));
         await scenario.UseCodeAsync();
         var events = new List<string>();
-        using var listener = Listen(scenario.Code, events);
+        var statuses = new List<ActivityStatusCode>();
+        using var listener = Listen(scenario.Code, events, statuses);
 
         var error = Assert.Single((await scenario.DepositAsync("10", "k1")).Errors);
 
         Assert.Equal((40411, nameof(RollsBackThenThrows)), (error.Code, error.Source));
+        Assert.Contains(nameof(RollsBackThenThrows), error.StackTrace, StringComparison.Ordinal);
+        Assert.Equal(ActivityStatusCode.Error, Assert.Single(statuses));
         Assert.Contains(events, static item => item.StartsWith("bks.transaction.ended", StringComparison.Ordinal));
+        Assert.Equal((100m, 0), (await scenario.BalanceAsync(), await scenario.LogCountAsync()));
+    }
+
+    [Theory]
+    [InlineData(Drop.Throws)]
+    [InlineData(Drop.Swallowed)]
+    [InlineData(Drop.SwallowedThenCalls)]
+    [InlineData(Drop.SwallowedThenThrows)]
+    public async Task QuedaDaConexaoNaEtapaEInfraestruturaESemEventoDeTransacaoEncerrada(Drop drop)
+    {
+        await using var scenario = await fixture.NewScenarioAsync((engine, code) => engine.Transaction(code, t => _ = drop switch
+        {
+            Drop.Throws => t.Step<LosesConnection>(),
+            Drop.Swallowed => t.Step<LosesConnectionAndReturns>(),
+            Drop.SwallowedThenCalls => t.Step<LosesConnectionThenCalls>(),
+            _ => t.Step<LosesConnectionThenThrows>(),
+        }));
+        await scenario.UseCodeAsync();
+        var events = new List<string>();
+        using var listener = Listen(scenario.Code, events);
+
+        var error = Assert.Single((await scenario.DepositAsync("10", "k1")).Errors);
+
+        Assert.Equal((50101, BksErrorKind.Infrastructure), (error.Code, error.Kind));
+        Assert.Contains(events, static item => item.StartsWith("bks.error", StringComparison.Ordinal));
+        Assert.DoesNotContain(events, static item => item.StartsWith("bks.transaction.ended", StringComparison.Ordinal));
         Assert.Equal((100m, 0), (await scenario.BalanceAsync(), await scenario.LogCountAsync()));
     }
 
@@ -235,7 +279,7 @@ public sealed class ReviewCorrectionTests(EngineFixture fixture)
     }
 
     [Fact]
-    public async Task SaidaQueNaoConverteParaOTipoEErroSemExcecaoEATransacaoFicaGravada()
+    public async Task SaidaQueNaoConverteParaOTipoLevaONumeroDeAutorizacaoDaTransacaoGravada()
     {
         await using var scenario = await fixture.NewScenarioAsync();
         await fixture.RunAsync(
@@ -246,11 +290,55 @@ public sealed class ReviewCorrectionTests(EngineFixture fixture)
         var result = await session.ExecuteAsync(new TypedDeposit("001", 5), "k1", Ct);
 
         var error = Assert.Single(result.Errors);
-        Assert.Equal((40410, nameof(WrongShape)), (error.Code, error.Source));
+        Assert.Equal((40412, "CATALOG.RESPONSEUNREADABLE", BksErrorKind.System, nameof(WrongShape)), (error.Code, error.Tag, error.Kind, error.Source));
+        Assert.Equal(
+            await fixture.ReadAsync<long>("SELECT authorizationCode FROM bks.transactionLog WHERE tenantId = @Tenant", new { scenario.Tenant }),
+            error.AuthorizationCode);
         Assert.Equal((105m, 1), (await scenario.BalanceAsync(), await scenario.LogCountAsync()));
     }
 
-    private static ActivityListener Listen(int code, List<string> events)
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DecisaoRepetidaSemCampoSensivelComparaQuemDecidiu(bool confirm)
+    {
+        await using var scenario = await fixture.NewScenarioAsync(withSensitiveKey: false);
+        var (_, target) = await PrepareAsync(scenario, layout: "account text(20), amount decimal");
+        Assert.True((await DecideAsync(scenario, target, confirm, Pay)).IsSuccess);
+
+        var replay = await DecideAsync(scenario, target, confirm, Pay);
+        var otherUser = await DecideAsync(scenario, target, confirm, Pay, "bia");
+
+        Assert.True(replay.Value!.IsReplay);
+        Assert.Equal(40505, Assert.Single(otherUser.Errors).Code);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DecisaoDeLinhaComCampoSensivelSemChaveERecusada(bool confirm)
+    {
+        await using var scenario = await fixture.NewScenarioAsync();
+        var (_, target) = await PrepareAsync(scenario);
+        var key = new KeySwitch();
+        await using var services = new ServiceCollection()
+            .AddSingleton(new TestDatabase(fixture.ConnectionString))
+            .AddSingleton(key)
+            .AddBksEngine(static builder => builder.UsePostgreSql().Tenants<SwitchableTenants>().Identity<TestIdentity>().Authorization<TestAuthorizer>())
+            .BuildServiceProvider();
+        key.Present = false;
+        await using var session = (await services.GetRequiredService<IBksEngine>()
+            .OpenSessionAsync(new BksSessionRequest { TenantId = scenario.Tenant, UserId = "ana", Channel = "app" }, Ct)).Value!;
+
+        var result = confirm
+            ? await session.ConfirmAsync(target, BksPayload.Parse(Pay), Ct)
+            : await session.UndoAsync(target, BksPayload.Parse(Pay), Ct);
+
+        Assert.Equal(40406, Assert.Single(result.Errors).Code);
+        Assert.Equal("Prepared", await fixture.ReadAsync<string>("SELECT status FROM bks.transactionLog WHERE tenantId = @Tenant", new { scenario.Tenant }));
+    }
+
+    private static ActivityListener Listen(int code, List<string> events, List<ActivityStatusCode>? statuses = null)
     {
         var listener = new ActivityListener
         {
@@ -262,6 +350,7 @@ public sealed class ReviewCorrectionTests(EngineFixture fixture)
                 {
                     lock (events)
                     {
+                        statuses?.Add(activity.Status);
                         events.AddRange(activity.Events.Select(static item => $"{item.Name} {string.Join(' ', item.Tags.Select(static tag => tag.Value))}"));
                     }
                 }
@@ -271,12 +360,12 @@ public sealed class ReviewCorrectionTests(EngineFixture fixture)
         return listener;
     }
 
-    private async Task<(int Code, BksTransactionLocator Target)> PrepareAsync(Scenario scenario, string key = "k1", int timeoutSeconds = 30, bool requiresCode = false)
+    private async Task<(int Code, BksTransactionLocator Target)> PrepareAsync(Scenario scenario, string key = "k1", int timeoutSeconds = 30, bool requiresCode = false, string layout = Scenario.InputLayout)
     {
         var code = scenario.Code + Scenario.Pay;
         await fixture.RunAsync(
             "CALL bks.spxCatalogRegister(@code, 'CARD.PAYMENT', 1, 'TwoPhase', 'wallet.sptReserve', bks.fcnLayout(@layout), bks.fcnLayout('balance decimal, blocked decimal, phase text'), pTimeoutSeconds => @timeoutSeconds, pRequiresCode => @requiresCode)",
-            new { code, layout = Scenario.InputLayout, timeoutSeconds, requiresCode });
+            new { code, layout, timeoutSeconds, requiresCode });
         await using var session = await scenario.OpenAsync();
         var prepared = await session.ExecuteAsync(code, BksPayload.Parse(Pay), key, Ct);
         return (code, BksTransactionLocator.ByCode(prepared.Value!.AuthorizationCode!.Value));
@@ -363,6 +452,82 @@ public sealed class ReviewCorrectionTests(EngineFixture fixture)
 
             return output;
         }
+    }
+
+    public enum Drop
+    {
+        Throws,
+        Swallowed,
+        SwallowedThenCalls,
+        SwallowedThenThrows,
+    }
+
+    private static Task TerminateAsync(BksProcessingContext context, CancellationToken ct) => context.Connection.ExecuteAsync(
+        new CommandDefinition("SELECT pg_terminate_backend(pg_backend_pid())", cancellationToken: ct));
+
+    private static async Task TerminateQuietlyAsync(BksProcessingContext context, CancellationToken ct)
+    {
+        try
+        {
+            await TerminateAsync(context, ct);
+        }
+        catch (NpgsqlException)
+        {
+        }
+    }
+
+    private sealed class LosesConnection : BksProcessingStep
+    {
+        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
+        {
+            var output = await context.CallProcedureAsync(ct);
+            await TerminateAsync(context, ct);
+            return output;
+        }
+    }
+
+    private sealed class LosesConnectionAndReturns : BksProcessingStep
+    {
+        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
+        {
+            var output = await context.CallProcedureAsync(ct);
+            await TerminateQuietlyAsync(context, ct);
+            return output;
+        }
+    }
+
+    private sealed class LosesConnectionThenCalls : BksProcessingStep
+    {
+        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
+        {
+            await TerminateQuietlyAsync(context, ct);
+            return await context.CallProcedureAsync(ct);
+        }
+    }
+
+    private sealed class LosesConnectionThenThrows : BksProcessingStep
+    {
+        public override async Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct)
+        {
+            await TerminateQuietlyAsync(context, ct);
+            throw new FormatException("defeito da aplicação");
+        }
+    }
+
+    private sealed class KeySwitch
+    {
+        public bool Present { get; set; } = true;
+    }
+
+    private sealed class SwitchableTenants(TestDatabase database, KeySwitch key) : IBksTenantDirectory
+    {
+        public Task<BksResult<BksTenant>> ResolveAsync(string tenantId, CancellationToken ct) => Task.FromResult(
+            BksResult<BksTenant>.Success(new()
+            {
+                TenantId = tenantId,
+                ConnectionString = new BksSecret(database.ConnectionString),
+                SensitiveKey = key.Present ? new BksSecret($"hmac-{tenantId}") : null,
+            }));
     }
 
     [BksCode(TypedCode)]

@@ -137,6 +137,12 @@ public static class BksErrorCodes
     /// <summary>A tag de <see cref="TransactionEnded"/>.</summary>
     public const string TransactionEndedTag = "STEP.TRANSACTIONENDED";
 
+    /// <summary>40412: A transação foi gravada, mas a saída não converte para o tipo pedido.</summary>
+    public const int ResponseUnreadable = 40412;
+
+    /// <summary>A tag de <see cref="ResponseUnreadable"/>.</summary>
+    public const string ResponseUnreadableTag = "CATALOG.RESPONSEUNREADABLE";
+
     /// <summary>40501: O localizador não acha a transação no tenant.</summary>
     public const int TwoPhaseNotFound = 40501;
 
@@ -239,6 +245,7 @@ public static class BksErrorCodes
         [DatabaseError] = (DatabaseErrorTag, BksErrorKind.System),
         [OutputInvalid] = (OutputInvalidTag, BksErrorKind.System),
         [TransactionEnded] = (TransactionEndedTag, BksErrorKind.System),
+        [ResponseUnreadable] = (ResponseUnreadableTag, BksErrorKind.System),
         [TwoPhaseNotFound] = (TwoPhaseNotFoundTag, BksErrorKind.System),
         [TwoPhaseNotPrepared] = (TwoPhaseNotPreparedTag, BksErrorKind.System),
         [TwoPhaseAlreadyConfirmed] = (TwoPhaseAlreadyConfirmedTag, BksErrorKind.System),

@@ -1,6 +1,6 @@
 # Bks.Engine 2.0
 
-Motor de transações multitenant sobre procedures do PostgreSQL. Versão atual: `2.0.0-rc.4`.
+Motor de transações multitenant sobre procedures do PostgreSQL. Versão atual: `2.0.0-rc.5`.
 
 | Documento | Para quê |
 |---|---|
@@ -91,8 +91,14 @@ new BksIdentity { TenantId = tenantId, UserId = userId }
 new BksTenant { TenantId = tenantId, ConnectionString = new BksSecret(connection), SensitiveKey = new BksSecret(hmacKey) }
 ```
 
-`BksReply`, `BksLogEntry` e `BksPreparedEntry` são criados só pelo motor. A sua aplicação os lê e, se precisar,
-copia com `with`.
+`BksReply`, `BksLogEntry` e `BksPreparedEntry` vêm do motor, e têm construtor público sem parâmetros e
+propriedades `init`. Com isso, a sua aplicação escreve um dublê da sessão, testa o próprio pós-processamento e
+desserializa uma linha do log:
+
+```csharp
+var reply = new BksReply { Output = BksPayload.Parse(json), AuthorizationCode = 42 };
+var entry = JsonSerializer.Deserialize<BksLogEntry>(json);
+```
 
 A sessão é descartada com `await using`. O contêiner de injeção de dependência pode ser descartado de forma
 assíncrona ou síncrona.
@@ -124,7 +130,8 @@ salvo se a procedure o devolver na saída.
 A chave de idempotência vem de quem chama e marca a mensagem: o reenvio com a mesma chave devolve a mesma
 resposta, sucesso ou erro. O número de autorização é o número sequencial (NSU) que o log dá à transação
 gravada. Os dois ficam na mesma linha do log, e qualquer um deles localiza a transação. A chave tem até 200
-caracteres; acima disso, a chamada devolve `40203` `KEY.TOOLONG` sem ir ao banco:
+caracteres; acima disso, a chamada devolve `40203` `KEY.TOOLONG` sem ir ao banco. Esse erro e o `40201`
+`KEY.REQUIRED` voltam antes de o span ser aberto: não aparecem nos spans nem na medida de duração.
 
 ```csharp
 BksTransactionLocator.ByCode(authorizationCode)
@@ -163,7 +170,12 @@ Se a etapa engole esse erro, ou faz `ROLLBACK`, e depois devolve um resultado, c
 chamada devolve
 `40411` `STEP.TRANSACTIONENDED`, com o nome da classe em `Source`, e o span leva o evento `bks.transaction.ended`. O log da
 transação não é gravado e a preparada continua preparada. **O que a etapa gravou depois de encerrar a transação
-pode ter ficado fora do log, já confirmado no banco**: confira e acerte à mão antes de reenviar.
+pode ter ficado fora do log, já confirmado no banco**: confira e acerte à mão antes de reenviar. Quando a etapa
+lança exceção depois de encerrar a transação, o erro traz o stack trace dela e o span fica com status de erro.
+
+A queda da conexão durante a etapa não é transação encerrada por ela. A chamada devolve o erro de
+`Infrastructure` que a etapa recebeu ou, se não houver, `50101` `DATABASE.FAILURE`, sem o evento
+`bks.transaction.ended`. Nada do motor é gravado, e o reenvio com a mesma chave refaz.
 
 Sem procedure, registre a linha com `NULL` no lugar do nome dela.
 
@@ -272,7 +284,10 @@ em texto estável, o tipo e a descrição. O campo, a origem e o stack trace vê
 
 ```csharp
 public sealed record BksError(
-    int Code, string Tag, BksErrorKind Kind, string Description, string? Field = null, string? Source = null, string? StackTrace = null);
+    int Code, string Tag, BksErrorKind Kind, string Description, string? Field = null, string? Source = null, string? StackTrace = null)
+{
+    public long? AuthorizationCode { get; init; }   // só no 40412
+}
 ```
 
 | Tipo | Faixa | O que é |
@@ -308,8 +323,10 @@ O `pError` sem código, sem tag ou sem descrição, ou com o código fora de 610
 `CATALOG.OUTPUTINVALID`, tipo Sistema, e tudo é desfeito. O mesmo código vem quando a procedure do contrato do
 motor não devolve `pOutput` e `pError`.
 
-Na chamada tipada, a saída que não converte para o `TResponse` também é `40410`. Nesse caso **a transação já foi
-gravada**: não a trate como desfeita, e consulte o log pela chave.
+O `40410` significa que **nada foi gravado**. Na chamada tipada, a saída que não converte para o `TResponse` é
+`40412` `CATALOG.RESPONSEUNREADABLE`, tipo Sistema. Nesse caso **a transação existe**: o erro traz o número dela em
+`AuthorizationCode`. Não a trate como desfeita e não reenvie com chave nova, porque isso grava a transação duas
+vezes; leia o log pelo número.
 
 O JSON de entrada com chave repetida, como `{"amount":1,"amount":2}`, é `40101` `INPUT.NOTJSON`. O nome de um campo
 desconhecido volta em `Field`, mas não vai à telemetria.
@@ -334,8 +351,9 @@ return BksResult<BksTenant>.Success(new BksTenant
 ```
 
 A mesma chave com outro PIN dá `40202` `KEY.CONFLICT`. Sem a chave do tenant,
-a gravação de transação com campo sensível é `40406` `CATALOG.SENSITIVEKEYMISSING`. A transação sem campo
-sensível não exige a chave.
+a gravação de transação com campo sensível é `40406` `CATALOG.SENSITIVEKEYMISSING`. A confirmação e o
+desfazimento de linha com campo sensível também exigem a chave de HMAC do tenant, e sem ela dão o mesmo erro. A
+transação sem campo sensível não exige a chave.
 
 ## Testar
 

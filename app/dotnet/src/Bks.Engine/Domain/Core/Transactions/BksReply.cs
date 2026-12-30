@@ -5,11 +5,16 @@ namespace Bks.Engine;
 /// <summary>A resposta de uma transação gravada ou consultada.</summary>
 public sealed record BksReply
 {
+    /// <summary>Cria a resposta vazia, para dublê e desserialização.</summary>
+    public BksReply()
+    {
+    }
+
     internal BksReply(BksPayload output, long? authorizationCode, bool isReplay, BksTransactionStatus status = BksTransactionStatus.Succeeded) =>
         (Output, AuthorizationCode, IsReplay, Status) = (output, authorizationCode, isReplay, status);
 
     /// <summary>O JSON de saída. No reenvio, vem sem os campos sensíveis, que o log não guarda.</summary>
-    public BksPayload Output { get; init; }
+    public BksPayload Output { get; init; } = BksPayload.Parse("{}");
 
     /// <summary>O número de autorização; nulo na consulta.</summary>
     public long? AuthorizationCode { get; init; }
@@ -40,7 +45,8 @@ public enum BksTransactionStatus
 /// <summary>Uma linha do log, do tenant da sessão. Os JSON vêm como texto, sem os campos sensíveis.</summary>
 public sealed record BksLogEntry
 {
-    internal BksLogEntry()
+    /// <summary>Cria a linha vazia, para dublê e desserialização.</summary>
+    public BksLogEntry()
     {
     }
 
@@ -114,7 +120,8 @@ public sealed record BksLogEntry
 /// <summary>Uma preparada aberta, à espera de decisão.</summary>
 public sealed record BksPreparedEntry
 {
-    internal BksPreparedEntry()
+    /// <summary>Cria a preparada vazia, para dublê e desserialização.</summary>
+    public BksPreparedEntry()
     {
     }
 

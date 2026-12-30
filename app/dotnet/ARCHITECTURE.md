@@ -36,8 +36,12 @@
   `bks.transaction.ended`. A conferência pergunta ao banco, e por isso pega também o `ROLLBACK` seguido de um `BEGIN`.
   A chamada à procedure depois do encerramento dá o mesmo erro. A exceção que sai da etapa passa pela mesma
   conferência: com a transação encerrada, inclusive pelo `COMMIT` barrado, vira `STEP.TRANSACTIONENDED`; aberta, segue.
-- Os tipos que só o motor cria não têm construtor público, e os que a aplicação cria usam `required init`. Um campo
-  novo neles não muda construtor nem `Deconstruct`.
+- `BksReply`, `BksLogEntry` e `BksPreparedEntry` têm construtor público sem parâmetros e propriedades `init`, para
+  quem consome criar dublê e desserializar; os que a aplicação cria para o motor usam `required init`. Um campo novo
+  neles não muda construtor nem `Deconstruct`.
+- A conferência da transação só conclui que a etapa a encerrou com a conexão aberta. Com a conexão quebrada, sai o
+  erro de Infraestrutura que a etapa recebeu ou `DATABASE.FAILURE`, sem o evento `bks.transaction.ended`.
+- O `STEP.TRANSACTIONENDED` nascido de exceção leva o stack trace dela, o que marca o span como erro.
 - As etapas são criadas no escopo da sessão. Duas chamadas ao mesmo tempo na mesma sessão dividem a mesma instância.
 
 ## Contexto da transação
@@ -97,8 +101,11 @@ antes de `Succeeded` ou `Undone`, e a coluna `decision` diz como a preparada sai
 - A saída que não é objeto JSON vira `CATALOG.OUTPUTINVALID`, que é Sistema, com a origem no nome da procedure
   ou, quando quem a montou foi a etapa em código, no nome da classe. Vale na gravação, na decisão e na consulta.
   A resposta do contrato do motor sem `pOutput` ou sem `pError` segue a mesma regra.
-- Na chamada tipada, a saída que não converte para o tipo pedido vira o mesmo erro, com a origem no nome do tipo.
-  A conversão acontece depois do commit, então a transação já está gravada.
+- `CATALOG.OUTPUTINVALID` quer dizer que nada foi gravado. Na chamada tipada, a saída que não converte para o tipo
+  pedido é `CATALOG.RESPONSEUNREADABLE`, com a origem no nome do tipo e o número de autorização em
+  `BksError.AuthorizationCode`: a conversão acontece depois do commit, então a transação já está gravada.
+- O número de autorização no erro é propriedade `init`, fora do construtor posicional de `BksError`.
+- A chave ausente ou longa demais é recusada antes de o span ser aberto.
 - O evento do erro de campo desconhecido não leva o nome do campo, que vem de quem chama.
 - No processamento, só o erro de Negócio é recusa. Sistema e Infraestrutura desfazem tudo e liberam a chave.
 - O log guarda o erro inteiro, com origem e stack trace, para auditoria. A telemetria leva o código e a tag no

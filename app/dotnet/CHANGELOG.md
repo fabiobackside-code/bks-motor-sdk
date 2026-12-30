@@ -1,5 +1,24 @@
 # Histórico do Bks.Engine
 
+## 2.0.0-rc.5 — 2026-12-29
+
+Fecha a revisão da `2.0.0-rc.4`. Muda o código de um caso da chamada tipada. O esquema SQL não muda em relação à
+rc.4.
+
+### O que muda
+
+- A transação gravada cuja saída não converte para o tipo da chamada tipada passa a ser `40412`
+  `CATALOG.RESPONSEUNREADABLE`, com o número de autorização em `BksError.AuthorizationCode`. O `40410` fica só para
+  quando nada foi gravado.
+- `BksError` ganha a propriedade opcional `AuthorizationCode`.
+- `BksReply`, `BksLogEntry` e `BksPreparedEntry` ganham construtor público sem parâmetros.
+
+### Correções
+
+- A queda da conexão durante uma etapa em código deixa de voltar como `STEP.TRANSACTIONENDED`: é erro de
+  Infraestrutura, sem o evento `bks.transaction.ended`.
+- O `STEP.TRANSACTIONENDED` nascido de exceção traz o stack trace dela, e o span fica com status de erro.
+
 ## 2.0.0-rc.4 — 2026-12-29
 
 Fecha a revisão da `2.0.0-rc.3`. Quebra o contrato da rc.3 em cinco tipos públicos e na decisão repetida.

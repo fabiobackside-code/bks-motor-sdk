@@ -29,32 +29,35 @@ internal static class ProcessingService
     private static async Task<BksResult<BksPayload>> RunStepAsync(
         IEngineTransaction transaction, BksProcessingStep step, ProcedureCall? call, BksStepContext context, CancellationToken ct)
     {
+        Exception? thrown = null;
         try
         {
             var output = await transaction.GuardAsync(() => step.RunAsync(
                 new(context, transaction.Connection, call is null ? null : token => CallAsync(transaction, call, token)), ct)).ConfigureAwait(false);
-            if (await transaction.IsOpenAsync(ct).ConfigureAwait(false))
+            if (await transaction.IsOpenAsync(null, ct).ConfigureAwait(false))
             {
                 return StepSource.Mark(output, step);
             }
         }
-        catch (EngineDatabaseException failure) when (failure.Error.Code == BksErrorCodes.TransactionEnded)
-        {
-            // A chamada à procedure depois do encerramento sai como exceção de dentro da etapa.
-        }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            if (await transaction.IsOpenAsync(ct).ConfigureAwait(false))
+            if (await transaction.IsOpenAsync(exception, ct).ConfigureAwait(false))
             {
                 throw;
             }
+
+            thrown = exception;
         }
 
         EngineTelemetry.TransactionEnded();
         return BksResult<BksPayload>.Failure(BksError.Engine(
             BksErrorCodes.TransactionEnded, "A etapa encerrou a transação; o que ela gravou depois disso pode ter ficado fora do log.",
-            source: step.GetType().Name));
+            source: step.GetType().Name, exception: Origin(thrown)));
     }
+
+    /// <summary>A exceção com os quadros da etapa: a do driver vem embrulhada; a de transação encerrada, não.</summary>
+    private static Exception? Origin(Exception? exception) =>
+        exception is EngineDatabaseException { Error.Code: not BksErrorCodes.TransactionEnded, InnerException: { } inner } ? inner : exception;
 
     private static async Task<BksResult<BksPayload>> CallAsync(IEngineTransaction transaction, ProcedureCall call, CancellationToken ct)
     {

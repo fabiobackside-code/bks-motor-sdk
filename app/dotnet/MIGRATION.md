@@ -74,6 +74,7 @@ chave de idempotência, ou pelos dois. O código da transação não entra mais 
 | `BksResult<T>.TransactionSeqLogId` | `BksReply.AuthorizationCode` |
 | chave de idempotência sem limite declarado | até 200 caracteres; acima disso, `40203` `KEY.TOOLONG` |
 | `BksError(Type, Origin, int Code, Message, Source)` | `BksError(int Code, string Tag, Kind, Description, Field, Source, StackTrace)` |
+| sem equivalente | `BksError.AuthorizationCode`, preenchido no `40412`: a transação foi gravada, mas a saída não converte para o tipo da chamada tipada; não reenvie com chave nova |
 | `BksErrorType`: Contract, Infrastructure, Business, Security | `BksErrorKind`: Business, System, Infrastructure |
 | códigos numéricos, como `40007` e `60701` | códigos numéricos novos, com a tag ao lado, em `BksErrorCodes`: `40201` `KEY.REQUIRED`, `40502` `TWOPHASE.NOTPREPARED` |
 | `BksStatus`: oito estados | o status do log: `Running`, `Prepared`, `Succeeded`, `Refused` e `Undone` |
