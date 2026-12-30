@@ -117,7 +117,10 @@ public sealed class ErrorModelTests(EngineFixture fixture)
         await using var scenario = await fixture.NewScenarioAsync();
         await scenario.RegisterAsync(2, "wallet.sptDeposit", timeoutSeconds: 1);
         await fixture.RunAsync("CALL bks.spxCatalogActivate(@Code, 2)", new { scenario.Code });
-        var error = Assert.Single((await scenario.DepositAsync("15", "k1")).Errors);
+        var holder = fixture.RunAsync("SELECT 1 FROM wallet.account WHERE tenantId = @Tenant FOR UPDATE; SELECT pg_sleep(3)", new { scenario.Tenant });
+        await Task.Delay(500, TestContext.Current.CancellationToken);
+        var error = Assert.Single((await scenario.DepositAsync("20", "k1")).Errors);
+        await holder;
 
         Assert.Equal((50102, BksErrorKind.Infrastructure), (error.Code, error.Kind));
         Assert.Equal(0, await scenario.LogCountAsync());

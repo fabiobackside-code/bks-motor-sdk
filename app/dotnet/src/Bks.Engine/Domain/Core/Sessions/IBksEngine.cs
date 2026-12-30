@@ -18,6 +18,9 @@ public interface IBksSession : IAsyncDisposable
     /// <summary>Executa uma transação que grava. A mesma chave devolve a mesma resposta, sem repetir o efeito.</summary>
     Task<BksResult<BksReply>> ExecuteAsync(int transactionCode, BksPayload payload, string idempotencyKey, CancellationToken ct = default);
 
+    /// <summary>Só valida a gravação, sem chave e sem log; a execução depois valida de novo. A resposta não tem número de autorização.</summary>
+    Task<BksResult<BksReply>> ValidateAsync(int transactionCode, BksPayload payload, CancellationToken ct = default);
+
     /// <summary>Executa uma transação tipada, com o código em <see cref="BksCodeAttribute"/>.</summary>
     Task<BksResult<TResponse>> ExecuteAsync<TResponse>(BksTransaction<TResponse> transaction, string idempotencyKey, CancellationToken ct = default);
 

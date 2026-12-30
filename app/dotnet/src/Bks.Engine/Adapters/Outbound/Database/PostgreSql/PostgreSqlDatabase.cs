@@ -8,6 +8,7 @@ using Bks.Engine.Domain.Core.Ports.Outbound;
 using Bks.Engine.Domain.Core.Transactions;
 using Dapper;
 using Npgsql;
+using NpgsqlTypes;
 
 namespace Bks.Engine.Adapters.Outbound.Database.PostgreSql;
 
@@ -39,6 +40,9 @@ internal sealed class PostgreSqlDatabaseFactory : IEngineDatabaseFactory, IAsync
 
 internal sealed class PostgreSqlDatabase(NpgsqlDataSource source) : IEngineDatabase, IAsyncDisposable, IDisposable
 {
+    /// <summary>O limite de trava que a procedure põe vence antes do limite do comando.</summary>
+    private const int RunTimeoutMarginSeconds = 5;
+
     private const string CatalogColumns = """
         SELECT code, tag, version, mode, contract, procedureName, inputLayout::text AS inputLayout, outputLayout::text AS outputLayout,
                requiresCode, timeoutSeconds, reverses
@@ -115,6 +119,35 @@ internal sealed class PostgreSqlDatabase(NpgsqlDataSource source) : IEngineDatab
         {
             await connection.DisposeAsync().ConfigureAwait(false);
             throw;
+        }
+    });
+
+    /// <summary>Um comando sozinho: em lote, o Npgsql abriria uma transação implícita, e o COMMIT da procedure falharia nela.</summary>
+    public Task<RunReply> RunAsync(RunCall call, CancellationToken ct) => PostgreSqlFailures.GuardAsync(async () =>
+    {
+        var connection = await source.OpenConnectionAsync(ct).ConfigureAwait(false);
+        await using (connection.ConfigureAwait(false))
+        {
+            return await PostgreSqlFailures.GuardRunAsync(async () =>
+            {
+                var command = new NpgsqlCommand($"CALL {call.ProcedureName}($1, $2, $3, NULL, NULL, NULL)", connection)
+                {
+                    CommandTimeout = call.TimeoutSeconds + RunTimeoutMarginSeconds,
+                };
+                await using (command.ConfigureAwait(false))
+                {
+                    command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Jsonb, Value = call.Header });
+                    command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Jsonb, Value = call.Payload });
+                    command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Jsonb, Value = call.Request });
+                    var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                    await using (reader.ConfigureAwait(false))
+                    {
+                        return await reader.ReadAsync(ct).ConfigureAwait(false)
+                            ? new RunReply(reader.Text(0), reader.Text(1), reader.Text(2))
+                            : new RunReply(null, null, null);
+                    }
+                }
+            }, call.ProcedureName).ConfigureAwait(false);
         }
     });
 

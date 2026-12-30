@@ -235,13 +235,15 @@ public sealed class ReviewCorrectionTests(EngineFixture fixture)
         await scenario.RegisterAsync(2, name, mode);
         await fixture.RunAsync("CALL bks.spxCatalogActivate(@Code, 2)", new { scenario.Code });
         await fixture.RunAsync($"DROP PROCEDURE {name}; CREATE PROCEDURE {name}{string.Format(Body, "IN")}");
+        await fixture.RunAsync(
+            $"CREATE PROCEDURE {name}(pHeader jsonb, pPayload jsonb, pRequest jsonb, pState jsonb, pOutput jsonb, pError jsonb) LANGUAGE plpgsql AS $$ BEGIN END $$");
 
         await using var session = await scenario.OpenAsync();
         var payload = BksPayload.Parse(Pay);
         var result = mode == "Query" ? await session.QueryAsync(scenario.Code, payload, Ct) : await session.ExecuteAsync(scenario.Code, payload, "k1", Ct);
 
         var error = Assert.Single(result.Errors);
-        Assert.Equal((40410, name), (error.Code, error.Source));
+        Assert.Equal((mode == "Query" ? BksErrorCodes.OutputInvalid : BksErrorCodes.StateMissing, name), (error.Code, error.Source));
         Assert.Equal(0, await scenario.LogCountAsync());
     }
 

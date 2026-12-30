@@ -8,7 +8,7 @@ namespace Bks.Engine.Tests;
 public sealed class SinglePhaseTests(EngineFixture fixture)
 {
     [Fact]
-    public async Task DepositoGravaEfeitoELogNumCommitSo()
+    public async Task DepositoGravaEfeitoELog()
     {
         await using var scenario = await fixture.NewScenarioAsync();
         var result = await scenario.DepositAsync("50.25", "k1");
@@ -16,9 +16,9 @@ public sealed class SinglePhaseTests(EngineFixture fixture)
         Assert.True(result.IsSuccess);
         Assert.Equal("""{"balance": 150.25}""", result.Value!.Output.Json);
         Assert.False(result.Value.IsReplay);
-        var same = await fixture.ReadAsync<bool>(
-            "SELECT a.xmin = l.xmin FROM wallet.account a JOIN bks.transactionLog l USING (tenantId) WHERE tenantId = @Tenant", new { scenario.Tenant });
-        Assert.True(same);
+        Assert.Equal(
+            ("Succeeded", 1),
+            (await fixture.ReadAsync<string>("SELECT status FROM bks.transactionLog WHERE tenantId = @Tenant", new { scenario.Tenant }), await scenario.LogCountAsync()));
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class SinglePhaseTests(EngineFixture fixture)
 
     [Theory]
     [InlineData("13", BksErrorCodes.ProcedureFailureTag, BksErrorKind.System)]
-    [InlineData("14", BksErrorCodes.DatabaseFailureTag, BksErrorKind.Infrastructure)]
+    [InlineData("14", BksErrorCodes.OutcomeUnknownTag, BksErrorKind.Infrastructure)]
     public async Task FalhaTecnicaDesfazTudoELiberaAChave(string amount, string tag, BksErrorKind kind)
     {
         await using var scenario = await fixture.NewScenarioAsync();
@@ -98,7 +98,10 @@ public sealed class SinglePhaseTests(EngineFixture fixture)
         await using var scenario = await fixture.NewScenarioAsync();
         await scenario.RegisterAsync(2, "wallet.sptDeposit", timeoutSeconds: 1);
         await fixture.RunAsync("CALL bks.spxCatalogActivate(@Code, 2)", new { scenario.Code });
-        var result = await scenario.DepositAsync("15", "k1");
+        var holder = fixture.RunAsync("SELECT 1 FROM wallet.account WHERE tenantId = @Tenant FOR UPDATE; SELECT pg_sleep(3)", new { scenario.Tenant });
+        await Task.Delay(500, TestContext.Current.CancellationToken);
+        var result = await scenario.DepositAsync("20", "k1");
+        await holder;
 
         Assert.Equal(BksErrorCodes.DatabaseTimeoutTag, Assert.Single(result.Errors).Tag);
         Assert.Equal(100, await scenario.BalanceAsync());

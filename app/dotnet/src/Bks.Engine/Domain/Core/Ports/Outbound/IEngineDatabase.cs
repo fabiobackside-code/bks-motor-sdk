@@ -26,6 +26,9 @@ internal interface IEngineDatabase
 
     Task<IEngineTransaction> BeginAsync(CancellationToken ct);
 
+    /// <summary>Uma CALL só, fora de transação aberta pelo motor: a procedure abre, grava o estado e comita.</summary>
+    Task<RunReply> RunAsync(RunCall call, CancellationToken ct);
+
     /// <summary>A chave vale no canal dado; com número e chave, a linha precisa ter os dois.</summary>
     Task<BksLogEntry?> FindLogAsync(string tenantId, string channel, BksTransactionLocator target, CancellationToken ct);
 }

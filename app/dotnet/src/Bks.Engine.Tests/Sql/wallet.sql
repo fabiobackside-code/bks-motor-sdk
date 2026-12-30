@@ -355,7 +355,7 @@ BEGIN
     COMMIT;
 END $$;
 
--- Devolve o cabeçalho recebido, para o teste ver o que a procedure recebe.
+-- Devolve o cabeçalho recebido e o estado que o Open abriu, para o teste ver o que a procedure recebe.
 CREATE PROCEDURE wallet.sptEcho(pHeader jsonb, pPayload jsonb, pRequest jsonb, INOUT pState jsonb, INOUT pOutput jsonb, INOUT pError jsonb)
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -366,7 +366,7 @@ BEGIN
                 NULL;
             END IF;
             IF pHeader->'actions' ? 'Prepare' THEN
-                pOutput := jsonb_build_object('header', pHeader);
+                pOutput := jsonb_build_object('header', pHeader, 'state', pState);
             END IF;
         EXCEPTION WHEN SQLSTATE 'BKS01' THEN
             pState := pState || '{"outcome":"Refused"}';

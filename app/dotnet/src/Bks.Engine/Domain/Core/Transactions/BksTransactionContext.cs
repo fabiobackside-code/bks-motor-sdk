@@ -19,6 +19,9 @@ public enum BksPhase
 
     /// <summary>O desfazimento da preparada.</summary>
     Undo,
+
+    /// <summary>A validação sem gravar: não usa chave nem deixa log.</summary>
+    Validate,
 }
 
 /// <summary>O contexto da transação, montado pelo motor a cada chamada e levado à procedure e às etapas.</summary>

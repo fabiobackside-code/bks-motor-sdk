@@ -24,7 +24,11 @@ public sealed class ContextTests(EngineFixture fixture)
             (scenario.Tenant, "ana", "sup", "app", "pos-7", "api-caixa", scenario.Code + Scenario.Echo, "WALLET.ECHO", 1, "Single", "k1"),
             (Text(header, "tenantId"), Text(header, "userId"), Text(header, "approverId"), Text(header, "channel"), Text(header, "deviceId"),
              Text(header, "sourceSystem"), header["transactionCode"]!.GetValue<int>(), Text(header, "transactionTag"), header["version"]!.GetValue<int>(), Text(header, "phase"), Text(header, "idempotencyKey")));
-        Assert.Equal(reply.AuthorizationCode, header["authorizationCode"]!.GetValue<long>());
+        Assert.Null(header["authorizationCode"]);
+        Assert.Equal(reply.AuthorizationCode, reply.Output.To<JsonObject>()!["state"]!["authorizationCode"]!.GetValue<long>());
+        Assert.Equal(
+            ("""["Validate","Prepare","Confirm"]""", null, "Succeeded"),
+            (header["actions"]!.ToJsonString(), Text(header, "fromStatus"), Text(header, "toStatus")));
         Assert.Equal(("2026-12-28", Correlation.ToString()), (Text(header, "referenceDate"), Text(header, "correlationId")));
         Assert.Equal(12, header["custom"]!["agency"]!.GetValue<int>());
         Assert.Null(header["reversesAuthorizationCode"]);

@@ -143,6 +143,12 @@ public static class BksErrorCodes
     /// <summary>A tag de <see cref="ResponseUnreadable"/>.</summary>
     public const string ResponseUnreadableTag = "CATALOG.RESPONSEUNREADABLE";
 
+    /// <summary>40413: A procedure voltou sem o estado que o template devolve em pState.</summary>
+    public const int StateMissing = 40413;
+
+    /// <summary>A tag de <see cref="StateMissing"/>.</summary>
+    public const string StateMissingTag = "PROCEDURE.STATEMISSING";
+
     /// <summary>40501: O localizador não acha a transação no tenant.</summary>
     public const int TwoPhaseNotFound = 40501;
 
@@ -246,6 +252,7 @@ public static class BksErrorCodes
         [OutputInvalid] = (OutputInvalidTag, BksErrorKind.System),
         [TransactionEnded] = (TransactionEndedTag, BksErrorKind.System),
         [ResponseUnreadable] = (ResponseUnreadableTag, BksErrorKind.System),
+        [StateMissing] = (StateMissingTag, BksErrorKind.System),
         [TwoPhaseNotFound] = (TwoPhaseNotFoundTag, BksErrorKind.System),
         [TwoPhaseNotPrepared] = (TwoPhaseNotPreparedTag, BksErrorKind.System),
         [TwoPhaseAlreadyConfirmed] = (TwoPhaseAlreadyConfirmedTag, BksErrorKind.System),
