@@ -369,7 +369,7 @@ public sealed class ReviewCorrectionTests(EngineFixture fixture)
             "CALL bks.spxCatalogRegister(@code, 'CARD.PAYMENT', 1, 'TwoPhase', 'wallet.sptReserve', bks.fcnLayout(@layout), bks.fcnLayout('balance decimal, blocked decimal, phase text'), pTimeoutSeconds => @timeoutSeconds, pRequiresCode => @requiresCode)",
             new { code, layout, timeoutSeconds, requiresCode });
         await using var session = await scenario.OpenAsync();
-        var prepared = await session.ExecuteAsync(code, BksPayload.Parse(Pay), key, Ct);
+        var prepared = await session.PrepareAsync(code, BksPayload.Parse(Pay), key, Ct);
         return (code, BksTransactionLocator.ByCode(prepared.Value!.AuthorizationCode!.Value));
     }
 

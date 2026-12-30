@@ -34,7 +34,8 @@ O `{code}` é o código numérico da transação, maior que zero.
 
 | Rota | Chama |
 |---|---|
-| `POST /transactions/{code}` | `ExecuteAsync`: fase única ou preparação |
+| `POST /transactions/{code}` | `ExecuteAsync`: a gravação inteira, também na de duas fases |
+| `POST /prepared/{code}` | `PrepareAsync`: a de duas fases fica preparada |
 | `POST /queries/{code}` | `QueryAsync` |
 | `POST /prepared/confirm?authorizationCode=&key=` | `ConfirmAsync`; informe um dos dois, ou os dois |
 | `POST /prepared/undo?authorizationCode=&key=` | `UndoAsync` |

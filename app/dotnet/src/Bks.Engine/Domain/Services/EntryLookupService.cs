@@ -13,6 +13,7 @@ namespace Bks.Engine.Domain.Services;
 internal enum CallKind
 {
     Execute,
+    Prepare,
     Query,
     Reverse,
 }
@@ -46,7 +47,7 @@ internal sealed class EntryLookupService(CatalogMemory memory, ContractRegistry 
 
         if (!Fits(entry, kind))
         {
-            return Refuse(BksErrorCodes.ModeMismatch, "Use QueryAsync para consulta, ExecuteAsync para gravação e ReverseAsync para estorno.");
+            return Refuse(BksErrorCodes.ModeMismatch, "Use QueryAsync para consulta, ExecuteAsync para gravação, PrepareAsync para preparar a de duas fases e ReverseAsync para estorno.");
         }
 
         return CodeRefusal(entry, steps) is { } refusal ? Refuse(BksErrorCodes.NotSupported, refusal) : WithContract(entry);
@@ -68,6 +69,7 @@ internal sealed class EntryLookupService(CatalogMemory memory, ContractRegistry 
     {
         CallKind.Query => entry.Mode == TransactionMode.Query,
         CallKind.Reverse => entry.Reverses is not null,
+        CallKind.Prepare => entry.Mode == TransactionMode.TwoPhase && entry.Reverses is null,
         _ => entry.Mode != TransactionMode.Query && entry.Reverses is null,
     };
 

@@ -18,12 +18,15 @@ public static class TransactionEndpoints
 {
     private static bool showDiagnostics;
 
-    /// <summary>Mapeia as rotas de execução, consulta, decisão, estorno e leitura do log.</summary>
+    /// <summary>Mapeia as rotas de execução, preparação, consulta, decisão, estorno e leitura do log.</summary>
     public static void MapTransactions(this IEndpointRouteBuilder app)
     {
         showDiagnostics = app.ServiceProvider.GetRequiredService<IHostEnvironment>().IsDevelopment();
         app.MapPost("/transactions/{code:int:min(1)}", static (HttpContext http, IBksEngine engine, int code) =>
             WithSessionAsync(http, engine, async (session, body, ct) => Reply(await session.ExecuteAsync(code, body, Key(http), ct))));
+
+        app.MapPost("/prepared/{code:int:min(1)}", static (HttpContext http, IBksEngine engine, int code) =>
+            WithSessionAsync(http, engine, async (session, body, ct) => Reply(await session.PrepareAsync(code, body, Key(http), ct))));
 
         app.MapPost("/queries/{code:int:min(1)}", static (HttpContext http, IBksEngine engine, int code) =>
             WithSessionAsync(http, engine, async (session, body, ct) => Reply(await session.QueryAsync(code, body, ct))));

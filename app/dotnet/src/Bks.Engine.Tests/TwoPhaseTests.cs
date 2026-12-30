@@ -307,7 +307,7 @@ public sealed class TwoPhaseTests(EngineFixture fixture)
     {
         var code = await PayCodeAsync(scenario, requiresCode);
         await using var session = await scenario.OpenAsync();
-        return await session.ExecuteAsync(code, BksPayload.Parse(json), key, TestContext.Current.CancellationToken);
+        return await session.PrepareAsync(code, BksPayload.Parse(json), key, TestContext.Current.CancellationToken);
     }
 
     private async Task<long> PreparedAsync(Scenario scenario, string json = Pay, string key = "k1", bool requiresCode = false) =>

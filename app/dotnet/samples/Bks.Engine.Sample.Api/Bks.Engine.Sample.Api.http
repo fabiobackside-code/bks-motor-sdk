@@ -32,7 +32,7 @@ Content-Type: application/json
 {"account":"001"}
 
 ### Preparar o pagamento: bloqueia 40
-POST {{api}}/transactions/1003
+POST {{api}}/prepared/1003
 X-Tenant: banco1
 X-User: ana
 X-Channel: caixa
@@ -65,7 +65,7 @@ Content-Type: application/json
 {"account":"001","amount":4000,"acquirerCode":"A1B2","reason":null}
 
 ### Outro pagamento, para desfazer
-POST {{api}}/transactions/1003
+POST {{api}}/prepared/1003
 X-Tenant: banco1
 X-User: ana
 X-Channel: caixa

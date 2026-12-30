@@ -25,6 +25,14 @@ internal sealed class BksSession(
             : RunAsync("execute", transactionCode, steps => write.ExecuteAsync(database, sensitiveKey, caller, steps, transactionCode, payload, idempotencyKey, null, ct), ct);
     }
 
+    public Task<BksResult<BksReply>> PrepareAsync(int transactionCode, BksPayload payload, string idempotencyKey, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        return KeyRefusal(idempotencyKey) is { } refusal
+            ? Task.FromResult(BksResult<BksReply>.Failure(refusal))
+            : RunAsync("prepare", transactionCode, steps => write.PrepareAsync(database, sensitiveKey, caller, steps, transactionCode, payload, idempotencyKey, ct), ct);
+    }
+
     public Task<BksResult<BksReply>> ValidateAsync(int transactionCode, BksPayload payload, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(payload);

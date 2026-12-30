@@ -69,9 +69,32 @@ internal sealed class DecisionService(EntryLookupService lookup)
         }
 
         var digest = sensitiveKey is null ? null : SensitiveDigest.Compute(ready.Entry.Input, payload.Json, sensitiveKey, context, decision);
-        var (result, applied) = await ApplyAsync(database, ready, steps, input.Context, decision, new(safeInput, digest), ct).ConfigureAwait(false);
+        var (result, applied) = TemplateCall.Fits(ready, steps)
+            ? await RunAsync(database, ready, input.Context, decision, safeInput, digest, ct).ConfigureAwait(false)
+            : await ApplyAsync(database, ready, steps, input.Context, decision, new(safeInput, digest), ct).ConfigureAwait(false);
         return applied ? BksResult<BksReply>.Success(await PostProcessing.RunAsync(steps, input.Context, result.Value!, ct).ConfigureAwait(false)) : result;
     }
+
+    /// <summary>Uma CALL trava a preparada, roda a ação e conclui. O verdadeiro diz que esta chamada decidiu.</summary>
+    private static async Task<(BksResult<BksReply> Result, bool Applied)> RunAsync(
+        IEngineDatabase database, ReadyEntry ready, BksStepContext context, PreparedDecision decision, string safeInput, string? digest, CancellationToken ct)
+    {
+        var flow = decision == PreparedDecision.Confirm ? TransactionFlow.Confirm : TransactionFlow.Undo;
+        var (reply, state) = await TemplateCall.RunAsync(database, ready, context, flow, safeInput, completedInput: null, digest, ct).ConfigureAwait(false);
+        return state.Outcome switch
+        {
+            "NotFound" => (Refuse(BksErrorCodes.TwoPhaseNotFound, "A transação não existe neste tenant."), false),
+            "NotPrepared" => (Refuse(BksErrorCodes.TwoPhaseNotPrepared, "A transação não está preparada."), false),
+            "AlreadyDecided" when state.Status == "Succeeded" => (Refuse(BksErrorCodes.TwoPhaseAlreadyConfirmed, "A transação já foi confirmada; use o estorno."), false),
+            "AlreadyDecided" => (Refuse(BksErrorCodes.TwoPhaseAlreadyUndone, "A transação já foi desfeita."), false),
+            "Conflict" => (Refuse(BksErrorCodes.TwoPhaseConflict, "A decisão já foi tomada com outra entrada ou por outro usuário."), false),
+            "Replay" when state.Status is not null => (TemplateCall.Answer(reply, state, isReplay: true), false),
+            "Done" when state.Status is not null => Decided(TemplateCall.Answer(reply, state, isReplay: false)),
+            _ => (TemplateCall.StateMissing(ready), false),
+        };
+    }
+
+    private static (BksResult<BksReply> Result, bool Applied) Decided(BksResult<BksReply> answer) => (answer, answer.IsSuccess);
 
     /// <summary>O verdadeiro diz que esta chamada decidiu, e o pós-processamento roda.</summary>
     private static async Task<(BksResult<BksReply> Result, bool Applied)> ApplyAsync(
