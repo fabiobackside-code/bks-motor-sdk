@@ -41,9 +41,19 @@ não marca savepoint e não comita.
   exportador na aplicação. Nenhum valor de campo entra na telemetria.
 - Migrar o log do 1.0.0.
 
+## Instalar o pacote
+
+A release `v2.0.0` do repositório traz o `Bks.Engine.2.0.0.nupkg`, para .NET 10. Publique-o no registro interno,
+ou aponte para a pasta onde ele foi baixado:
+
+```bash
+dotnet add package Bks.Engine --version 2.0.0 --source ./pacotes
+```
+
 ## Instalar o banco
 
-Rode os arquivos de `app/sql/postgresql` em ordem de nome. Depois registre cada transação:
+A mesma release traz os scripts em `bks-engine-sql-2.0.0.tar.gz`, iguais aos de `app/sql/postgresql`. Rode-os em
+ordem de nome. Depois registre cada transação:
 
 ```sql
 CALL bks.spxCatalogRegister(1001, 'WALLET.DEPOSIT', 1, 'SinglePhase', 'wallet.sptDeposit',

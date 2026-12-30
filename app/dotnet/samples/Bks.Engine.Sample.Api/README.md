@@ -12,10 +12,13 @@ dotnet run --launch-profile Bks.Engine.Sample.Api   # API em http://localhost:50
 
 O contêiner roda os scripts de `app/sql/postgresql` e depois `Sql/900-sample.sql`, que cria a carteira, as
 contas dos tenants `banco1` e `banco2` e as quatro linhas do catálogo. O banco aceita conexão sem senha e só
-escuta em `127.0.0.1`. Para recomeçar do zero: `docker compose -p bkssample down -v`. O volume criado por uma prévia anterior precisa
-ser apagado assim antes de subir.
+escuta em `127.0.0.1`. Para recomeçar do zero: `docker compose -p bkssample down -v`.
 
-O roteiro completo está em `Bks.Engine.Sample.Api.http`.
+O contêiner só roda os scripts num volume vazio. O volume criado por uma versão anterior fica com as procedures
+antigas: apague-o com o mesmo comando antes de subir.
+
+O roteiro `Bks.Engine.Sample.Api.http` vai do depósito ao estorno, em 12 chamadas. A do estorno leva o número de
+autorização devolvido pelo primeiro depósito.
 
 ## Cabeçalhos
 
