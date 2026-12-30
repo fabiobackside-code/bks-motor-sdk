@@ -84,6 +84,9 @@ check "reenvio sem o campo sensível" "$(call wallet.sptDeposit 9300 Single s1 '
 B=$(bal 002)
 check "layout de saída com \$ref é recusado" "$(call wallet.sptDeposit 9303 Single ref1 '{"account":"002","amount":10}' | sqlerr)" "0A000"
 check "nada gravado com o layout recusado" "$(bal 002)/$(logs ref1)" "$B/0"
+check "marca em additionalProperties" "$(q "SELECT bks.fcnWithoutSensitive('{\"type\":\"object\",\"additionalProperties\":{\"x-sensitive\":true}}', '{\"pin\":1}')" | sqlerr)" "0A000"
+check "marca em if/then" "$(q "SELECT bks.fcnWithoutSensitive('{\"type\":\"object\",\"if\":{},\"then\":{\"properties\":{\"pin\":{\"x-sensitive\":true}}}}', '{\"pin\":1}')" | sqlerr)" "0A000"
+check "marca aninhada no alcance" "$(q "SELECT bks.fcnWithoutSensitive('{\"type\":\"object\",\"properties\":{\"card\":{\"type\":\"object\",\"properties\":{\"pin\":{\"x-sensitive\":true},\"last\":{}}},\"list\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"cvv\":{\"x-sensitive\":true}}}}}}', '{\"card\":{\"pin\":1,\"last\":2},\"list\":[{\"cvv\":3,\"n\":4}]}')::text")" '{"card": {"last": 2}, "list": [{"n": 4}]}'
 psql -qAtX -c "BEGIN; SELECT 1 FROM wallet.account WHERE tenantId='banco1' AND number='002' FOR UPDATE; SELECT pg_sleep(3); COMMIT;" >/dev/null 2>&1 &
 sleep 0.5
 check "conta travada esgota o tempo" "$(call wallet.sptDeposit 9301 Single t1 '{"account":"002","amount":1}' | sqlerr)" "55P03"

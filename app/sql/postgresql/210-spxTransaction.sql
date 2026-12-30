@@ -141,8 +141,34 @@ AS $$
     END, false);
 $$;
 
+-- Quantas marcas x-sensitive o filtro alcança por properties e items. Campo marcado sai inteiro, com as marcas de dentro.
+CREATE OR REPLACE FUNCTION bks.fcnSensitiveReached(pLayout jsonb)
+RETURNS integer
+LANGUAGE plpgsql
+IMMUTABLE
+AS $$
+DECLARE
+    vRule  jsonb;
+    vTotal integer := 0;
+BEGIN
+    IF jsonb_typeof(pLayout) <> 'object' THEN
+        RETURN 0;
+    END IF;
+    IF jsonb_typeof(pLayout->'properties') = 'object' THEN
+        FOR vRule IN SELECT f.rule FROM jsonb_each(pLayout->'properties') AS f(name, rule) LOOP
+            vTotal := vTotal + CASE WHEN (vRule->'x-sensitive') = 'true'
+                THEN (SELECT count(*) FROM jsonb_path_query(vRule, 'strict $.** ? (@."x-sensitive" == true)') AS m(node))::integer
+                ELSE bks.fcnSensitiveReached(vRule) END;
+        END LOOP;
+    END IF;
+    IF jsonb_typeof(pLayout->'items') = 'object' THEN
+        vTotal := vTotal + bks.fcnSensitiveReached(pLayout->'items');
+    END IF;
+    RETURN vTotal;
+END $$;
+
 -- Tira os campos marcados com x-sensitive, em qualquer nível de objeto ou lista.
--- Layout com $ref ou composição é recusado: o campo sensível escondido nele iria para o log.
+-- Recusa o layout com marca fora do alcance do filtro, como por $ref ou composição: o campo iria para o log.
 CREATE OR REPLACE FUNCTION bks.fcnWithoutSensitive(pLayout jsonb, pJson jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -153,8 +179,9 @@ DECLARE
     vRule  jsonb;
     vItems jsonb;
 BEGIN
-    IF pLayout::text ~ '"(\$ref|allOf|anyOf|oneOf|patternProperties)":' THEN
-        RAISE EXCEPTION 'bks.fcnWithoutSensitive: o layout usa $ref ou composição, que o filtro do campo sensível não percorre' USING ERRCODE = '0A000';
+    IF (SELECT count(*) FROM jsonb_path_query(pLayout, 'strict $.** ? (@."x-sensitive" == true)') AS m(node))
+        <> bks.fcnSensitiveReached(pLayout) THEN
+        RAISE EXCEPTION 'bks.fcnWithoutSensitive: o layout marca campo sensível fora de properties e items, onde o filtro não chega' USING ERRCODE = '0A000';
     END IF;
     IF jsonb_typeof(pJson) = 'object' THEN
         FOR vName, vRule IN SELECT f.name, f.rule FROM jsonb_each(coalesce(pLayout->'properties', '{}')) AS f(name, rule) LOOP
