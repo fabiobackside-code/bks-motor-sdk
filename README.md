@@ -3,17 +3,17 @@
 **O Bks.Engine executa transações de negócio como procedures do PostgreSQL, com log, idempotência e
 isolamento por tenant.** É uma biblioteca .NET 10 que a aplicação referencia, e não um serviço: não tem host
 próprio. Cada transação é uma linha no catálogo do banco. O motor confere o JSON de entrada contra o layout
-daquela linha, roda as etapas em código que a aplicação registrou, chama a procedure e grava o resultado.
+daquela linha, roda as etapas em código que a aplicação registrou e chama a procedure. A procedure abre o log,
+faz o efeito, fecha o log e roda o `COMMIT`: a transação é do banco.
 
-A versão em construção é a `2.0.0-rc.5`, no branch `dev-2.0.0`. A `1.0.0` está publicada na tag `v1.0.0` e
-no branch `dev-1.0.0`.
+A versão corrente é a `2.0.0`, na tag `v2.0.0`. A `1.0.0` está na tag `v1.0.0` e no branch `dev-1.0.0`.
 
 ## O que o motor faz
 
 - **Sessão por tenant.** Tenant, banco e identidade são resolvidos ao abrir a sessão, e não no registro do
   motor.
-- **Fase única.** Validação, registro no log com a chave de idempotência, procedure e um commit. Uma
-  transação comum faz 4 idas ao banco.
+- **Fase única.** Validação, log com a chave de idempotência, efeito e `COMMIT`, numa `CALL` só. Com o catálogo
+  em memória, uma gravação faz uma ida ao banco.
 - **Consulta.** Somente leitura e sem log.
 - **Duas fases para a saga da aplicação.** O motor prepara agora; a aplicação confirma ou desfaz depois,
   informando o número de autorização ou a chave de idempotência.
@@ -82,7 +82,7 @@ autorização; ela não é modelo de segurança.
 | usar o motor | `app/dotnet/README.md` |
 | entender as regras que o código garante | `app/dotnet/ARCHITECTURE.md` |
 | ver o que mudou em cada versão | `app/dotnet/CHANGELOG.md` |
-| migrar do 1.0.0 | `app/dotnet/MIGRATION.md` |
+| migrar do 1.0.0 ou de uma prévia do 2.0 | `app/dotnet/MIGRATION.md` |
 | instalar o esquema do banco | `app/sql/README.md` e os scripts de `app/sql/postgresql/` |
 | testar à mão | `app/dotnet/samples/Bks.Engine.Sample.Api/README.md` |
 | ver a arquitetura em diagrama | `outputs/ARCH-bks-motor-sdk.md` e `outputs/arquitetura/` |
@@ -96,5 +96,5 @@ O material do 1.0.0 está na tag `v1.0.0` e no branch `dev-1.0.0`.
 | Pasta | O que tem |
 |---|---|
 | `app/dotnet/` | o motor em `src/Bks.Engine`, os testes em `src/Bks.Engine.Tests` e a API de exemplo em `samples/` |
-| `app/sql/postgresql/` | o esquema `bks`: tabelas, catálogo, log e as procedures do motor |
+| `app/sql/postgresql/` | o esquema `bks`: tabelas, catálogo, log e as rotinas que a procedure de negócio chama |
 | `outputs/` | arquitetura em diagrama, treinamento e apresentações |

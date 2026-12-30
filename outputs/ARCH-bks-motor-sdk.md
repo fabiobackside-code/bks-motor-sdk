@@ -37,7 +37,7 @@ aplicação.
 | `Bks.Engine` | sessão, serviços, memória do catálogo, conferência do layout e adaptador PostgreSQL | motor |
 | linha do catálogo | código, versão, modo, procedure, layout de entrada e de saída | consumidor, gravada no banco |
 | procedure e etapas em código | o efeito e a regra de cada código de transação | consumidor |
-| portas | diretório de tenants, identidade e autorização; o contrato do cliente é registro opcional, só para procedure com outra assinatura | consumidor |
+| portas | diretório de tenants, identidade e autorização | consumidor |
 | esquema `bks` | catálogo, log com chave e número de autorização, as rotinas `spx` e a `fcnLayout` | motor, instalado pelos scripts de `app/sql/postgresql` |
 
 ## Contêineres e componentes
@@ -47,9 +47,9 @@ O diagrama de arquitetura mostra o processo do host e o banco do tenant. O host 
 autoriza cada código. Os serviços leem a linha do catálogo, conferem o JSON pelo layout e conduzem as etapas
 em código que o consumidor registrou. Toda ida ao banco passa pelo adaptador PostgreSQL, que é interno ao motor.
 
-No banco, o motor grava o log com a chave, chama a procedure do consumidor e faz o commit. A procedure recebe
-quatro parâmetros em JSON e não confirma nada: um gatilho adiado recusa o commit feito com a transação em
-andamento.
+No banco, a transação é da procedure do consumidor. O motor manda uma `CALL` com cabeçalho, entrada e pedido em
+JSON. A procedure chama `bks.spxTransactionOpen`, que grava o log com a chave, faz o efeito, chama
+`bks.spxTransactionClose` e roda o `COMMIT`. Um gatilho adiado recusa o `COMMIT` que deixa o log em andamento.
 
 ## O caminho de uma gravação
 
@@ -59,14 +59,15 @@ O diagrama de sequência segue um `ExecuteAsync` de um código em fase única:
    e o JSON bate com o layout. A recusa aqui não grava nada.
 2. **Entrada:** o pré-processamento completa a entrada, o layout confere de novo e a validação devolve os
    erros. As duas etapas rodam também no reenvio.
-3. **Registro:** o log recebe a linha com a chave e o número de autorização. A chave repetida espera a primeira
-   chamada no índice único e devolve a resposta gravada.
-4. **Efeito:** o processamento roda a procedure, a etapa em código, ou as duas. A recusa de negócio volta ao
-   savepoint e fica no log; a falha técnica desfaz tudo, chave incluída.
-5. **Commit e resposta:** o motor confirma, o pós-processamento roda uma vez, e a sessão devolve o `BksResult`.
+3. **Abertura:** o motor manda a `CALL`, e o `Open` grava no log a linha com a chave e o número de autorização. A
+   chave repetida espera a primeira chamada no índice único e devolve a resposta gravada.
+4. **Efeito:** a procedure aplica a regra e grava. A recusa de negócio desfaz o efeito no bloco interno e fica no
+   log; a falha técnica desfaz tudo, chave incluída.
+5. **Fechamento e resposta:** o `Close` grava o desfecho, a procedure roda o `COMMIT`, o pós-processamento roda
+   uma vez, e a sessão devolve o `BksResult`.
 
-As duas fases seguem o mesmo caminho na preparação. A decisão trava a linha preparada, confere os campos fixos e
-roda as mesmas etapas com a fase `Confirm` ou `Undo`.
+As duas fases seguem o mesmo caminho na preparação, pelo `PrepareAsync`. A decisão confere os campos fixos, roda
+as etapas com a fase `Confirm` ou `Undo` e manda uma `CALL`, cujo `Open` trava a linha preparada.
 
 ## As decisões que dão a forma
 
@@ -74,7 +75,7 @@ roda as mesmas etapas com a fase `Confirm` ou `Undo`.
 
 > *Decisão: a transação nasce numa linha do catálogo no banco; o C# registra só as etapas em código.*
 
-> *Decisão: um commit por gravação, feito pelo motor, com log, chave e efeito juntos.*
+> *Decisão: um `COMMIT` por gravação, feito pela procedure, com log, chave e efeito juntos; o motor não abre transação.*
 
 > *Decisão: a entrada é JSON conferido pelo layout; a procedure com regra é testada contra banco real.*
 

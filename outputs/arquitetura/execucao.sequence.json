@@ -3,7 +3,7 @@
   "diagram_type": "sequence",
   "meta": {
     "title": "Bks.Engine 2.0 — uma gravação em fase única",
-    "subtitle": "ExecuteAsync do host ao pós-processamento, com um commit só",
+    "subtitle": "ExecuteAsync do host ao pós-processamento, com uma CALL e o COMMIT da procedure",
     "output": "execucao.html",
     "quality_profile": "standard",
     "viewBox": [
@@ -39,10 +39,9 @@
         "focus": [
           "write",
           "bks",
-          "steps",
           "proc"
         ],
-        "note": "Registro com a chave, processamento e commit do motor."
+        "note": "Uma CALL: a procedure abre o log, faz o efeito, fecha o log e comita."
       }
     ]
   },
@@ -158,7 +157,7 @@
       "y": 352,
       "label": "linha",
       "variant": "return",
-      "note": "confere modo, etapas e contrato"
+      "note": "confere modo e etapas"
     },
     {
       "id": "layout-early",
@@ -190,54 +189,46 @@
       "label": "[20] validação"
     },
     {
-      "id": "register",
+      "id": "call",
       "from": "write",
-      "to": "bks",
+      "to": "proc",
       "y": 540,
-      "label": "BEGIN · spxTransactionRegister",
+      "label": "CALL procedure",
       "variant": "emphasis",
+      "note": "cabeçalho, entrada e pedido"
+    },
+    {
+      "id": "open",
+      "from": "proc",
+      "to": "bks",
+      "y": 572,
+      "label": "spxTransactionOpen",
       "note": "grava a chave no log"
     },
     {
-      "id": "registered",
+      "id": "opened",
       "from": "bks",
-      "to": "write",
-      "y": 570,
-      "label": "número de autorização",
-      "variant": "return",
-      "note": "no reenvio, a resposta gravada"
-    },
-    {
-      "id": "process",
-      "from": "write",
-      "to": "steps",
-      "y": 600,
-      "label": "[40] processamento"
-    },
-    {
-      "id": "call",
-      "from": "steps",
       "to": "proc",
-      "y": 630,
-      "label": "CALL procedure",
-      "variant": "emphasis",
-      "note": "sem a [40], o motor chama direto"
+      "y": 604,
+      "label": "pState",
+      "variant": "return",
+      "note": "Run, ou a resposta gravada no reenvio"
+    },
+    {
+      "id": "close",
+      "from": "proc",
+      "to": "bks",
+      "y": 640,
+      "label": "efeito · spxTransactionClose · COMMIT",
+      "variant": "emphasis"
     },
     {
       "id": "output",
       "from": "proc",
-      "to": "steps",
-      "y": 660,
-      "label": "saída",
+      "to": "write",
+      "y": 685,
+      "label": "pState · pOutput · pError",
       "variant": "return"
-    },
-    {
-      "id": "finish",
-      "from": "write",
-      "to": "bks",
-      "y": 695,
-      "label": "spxTransactionFinish · COMMIT",
-      "variant": "emphasis"
     },
     {
       "id": "post",
@@ -271,10 +262,10 @@
       "type": "cloud"
     },
     {
-      "participant": "steps",
-      "from": 595,
-      "to": 665,
-      "type": "backend"
+      "participant": "proc",
+      "from": 535,
+      "to": 690,
+      "type": "database"
     }
   ],
   "cards": [
@@ -290,15 +281,15 @@
       "dot": "emerald",
       "title": "Chave e log",
       "items": [
-        "O registro insere a chave antes de conferir a versão",
-        "Versão mudou: desfaz e recomeça uma vez com o catálogo relido"
+        "O Open insere a chave antes de conferir a versão",
+        "Versão mudou: Stale sem gravar, e o motor relê o catálogo uma vez"
       ]
     },
     {
       "dot": "rose",
       "title": "Falha",
       "items": [
-        "Recusa de negócio volta ao savepoint e fica no log",
+        "Recusa de negócio desfaz o efeito no bloco interno e fica no log",
         "Falha técnica desfaz tudo, inclusive a chave"
       ]
     },
@@ -306,8 +297,8 @@
       "dot": "cyan",
       "title": "Duas fases",
       "items": [
-        "A preparação segue este fluxo e grava Prepared",
-        "A decisão trava a linha, roda as etapas na versão que preparou e conclui"
+        "PrepareAsync segue este fluxo e grava Prepared",
+        "A decisão é uma CALL; o Open trava a linha preparada"
       ]
     }
   ]

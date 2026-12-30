@@ -1,7 +1,8 @@
 # Módulo 4 — A conferência da entrada e as etapas em código
 
-**Objetivo:** ler os erros `INPUT.*` do layout, esconder um campo sensível do log e escrever as quatro
-etapas em código de uma transação, prevendo o que cada uma faz no sucesso, na recusa e na falha.
+**Objetivo:** ler os erros `INPUT.*` do layout, esconder um campo sensível do log e escrever as três
+etapas em código de uma transação. A regra de limite fica na procedure. Preveja o que cada parte faz no
+sucesso, na recusa e na falha.
 
 **Duração estimada:** 60 minutos.
 
@@ -32,32 +33,37 @@ O campo opcional que chega nulo conta como ausente. Isso serve ao campo que só 
 seguinte, como no módulo 5.
 
 **O campo sensível não vai ao log.** A marca `sensitive` no layout vira `x-sensitive` no JSON Schema. O
-motor tira o campo da entrada e da saída antes de gravar, e o reenvio o confere pelo HMAC (Hash-based Message Authentication Code),
-como no módulo 3.
-A procedure recebe o campo; o log, não. No reenvio, a saída volta sem os campos sensíveis.
+motor tira o campo da entrada que manda ao log em `pRequest`, e `bks.spxTransactionClose` o tira da saída
+gravada. O reenvio o confere pelo HMAC (Hash-based Message Authentication Code), como no módulo 3. A procedure
+recebe o campo em `pPayload`; o log, não. No reenvio, a saída volta sem os campos sensíveis.
 
-**As etapas têm ordem fixa.** O motor roda cinco etapas em toda fase, e quatro delas podem ser código da
-aplicação:
+**As etapas têm ordem fixa.** Em toda fase, o motor roda três etapas que podem ser código da aplicação e,
+entre elas, a `CALL` da procedure:
 
 | Etapa | Herde de | Regra |
 |---|---|---|
 | [10] | `BksPreProcessingStep` | completa a entrada; roda também no reenvio, então não deve ter efeito fora dela |
 | [20] | `BksValidationStep` | só olha a entrada; roda também no reenvio |
-| [30] | do motor | registra a chave e o log |
-| [40] | `BksProcessingStep` | o efeito de negócio, na conexão da transação; pode chamar a procedure com `CallProcedureAsync` |
-| [50] | `BksPostProcessingStep` | depois do commit, uma vez, só no sucesso |
+| — | do motor | a `CALL`: a procedure abre o estado, faz o efeito, fecha o estado e comita |
+| [50] | `BksPostProcessingStep` | depois da resposta da `CALL`, uma vez por fase, só no sucesso |
+
+As três rodam fora da transação de banco: [10] e [20] antes da `CALL`, [50] depois do `COMMIT` da procedure.
+Nenhum código C# roda com a transação aberta. A regra que depende do saldo, do limite ou da hora fica na
+procedure, que a confere com a linha travada.
 
 **O registro é por código.** A aplicação declara as etapas com `.Transaction(1006, t => t.Step<...>())`,
-uma de cada tipo, pelo código numérico da linha. A linha do catálogo leva `pRequiresCode => true`. Os dois lados precisam combinar, ou a
-chamada volta `40403` `CATALOG.NOTSUPPORTED`: a marca sem etapa, ou a etapa sem a marca. Registro repetido, vazio
-ou com código zero ou negativo falha na subida.
+no máximo uma de cada tipo, pelo código numérico da linha. A linha do catálogo leva `pRequiresCode => true`.
+Os dois lados precisam combinar, ou a chamada volta `40403` `CATALOG.NOTSUPPORTED`: a marca sem etapa, ou a
+etapa sem a marca. Registro repetido, vazio ou com código zero ou negativo falha na subida.
 
 **O pré-processamento roda antes da conferência completa.** O motor confere o layout primeiro sem cobrar
 os obrigatórios; o campo estranho já recusa ali. Depois roda a [10], confere tudo e roda a [20]. A coluna
 `input` guarda a entrada recebida, e `completedInput` guarda a completada. O reenvio compara a recebida,
 então um pré que gera valor novo não quebra a chave.
 
-**A [20] recusa sem log.** A lista de erros que ela devolve volta inteira, e nada vai ao banco.
+**A recusa de [10] ou [20] volta antes do banco.** A lista de erros que a [20] devolve volta inteira, nada é
+gravado e a chave fica livre. O erro de tipo `System` ou `Infrastructure` sai do mesmo jeito. A exceção
+lançada em [10] ou [20] chega direto a quem chamou, também antes da `CALL`, sem nada gravado.
 
 **A etapa recusa com código da faixa do consumidor.** A recusa de negócio usa
 `BksError.Business(code, tag, description, field)`, com o código de 61000 a 69999; fora da faixa, ou sem tag
@@ -65,32 +71,15 @@ ou descrição, o método lança `ArgumentException`. O erro de outro tipo usa o
 código na faixa do tipo, como 59001 para `Infrastructure`. O motor preenche a `source` com o nome da classe
 da etapa.
 
-**A [40] roda na transação do log.** `BksProcessingContext` traz a entrada completa, o
-`AuthorizationCode`, a `Connection` e `CallProcedureAsync`. Sem procedure no catálogo, registre a linha com
-`NULL` no lugar do nome, e a [40] faz todo o efeito.
+**A recusa da procedure fica no log.** Quando a [20] libera, a procedure confere de novo o que é dela, como o
+limite e a existência da conta, em `Validate`. A recusa dela levanta `BKS01`, desfaz o efeito e fica no log como
+`Refused`, como no módulo 2. O reenvio devolve a mesma recusa, sem rodar a procedure de novo.
 
-| A [40] devolve | O motor |
-|---|---|
-| sucesso | conclui o log e faz o commit |
-| erro `Business` | desfaz o efeito, grava a recusa no log e faz o commit |
-| erro `System` ou `Infrastructure` | desfaz tudo e libera a chave |
-| exceção | desfaz tudo e libera a chave; a que não é do banco chega a quem chamou |
-
-O commit que a [40] mandar pela conexão é recusado pelo gatilho do log, a chamada volta `40411`, e a falha desfaz tudo. Na confirmação
-e no desfazimento, assunto do módulo 5, vale o mesmo: o commit da etapa é barrado, tudo é desfeito, e a
-preparada continua preparada. A saída da [40] que não é objeto JSON é `40410` `CATALOG.OUTPUTINVALID`, e
-também desfaz tudo.
-
-**A transação de banco é do motor.** A [40] não faz `COMMIT` nem `ROLLBACK`. Pense na etapa que engole o erro do
-commit barrado, ou faz `ROLLBACK`, e depois devolve um resultado, chama a procedure ou lança exceção. A chamada volta `40411`
-`STEP.TRANSACTIONENDED`, tipo `System`, com o nome da classe em `source`, e o span ganha o evento
-`bks.transaction.ended`. O log não é gravado, e a preparada continua preparada. O que a etapa gravou depois de
-encerrar a transação pode ter ficado fora do log, já confirmado no banco: confira e acerte à mão antes de
-reenviar.
-
-**A [50] não muda o resultado.** Ela roda depois do commit, uma vez por fase, e não roda no reenvio. Se ela
-lança exceção, a resposta continua de sucesso, com `postProcessingFailed` verdadeiro. Não há garantia de
-entrega: se o processo cair entre o commit e a [50], ela não roda depois.
+**A [50] não muda o resultado.** Ela roda depois do `COMMIT`, uma vez por fase, e não roda no reenvio. Recebe o
+número de autorização preenchido. Se ela lança exceção, a resposta continua de sucesso, com
+`postProcessingFailed` verdadeiro. Não há garantia de entrega: se o processo cair entre o `COMMIT` e a [50], ela
+não roda depois, nem no reenvio. O aviso que não pode se perder vai para uma tabela gravada pela própria
+procedure.
 
 As etapas são criadas no escopo da sessão. Duas chamadas ao mesmo tempo na mesma sessão dividem a mesma
 instância.
@@ -100,10 +89,13 @@ instância.
 Abra `PaymentSteps.cs` na API de exemplo. `UndoNeedsReason` é uma [20] que olha a fase em
 `context.Phase`. `PaymentLog` é uma [50] que registra a fase e o número, sem dado da conta.
 
-Mostre `StepTests.FalhaTecnicaDoCodigoDesfazTudoELiberaAChave` em `src/Bks.Engine.Tests`: os três casos
-são o erro técnico, o commit pela conexão e a exceção da aplicação. Mostre também
-`EtapaQueEncerraATransacaoRecebeErroProprioEEvento`, na mesma pasta: a etapa que engole o commit e a que faz
-`ROLLBACK` recebem `40411`.
+Em `src/Bks.Engine.Tests`, mostre três testes de `StepTests`. `ValidacaoRecusaSemLogEComOsErrosDela`: a [20]
+recusa, nada vai ao log, e a mesma chave passa depois com outra entrada. `PosRodaUmaVezDepoisDoCommitESoNoSucesso`:
+a [50] não roda no reenvio nem na recusa. `AplicacaoSemAEtapaRecusaEmVezDeRodarIncompleta`: a linha com a marca
+numa aplicação sem as etapas é recusada sem efeito.
+
+Mostre também `Architecture.TransactionControlTests.MotorNaoControlaTransacao`: ele recusa `BeginTransaction`,
+`SAVEPOINT`, `COMMIT` e `ROLLBACK` no código do motor.
 
 ## Exercícios
 
@@ -128,7 +120,53 @@ mesma chave com `"pin":"999999"`. Depois mande `"pin":"1234567"` com a chave `m0
 SELECT input FROM bks.transactionLog WHERE idempotencyKey = 'm04-a1-pin';
 ```
 
-**Exercício 3 — as quatro etapas.** Na sua cópia da API de exemplo, crie `DepositSteps.cs`:
+**Exercício 3 — as três etapas e a procedure.** No `psql`, crie a procedure do depósito pelo caixa. Em
+`Validate`, ela recusa acima de 500 e a conta que não existe:
+
+```sql
+CREATE OR REPLACE PROCEDURE wallet.sptDepositTeller(
+    pHeader jsonb, pPayload jsonb, pRequest jsonb, INOUT pState jsonb, INOUT pOutput jsonb, INOUT pError jsonb)
+LANGUAGE plpgsql AS $$
+DECLARE
+    vActions jsonb   := pHeader->'actions';
+    vTenant  text    := pHeader->>'tenantId';
+    vNumber  text    := pPayload->>'account';
+    vAmount  numeric := (pPayload->>'amount')::numeric;
+    vBalance numeric;
+BEGIN
+    CALL bks.spxTransactionOpen(pHeader, pRequest, pState, pOutput, pError);
+    IF pState->>'outcome' = 'Run' THEN
+        BEGIN
+            IF vActions ? 'Validate' THEN
+                IF vAmount > 500 THEN
+                    pError := '{"code":61011,"tag":"AMOUNT.CAP","description":"Acima de 500 pelo caixa.","field":"amount"}';
+                ELSIF NOT EXISTS (SELECT 1 FROM wallet.account WHERE tenantId = vTenant AND number = vNumber) THEN
+                    pError := '{"code":61002,"tag":"ACCOUNT.NOTFOUND","description":"Conta não encontrada.","field":"account"}';
+                END IF;
+            END IF;
+
+            IF pError IS NULL AND vActions ? 'Prepare' THEN
+                UPDATE wallet.account SET balance = balance + vAmount
+                WHERE tenantId = vTenant AND number = vNumber RETURNING balance INTO vBalance;
+                IF NOT FOUND THEN
+                    pError := '{"code":61002,"tag":"ACCOUNT.NOTFOUND","description":"Conta não encontrada.","field":"account"}';
+                END IF;
+                pOutput := jsonb_build_object('balance', vBalance);
+            END IF;
+
+            IF pError IS NOT NULL THEN
+                RAISE EXCEPTION USING ERRCODE = 'BKS01';
+            END IF;
+        EXCEPTION WHEN SQLSTATE 'BKS01' THEN
+            pState := pState || '{"outcome":"Refused"}';
+        END;
+        CALL bks.spxTransactionClose(pHeader, pRequest, pState, pOutput, pError);
+    END IF;
+    COMMIT;
+END $$;
+```
+
+Na sua cópia da API de exemplo, crie `DepositSteps.cs`:
 
 ```csharp
 using System.Collections.Generic;
@@ -151,27 +189,17 @@ public sealed class DefaultAccount : BksPreProcessingStep
     }
 }
 
-/// <summary>[20] O valor precisa ser positivo.</summary>
+/// <summary>[20] O valor precisa ser positivo; o valor 13 simula o serviço de apoio fora do ar.</summary>
 public sealed class PositiveAmount : BksValidationStep
 {
     /// <inheritdoc />
     public override Task<IReadOnlyList<BksError>> RunAsync(BksStepContext context, CancellationToken ct) => Task.FromResult<IReadOnlyList<BksError>>(
-        context.Payload.To<JsonObject>()!["amount"]!.GetValue<decimal>() > 0
-            ? []
-            : [BksError.Business(61010, "AMOUNT.NOTPOSITIVE", "O valor precisa ser positivo.", "amount")]);
-}
-
-/// <summary>[40] Recusa acima de 500 e, abaixo disso, chama a procedure do catálogo.</summary>
-public sealed class DepositCap : BksProcessingStep
-{
-    /// <inheritdoc />
-    public override Task<BksResult<BksPayload>> RunAsync(BksProcessingContext context, CancellationToken ct) =>
-        context.Call.Payload.To<JsonObject>()!["amount"]!.GetValue<decimal>() switch
+        context.Payload.To<JsonObject>()!["amount"]!.GetValue<decimal>() switch
         {
-            > 500 => Task.FromResult(BksResult<BksPayload>.Failure(BksError.Business(61011, "AMOUNT.CAP", "Acima de 500 pelo caixa.", "amount"))),
-            13 => Task.FromResult(BksResult<BksPayload>.Failure(new BksError(59001, "LAB.DOWN", BksErrorKind.Infrastructure, "Serviço fora do ar."))),
-            _ => context.CallProcedureAsync(ct),
-        };
+            <= 0 => [BksError.Business(61010, "AMOUNT.NOTPOSITIVE", "O valor precisa ser positivo.", "amount")],
+            13 => [new BksError(59001, "LAB.DOWN", BksErrorKind.Infrastructure, "Serviço fora do ar.")],
+            _ => [],
+        });
 }
 
 /// <summary>[50] Registra a transação concluída.</summary>
@@ -199,12 +227,11 @@ registre a versão 1 sem a marca:
     .Transaction(1006, static deposit => deposit
         .Step<DefaultAccount>()
         .Step<PositiveAmount>()
-        .Step<DepositCap>()
         .Step<DepositNotice>()));
 ```
 
 ```sql
-CALL bks.spxCatalogRegister(1006, 'WALLET.DEPOSIT.TELLER', 1, 'SinglePhase', 'wallet.sptDeposit',
+CALL bks.spxCatalogRegister(1006, 'WALLET.DEPOSIT.TELLER', 1, 'SinglePhase', 'wallet.sptDepositTeller',
     bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal'));
 ```
 
@@ -212,7 +239,7 @@ Deposite `{"amount":10}` por `POST {{api}}/transactions/1006` com a chave `m04-{
 versão 2 com a marca:
 
 ```sql
-CALL bks.spxCatalogRegister(1006, 'WALLET.DEPOSIT.TELLER', 2, 'SinglePhase', 'wallet.sptDeposit',
+CALL bks.spxCatalogRegister(1006, 'WALLET.DEPOSIT.TELLER', 2, 'SinglePhase', 'wallet.sptDepositTeller',
     bks.fcnLayout('account text(20), amount decimal'), bks.fcnLayout('balance decimal'), pRequiresCode => true);
 CALL bks.spxCatalogActivate(1006, 2);
 ```
@@ -228,13 +255,13 @@ SELECT input, completedInput FROM bks.transactionLog WHERE idempotencyKey = 'm04
 **Exercício 5 — a validação.** Deposite `{"amount":-5}` com a chave `m04-{{s}}-tel2`. Depois mande a mesma
 chave com `{"amount":5,"x":1}`.
 
-**Exercício 6 — a recusa de negócio em código.** Deposite `{"amount":600}` com a chave `m04-{{s}}-tel3` e
+**Exercício 6 — a recusa de negócio na procedure.** Deposite `{"amount":600}` com a chave `m04-{{s}}-tel3` e
 reenvie igual. Confira o `status` e o `error` da linha.
 
-**Exercício 7 — a falha técnica em código.** Deposite `{"amount":13}` com a chave `m04-{{s}}-tel4`. Depois
-mande a mesma chave com `{"amount":14}`.
+**Exercício 7 — a falha técnica em código.** Deposite `{"amount":13}` com a chave `m04-{{s}}-tel4` e conte as
+linhas do log com essa chave. Depois mande a mesma chave com `{"amount":14}`.
 
-**Exercício 8 — a procedure dentro do código.** Deposite `{"account":"999","amount":14}` com a chave
+**Exercício 8 — a conta que não existe.** Deposite `{"account":"999","amount":14}` com a chave
 `m04-{{s}}-tel5`.
 
 **Exercício 9 — o pós-processamento.** No console da API, procure a linha "Depósito pelo caixa
@@ -264,15 +291,17 @@ com `"account": "001"`.
 `PositiveAmount`, da [20], sem log. O segundo volta `400` com `40103` `INPUT.UNKNOWNFIELD` no campo `x`: o
 campo estranho recusa antes da [10]. A chave continua livre.
 
-**Exercício 6.** As duas chamadas voltam `422` com `61011` `AMOUNT.CAP` e `source` igual a `DepositCap`. A
-linha tem `status` igual a `Refused` e o erro inteiro em `error`. O saldo não muda.
+**Exercício 6.** As duas chamadas voltam `422` com `61011` `AMOUNT.CAP`, no campo `amount`, e `source` igual a
+`wallet.sptDepositTeller`. A [20] liberou, e a procedure recusou em `Validate`. A linha tem `status` igual a
+`Refused` e o erro inteiro em `error`. O saldo não muda, e o reenvio devolveu a recusa gravada.
 
-**Exercício 7.** `503` com `59001` `LAB.DOWN`, tipo `Infrastructure`. Nada fica no log. A mesma chave com 14
-volta `200`: o erro técnico desfez tudo e liberou a chave.
+**Exercício 7.** `503` com `59001` `LAB.DOWN`, tipo `Infrastructure`, e `source` igual a `PositiveAmount`. A
+contagem dá `0`: a [20] recusou antes da `CALL`, e nada foi ao banco. A mesma chave com 14 volta `200`, porque
+a chave continuou livre.
 
-**Exercício 8.** `422` com `61002` `ACCOUNT.NOTFOUND` no campo `account` e `source` igual a `wallet.sptDeposit`.
-A recusa veio da procedure, chamada pela [40] com `CallProcedureAsync`, e fica no log como qualquer recusa de
-negócio.
+**Exercício 8.** `422` com `61002` `ACCOUNT.NOTFOUND` no campo `account` e `source` igual a
+`wallet.sptDepositTeller`. A [10] não mexe na conta que veio na entrada, e a procedure recusou a conta `999` em
+`Validate`. A recusa fica no log como qualquer recusa de negócio.
 
 **Exercício 9.** Duas vezes: no depósito do exercício 4 e no de 14 do exercício 7. A [50] não roda no
-reenvio nem na recusa, e não roda quando a falha técnica desfez tudo.
+reenvio nem na recusa, e não roda quando a [20] recusou antes da `CALL`.

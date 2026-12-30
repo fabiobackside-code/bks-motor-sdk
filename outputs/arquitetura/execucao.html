@@ -3769,10 +3769,10 @@
         <div class="pulse-dot"></div>
         <h1>Bks.Engine 2.0 — uma gravação em fase única</h1>
       </div>
-      <p class="subtitle">ExecuteAsync do host ao pós-processamento, com um commit só</p>
+      <p class="subtitle">ExecuteAsync do host ao pós-processamento, com uma CALL e o COMMIT da procedure</p>
     </div>
 
-    <script id="archify-guided-views-data" type="application/json">[{"id":"admissao","label":"Admissão","focus":["host","session","write","catalog","bks"],"note":"Autorização do código e linha corrente do catálogo do tenant."},{"id":"entrada","label":"Entrada","focus":["write","catalog","steps"],"note":"Layout, pré-processamento, layout de novo e validação, sem banco."},{"id":"transacao","label":"Transação","focus":["write","bks","steps","proc"],"note":"Registro com a chave, processamento e commit do motor."}]</script>
+    <script id="archify-guided-views-data" type="application/json">[{"id":"admissao","label":"Admissão","focus":["host","session","write","catalog","bks"],"note":"Autorização do código e linha corrente do catálogo do tenant."},{"id":"entrada","label":"Entrada","focus":["write","catalog","steps"],"note":"Layout, pré-processamento, layout de novo e validação, sem banco."},{"id":"transacao","label":"Transação","focus":["write","bks","proc"],"note":"Uma CALL: a procedure abre o log, faz o efeito, fecha o log e comita."}]</script>
     <div class="guided-views no-print" id="guided-views" hidden aria-label="Guided diagram views">
       <button id="guided-view-prev" type="button" aria-label="Previous guided view" title="Previous guided view ([)">&#8592;</button>
       <div class="guided-view-copy">
@@ -3816,7 +3816,7 @@
     <div class="diagram-container" data-detail-level="map">
       <svg viewBox="0 0 920 920" role="img" aria-labelledby="archify-diagram-title archify-diagram-description" data-preset="classic" data-quality-profile="standard">
         <title id="archify-diagram-title">Bks.Engine 2.0 — uma gravação em fase única</title>
-        <desc id="archify-diagram-description">ExecuteAsync do host ao pós-processamento, com um commit só</desc>
+        <desc id="archify-diagram-description">ExecuteAsync do host ao pós-processamento, com uma CALL e o COMMIT da procedure</desc>
         <!-- Definitions -->
         <defs>
           <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
@@ -3909,7 +3909,7 @@
           <rect x="313" y="332" width="38" height="16" rx="3" class="c-mask"/>
           <text x="332" y="342" class="t-muted" font-size="9" text-anchor="middle">linha</text>
         </g>
-        <text data-detail="fine" x="297" y="370" class="t-dim" font-size="7">confere modo, etapas e contrato</text>
+        <text data-detail="fine" x="297" y="370" class="t-dim" font-size="7">confere modo e etapas</text>
         </g>
 
         <g data-edge-from="write" data-edge-to="catalog" data-edge-label="layout" data-edge-key="6" data-edge-id="layout-early">
@@ -3945,58 +3945,50 @@
         </g>
         </g>
 
-        <g data-edge-from="write" data-edge-to="bks" data-edge-label="BEGIN · spxTransactionRegister" data-edge-key="10" data-edge-id="register">
-          <path data-composition-edge-from="write" data-composition-edge-to="bks" data-composition-edge-id="register" data-composition-points="285,540;595,540" d="M 285 540 L 595 540" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <g data-edge-from="write" data-edge-to="proc" data-edge-label="CALL procedure" data-edge-key="10" data-edge-id="call">
+          <path data-composition-edge-from="write" data-composition-edge-to="proc" data-composition-edge-id="call" data-composition-points="285,540;703,540" d="M 285 540 L 703 540" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         <g data-detail="context">
-          <rect x="356" y="520" width="168" height="16" rx="3" class="c-mask"/>
-          <text x="440" y="530" class="t-backend" font-size="9" text-anchor="middle">BEGIN · spxTransactionRegister</text>
+          <rect x="451.6" y="520" width="84.8" height="16" rx="3" class="c-mask"/>
+          <text x="494" y="530" class="t-backend" font-size="9" text-anchor="middle">CALL procedure</text>
         </g>
-        <text data-detail="fine" x="297" y="558" class="t-dim" font-size="7">grava a chave no log</text>
+        <text data-detail="fine" x="297" y="558" class="t-dim" font-size="7">cabeçalho, entrada e pedido</text>
         </g>
 
-        <g data-edge-from="bks" data-edge-to="write" data-edge-label="número de autorização" data-edge-key="11" data-edge-id="registered">
-          <path data-composition-edge-from="bks" data-composition-edge-to="write" data-composition-edge-id="registered" data-composition-points="595,570;285,570" d="M 595 570 L 285 570" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
+        <g data-edge-from="proc" data-edge-to="bks" data-edge-label="spxTransactionOpen" data-edge-key="11" data-edge-id="open">
+          <path data-composition-edge-from="proc" data-composition-edge-to="bks" data-composition-edge-id="open" data-composition-points="703,572;609,572" d="M 703 572 L 609 572" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
         <g data-detail="context">
-          <rect x="379.4" y="550" width="121.2" height="16" rx="3" class="c-mask"/>
-          <text x="440" y="560" class="t-muted" font-size="9" text-anchor="middle">número de autorização</text>
+          <rect x="603.2" y="552" width="105.60000000000001" height="16" rx="3" class="c-mask"/>
+          <text x="656" y="562" class="t-backend" font-size="9" text-anchor="middle">spxTransactionOpen</text>
         </g>
-        <text data-detail="fine" x="297" y="588" class="t-dim" font-size="7">no reenvio, a resposta gravada</text>
+        <text data-detail="fine" x="621" y="590" class="t-dim" font-size="7">grava a chave no log</text>
         </g>
 
-        <g data-edge-from="write" data-edge-to="steps" data-edge-label="[40] processamento" data-edge-key="12" data-edge-id="process">
-          <path data-composition-edge-from="write" data-composition-edge-to="steps" data-composition-edge-id="process" data-composition-points="285,600;487,600" d="M 285 600 L 487 600" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+        <g data-edge-from="bks" data-edge-to="proc" data-edge-label="pState" data-edge-key="12" data-edge-id="opened">
+          <path data-composition-edge-from="bks" data-composition-edge-to="proc" data-composition-edge-id="opened" data-composition-points="609,604;703,604" d="M 609 604 L 703 604" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
         <g data-detail="context">
-          <rect x="333.2" y="580" width="105.60000000000001" height="16" rx="3" class="c-mask"/>
-          <text x="386" y="590" class="t-backend" font-size="9" text-anchor="middle">[40] processamento</text>
+          <rect x="634.4" y="584" width="43.2" height="16" rx="3" class="c-mask"/>
+          <text x="656" y="594" class="t-muted" font-size="9" text-anchor="middle">pState</text>
         </g>
+        <text data-detail="fine" x="621" y="622" class="t-dim" font-size="7">Run, ou a resposta gravada no reenvio</text>
         </g>
 
-        <g data-edge-from="steps" data-edge-to="proc" data-edge-label="CALL procedure" data-edge-key="13" data-edge-id="call">
-          <path data-composition-edge-from="steps" data-composition-edge-to="proc" data-composition-edge-id="call" data-composition-points="501,630;703,630" d="M 501 630 L 703 630" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <g data-edge-from="proc" data-edge-to="bks" data-edge-label="efeito · spxTransactionClose · COMMIT" data-edge-key="13" data-edge-id="close">
+          <path data-composition-edge-from="proc" data-composition-edge-to="bks" data-composition-edge-id="close" data-composition-points="703,640;609,640" d="M 703 640 L 609 640" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         <g data-detail="context">
-          <rect x="559.6" y="610" width="84.8" height="16" rx="3" class="c-mask"/>
-          <text x="602" y="620" class="t-backend" font-size="9" text-anchor="middle">CALL procedure</text>
-        </g>
-        <text data-detail="fine" x="513" y="648" class="t-dim" font-size="7">sem a [40], o motor chama direto</text>
-        </g>
-
-        <g data-edge-from="proc" data-edge-to="steps" data-edge-label="saída" data-edge-key="14" data-edge-id="output">
-          <path data-composition-edge-from="proc" data-composition-edge-to="steps" data-composition-edge-id="output" data-composition-points="703,660;501,660" d="M 703 660 L 501 660" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
-        <g data-detail="context">
-          <rect x="583" y="640" width="38" height="16" rx="3" class="c-mask"/>
-          <text x="602" y="650" class="t-muted" font-size="9" text-anchor="middle">saída</text>
+          <rect x="553.8" y="620" width="204.4" height="16" rx="3" class="c-mask"/>
+          <text x="656" y="630" class="t-backend" font-size="9" text-anchor="middle">efeito · spxTransactionClose · COMMIT</text>
         </g>
         </g>
 
-        <g data-edge-from="write" data-edge-to="bks" data-edge-label="spxTransactionFinish · COMMIT" data-edge-key="15" data-edge-id="finish">
-          <path data-composition-edge-from="write" data-composition-edge-to="bks" data-composition-edge-id="finish" data-composition-points="285,695;595,695" d="M 285 695 L 595 695" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <g data-edge-from="proc" data-edge-to="write" data-edge-label="pState · pOutput · pError" data-edge-key="14" data-edge-id="output">
+          <path data-composition-edge-from="proc" data-composition-edge-to="write" data-composition-edge-id="output" data-composition-points="703,685;285,685" d="M 703 685 L 285 685" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
         <g data-detail="context">
-          <rect x="358.6" y="675" width="162.8" height="16" rx="3" class="c-mask"/>
-          <text x="440" y="685" class="t-backend" font-size="9" text-anchor="middle">spxTransactionFinish · COMMIT</text>
+          <rect x="423" y="665" width="142" height="16" rx="3" class="c-mask"/>
+          <text x="494" y="675" class="t-muted" font-size="9" text-anchor="middle">pState · pOutput · pError</text>
         </g>
         </g>
 
-        <g data-edge-from="write" data-edge-to="steps" data-edge-label="[50] pós" data-edge-key="16" data-edge-id="post">
+        <g data-edge-from="write" data-edge-to="steps" data-edge-label="[50] pós" data-edge-key="15" data-edge-id="post">
           <path data-composition-edge-from="write" data-composition-edge-to="steps" data-composition-edge-id="post" data-composition-points="285,750;487,750" d="M 285 750 L 487 750" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
         <g data-detail="context">
           <rect x="359.2" y="730" width="53.6" height="16" rx="3" class="c-mask"/>
@@ -4004,7 +3996,7 @@
         </g>
         </g>
 
-        <g data-edge-from="write" data-edge-to="session" data-edge-label="BksReply" data-edge-key="17" data-edge-id="reply">
+        <g data-edge-from="write" data-edge-to="session" data-edge-label="BksReply" data-edge-key="16" data-edge-id="reply">
           <path data-composition-edge-from="write" data-composition-edge-to="session" data-composition-edge-id="reply" data-composition-points="271,780;177,780" d="M 271 780 L 177 780" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
         <g data-detail="context">
           <rect x="197.2" y="760" width="53.6" height="16" rx="3" class="c-mask"/>
@@ -4012,7 +4004,7 @@
         </g>
         </g>
 
-        <g data-edge-from="session" data-edge-to="host" data-edge-label="BksResult" data-edge-key="18" data-edge-id="result">
+        <g data-edge-from="session" data-edge-to="host" data-edge-label="BksResult" data-edge-key="17" data-edge-id="result">
           <path data-composition-edge-from="session" data-composition-edge-to="host" data-composition-edge-id="result" data-composition-points="163,810;69,810" d="M 163 810 L 69 810" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
         <g data-detail="context">
           <rect x="86.6" y="790" width="58.800000000000004" height="16" rx="3" class="c-mask"/>
@@ -4023,8 +4015,8 @@
         <!-- Activations -->
         <rect x="273" y="263" width="10" height="522" rx="3" class="c-mask"/>
         <rect x="273" y="263" width="10" height="522" rx="3" class="c-cloud" stroke-width="1"/>
-        <rect x="489" y="595" width="10" height="70" rx="3" class="c-mask"/>
-        <rect x="489" y="595" width="10" height="70" rx="3" class="c-backend" stroke-width="1"/>
+        <rect x="705" y="535" width="10" height="155" rx="3" class="c-mask"/>
+        <rect x="705" y="535" width="10" height="155" rx="3" class="c-database" stroke-width="1"/>
 
         <!-- Participants -->
         <g id="node-host" data-node-id="host" data-node-label="Host" tabindex="0" role="button" aria-label="Focus Host, API ou Worker, Sequence participant" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="API ou Worker" data-node-context="Sequence participant">
@@ -4300,8 +4292,8 @@
           <h3>Chave e log</h3>
         </div>
         <ul>
-          <li>&bull; O registro insere a chave antes de conferir a versão</li>
-          <li>&bull; Versão mudou: desfaz e recomeça uma vez com o catálogo relido</li>
+          <li>&bull; O Open insere a chave antes de conferir a versão</li>
+          <li>&bull; Versão mudou: Stale sem gravar, e o motor relê o catálogo uma vez</li>
         </ul>
       </div>
 
@@ -4311,7 +4303,7 @@
           <h3>Falha</h3>
         </div>
         <ul>
-          <li>&bull; Recusa de negócio volta ao savepoint e fica no log</li>
+          <li>&bull; Recusa de negócio desfaz o efeito no bloco interno e fica no log</li>
           <li>&bull; Falha técnica desfaz tudo, inclusive a chave</li>
         </ul>
       </div>
@@ -4322,8 +4314,8 @@
           <h3>Duas fases</h3>
         </div>
         <ul>
-          <li>&bull; A preparação segue este fluxo e grava Prepared</li>
-          <li>&bull; A decisão trava a linha, roda as etapas na versão que preparou e conclui</li>
+          <li>&bull; PrepareAsync segue este fluxo e grava Prepared</li>
+          <li>&bull; A decisão é uma CALL; o Open trava a linha preparada</li>
         </ul>
       </div>
     </div>

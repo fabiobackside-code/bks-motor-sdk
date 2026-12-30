@@ -35,17 +35,25 @@ confie no host.
 
 **A transação nasce no banco.** Cada código é uma linha de `bks.transactionCatalog`, com a tag, o modo, a
 procedure e o layout da entrada e da saída. A tag, como `WALLET.DEPOSIT`, é só a descrição para quem lê:
-não tem formato, não precisa ser única e não localiza a linha. O C# só registra a transação que tem etapa em código, assunto
-do módulo 4.
+não tem formato, não precisa ser única e não localiza a linha. O C# só registra a transação que tem etapa em
+código, assunto do módulo 4.
 
-**O esquema `bks` tem duas tabelas.**
+**A transação de banco é da procedure.** Numa gravação, o motor confere a entrada e manda uma `CALL` só à
+procedure da linha. A procedure abre o estado com `bks.spxTransactionOpen`, faz o efeito, fecha o estado com
+`bks.spxTransactionClose` e roda o `COMMIT`. O motor não abre transação de banco e não comita.
+
+**O esquema `bks` tem três tabelas.**
 
 | Objeto | Para quê |
 |---|---|
 | `bks.transactionCatalog` | as transações por código e versão |
 | `bks.transactionLog` | o log de negócio e a chave de idempotência, na mesma linha |
+| `bks.transactionDecisionMark` | a marca da decisão em andamento numa transação de duas fases; vazia fora dela |
 | `bks.sqTransactionLog` | a sequence que dá o número de autorização |
-| `tgTransactionLogGuard` | o gatilho que recusa commit com a transação em andamento |
+| `tgTransactionLogGuard` | o gatilho que recusa o commit com a transação ainda em `Running` |
+| `tgTransactionDecisionGuard` | o gatilho que recusa o commit com a marca de decisão ainda presente |
+
+Os dois gatilhos são adiados até o commit. Eles barram a procedure que sai antes de fechar o estado.
 
 O número de autorização é o NSU (número sequencial único) que o log dá a cada transação gravada. Ele volta
 em `authorizationCode`. Os nomes do esquema não têm sublinhado e não usam aspas, então o PostgreSQL os guarda
@@ -67,7 +75,8 @@ O `{code}` das rotas é o código numérico da transação.
 
 | Rota | Chama |
 |---|---|
-| `POST /transactions/{code}` | `ExecuteAsync`: fase única ou preparação |
+| `POST /transactions/{code}` | `ExecuteAsync`: tudo numa chamada; na linha `TwoPhase`, prepara e confirma de uma vez |
+| `POST /prepared/{code}` | `PrepareAsync`: prepara a transação de duas fases |
 | `POST /queries/{code}` | `QueryAsync` |
 | `POST /prepared/confirm?authorizationCode=&key=` | `ConfirmAsync` |
 | `POST /prepared/undo?authorizationCode=&key=` | `UndoAsync` |
@@ -235,9 +244,10 @@ depósito de zero volta `422` com `61006` `AMOUNT.INVALID` no campo `amount`: a 
 igual a zero antes de tocar no saldo.
 
 **Exercício 5.** `status` igual a `Succeeded`, `transactionCode` igual a `1001`, `transactionTag` igual a
-`WALLET.DEPOSIT` e `input` igual à entrada recebida. O `context` também traz o código e a tag. Dentro dele,
-`authorizationCode` é nulo: o log grava o contexto do momento do registro, antes de o número existir. O
-número é a própria chave da linha.
+`WALLET.DEPOSIT` e `input` igual à entrada recebida. O `context` também traz o código, a tag, a fase `Single`
+e as ações `Validate`, `Prepare` e `Confirm`. Dentro dele, `authorizationCode` é nulo: o motor monta o
+cabeçalho antes da `CALL`, e o número nasce no `Open`, que o devolve em `pState`. O número é a própria chave da
+linha.
 
 **Exercício 6.** Com `banco2`, `200` e saldo 300: a mesma conta `001` é outra conta em outro tenant. Com
 `banco9`, `500` com `49001` `SAMPLE.TENANTUNKNOWN`, tipo `System`: a recusa vem da porta de tenants da API de

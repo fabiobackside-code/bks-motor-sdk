@@ -1,5 +1,35 @@
 # Histórico do Bks.Engine
 
+## 2.0.0 — 2026-12-30
+
+A transação é do banco. A procedure de negócio abre o log, faz o efeito, fecha o log e roda o `COMMIT`, numa
+`CALL` só enviada pelo motor. Quebra o contrato da `2.0.0-rc.5`; o guia está em "Migrar de uma prévia do 2.0", no
+`MIGRATION.md`.
+
+O banco da rc.4 não precisa ser recriado. Os scripts instalam por cima dele e mantêm as rotinas que a rc.4 chama,
+para as duas versões usarem o mesmo banco durante a virada.
+
+### O que muda
+
+- A procedure de gravação tem seis parâmetros: `pHeader`, `pPayload`, `pRequest` e os três de saída `pState`,
+  `pOutput` e `pError`. O corpo chama `bks.spxTransactionOpen` e `bks.spxTransactionClose`.
+- `PrepareAsync` prepara a transação de duas fases. `ExecuteAsync` na linha `TwoPhase` roda o fluxo inteiro.
+- `ValidateAsync` roda só a validação, sem chave e sem log, com a nova fase `BksPhase.Validate`.
+- O cabeçalho leva `actions`, `fromStatus` e `toStatus`.
+- A confirmação e o desfazimento são uma `CALL`, que trava a linha do log no `Open`.
+- O registro no catálogo recusa a linha sem procedure, a de outro contrato e a procedure fora do template.
+  `bks.fcnCatalogDefects()` lista as procedures do catálogo fora do template.
+- A consulta passa por `bks.spxQueryRun`, que roda só leitura.
+- `Open` põe o `lock_timeout` no tempo limite da linha; o comando da gravação espera esse tempo mais 5 segundos.
+- Erros novos: `40413` `PROCEDURE.STATEMISSING` e `50103` `DATABASE.OUTCOMEUNKNOWN`, para a queda e o tempo esgotado
+  depois do envio. A espera por trava além do limite é `50102` `DATABASE.TIMEOUT`.
+
+### O que sai
+
+- `BksProcessingStep` e `BksProcessingContext`: o efeito de negócio fica na procedure.
+- `BksTransactionContract`, os tipos dele e `.Contract<T>()`.
+- `40411` `STEP.TRANSACTIONENDED` e o evento `bks.transaction.ended`.
+
 ## 2.0.0-rc.5 — 2026-12-29
 
 Fecha a revisão da `2.0.0-rc.4`. Muda o código de um caso da chamada tipada. O esquema SQL não muda em relação à

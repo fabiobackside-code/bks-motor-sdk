@@ -1,32 +1,42 @@
 # Bks.Engine 2.0
 
-Motor de transações multitenant sobre procedures do PostgreSQL. Versão atual: `2.0.0-rc.5`.
+Motor de transações multitenant sobre procedures do PostgreSQL. Versão atual: `2.0.0`.
+
+A transação é do banco. O motor manda uma `CALL` só, com a ação e o estado de partida. A procedure de negócio
+abre o estado da transação, faz o efeito, fecha o estado e roda o `COMMIT`. O motor não abre transação de banco,
+não marca savepoint e não comita.
 
 | Documento | Para quê |
 |---|---|
 | este README | usar o motor |
 | `ARCHITECTURE.md` | as regras que o código garante e por quê |
 | `CHANGELOG.md` | o que entrou e o que saiu em cada versão |
-| `MIGRATION.md` | migrar do 1.0.0 |
+| `MIGRATION.md` | migrar do 1.0.0 e das prévias do 2.0 |
+| `../sql/README.md` | instalar o esquema e escrever a procedure no template |
 | `samples/Bks.Engine.Sample.Api` | testar à mão, com PostgreSQL em contêiner |
 
 ## O que já faz
 
 - Sessão por tenant: tenant, banco e identidade são resolvidos ao abrir a sessão, e não no registro.
-- Transação em fase única: validação, log com chave, procedure e um commit.
+- Três fluxos de gravação sobre a mesma procedure: tudo numa chamada, validar antes e executar depois, ou
+  preparar e decidir depois.
 - Consulta em somente leitura, sem log.
 - Catálogo por código numérico, com uma tag de descrição, a versão 1 ativa desde o registro e conferência do JSON
   pelo layout.
-- Etapas em código, na ordem fixa do motor, em toda fase.
-- Contrato do cliente, para procedures que já têm outra assinatura.
+- Registro que recusa a procedure fora do template, e uma função que confere o catálogo inteiro no pipeline.
+- Etapas em código antes e depois da chamada ao banco: completar a entrada, validar a entrada e reagir ao
+  sucesso.
 - Contexto da transação: um conjunto fixo do motor e um espaço do cliente, levados à procedure e às etapas.
 - Número de autorização em toda transação gravada.
-- Duas fases para a saga do cliente: preparar agora, confirmar ou desfazer depois.
 - Estorno de transação confirmada, por um código próprio do catálogo.
 
 ## O que não faz
 
 - Chamar sistema externo. A perna externa, o prazo da preparada e a conciliação são da aplicação.
+- Rodar regra de negócio em C# com a transação de banco aberta. A regra de saldo, de limite ou de horário fica
+  na procedure.
+- Garantir o pós-processamento. Se o processo cair entre o `COMMIT` e ele, a etapa não roda, nem no reenvio. O
+  aviso que não pode se perder vai para uma tabela gravada pela própria procedure.
 - Exportar telemetria. A fonte `Bks.Engine` emite spans e a medida `bks.transaction.duration`; ligue o
   exportador na aplicação. Nenhum valor de campo entra na telemetria.
 - Migrar o log do 1.0.0.
@@ -46,15 +56,37 @@ CALL bks.spxCatalogActivate(1001, 2);
 
 O código é um inteiro maior que zero e, com a versão, é a chave do catálogo. A tag (`WALLET.DEPOSIT`) é
 obrigatória, serve só para leitura humana, não tem formato nem unicidade e não localiza a linha. O motor a leva
-ao contexto, ao log e à telemetria. O banco criado por uma prévia anterior à `2.0.0-rc.4` precisa ser recriado: o
-log ganhou a coluna `decisionSensitiveDigest` e não há migração de dados.
+ao contexto, ao log e à telemetria.
+
+O registro confere a procedure antes de gravar a linha:
+
+| Linha | Resultado |
+|---|---|
+| sem procedure, ou com `pContract` diferente de `BKS` | recusada com SQLSTATE `22023` |
+| gravação cuja procedure não segue o template | recusada com `42883` e a lista dos defeitos |
+| consulta sem a assinatura `(pHeader, pPayload, INOUT pOutput, INOUT pError)` | recusada com `42883` |
+
+O template e os defeitos que o registro procura estão em `app/sql/README.md`. O registro olha o texto da
+procedure no momento da chamada. Um `CREATE OR REPLACE` depois dele não passa pela conferência, e por isso o
+pipeline roda `bks.fcnCatalogDefects()`, que precisa voltar vazia:
+
+```sql
+SELECT code, version, procedureName, defects FROM bks.fcnCatalogDefects();
+```
 
 O campo marcado `optional` no layout pode faltar ou vir nulo.
 
-O tempo limite da linha (`pTimeoutSeconds`) cancela a procedure no servidor. O cancelamento abre uma conexão
-nova ao mesmo host da conexão principal: use um host que o banco atenda, como `127.0.0.1` para um contêiner
-publicado só em IPv4. Se o cancelamento não chega, o Npgsql espera mais 2 segundos, e a procedure que termina
-nesse intervalo passa como sucesso. A trava e a conclusão da decisão das duas fases usam o mesmo tempo limite.
+## Tempo limite
+
+O `pTimeoutSeconds` da linha, 30 por padrão, vira o `lock_timeout` da transação: a procedure que espera uma
+linha travada por mais tempo desfaz tudo e devolve `50102` `DATABASE.TIMEOUT`. O motor dá ao comando esse limite
+mais 5 segundos. Se o comando passa disso, o Npgsql pede o cancelamento por outra conexão ao mesmo host e espera
+mais 2 segundos; depois, a chamada devolve `50103` `DATABASE.OUTCOMEUNKNOWN`. Com o limite de 30, a resposta de
+dúvida chega em cerca de 37 segundos. Use um host que o banco atenda pelas duas conexões, como `127.0.0.1` para
+um contêiner publicado só em IPv4.
+
+O cancelamento pelo `CancellationToken` sai como `OperationCanceledException`. Depois do envio da `CALL`, ele
+também deixa o desfecho incerto: reenvie com a mesma chave para saber se gravou.
 
 ## Usar
 
@@ -103,6 +135,60 @@ var entry = JsonSerializer.Deserialize<BksLogEntry>(json);
 A sessão é descartada com `await using`. O contêiner de injeção de dependência pode ser descartado de forma
 assíncrona ou síncrona.
 
+## Os três fluxos de gravação
+
+A procedure atende quatro ações: `Validate` confere, `Prepare` faz o efeito, `Confirm` o conclui e `Undo` o
+desfaz. Cada método da sessão manda uma combinação delas numa `CALL` só, e o estado do log diz de onde a chamada
+parte e onde ela chega.
+
+| Método | Ações | De | Para | Modo da linha |
+|---|---|---|---|---|
+| `ExecuteAsync` | Validate, Prepare, Confirm | — | `Succeeded` | `SinglePhase` ou `TwoPhase` |
+| `ValidateAsync` | Validate | — | nada é gravado | `SinglePhase` ou `TwoPhase` |
+| `PrepareAsync` | Validate, Prepare | — | `Prepared` | `TwoPhase` |
+| `ConfirmAsync` | Confirm | `Prepared` | `Succeeded` | `TwoPhase` |
+| `UndoAsync` | Undo | `Prepared` | `Undone` | `TwoPhase` |
+
+Os fluxos são três:
+
+1. **Tudo numa chamada:** `ExecuteAsync`. Também na linha `TwoPhase`, onde ele prepara e confirma de uma vez.
+2. **Validar antes e executar depois:** `ValidateAsync` e, se passar, `ExecuteAsync`. A validação roda com o banco
+   em somente leitura, sem chave, sem log e sem número de autorização. A execução valida de novo, porque o saldo
+   pode ter mudado entre as duas chamadas.
+3. **Preparar e decidir depois:** `PrepareAsync`, e então `ConfirmAsync` ou `UndoAsync`. É o fluxo da saga.
+
+A chave de idempotência pertence ao fluxo que a usou. A mesma chave em `PrepareAsync` e depois em `ExecuteAsync`,
+com a mesma entrada, dá `40202` `KEY.CONFLICT`.
+
+`PrepareAsync` na linha `SinglePhase` dá `40402` `CATALOG.MODEMISMATCH`, sem ir à procedure.
+
+## A procedure no template
+
+Toda procedure que grava tem os mesmos seis parâmetros:
+
+```sql
+CREATE PROCEDURE wallet.sptDeposit(
+    pHeader jsonb, pPayload jsonb, pRequest jsonb, INOUT pState jsonb, INOUT pOutput jsonb, INOUT pError jsonb)
+```
+
+| Parâmetro | O que leva |
+|---|---|
+| `pHeader` | o contexto da transação, com `actions`, `fromStatus` e `toStatus` |
+| `pPayload` | a entrada conferida pelo layout, completada pela etapa [10] |
+| `pRequest` | o que o log grava: a entrada sem o campo sensível, a completada e o HMAC (Hash-based Message Authentication Code) dos campos sensíveis |
+| `pState` | o estado da transação, que `bks.spxTransactionOpen` abre e `bks.spxTransactionClose` fecha |
+| `pOutput` | a saída, um objeto JSON |
+| `pError` | a recusa de negócio, com `code` de 61000 a 69999, `tag`, `description` e `field` |
+
+O corpo segue sempre a mesma ordem: `Open`, o efeito num bloco interno, `Close` e `COMMIT`. A procedure só faz o
+efeito quando `Open` devolve `outcome` igual a `Run`; no reenvio, `Open` já devolve a resposta gravada, e a
+procedure pula direto para o `COMMIT`. A recusa preenche `pError` e levanta `BKS01` dentro do bloco, para o
+PostgreSQL desfazer o efeito e o log ficar. O exemplo completo está em `app/sql/README.md`.
+
+A procedure de consulta tem quatro parâmetros, `(pHeader jsonb, pPayload jsonb, INOUT pOutput jsonb, INOUT pError
+jsonb)`, e o motor a chama por `bks.spxQueryRun`, que põe a transação em somente leitura antes. O `COMMIT` dentro
+dela é recusado pelo banco.
+
 ## Contexto da transação
 
 A cada chamada, o motor monta um `BksTransactionContext`. A procedure o recebe inteiro em `pHeader`, e as
@@ -114,9 +200,10 @@ etapas em código, em `BksStepContext.Transaction`.
 | `approverId`, `channel`, `deviceId`, `referenceDate`, `correlationId` | o `BksSessionRequest`; sem correlação, o motor gera uma |
 | `sourceSystem` | `SourceSystem(...)` no registro; o padrão é o nome do assembly de entrada |
 | `transactionCode` (número), `transactionTag`, `version` | a linha do catálogo |
-| `phase` | `Single`, `Query`, `Prepare`, `Confirm` ou `Undo` |
+| `phase` | `Single`, `Validate`, `Prepare`, `Confirm`, `Undo` ou `Query` |
+| `actions`, `fromStatus`, `toStatus` | o fluxo da chamada, como na tabela dos três fluxos; só na gravação |
 | `idempotencyKey` | a chamada que grava; na decisão, a da preparação |
-| `authorizationCode` | o número de autorização; nulo antes do registro e na consulta |
+| `authorizationCode` | na decisão, o da preparada; nulo nas outras chamadas, que o recebem em `pState` depois do `Open` |
 | `reversesAuthorizationCode` | a original, no estorno |
 | `traceId`, `spanId` | o span corrente; nulos sem ouvinte |
 | `startedAt` | o momento em que o motor montou o contexto |
@@ -128,7 +215,7 @@ salvo se a procedure o devolver na saída.
 ## Número de autorização e chave de idempotência
 
 A chave de idempotência vem de quem chama e marca a mensagem: o reenvio com a mesma chave devolve a mesma
-resposta, sucesso ou erro. O número de autorização é o número sequencial (NSU) que o log dá à transação
+resposta, sucesso ou recusa. O número de autorização é o número sequencial (NSU) que o log dá à transação
 gravada. Os dois ficam na mesma linha do log, e qualquer um deles localiza a transação. A chave tem até 200
 caracteres; acima disso, a chamada devolve `40203` `KEY.TOOLONG` sem ir ao banco. Esse erro e o `40201`
 `KEY.REQUIRED` voltam antes de o span ser aberto: não aparecem nos spans nem na medida de duração.
@@ -140,6 +227,19 @@ new BksTransactionLocator(authorizationCode, idempotencyKey)   // os dois precis
 
 var log = await session.FindTransactionAsync(BksTransactionLocator.ByKey(idempotencyKey), ct);
 ```
+
+## Resposta de dúvida: reenvie com a mesma chave
+
+`50103` `DATABASE.OUTCOMEUNKNOWN` quer dizer que o motor não sabe se a transação foi gravada. Ele vem quando a
+conexão cai depois do envio da `CALL`, quando a resposta se perde depois do `COMMIT` e quando o tempo do comando
+se esgota. Nos três casos a procedure pode ter terminado e comitado.
+
+Trate a dúvida reenviando com a **mesma chave**. Se a primeira chamada já comitou, o reenvio devolve a resposta
+dela, com `IsReplay`. Se ainda está rodando, o reenvio espera por ela e devolve a mesma resposta. Se nada foi
+gravado, o reenvio executa. Reenviar com chave nova grava a transação duas vezes.
+
+`FindTransactionAsync` serve para só olhar. Não achar a linha não prova que nada aconteceu: a primeira chamada pode
+estar em andamento.
 
 ## Etapas em código
 
@@ -154,45 +254,12 @@ código zero ou negativo no registro recusa a subida. O record tipado leva o có
 
 | Herde de | Etapa | Regra |
 |---|---|---|
-| `BksPreProcessingStep` | [10] | completa a entrada; roda também no reenvio |
+| `BksPreProcessingStep` | [10] | completa a entrada antes da conferência do layout; roda também no reenvio |
 | `BksValidationStep` | [20] | só olha a entrada; roda também no reenvio |
-| `BksProcessingStep` | [40] | efeito de negócio, na conexão da transação; pode chamar a procedure com `CallProcedureAsync` |
-| `BksPostProcessingStep` | [50] | depois do commit, uma vez, só no sucesso; a falha marca `PostProcessingFailed` |
+| `BksPostProcessingStep` | [50] | depois do `COMMIT`, uma vez por fase, só no sucesso; a falha marca `PostProcessingFailed` |
 
-Na etapa [40], erro `Business` desfaz o efeito e fica no log. Outro tipo de erro, ou uma exceção, desfaz tudo e
-libera a chave. A exceção que não é do banco chega a quem chamou.
-
-A transação de banco é do motor: a etapa não faz `COMMIT` nem `ROLLBACK`. O `COMMIT` é barrado pelo banco, na
-gravação, na confirmação e no desfazimento. Como o `COMMIT` barrado encerra a transação, a chamada devolve
-`40411` `STEP.TRANSACTIONENDED`, nada do motor é gravado e a preparada continua preparada.
-
-Se a etapa engole esse erro, ou faz `ROLLBACK`, e depois devolve um resultado, chama a procedure ou lança exceção, a
-chamada devolve
-`40411` `STEP.TRANSACTIONENDED`, com o nome da classe em `Source`, e o span leva o evento `bks.transaction.ended`. O log da
-transação não é gravado e a preparada continua preparada. **O que a etapa gravou depois de encerrar a transação
-pode ter ficado fora do log, já confirmado no banco**: confira e acerte à mão antes de reenviar. Quando a etapa
-lança exceção depois de encerrar a transação, o erro traz o stack trace dela e o span fica com status de erro.
-
-A queda da conexão durante a etapa não é transação encerrada por ela. A chamada devolve o erro de
-`Infrastructure` que a etapa recebeu ou, se não houver, `50101` `DATABASE.FAILURE`, sem o evento
-`bks.transaction.ended`. Nada do motor é gravado, e o reenvio com a mesma chave refaz.
-
-Sem procedure, registre a linha com `NULL` no lugar do nome dela.
-
-## Contrato do cliente
-
-```csharp
-public sealed class OldContract : BksTransactionContract
-{
-    public override string Name => "WALLET.OLD";
-    public override IReadOnlyList<BksProcedureParameter> Write(BksProcedureRequest request) => ...;   // request.Context e request.Payload
-    public override BksProcedureReply Read(IReadOnlyDictionary<string, object?> outputs) => ...;
-}
-
-.Contract<OldContract>()   // no catálogo: pContract => 'WALLET.OLD'
-```
-
-O motor não confere a assinatura dessas procedures. A que faz o próprio commit é barrada pelo PostgreSQL.
+As três rodam fora da transação de banco: [10] e [20] antes da `CALL`, [50] depois da resposta. A validação
+separada não roda o pós-processamento. A etapa recusa com `BksError.Business(61002, "REASON.REQUIRED", "...")`.
 
 ## Duas fases
 
@@ -201,19 +268,21 @@ que precisa no externo e depois confirma ou desfaz. Quando a sessão do canal ve
 desfazimento.
 
 ```sql
-CALL bks.spxCatalogRegister(1003, 'CARD.PAYMENT', 1, 'TwoPhase', 'wallet.sptReserve',
-    bks.fcnLayout('account text(20), amount decimal, reason text(20) optional'),
-    bks.fcnLayout('balance decimal, blocked decimal'));
+CALL bks.spxCatalogRegister(1003, 'CARD.PAYMENT', 1, 'TwoPhase', 'wallet.sptCardPayment',
+    bks.fcnLayout('account text(20), amount decimal, acquirerCode text(20) optional, reason text(40) optional'),
+    bks.fcnLayout('balance decimal, blocked decimal, phase text'));
 ```
 
-As três fases usam o mesmo layout: quem chama passa o conjunto inteiro toda vez, e o campo que só ganha valor
+As fases usam o mesmo layout: quem chama passa o conjunto inteiro toda vez, e o campo que só ganha valor
 depois vai nulo na preparação. O campo preenchido na preparação fica fixo: a decisão que o muda ou o tira é
-recusada com `TWOPHASE.CONFLICT`, com o nome do campo, antes de qualquer etapa. O campo sensível fica fora
-dessa comparação, e conferi-lo é da procedure. A mesma procedure atende as três fases, e o cabeçalho diz qual. Na decisão,
-`pPayload` é a entrada nova; a da preparação a procedure lê no log, pelo `authorizationCode` do cabeçalho.
+recusada com `TWOPHASE.CONFLICT`, com o nome do campo, antes de ir ao banco. O campo sensível fica fora dessa
+comparação, e conferi-lo é da procedure.
+
+Na decisão, `pPayload` é a entrada nova. A procedure lê a conta e o valor da preparação no log, pelo
+`authorizationCode` de `pState`, e não da entrada nova: assim a decisão não move dinheiro de outra conta.
 
 ```csharp
-var prepared = await session.ExecuteAsync(1003, BksPayload.Parse(json), idempotencyKey, ct);
+var prepared = await session.PrepareAsync(1003, BksPayload.Parse(json), idempotencyKey, ct);
 // prepared.Value.Status == BksTransactionStatus.Prepared
 
 var target = BksTransactionLocator.ByCode(prepared.Value.AuthorizationCode!.Value);
@@ -222,9 +291,9 @@ var decided = approved
     : await session.UndoAsync(target, BksPayload.Parse(undoJson), ct);
 ```
 
-Toda etapa em código roda em toda fase, na ordem de sempre, e lê a fase em `context.Phase`. O desfazimento
-passa por todas as etapas, e cada uma desfaz o que fez na preparação: o processamento que somou ao limite do
-dia na preparação subtrai no desfazimento. O pós-processamento roda depois do commit de cada fase.
+A decisão lê o log, confere os campos fixos e roda [10] e [20]. Depois manda uma `CALL`: `Open` trava a linha da
+preparada, a procedure roda a ação, e `Close` grava a decisão antes do `COMMIT`. Decisões simultâneas sobre a
+mesma preparada dão um desfecho só, porque a segunda espera a trava e lê o estado que a primeira gravou.
 
 | Situação | Resposta |
 |---|---|
@@ -234,15 +303,15 @@ dia na preparação subtrai no desfazimento. O pós-processamento roda depois do
 | decisão que muda ou tira um campo preenchido na preparação | `TWOPHASE.CONFLICT`, com o nome do campo |
 | desfazer a confirmada | `TWOPHASE.ALREADYCONFIRMED`; o caminho é o estorno |
 | confirmar a desfeita | `TWOPHASE.ALREADYUNDONE` |
-| decidir a transação de fase única | `TWOPHASE.NOTPREPARED` |
-| recusa de negócio ou de validação na decisão | o erro volta, e a preparada continua preparada |
+| decidir a transação concluída por `ExecuteAsync` | `TWOPHASE.NOTPREPARED` |
+| recusa de negócio da procedure na decisão | o erro volta, o efeito é desfeito e a preparada continua preparada |
 | reenvio da preparação | a primeira resposta, com o estado atual |
 | localizador de outro tenant, ou número e chave de transações diferentes | `TWOPHASE.NOTFOUND` |
 | corpo que não é objeto JSON na decisão | `INPUT.NOTJSON` |
 
 Decide qualquer identidade do tenant que o autorizador libere para o código, como o webhook ou o Worker com
 conta de serviço. O log grava quem preparou (`UserId`), quem decidiu (`DecidedBy`), e a entrada, a saída e o
-contexto da decisão. Decisões simultâneas sobre a mesma preparada dão um desfecho só.
+contexto da decisão.
 
 Para achar preparadas esquecidas, por exemplo quando o canal caiu antes de desfazer, liste as abertas e
 aplique a sua regra de idade:
@@ -265,7 +334,7 @@ O estorno é outra linha do catálogo, de fase única, que declara o código que
 
 ```sql
 CALL bks.spxCatalogRegister(1004, 'WALLET.DEPOSIT.REVERSE', 1, 'SinglePhase', 'wallet.sptDepositReverse',
-    bks.fcnLayout('reason text(20) optional'), bks.fcnLayout('balance decimal'),
+    bks.fcnLayout('reason text(40) optional'), bks.fcnLayout('balance decimal, reverses integer'),
     pReverses => 1001);
 ```
 
@@ -300,6 +369,17 @@ Leia o erro pelo código ou pela tag, e classifique pelo tipo. Os códigos do mo
 número e a tag lado a lado: `BksErrorCodes.KeyConflict` vale `40202`, e `BksErrorCodes.KeyConflictTag` vale
 `KEY.CONFLICT`.
 
+O erro técnico desfaz tudo, inclusive a chave: o reenvio com a mesma chave executa de novo. Os que vêm do template:
+
+| Código | Tag | Quando |
+|---|---|---|
+| `40407` | `CATALOG.REFUSALINVALID` | `pError` sem código, tag ou descrição, com código fora de 61000 a 69999, ou preenchido fora do bloco que levanta `BKS01` |
+| `40408` | `PROCEDURE.FAILURE` | erro de SQL na procedure, ou a procedure fora da ordem do template |
+| `40410` | `CATALOG.OUTPUTINVALID` | a saída não é objeto JSON |
+| `40413` | `PROCEDURE.STATEMISSING` | a procedure voltou sem o estado que `Close` grava em `pState` |
+| `50102` | `DATABASE.TIMEOUT` | a procedure esperou uma linha travada além do tempo limite da linha |
+| `50103` | `DATABASE.OUTCOMEUNKNOWN` | não se sabe se gravou; reenvie com a mesma chave |
+
 A origem diz de onde o erro veio:
 
 - **o motor:** `Bks.Engine`;
@@ -312,36 +392,23 @@ A origem diz de onde o erro veio:
 O stack trace vem só no erro nascido de exceção. Uma API que repassa o erro inteiro expõe a estrutura interna:
 filtre `Source` e `StackTrace` antes de responder ao usuário final.
 
-A procedure recusa preenchendo `pError` com o código, a tag e a descrição:
-
-```sql
-pError := '{"code": 61001, "tag": "BALANCE.INSUFFICIENT", "description": "Saldo insuficiente.", "field": "amount"}';
-```
-
-O `pError` sem código, sem tag ou sem descrição, ou com o código fora de 61000 a 69999, é `40407`
-`CATALOG.REFUSALINVALID`. A saída da procedure, ou da etapa em código, que não é objeto JSON é `40410`
-`CATALOG.OUTPUTINVALID`, tipo Sistema, e tudo é desfeito. O mesmo código vem quando a procedure do contrato do
-motor não devolve `pOutput` e `pError`.
-
 O `40410` significa que **nada foi gravado**. Na chamada tipada, a saída que não converte para o `TResponse` é
-`40412` `CATALOG.RESPONSEUNREADABLE`, tipo Sistema. Nesse caso **a transação existe**: o erro traz o número dela em
+`40412` `CATALOG.RESPONSEUNREADABLE`, tipo Sistema. Nesse caso a transação existe: o erro traz o número dela em
 `AuthorizationCode`. Não a trate como desfeita e não reenvie com chave nova, porque isso grava a transação duas
 vezes; leia o log pelo número.
 
 O JSON de entrada com chave repetida, como `{"amount":1,"amount":2}`, é `40101` `INPUT.NOTJSON`. O nome de um campo
 desconhecido volta em `Field`, mas não vai à telemetria.
 
-A etapa em código recusa com `BksError.Business(61002, "REASON.REQUIRED", "...")`.
-
 ## Campo sensível e reenvio
 
 O campo marcado `sensitive` no layout não vai ao log. Para o reenvio com outro valor nele não passar como
 reenvio, o motor guarda o HMAC (Hash-based Message Authentication Code) SHA-256 dos campos sensíveis, com uma
-chave por tenant. O cálculo inclui o tenant, o canal, a chave de idempotência, o usuário e o código da transação. O reenvio legítimo
-repete esses valores e dá o mesmo resumo; duas transações diferentes com o mesmo valor no campo sensível dão resumos
-diferentes. Na decisão das duas fases, o resumo inclui o tenant, o número de autorização, a decisão, o usuário e o
-código, e a confirmação repetida com outro PIN (Personal Identification Number) dá `40505` `TWOPHASE.CONFLICT`. O
-diretório de tenants entrega a chave em `BksTenant.SensitiveKey`:
+chave por tenant. O cálculo inclui o tenant, o canal, a chave de idempotência, o usuário e o código da transação.
+O reenvio legítimo repete esses valores e dá o mesmo resumo; duas transações diferentes com o mesmo valor no campo
+sensível dão resumos diferentes. Na decisão das duas fases, o resumo inclui o tenant, o número de autorização, a
+decisão, o usuário e o código, e a confirmação repetida com outro PIN (Personal Identification Number) dá `40505`
+`TWOPHASE.CONFLICT`. O diretório de tenants entrega a chave em `BksTenant.SensitiveKey`:
 
 ```csharp
 return BksResult<BksTenant>.Success(new BksTenant
@@ -350,11 +417,15 @@ return BksResult<BksTenant>.Success(new BksTenant
 });
 ```
 
-A mesma chave com outro PIN dá `40202` `KEY.CONFLICT`. Sem a chave do tenant,
-a gravação de transação com campo sensível é `40406` `CATALOG.SENSITIVEKEYMISSING`. A confirmação e o
-desfazimento de linha com campo sensível também exigem a chave de HMAC do tenant, e sem ela dão o mesmo erro. A
-transação sem campo sensível não exige a chave.
+A mesma chave com outro PIN dá `40202` `KEY.CONFLICT`. Sem a chave do tenant, a gravação de transação com campo
+sensível é `40406` `CATALOG.SENSITIVEKEYMISSING`. A confirmação e o desfazimento de linha com campo sensível também
+exigem a chave de HMAC do tenant, e sem ela dão o mesmo erro. A transação sem campo sensível não exige a chave.
+
+A saída também respeita o layout: `Close` tira da saída gravada no log os campos marcados `sensitive` no layout
+de saída. Como essa conferência não acompanha referência, a gravação cujo layout de saída usa `$ref` falha com
+`40408` `PROCEDURE.FAILURE`.
 
 ## Testar
 
-`dotnet test` sobe um PostgreSQL 18 em contêiner. Para usar um banco já existente, defina `BKSENGINETESTDB` com a conexão de um usuário que possa criar bancos.
+`dotnet test` sobe um PostgreSQL 18 em contêiner. Para usar um banco já existente, defina `BKSENGINETESTDB` com a
+conexão de um usuário que possa criar bancos. O SQL tem um kit próprio, sem C#, em `app/sql/test`.

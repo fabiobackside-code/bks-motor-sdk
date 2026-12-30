@@ -1,15 +1,15 @@
 # Módulo 6 — Estorno de uma transação confirmada
 
-**Objetivo:** estornar um depósito e um pagamento confirmado, prever as recusas do estorno e conferir o
-vínculo entre o estorno e a original no log.
+**Objetivo:** estornar um depósito e um pagamento confirmado, escrever a procedure de estorno no template, prever
+as recusas do estorno e conferir o vínculo entre o estorno e a original no log.
 
-**Duração estimada:** 50 minutos.
+**Duração estimada:** 55 minutos.
 
 | Bloco | Minutos |
 |---|---|
-| Conceito | 10 |
+| Conceito | 12 |
 | Demonstração | 7 |
-| Exercícios | 33 |
+| Exercícios | 36 |
 
 **Pré-requisito:** módulos 1 a 5. O exercício 5 usa o saque do módulo 2, e o exercício 7, o pagamento do
 módulo 5.
@@ -35,17 +35,20 @@ var reversed = await session.ReverseAsync(1004, originalAuthorizationCode, BksPa
 O código de estorno não roda por `ExecuteAsync`, e `ReverseAsync` não roda código comum. Os dois casos voltam
 `40402` `CATALOG.MODEMISMATCH`.
 
-**A procedure lê a original no log.** O cabeçalho traz `reversesAuthorizationCode`. A
-`wallet.sptDepositReverse` busca a linha da original em `bks.transactionLog`, lê a conta e o valor em
-`input` e devolve o efeito. Se o saldo não cobre, ela recusa com `61003` `BALANCE.INSUFFICIENT`.
+**A procedure de estorno segue o template.** Ela tem os seis parâmetros de toda gravação e o corpo de sempre:
+`Open`, o efeito num bloco interno, `Close` e `COMMIT`. O cabeçalho traz `reversesAuthorizationCode`. No trecho de
+`Prepare`, a `wallet.sptDepositReverse` busca a linha da original em `bks.transactionLog`, lê a conta e o valor em
+`input` e devolve o efeito. Se o saldo não cobre, ela recusa com `61003` `BALANCE.INSUFFICIENT` e levanta `BKS01`.
+A linha do estorno fica `Refused`, com a recusa.
 
-**O registro confere a original antes da procedure.**
+**`Open` confere a original antes do efeito.** Quando a original não serve, `Open` devolve outro `outcome` sem
+gravar nada, a procedure pula direto para o `COMMIT`, e o motor responde pelo `outcome`:
 
-| A original | Resposta |
-|---|---|
-| não existe no tenant, ou é de outro código | `40601` `REVERSAL.ORIGINALNOTFOUND`, tipo `System`; `404` na API de exemplo |
-| existe, mas não está confirmada: recusada, preparada ou desfeita | `40602` `REVERSAL.ORIGINALNOTCONFIRMED`, tipo `System`; `409` |
-| já tem estorno em andamento ou concluído | `40603` `REVERSAL.ALREADYREVERSED`, tipo `System`; `409` |
+| A original | `outcome` | Resposta |
+|---|---|---|
+| não existe no tenant, ou é de outro código | `OriginalNotFound` | `40601` `REVERSAL.ORIGINALNOTFOUND`, tipo `System`; `404` na API de exemplo |
+| existe, mas não está confirmada: recusada, preparada ou desfeita | `OriginalNotConfirmed` | `40602` `REVERSAL.ORIGINALNOTCONFIRMED`, tipo `System`; `409` |
+| já tem estorno em andamento ou concluído | `AlreadyReversed` | `40603` `REVERSAL.ALREADYREVERSED`, tipo `System`; `409` |
 
 **Cada original tem um estorno só.** O log grava `reversesAuthorizationCode` na linha do estorno. O índice
 único parcial `uxTransactionLogReversal` cobre só o estorno em `Running` ou `Succeeded`. O segundo estorno
@@ -55,12 +58,18 @@ conta.
 **O estorno é uma gravação como as outras.** Tem chave obrigatória, reenvio pela chave e etapas em código,
 se a linha pedir. O reenvio compara também a original: a mesma chave para outra original é `KEY.CONFLICT`.
 
+**O registro confere o texto da procedure.** `bks.spxCatalogRegister` confere a procedure de estorno com
+`bks.fcnProcedureDefects`, como faz com toda gravação. A de fase única precisa tratar as ações `Validate` e
+`Prepare`, chamar `Open`, `Close` e `COMMIT` nessa ordem e ter o bloco que pega `BKS01`. A que falha recebe
+SQLSTATE `42883`, com a lista dos defeitos.
+
 **A preparada confirmada se estorna do mesmo jeito.** Desfazer a confirmada volta
 `TWOPHASE.ALREADYCONFIRMED`. O caminho é um código de estorno que declare `pReverses => 1003`.
 
 ## Demonstração
 
-Leia a `wallet.sptDepositReverse` em `Sql/900-sample.sql`. Rode no `Bks.Engine.Sample.Api.http` a chamada
+Leia a `wallet.sptDepositReverse` de seis parâmetros, no fim de `Sql/900-sample.sql`: a leitura da original no
+trecho de `Prepare`, o débito e a recusa por saldo. Rode no `Bks.Engine.Sample.Api.http` a chamada
 "Estornar o depósito", trocando o número pelo `authorizationCode` de um depósito seu. Depois leia a linha
 do estorno por `GET /transactions?key=` com a chave usada.
 
@@ -113,22 +122,51 @@ nova:
 chave `m06-{{s}}-x1` e `{}`. Depois mande `POST {{api}}/reversals/1001/{n1}` com a chave
 `m06-{{s}}-x2` e `{"account":"001","amount":1}`. Por fim, estorne `{n2}` sem `Idempotency-Key`.
 
-**Exercício 7 — estornar o pagamento.** Registre o estorno do pagamento com cartão:
+**Exercício 7 — estornar o pagamento.** Escreva o estorno do pagamento com cartão no template. Ele credita na
+conta da original o valor que a confirmação debitou:
 
 ```sql
-CREATE OR REPLACE PROCEDURE wallet.sptCardPaymentReverse(pHeader jsonb, pPayload jsonb, INOUT pOutput jsonb, INOUT pError jsonb)
+CREATE OR REPLACE PROCEDURE wallet.sptCardPaymentReverse(
+    pHeader jsonb, pPayload jsonb, pRequest jsonb, INOUT pState jsonb, INOUT pOutput jsonb, INOUT pError jsonb)
 LANGUAGE plpgsql AS $$
 DECLARE
+    vActions  jsonb  := pHeader->'actions';
+    vTenant   text   := pHeader->>'tenantId';
+    vReverses bigint := (pHeader->>'reversesAuthorizationCode')::bigint;
     vOriginal bks.transactionLog;
     vBalance  numeric;
 BEGIN
-    SELECT * INTO vOriginal FROM bks.transactionLog AS l
-    WHERE l.tenantId = pHeader->>'tenantId' AND l.authorizationCode = (pHeader->>'reversesAuthorizationCode')::bigint;
-    UPDATE wallet.account SET balance = balance + (vOriginal.input->>'amount')::numeric
-    WHERE tenantId = pHeader->>'tenantId' AND number = vOriginal.input->>'account'
-    RETURNING balance INTO vBalance;
-    pOutput := jsonb_build_object('balance', vBalance, 'reverses', vOriginal.authorizationCode);
+    CALL bks.spxTransactionOpen(pHeader, pRequest, pState, pOutput, pError);
+    IF pState->>'outcome' = 'Run' THEN
+        BEGIN
+            IF vActions ? 'Validate' THEN
+                NULL;
+            END IF;
+
+            IF pError IS NULL AND vActions ? 'Prepare' THEN
+                SELECT * INTO vOriginal FROM bks.transactionLog AS l WHERE l.tenantId = vTenant AND l.authorizationCode = vReverses;
+                UPDATE wallet.account SET balance = balance + (vOriginal.input->>'amount')::numeric
+                WHERE tenantId = vTenant AND number = vOriginal.input->>'account'
+                RETURNING balance INTO vBalance;
+                pOutput := jsonb_build_object('balance', vBalance, 'reverses', vOriginal.authorizationCode);
+            END IF;
+
+            IF pError IS NOT NULL THEN
+                RAISE EXCEPTION USING ERRCODE = 'BKS01';
+            END IF;
+        EXCEPTION WHEN SQLSTATE 'BKS01' THEN
+            pState := pState || '{"outcome":"Refused"}';
+        END;
+        CALL bks.spxTransactionClose(pHeader, pRequest, pState, pOutput, pError);
+    END IF;
+    COMMIT;
 END $$;
+```
+
+Antes de registrar, confira o texto e registre:
+
+```sql
+SELECT bks.fcnProcedureDefects('wallet.sptCardPaymentReverse', 'SinglePhase');
 
 CALL bks.spxCatalogRegister(1007, 'CARD.PAYMENT.REVERSE', 1, 'SinglePhase', 'wallet.sptCardPaymentReverse',
     bks.fcnLayout('reason text(40) optional'), bks.fcnLayout('balance decimal, reverses integer'), pReverses => 1003);
@@ -136,7 +174,8 @@ CALL bks.spxCatalogRegister(1007, 'CARD.PAYMENT.REVERSE', 1, 'SinglePhase', 'wal
 
 Estorne por `POST {{api}}/reversals/1007/{n}` o pagamento confirmado do módulo 5, de chave `m05-a1-p1`, com a chave
 `m06-{{s}}-card1`. Depois estorne o pagamento desfeito, de chave `m05-a1-p2`, com a chave
-`m06-{{s}}-card2`.
+`m06-{{s}}-card2`. Por fim, crie uma cópia da procedure sem a linha do `Close`, com o nome
+`wallet.sptCardPaymentReverseLab`, e passe-a por `bks.fcnProcedureDefects` com o modo `SinglePhase`.
 
 ## Gabarito
 
@@ -155,14 +194,15 @@ o reenvio compara a original junto com o código, o usuário e a entrada.
 estorno também é de outro código, e o tenant `banco2` não enxerga a linha do `banco1`.
 
 **Exercício 5.** O primeiro estorno volta `422` com `61003` `BALANCE.INSUFFICIENT` e `source` igual a
-`wallet.sptDepositReverse`: a `002` tinha menos do que os
-100 do depósito. A linha dele fica `Refused`, com `reversesAuthorizationCode` igual a `{n2}`. Depois do
-depósito de 200, o segundo estorno volta `200`. A recusa de negócio ficou fora do índice único, então não
-contou como o estorno da original.
+`wallet.sptDepositReverse`: a `002` tinha menos do que os 100 do depósito. A linha dele fica `Refused`, com
+`reversesAuthorizationCode` igual a `{n2}`. Depois do depósito de 200, o segundo estorno volta `200`. A recusa de
+negócio ficou fora do índice único, então não contou como o estorno da original.
 
 **Exercício 6.** Os dois primeiros voltam `500` com `40402` `CATALOG.MODEMISMATCH`, tipo `System`. O terceiro
 volta `400` com `40201` `KEY.REQUIRED`.
 
-**Exercício 7.** O estorno do pagamento confirmado volta `200`, com `reverses` igual ao número dele, e o
-saldo da `001` sobe 40. O do pagamento desfeito volta `409` com `40602` `REVERSAL.ORIGINALNOTCONFIRMED`: a desfeita
-não está confirmada, e não há efeito para estornar.
+**Exercício 7.** `bks.fcnProcedureDefects` volta `{}`, e o registro passa. O estorno do pagamento confirmado volta
+`200`, com `reverses` igual ao número dele, e o saldo da `001` sobe 40. O do pagamento desfeito volta `409` com
+`40602` `REVERSAL.ORIGINALNOTCONFIRMED`: `Open` recusou antes do efeito, porque a desfeita não está confirmada. A
+cópia sem `Close` volta `{"não chama Open, Close e COMMIT nesta ordem"}`, e o registro dela seria recusado com
+`42883`.
