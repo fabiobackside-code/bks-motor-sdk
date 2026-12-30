@@ -15,6 +15,18 @@ Este documento diz as regras que o código garante e por quê. O uso está no `R
 | `Adapters/Outbound` | PostgreSQL e telemetria |
 | `samples/Bks.Engine.Sample.Api` | Minimal API só para teste manual, fora do pacote; a identidade dela confia no cabeçalho |
 
+## O motor aplica o contexto de transação
+
+**TXC (Transaction Context)** é a forma do autor para operação que lê, decide e grava, e que precisa de rastro,
+idempotência e estorno. É um conceito, sem número de versão, e o motor é uma construção concreta dele. Cada
+operação é uma transação registrada no catálogo por código, executada pela sessão. O contexto da transação viaja
+por parâmetro e é somente leitura. A transação de banco pertence à procedure, e o estado do log muda no mesmo
+commit do efeito.
+
+O conceito admite a regra de negócio na procedure ou na aplicação, entre chamadas ao banco, com compensação
+lógica. O motor usa a primeira forma: a regra de saldo, de limite ou de horário fica no SQL, e as etapas em C#
+rodam antes e depois da `CALL`, nunca com a transação aberta.
+
 ## A transação é do banco
 
 Cada gravação é uma `CALL` só, enviada sozinha numa conexão do pool. A procedure de negócio chama
